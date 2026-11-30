@@ -225,15 +225,13 @@ def bow_nock_y(draw):
     return -BOW_BRACE - BOW_DRAW_LENGTH * max(0.0, min(1.0, draw))
 
 
-def build_arrow():
-    """Origin at the nock, flying towards +Y."""
+def _arrow_body():
+    """Shaft, nock and fletching, without a head. Origin at the nock, flying towards +Y."""
     m = Mesh()
     L = ARROW_LENGTH
     m.add_mesh(tube([(0, 0.0, 0), (0, L - 0.045, 0)], [0.0042, 0.0042], segs=5, cap_start=True,
                     color=(0.80, 0.70, 0.50, 1.0)))
     m.add_mesh(tube([(0, 0.0, 0), (0, 0.018, 0)], [0.0052, 0.0052], segs=5, color=(0.25, 0.18, 0.12, 1.0)))
-    m.add_mesh(tube([(0, L - 0.060, 0), (0, L - 0.045, 0), (0, L - 0.040, 0), (0, L, 0)],
-                    [0.0048, 0.0052, 0.0105, 0.0006], segs=6, color=STEEL_DARK))
     for i in range(3):
         a = i * 120.0 + 90.0
         col = (0.72, 0.16, 0.12, 1.0) if i == 0 else (0.86, 0.85, 0.80, 1.0)
@@ -243,6 +241,15 @@ def build_arrow():
         f.double_sided()
         f.transform(mat_rot_y(a))
         m.add_mesh(f)
+    return m
+
+
+def build_arrow():
+    """Origin at the nock, flying towards +Y."""
+    m = _arrow_body()
+    L = ARROW_LENGTH
+    m.add_mesh(tube([(0, L - 0.060, 0), (0, L - 0.045, 0), (0, L - 0.040, 0), (0, L, 0)],
+                    [0.0048, 0.0052, 0.0105, 0.0006], segs=6, color=STEEL_DARK))
     return m
 
 
@@ -484,20 +491,13 @@ def build_amulet():
 
 def build_blunt_arrow():
     """An arrow with a blunt knob of antler for a head. Origin at the nock, flying towards +Y."""
-    m = build_arrow()
+    m = _arrow_body()                                 # (the same shaft as an arrow, without the iron head)
     L = ARROW_LENGTH
-    keep = m.pos[:, 1] < L - 0.062                   # (the iron head goes)
-    m2 = Mesh()
-    tri = m.tri[np.all(keep[m.tri], axis=1)]
-    idx = np.nonzero(keep)[0]
-    remap = -np.ones(len(keep), dtype=np.int64)
-    remap[idx] = np.arange(len(idx))
-    m2.add(m.pos[idx], m.nrm[idx], m.uv[idx], remap[tri].astype(np.uint32), m.col[idx])
     antler = (0.86, 0.80, 0.66, 1.0)
-    m2.add_mesh(tube([(0, L - 0.070, 0), (0, L - 0.052, 0), (0, L - 0.020, 0), (0, L - 0.004, 0)],
-                     [0.0050, 0.0110, 0.0125, 0.0085], segs=8, cap_end=True, color=antler))
-    m2.add_mesh(tube([(0, L - 0.074, 0), (0, L - 0.060, 0)], [0.0052, 0.0060], segs=6, color=(0.30, 0.20, 0.13, 1.0)))
-    return m2
+    m.add_mesh(tube([(0, L - 0.070, 0), (0, L - 0.052, 0), (0, L - 0.020, 0), (0, L - 0.004, 0)],
+                    [0.0050, 0.0110, 0.0125, 0.0085], segs=8, cap_end=True, color=antler))
+    m.add_mesh(tube([(0, L - 0.074, 0), (0, L - 0.060, 0)], [0.0052, 0.0060], segs=6, color=(0.30, 0.20, 0.13, 1.0)))
+    return m
 
 
 def build_fur_hat():
