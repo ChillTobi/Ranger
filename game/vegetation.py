@@ -1,0 +1,871 @@
+"""Trees, bushes, ferns, grass, rocks and logs: prototype meshes, placement and chunking."""
+import math
+
+import numpy as np
+from panda3d.core import BitMask32, LODNode
+
+from . import config as cfg
+from .mathutil import (mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_scale, mat_translate,
+                       normalize, normalize_rows, np_smoothstep)
+from .meshgen import Mesh, blob, cylinder, disc, tube
+from .texgen import GRASS_CELLS, LEAF_CELLS, atlas_rect, bark_u
+
+TAU = math.tau
+GRASS_ALPHA_HEIGHT = 2.0      # vertex alpha 1.0 stands for this height above the tuft base
+
+
+# ====================================================================== helpers
+def _bark(mesh, kind):
+    mesh.uv[:, 0] = bark_u(kind, mesh.uv[:, 0])
+    return mesh
+
+
+def _wind_by_height(mesh, height, power=2.0, amount=0.35):
+    z = np.clip(mesh.pos[:, 2] / max(height, 0.1), 0.0, 1.0)
+    mesh.col[:, 3] = z ** power * amount
+    return mesh
+
+
+def _random_basis(rng):
+    a = normalize(rng.normal(size=3))
+    b = rng.normal(size=3)
+    b = normalize(b - a * np.dot(a, b))
+    return a, b
+
+
+def _leaf_cards(rng, center, radius, count, rect, size_range, canopy_center, canopy_radius,
+                tone=1.0, wind=(0.25, 0.6), flat_bias=0.0):
+    """Randomly oriented textured quads filling a ball: one clump of leaves.
+    Normals point away from the canopy centre so the crown shades like a volume."""
+    u0, v0, u1, v1 = rect
+    pos = np.zeros((count, 4, 3))
+    for i in range(count):
+        a, b = _random_basis(rng)
+        if flat_bias > 0.0:
+            # lean towards horizontal cards (seen from below they hide the sky)
+            up = np.array([0.0, 0.0, 1.0])
+            n = normalize(np.cross(a, b) * (1.0 - flat_bias) + up * flat_bias * rng.choice([-1.0, 1.0]))
+            a = normalize(a - n * np.dot(a, n))
+            b = np.cross(n, a)
+        off = normalize(rng.normal(size=3)) * radius * 0.62 * rng.random() ** 0.5
+        off[2] *= 0.8
+        c = np.asarray(center) + off
+        s = radius * rng.uniform(*size_range) * 0.5
+        pos[i, 0] = c - a * s - b * s
+        pos[i, 1] = c + a * s - b * s
+        pos[i, 2] = c + a * s + b * s
+        pos[i, 3] = c - a * s + b * s
+    p = pos.reshape(-1, 3)
+    cc = np.asarray(canopy_center, dtype=np.float64)
+    rel = p - cc
+    dist = np.linalg.norm(rel, axis=1)
+    nrm = normalize_rows(normalize_rows(rel) * 0.8 + np.array([0.0, 0.0, 0.42]))
+    shade = 0.50 + 0.58 * np.clip(dist / max(canopy_radius, 0.1), 0.0, 1.0)
+    shade *= 0.86 + 0.16 * np.clip(rel[:, 2] / max(canopy_radius, 0.1), -1.0, 1.0)
+    card_tone = np.repeat(rng.uniform(0.86, 1.12, count), 4)
+    col = np.ones((len(p), 4))
+    col[:, :3] = (shade * card_tone * tone)[:, None]
+    col[:, 3] = np.repeat(rng.uniform(wind[0], wind[1], count), 4)
+    uv = np.tile(np.array([(u0, v0), (u1, v0), (u1, v1), (u0, v1)]), (count, 1))
+    base = np.arange(count) * 4
+    tri = np.concatenate([np.stack([base, base + 1, base + 2], axis=1),
+                          np.stack([base, base + 2, base + 3], axis=1)])
+    m = Mesh()
+    m.add(p, nrm, uv, tri, col)
+    return m
+
+
+def _branch(rng, start, direction, length, r0, r1, kind, bend=0.25, segs=5, steps=4):
+    """A tapering, slightly bent branch; returns (mesh, end point, end direction)."""
+    d = normalize(direction)
+    pts = [np.asarray(start, dtype=np.float64)]
+    side = normalize(np.cross(d, rng.normal(size=3)))
+    for i in range(1, steps + 1):
+        t = i / steps
+        dd = normalize(d + side * bend * math.sin(t * math.pi) * 0.6 + np.array([0, 0, bend * 0.5 * t]))
+        pts.append(pts[-1] + dd * (length / steps))
+    radii = [r0 + (r1 - r0) * (i / steps) ** 0.8 for i in range(steps + 1)]
+    m = tube(pts, radii, segs=segs, mirror_u=True, v_scale=1.0 / 2.5)
+    _bark(m, kind)
+    end_dir = normalize(pts[-1] - pts[-2])
+    return m, pts[-1], end_dir
+
+
+# ====================================================================== tree prototypes
+class TreeProto:
+    __slots__ = ("trunk", "leaves", "pine", "radius", "height", "kind")
+
+    def __init__(self, kind, trunk, leaves, pine, radius, height):
+        self.kind = kind
+        self.trunk = trunk
+        self.leaves = leaves
+        self.pine = pine
+        self.radius = radius
+        self.height = height
+
+
+def make_pine(rng, height, simple=False):
+    r0 = 0.10 + height * 0.017
+    lean = rng.normal(0.0, 0.010, 2)
+    n = 6
+    pts = []
+    radii = []
+    for i in range(n):
+        t = i / (n - 1)
+        z = -0.5 + t * (height + 0.5)
+        pts.append((lean[0] * z * z * 0.08, lean[1] * z * z * 0.08, z))
+        radii.append(r0 * (1.0 - t) ** 0.9 + 0.012)
+    radii[0] *= 1.45
+    trunk = tube(pts, radii, segs=5 if simple else 7, mirror_u=True, v_scale=1.0 / 3.0)
+    _bark(trunk, "pine")
+
+    def axis(z):
+        return np.array([lean[0] * z * z * 0.08, lean[1] * z * z * 0.08, z])
+
+    rmax = height * rng.uniform(0.17, 0.215)
+    h0 = max(height * rng.uniform(0.20, 0.32), 2.5 + rmax * 0.62)
+    if not simple:
+        # dead stubs below the crown
+        for _ in range(rng.integers(2, 5)):
+            z = rng.uniform(1.6, h0)
+            a = rng.random() * TAU
+            d = (math.cos(a), math.sin(a), rng.uniform(-0.15, 0.25))
+            m, _, _ = _branch(rng, axis(z), d, rng.uniform(0.4, 1.1), 0.035, 0.012, "pine", 0.1, 4, 2)
+            trunk.add_mesh(m)
+    _wind_by_height(trunk, height, 2.0, 0.30)
+
+    layers = max(5, int(height * (0.55 if simple else 0.95)))
+    parts = []
+    tone = rng.uniform(0.9, 1.08)
+    for li in range(layers):
+        t = li / (layers - 1)
+        z = h0 + (height * 0.97 - h0) * t ** 0.92
+        R = (rmax * (1.0 - t) ** 0.85 + 0.22) * rng.uniform(0.88, 1.12)
+        droop = R * rng.uniform(0.36, 0.52)
+        S = int(np.clip(round(R * 4.2), 5, 11))
+        if simple:
+            S = max(5, S - 3)
+        ang = np.arange(S + 1) / S * TAU + rng.random() * TAU
+        jr = rng.uniform(0.82, 1.16, S + 1)
+        jz = rng.uniform(0.75, 1.2, S + 1)
+        jr[-1] = jr[0]
+        jz[-1] = jz[0]
+        c = axis(z)
+        rin = max(r0 * (1.0 - z / height), 0.02)
+        ca = np.cos(ang)
+        sa = np.sin(ang)
+        inner = np.stack([c[0] + ca * rin, c[1] + sa * rin, np.full(S + 1, z + R * 0.26)], axis=1)
+        mid = np.stack([c[0] + ca * R * 0.55 * jr, c[1] + sa * R * 0.55 * jr,
+                        z + R * 0.10 - droop * 0.28 * jz], axis=1)
+        outer = np.stack([c[0] + ca * R * jr, c[1] + sa * R * jr, z - droop * jz], axis=1)
+        pos = np.concatenate([inner, mid, outer])
+        radial = np.stack([ca, sa, np.zeros(S + 1)], axis=1)
+        n_in = normalize_rows(radial * 0.35 + np.array([0, 0, 0.94]))
+        n_mid = normalize_rows(radial * 0.62 + np.array([0, 0, 0.78]))
+        n_out = normalize_rows(radial * 0.86 + np.array([0, 0, 0.50]))
+        nrm = np.concatenate([n_in, n_mid, n_out])
+        reps = max(2, int(round(TAU * R / 1.15)))
+        u = np.arange(S + 1) / S * reps
+        uv = np.concatenate([np.stack([u, np.full(S + 1, 0.985)], axis=1),
+                             np.stack([u, np.full(S + 1, 0.52)], axis=1),
+                             np.stack([u, np.full(S + 1, 0.015)], axis=1)])
+        lt = tone * rng.uniform(0.9, 1.1) * (0.9 + 0.16 * t)
+        sway = (z / height) ** 2 * 0.30
+        col = np.ones((3 * (S + 1), 4))
+        col[:S + 1, :3] = 0.42 * lt
+        col[S + 1:2 * (S + 1), :3] = 0.78 * lt
+        col[2 * (S + 1):, :3] = 1.0 * lt
+        col[:S + 1, 3] = sway
+        col[S + 1:2 * (S + 1), 3] = sway + 0.10
+        col[2 * (S + 1):, 3] = sway + 0.26
+        idx = np.arange(S)
+        tri = []
+        for ring in (0, 1):
+            a = ring * (S + 1) + idx
+            b = a + 1
+            d = a + (S + 1)
+            e = d + 1
+            tri.append(np.stack([a, d, e], axis=1))
+            tri.append(np.stack([a, e, b], axis=1))
+        m = Mesh()
+        m.add(pos, nrm, uv, np.concatenate(tri), col)
+        parts.append(m)
+    pine = Mesh.merged(parts)
+    return TreeProto("pine", trunk, None, pine, r0 * 1.15, height)
+
+
+def _broadleaf(rng, height, kind, simple=False):
+    oak = kind == "oak"
+    r0 = (0.17 + height * 0.021) if oak else (0.075 + height * 0.007)
+    trunk_h = height * (rng.uniform(0.30, 0.40) if oak else rng.uniform(0.50, 0.62))
+    bark = "oak" if oak else "birch"
+    wob = 0.10 if oak else 0.05
+    pts = [np.array([0.0, 0.0, -0.5])]
+    n = 5
+    for i in range(1, n + 1):
+        t = i / n
+        pts.append(np.array([rng.normal(0, wob) * t * height * 0.1, rng.normal(0, wob) * t * height * 0.1,
+                             -0.5 + (trunk_h + 0.5) * t]))
+    radii = [r0 * (1.0 - 0.42 * (i / n)) for i in range(n + 1)]
+    radii[0] *= 1.5
+    trunk = tube(pts, radii, segs=6 if simple else 8, mirror_u=True, v_scale=1.0 / 3.0)
+    _bark(trunk, bark)
+    fork = pts[-1]
+    rf = radii[-1]
+    rect = atlas_rect(LEAF_CELLS, "oak" if oak else "birch")
+
+    ends = []
+    n_br = rng.integers(4, 6) if oak else rng.integers(4, 7)
+    phase = rng.random() * TAU
+    for i in range(n_br):
+        a = phase + i / n_br * TAU + rng.normal(0, 0.25)
+        if oak:
+            el = rng.uniform(0.45, 1.0)
+            ln = height * rng.uniform(0.30, 0.44)
+            start = fork - np.array([0, 0, rng.uniform(0.0, trunk_h * 0.18)])
+        else:
+            el = rng.uniform(0.75, 1.2)
+            ln = height * rng.uniform(0.20, 0.34)
+            start = fork - np.array([0, 0, rng.uniform(0.0, trunk_h * 0.35)])
+        d = (math.cos(a) * math.cos(el), math.sin(a) * math.cos(el), math.sin(el))
+        m, end, ed = _branch(rng, start, d, ln, rf * (0.62 if oak else 0.5), 0.03, bark,
+                             0.3, 4 if simple else 5, 3 if simple else 4)
+        trunk.add_mesh(m)
+        ends.append(end)
+        if oak and not simple:
+            # one side branch
+            sd = normalize(ed + normalize(rng.normal(size=3)) * 0.8 + np.array([0, 0, 0.3]))
+            mid = start + (end - start) * 0.55
+            m2, end2, _ = _branch(rng, mid, sd, ln * 0.55, rf * 0.3, 0.025, bark, 0.2, 4, 3)
+            trunk.add_mesh(m2)
+            ends.append(end2)
+    # the leader
+    ld = (rng.normal(0, 0.12), rng.normal(0, 0.12), 1.0)
+    lead_len = height - trunk_h - height * 0.12
+    m, end, _ = _branch(rng, fork, ld, lead_len, rf * 0.8, 0.035, bark, 0.15, 4 if simple else 5, 4)
+    trunk.add_mesh(m)
+    ends.append(end)
+    if oak:
+        ends.append(fork + (end - fork) * 0.5 + np.array([rng.normal(0, 0.5), rng.normal(0, 0.5), 0.0]))
+    _wind_by_height(trunk, height, 2.0, 0.28 if oak else 0.40)
+
+    ends = np.array(ends)
+    canopy_c = ends.mean(axis=0)
+    rb = height * (rng.uniform(0.19, 0.24) if oak else rng.uniform(0.13, 0.165))
+    canopy_r = float(np.linalg.norm(ends - canopy_c, axis=1).max()) + rb
+    tone = rng.uniform(0.9, 1.08)
+    parts = []
+    per = (5 if simple else 8) if oak else (4 if simple else 6)
+    for e in ends:
+        c = e.copy()
+        if not oak:
+            c[2] -= rb * 0.35           # birch foliage hangs
+        parts.append(_leaf_cards(rng, c, rb, per, rect, (1.5, 2.1) if oak else (1.5, 2.2),
+                                 canopy_c, canopy_r, tone, (0.22, 0.5) if oak else (0.35, 0.7), 0.25))
+    if oak and not simple:
+        parts.append(_leaf_cards(rng, canopy_c, canopy_r * 0.55, 8, rect, (1.0, 1.5), canopy_c, canopy_r,
+                                 tone * 0.9, (0.2, 0.4), 0.5))
+    leaves = Mesh.merged(parts)
+    return TreeProto(kind, trunk, leaves, None, r0 * 1.2, height)
+
+
+def make_oak(rng, height, simple=False):
+    return _broadleaf(rng, height, "oak", simple)
+
+
+def make_birch(rng, height, simple=False):
+    return _broadleaf(rng, height, "birch", simple)
+
+
+def make_dead_tree(rng, height):
+    r0 = 0.16 + height * 0.02
+    pts = [np.array([0.0, 0.0, -0.4])]
+    n = 5
+    for i in range(1, n + 1):
+        t = i / n
+        pts.append(np.array([rng.normal(0, 0.12) * t, rng.normal(0, 0.12) * t, -0.4 + (height * 0.7 + 0.4) * t]))
+    radii = [r0 * (1.0 - 0.6 * (i / n)) for i in range(n + 1)]
+    radii[0] *= 1.4
+    trunk = tube(pts, radii, segs=7, mirror_u=True, v_scale=1.0 / 3.0, cap_end=True)
+    _bark(trunk, "dead")
+    for i in range(rng.integers(4, 7)):
+        z = rng.uniform(height * 0.25, height * 0.68)
+        a = rng.random() * TAU
+        el = rng.uniform(0.1, 0.8)
+        d = (math.cos(a) * math.cos(el), math.sin(a) * math.cos(el), math.sin(el))
+        k = min(int(z / (height * 0.7) * n), n - 1)
+        start = pts[k] + (pts[k + 1] - pts[k]) * 0.5
+        m, end, ed = _branch(rng, start, d, rng.uniform(1.0, 2.6), r0 * 0.3, 0.02, "dead", 0.35, 5, 4)
+        trunk.add_mesh(m)
+        if rng.random() < 0.6:
+            sd = normalize(ed + normalize(rng.normal(size=3)) * 0.9)
+            m2, _, _ = _branch(rng, end - ed * 0.5, sd, rng.uniform(0.5, 1.2), 0.03, 0.012, "dead", 0.3, 4, 3)
+            trunk.add_mesh(m2)
+    trunk.set_alpha(0.0)
+    return TreeProto("dead", trunk, None, None, r0 * 1.2, height * 0.7)
+
+
+def make_bush(rng, size=1.0):
+    rect = atlas_rect(LEAF_CELLS, "bush")
+    parts = []
+    centers = [np.array([rng.normal(0, 0.3), rng.normal(0, 0.3), rng.uniform(0.45, 0.75)]) * size
+               for _ in range(rng.integers(2, 4))]
+    cc = np.mean(centers, axis=0)
+    cc[2] = 0.2 * size
+    for c in centers:
+        parts.append(_leaf_cards(rng, c, 0.62 * size, 5, rect, (1.5, 2.0), cc, 1.2 * size,
+                                 rng.uniform(0.85, 1.05), (0.15, 0.4), 0.15))
+    return Mesh.merged(parts)
+
+
+def make_fern(rng, size=1.0):
+    """Arching fronds around a centre."""
+    u0, v0, u1, v1 = atlas_rect(LEAF_CELLS, "fern")
+    m = Mesh()
+    n = rng.integers(5, 8)
+    phase = rng.random() * TAU
+    for i in range(n):
+        a = phase + i / n * TAU + rng.normal(0, 0.2)
+        ln = size * rng.uniform(0.55, 0.95)
+        w = ln * 0.42
+        d = np.array([math.cos(a), math.sin(a), 0.0])
+        side = np.array([-math.sin(a), math.cos(a), 0.0])
+        rise = rng.uniform(0.45, 0.8)
+        pts = [np.array([0, 0, 0.02]) + d * 0.04,
+               d * ln * 0.5 + np.array([0, 0, ln * rise * 0.62]),
+               d * ln + np.array([0, 0, ln * rise * 0.42])]
+        tone = rng.uniform(0.8, 1.05)
+        pos = []
+        uv = []
+        col = []
+        for k, p in enumerate(pts):
+            t = k / 2.0
+            ww = w * (0.55 + 0.45 * math.sin(math.pi * (0.2 + 0.6 * t)))
+            pos += [p - side * ww * 0.5, p + side * ww * 0.5]
+            uv += [(u0, v0 + (v1 - v0) * t), (u1, v0 + (v1 - v0) * t)]
+            col += [(tone * (0.7 + 0.3 * t),) * 3 + (0.1 + 0.5 * t,)] * 2
+        m.add(pos, (0, 0, 1), uv, [(0, 1, 3), (0, 3, 2), (2, 3, 5), (2, 5, 4)], col)
+    return m
+
+
+def make_stump(rng, radius=0.35, height=0.5):
+    side = cylinder(radius * 1.25, radius, height + 0.3, segs=9, cap_top=False, z0=-0.3, mirror_u=True, v_scale=0.4)
+    _bark(side, "dead")
+    top = disc(radius, 9, height, uv_scale=0.2)
+    top.uv[:, 0] = bark_u("dead", np.clip(top.uv[:, 0] * 0.5 + 0.5, 0, 1))
+    top.set_color((1.25, 1.1, 0.85, 1.0))
+    side.add_mesh(top)
+    side.set_alpha(0.0)
+    return side
+
+
+def make_log(rng, length=4.0, radius=0.28):
+    pts = [(-length * 0.5, 0, 0), (-length * 0.17, 0, rng.normal(0, 0.03)), (length * 0.17, 0, rng.normal(0, 0.03)),
+           (length * 0.5, 0, 0)]
+    m = tube(pts, [radius, radius * 0.96, radius * 0.9, radius * 0.84], segs=9, cap_start=True, cap_end=True,
+             mirror_u=True, v_scale=0.4)
+    _bark(m, "dead")
+    m.set_alpha(0.0)
+    return m
+
+
+# ====================================================================== placement
+# No tree grows above the tree line: the wood thins out between these two heights (metres), and the
+# top of the pass, the glacier and the peaks stand bare. Nor does one grow this near the glacier's ice.
+TREE_LINE = (52.0, 60.0)
+GLACIER_BARE = 32.0
+
+class Collider:
+    """A vertical cylinder obstacle; `top` lets creatures stand on low ones."""
+    __slots__ = ("x", "y", "r", "bottom", "top", "kind")
+
+    def __init__(self, x, y, r, bottom, top, kind="tree"):
+        self.x = x
+        self.y = y
+        self.r = r
+        self.bottom = bottom
+        self.top = top
+        self.kind = kind
+
+
+class Vegetation:
+    CHUNKS = 10
+
+    def __init__(self, gfx, terrain, parent):
+        self.gfx = gfx
+        self.terrain = terrain
+        self.root = parent.attachNewNode("vegetation")
+        self.colliders = []
+        self.tree_positions = []          # (x, y, kind) of every tree in the play area
+        self.rng = np.random.default_rng(cfg.WORLD_SEED + 7)
+        self.grass_nodes = []
+        self._keepout = []                # (x, y, r): places that must stay free
+        self.grass_gaps = []              # (x, y, r): no grass here (plants to gather, the cave's floor)
+
+    def keep_clear(self, x, y, r):
+        self._keepout.append((x, y, r))
+
+    # ------------------------------------------------------------------ trees
+    def build_trees(self):
+        rng = self.rng
+        ter = self.terrain
+        protos = {
+            "pine": [make_pine(rng, h) for h in (10.5, 12.5, 14.5, 16.5, 13.5, 11.5)],
+            "oak": [make_oak(rng, h) for h in (8.5, 10.0, 11.5, 9.5, 12.5)],
+            "birch": [make_birch(rng, h) for h in (9.0, 10.5, 12.0, 11.0)],
+            "pine_far": [make_pine(rng, h, True) for h in (11.0, 14.0, 17.0)],
+            "dead": [make_dead_tree(rng, h) for h in (7.0, 9.0)],
+        }
+        self.protos = protos
+        half = ter.half
+        cell = 4.3
+        n = int(ter.size / cell)
+        gx, gy = np.meshgrid(np.arange(n), np.arange(n))
+        x = (gx + rng.random((n, n))) * cell - half
+        y = (gy + rng.random((n, n))) * cell - half
+        x = x.reshape(-1)
+        y = y.reshape(-1)
+        keep = (np.abs(x) < half - 2.0) & (np.abs(y) < half - 2.0)
+        x = x[keep]
+        y = y[keep]
+        # (everything is decided on the land as it was before the cave and the pass, see Terrain.altered)
+        h = ter.heights0(x, y)
+        slope = ter.slopes0(x, y)
+        dens = ter.forest_density(x, y)
+        pdist = ter.mask(ter.path_dist0, x, y)
+        r0 = np.hypot(x, y)
+        prob = 0.10 + 0.86 * dens ** 1.25
+        # the mountain sides are wooded up to the rock
+        mountain = r0 > 134.0
+        prob = np.where(mountain, 0.62 * np_smoothstep(50.0, 22.0, h), prob)
+        ok = (h > 0.75) & (slope < 0.95) & (pdist > 2.6) & (rng.random(len(x)) < prob)
+        sx, sy = cfg.START_POS
+        ok &= np.hypot(x - sx, y - sy) > 5.0
+        for kx, ky, kr in self._keepout:
+            ok &= np.hypot(x - kx, y - ky) > kr
+        x = x[ok]
+        y = y[ok]
+        h = h[ok]
+        r0 = r0[ok]
+        # species: pines to the north and on high ground, birches near the water
+        tn = ter.noise.fbm(x / 64.0 + 31.0, y / 64.0 - 17.0, 3)
+        lx, ly = cfg.LAKE_CENTER
+        dl = np.hypot((x - lx) / 1.25, y - ly)
+        p_pine = np_smoothstep(-0.22, 0.20, tn + y / 420.0 + (h - 5.0) * 0.03)
+        p_pine = np.where(r0 > 134.0, 0.92, p_pine)
+        p_birch = 0.16 + 0.42 * np_smoothstep(58.0, 38.0, dl)
+        u = rng.random(len(x))
+        u2 = rng.random(len(x))
+        kind = np.where(u < p_pine, 0, np.where(u2 < p_birch, 2, 1))      # 0 pine, 1 oak, 2 birch
+        names = ("pine", "oak", "birch")
+
+        inst = {}                     # chunk -> {"trunk": [], "leaves": [], "pine": []}
+        csize = ter.size / self.CHUNKS
+        scale = rng.uniform(0.82, 1.22, len(x))
+        yaw = rng.random(len(x)) * 360.0
+        gone = ter.altered(x, y, 0.6)
+        h = ter.heights(x, y)
+        gone = gone | self.above_tree_line(x, y, h)
+        for i in range(len(x)):
+            far = r0[i] > 136.0
+            name = names[kind[i]]
+            if far:
+                name = "pine_far" if name == "pine" or rng.random() < 0.7 else name
+            plist = protos[name]
+            proto = plist[rng.integers(len(plist))]
+            if gone[i]:
+                continue                # the land changed here: this tree does not stand any more
+            s = float(scale[i])
+            z = float(h[i]) - 0.05
+            mat = mat_chain(mat_translate(float(x[i]), float(y[i]), z), mat_rot_z(float(yaw[i])), mat_scale(s))
+            key = (min(int((x[i] + half) / csize), self.CHUNKS - 1), min(int((y[i] + half) / csize), self.CHUNKS - 1))
+            bucket = inst.setdefault(key, {"trunk": [], "leaves": [], "pine": []})
+            bucket["trunk"].append(proto.trunk.transformed(mat))
+            if proto.leaves is not None:
+                bucket["leaves"].append(proto.leaves.transformed(mat))
+            if proto.pine is not None:
+                bucket["pine"].append(proto.pine.transformed(mat))
+            if not far:
+                self.colliders.append(Collider(float(x[i]), float(y[i]), proto.radius * s, z, z + proto.height * s))
+                self.tree_positions.append((float(x[i]), float(y[i]), name))
+            elif r0[i] < cfg.ROAM_RADIUS + 3.0:
+                # the mountainside can be walked: its trees are as solid as the valley's
+                self.colliders.append(Collider(float(x[i]), float(y[i]), proto.radius * s, z, z + proto.height * s))
+        self._tree_inst = inst
+        self._tree_count = int(len(x) - gone.sum())
+
+    def add_tree(self, kind, x, y, scale=1.0, yaw=0.0, variant=0):
+        """Place one hand-picked tree (call between build_trees and finish_trees)."""
+        ter = self.terrain
+        proto = self.protos[kind][variant % len(self.protos[kind])]
+        z = ter.height(x, y) - 0.05
+        mat = mat_chain(mat_translate(x, y, z), mat_rot_z(yaw), mat_scale(scale))
+        csize = ter.size / self.CHUNKS
+        # (a tree east of the core gets a piece of its own there: the forest is drawn in pieces)
+        key = (int((x + ter.half) / csize) if x > ter.half else min(int((x + ter.half) / csize), self.CHUNKS - 1),
+               min(int((y + ter.half) / csize), self.CHUNKS - 1))
+        bucket = self._tree_inst.setdefault(key, {"trunk": [], "leaves": [], "pine": []})
+        bucket["trunk"].append(proto.trunk.transformed(mat))
+        if proto.leaves is not None:
+            bucket["leaves"].append(proto.leaves.transformed(mat))
+        if proto.pine is not None:
+            bucket["pine"].append(proto.pine.transformed(mat))
+        self.colliders.append(Collider(x, y, proto.radius * scale, z, z + proto.height * scale))
+        self.tree_positions.append((x, y, kind))
+
+    def add_mesh(self, part, mesh, x, y):
+        """Add a ready-made world space mesh to a chunk bucket ('trunk', 'leaves' or 'pine')."""
+        ter = self.terrain
+        csize = ter.size / self.CHUNKS
+        key = (min(max(int((x + ter.half) / csize), 0), self.CHUNKS - 1),
+               min(max(int((y + ter.half) / csize), 0), self.CHUNKS - 1))
+        bucket = self._tree_inst.setdefault(key, {"trunk": [], "leaves": [], "pine": []})
+        bucket[part].append(mesh)
+
+    # ------------------------------------------------------------------ the high country
+    def above_tree_line(self, x, y, h):
+        """Where no tree stands: above the tree line (every tree has a line of its own between the
+        two heights, so that the wood thins out upwards), and round the glacier."""
+        ter = self.terrain
+        k = np.arange(len(x))
+        own = TREE_LINE[0] + (TREE_LINE[1] - TREE_LINE[0]) * (((k * 2654435761) % 1000) / 1000.0)
+        bare = np.asarray(h) > own
+        for r in (8.0, 16.0, 24.0, GLACIER_BARE):
+            for a in range(8):
+                ix, iy = ter._cells(x + math.cos(a * math.tau / 8.0) * r, y + math.sin(a * math.tau / 8.0) * r)
+                bare |= ter.ice_map[iy, ix] > 0.05
+        return bare
+
+    def build_highland(self):
+        """Pines on the high country east of the core, as far up as trees grow, and round the far
+        meadow. (Call between build_trees and finish_trees. It has dice of its own: the forest of the
+        valley does not change by it.)"""
+        ter = self.terrain
+        rng = np.random.default_rng(cfg.WORLD_SEED + 113)
+        cell = 5.2
+        x0, x1 = ter.half, ter.x1 - 2.0
+        nxc = int((x1 - x0) / cell)
+        nyc = int(ter.size / cell)
+        gx, gy = np.meshgrid(np.arange(nxc), np.arange(nyc))
+        x = (x0 + (gx + rng.random((nyc, nxc))) * cell).reshape(-1)
+        y = (-ter.half + 2.0 + (gy + rng.random((nyc, nxc))) * cell).reshape(-1)
+        h = ter.heights(x, y)
+        slope = ter.slopes(x, y)
+        ix, iy = ter._cells(x, y)
+        ice = ter.ice_map[iy, ix]
+        snow = ter.snow_map[iy, ix]
+        meadow = ter.far_meadow_mask[iy, ix]
+        pdist = ter.mask(ter.path_dist, x, y)
+        mx, my, _mz = ter.far_meadow
+        open_ground = np.hypot(x - mx, y - my) < 21.0
+        # fewer and fewer towards the snow; a wood on the slopes round the far meadow
+        prob = 0.34 * np_smoothstep(TREE_LINE[1], TREE_LINE[0] - 4.0, h) * (1.0 - snow) + 0.42 * meadow
+        ok = (slope < 0.9) & (ice < 0.05) & (pdist > 3.4) & ~open_ground & (rng.random(len(x)) < prob)
+        ok &= ~self.above_tree_line(x, y, h)
+        for px_, py_, rad in ((ter.high_top[0], ter.high_top[1], cfg.HIGH_TOP_RADIUS + 3.0),
+                              (ter.orc_post[0], ter.orc_post[1], cfg.ORC_POST_RADIUS + 3.0)):
+            ok &= np.hypot(x - px_, y - py_) > rad
+        scale = rng.uniform(0.70, 1.10, len(x))
+        yaw = rng.random(len(x)) * 360.0
+        var = rng.integers(0, 6, len(x))
+        n = 0
+        for i in np.nonzero(ok)[0]:
+            self.add_tree("pine", float(x[i]), float(y[i]), float(scale[i]), float(yaw[i]), int(var[i]))
+            n += 1
+        self.highland_trees = n
+
+    # ------------------------------------------------------------------ undergrowth
+    def build_undergrowth(self):
+        """Bushes, ferns, stumps and fallen logs."""
+        rng = self.rng
+        ter = self.terrain
+        ferns = [make_fern(rng, s) for s in (0.8, 1.0, 1.2, 0.9)]
+        bushes = [make_bush(rng, s) for s in (0.9, 1.15, 1.4)]
+        n = 5200
+        x = rng.uniform(-135.0, 135.0, n)
+        y = rng.uniform(-135.0, 135.0, n)
+        h = ter.heights0(x, y)
+        dens = ter.forest_density(x, y)
+        pdist = ter.mask(ter.path_dist0, x, y)
+        ok = (h > 0.6) & (ter.slopes0(x, y) < 0.7) & (pdist > 1.6) & (np.hypot(x, y) < 133.0)
+        ok &= rng.random(n) < (0.12 + 0.7 * dens)
+        for kx, ky, kr in self._keepout:
+            ok &= np.hypot(x - kx, y - ky) > kr * 0.75
+        x = x[ok]
+        y = y[ok]
+        gone = ter.altered(x, y)
+        h = ter.heights(x, y)
+        for i in range(len(x)):
+            if rng.random() < 0.72:
+                proto = ferns[rng.integers(len(ferns))]
+                s = rng.uniform(0.8, 1.35)
+            else:
+                proto = bushes[rng.integers(len(bushes))]
+                s = rng.uniform(0.8, 1.3)
+            turn = rng.random() * 360.0
+            if gone[i]:
+                continue
+            mat = mat_chain(mat_translate(float(x[i]), float(y[i]), float(h[i]) - 0.03),
+                            mat_rot_z(turn), mat_scale(s))
+            self.add_mesh("leaves", proto.transformed(mat), float(x[i]), float(y[i]))
+
+        # stumps and logs
+        n = 150
+        x = rng.uniform(-125.0, 125.0, n)
+        y = rng.uniform(-125.0, 125.0, n)
+        h = ter.heights0(x, y)
+        ok = (h > 0.9) & (ter.slopes0(x, y) < 0.45) & (ter.mask(ter.path_dist0, x, y) > 3.0)
+        ok &= (ter.forest_density(x, y) > 0.3) & (np.hypot(x, y) < 124.0)
+        for kx, ky, kr in self._keepout:
+            ok &= np.hypot(x - kx, y - ky) > kr
+        gone = ter.altered(x, y, 1.5)
+        h = ter.heights(x, y)
+        for i in np.nonzero(ok)[0]:
+            px, py, pz = float(x[i]), float(y[i]), float(h[i])
+            if rng.random() < 0.5:
+                r = rng.uniform(0.25, 0.45)
+                hh = rng.uniform(0.3, 0.7)
+                m = make_stump(rng, r, hh)
+                m.transform(mat_chain(mat_translate(px, py, pz), mat_rot_z(rng.random() * 360.0)))
+                if gone[i]:
+                    continue
+                self.add_mesh("trunk", m, px, py)
+                self.colliders.append(Collider(px, py, r * 1.05, pz - 0.3, pz + hh, "stump"))
+            else:
+                ln = rng.uniform(3.0, 6.0)
+                r = rng.uniform(0.2, 0.34)
+                yaw = rng.random() * 360.0
+                gx, gy = ter.gradient(px, py)
+                ca = math.cos(math.radians(yaw))
+                sa = math.sin(math.radians(yaw))
+                tilt = math.degrees(math.atan(gx * ca + gy * sa))
+                m = make_log(rng, ln, r)
+                if gone[i]:
+                    continue
+                m.transform(mat_chain(mat_translate(px, py, pz + r * 0.72), mat_rot_z(yaw), mat_rot_y(-tilt)))
+                self.add_mesh("trunk", m, px, py)
+                k = max(2, int(ln / (r * 1.6)))
+                for j in range(k):
+                    t = (j + 0.5) / k - 0.5
+                    cx = px + ca * ln * t
+                    cy = py + sa * ln * t
+                    cz = ter.height(cx, cy)
+                    self.colliders.append(Collider(cx, cy, r * 1.05, cz - 0.3, cz + r * 1.7, "log"))
+
+    # ------------------------------------------------------------------ rocks
+    def build_rocks(self, parent, tex):
+        rng = self.rng
+        ter = self.terrain
+        protos = [blob(1.0, 1.0, 0.72, seed=200 + i, subdiv=2, rough=0.30, uv_scale=0.45) for i in range(6)]
+        n = 900
+        x = rng.uniform(-150.0, 150.0, n)
+        y = rng.uniform(-150.0, 150.0, n)
+        h = ter.heights0(x, y)
+        rockiness = ter.mask(ter.mask_rock0, x, y)
+        lx, ly = cfg.LAKE_CENTER
+        shore = np_smoothstep(1.6, 0.2, np.abs(h - 0.5))
+        prob = 0.045 + 0.5 * rockiness + 0.10 * shore
+        ok = (h > -0.6) & (rng.random(n) < prob) & (ter.mask(ter.path_dist0, x, y) > 2.2)
+        for kx, ky, kr in self._keepout:
+            ok &= np.hypot(x - kx, y - ky) > kr * 0.6
+        buckets = {}
+        csize = ter.size / self.CHUNKS
+        gone = ter.altered(x, y, 1.0)
+        h = ter.heights(x, y)
+        for i in np.nonzero(ok)[0]:
+            px, py, pz = float(x[i]), float(y[i]), float(h[i])
+            big = rng.random() < 0.18
+            s = rng.uniform(1.0, 2.3) if big else rng.uniform(0.3, 0.95)
+            sq = rng.uniform(0.6, 1.0)
+            proto = protos[rng.integers(len(protos))]
+            tone = rng.uniform(0.78, 1.08)
+            mat = mat_chain(mat_translate(px, py, pz + s * 0.18 * sq), mat_rot_z(rng.random() * 360.0),
+                            mat_rot_x(rng.normal(0, 8)), mat_scale(s * rng.uniform(0.8, 1.25), s, s * sq))
+            if gone[i]:
+                continue
+            m = proto.transformed(mat)
+            # moss on top, darker at the base
+            up = np.clip(m.nrm[:, 2], 0.0, 1.0)
+            m.col[:, 0] = tone * (0.92 - 0.16 * up)
+            m.col[:, 1] = tone * (0.92 + 0.04 * up)
+            m.col[:, 2] = tone * (0.90 - 0.28 * up)
+            key = (min(max(int((px + ter.half) / csize), 0), self.CHUNKS - 1),
+                   min(max(int((py + ter.half) / csize), 0), self.CHUNKS - 1))
+            buckets.setdefault(key, []).append(m)
+            if s > 0.5 and math.hypot(px, py) < cfg.ROAM_RADIUS + 3.0:
+                self.colliders.append(Collider(px, py, s * 0.86, pz - 0.5, pz + s * 0.80 * sq, "rock"))
+        root = parent.attachNewNode("rocks")
+        for key, meshes in buckets.items():
+            root.attachNewNode(Mesh.merged(meshes).to_node("rocks_%d_%d" % key))
+        root.setShader(self.gfx.shaders.get("object"))
+        root.setTexture(tex.rock)
+        self.rocks = root
+
+    # ------------------------------------------------------------------ assemble
+    def finish_trees(self, tex):
+        sh = self.gfx.shaders
+        trunks = self.root.attachNewNode("trunks")
+        trunks.setShader(sh.get("trunk"))
+        trunks.setTexture(tex.bark)
+        trunks.setTag("shadow", "trunk")
+        leaves = self.root.attachNewNode("leaves")
+        leaves.setShader(sh.get("foliage"))
+        leaves.setTexture(tex.leaves)
+        leaves.setTwoSided(True)
+        leaves.setTag("shadow", "foliage")
+        pines = self.root.attachNewNode("pines")
+        pines.setShader(sh.get("foliage"))
+        pines.setTexture(tex.pine)
+        pines.setTwoSided(True)
+        pines.setTag("shadow", "foliage")
+        from panda3d.core import TransparencyAttrib
+        for node in (leaves, pines):
+            node.setTransparency(TransparencyAttrib.MMultisample)
+        tris = 0
+        for key, bucket in self._tree_inst.items():
+            for part, parent in (("trunk", trunks), ("leaves", leaves), ("pine", pines)):
+                if bucket[part]:
+                    mesh = Mesh.merged(bucket[part])
+                    tris += mesh.tri_count
+                    parent.attachNewNode(mesh.to_node("%s_%d_%d" % (part, key[0], key[1])))
+        self._tree_inst = None
+        self.tree_tris = tris
+
+    # ------------------------------------------------------------------ grass
+    def build_grass(self, tex):
+        rng = np.random.default_rng(cfg.WORLD_SEED + 21)
+        ter = self.terrain
+        root = self.root.attachNewNode("grass")
+        root.setShader(self.gfx.shaders.get("grass"))
+        root.setTexture(tex.grass_atlas)
+        root.setTwoSided(True)
+        from panda3d.core import TransparencyAttrib
+        root.setTransparency(TransparencyAttrib.MMultisample)
+        root.hide(BitMask32(cfg.MASK_SHADOW | cfg.MASK_REFLECT))
+        self.grass_root = root
+        cell = 13.0
+        n = int(ter.size / cell)
+        spacing = 0.50
+        per = int(cell / spacing)
+        rects = {k: atlas_rect(GRASS_CELLS, k, 0.006) for k in GRASS_CELLS}
+        mx, my = cfg.MEADOW_POS
+        total = 0
+        pieces = [(cx, cy, False) for cy in range(n) for cx in range(n)]
+        fmx, fmy, _fmz = ter.far_meadow
+        for cy in range(n):
+            for cx in range(n, int((ter.x1 + ter.half) / cell)):
+                if math.hypot(cx * cell - ter.half + cell * 0.5 - fmx, cy * cell - ter.half + cell * 0.5 - fmy) < 50.0:
+                    pieces.append((cx, cy, True))
+        for cx, cy, far in pieces:
+            x0 = cx * cell - ter.half
+            y0 = cy * cell - ter.half
+            ccx = x0 + cell * 0.5
+            ccy = y0 + cell * 0.5
+            if not far and math.hypot(ccx, ccy) > 140.0:
+                continue
+            gx, gy = np.meshgrid(np.arange(per), np.arange(per))
+            x = (x0 + (gx + rng.random((per, per))) * spacing).reshape(-1)
+            y = (y0 + (gy + rng.random((per, per))) * spacing).reshape(-1)
+            h = ter.heights(x, y)
+            grass = ter.mask(ter.mask_grass, x, y)
+            sand = ter.mask(ter.mask_sand, x, y)
+            dirt = ter.mask(ter.mask_dirt, x, y)
+            path = ter.mask(ter.mask_path, x, y)
+            u = rng.random(len(x))
+            meadow = np_smoothstep(40.0, 20.0, np.hypot(x - mx, y - my))
+            if far:
+                meadow = np_smoothstep(46.0, 24.0, np.hypot(x - fmx, y - fmy))
+            is_reed = (h > -0.45) & (h < 0.42) & (u < 0.34) & (path < 0.2)
+            is_grass = (h > 0.30) & (path < 0.35) & (u < grass * (0.60 + 0.4 * meadow) + dirt * 0.10 + sand * 0.05)
+            keep = (is_reed | is_grass) & (ter.waters(x, y) < h + 0.03)         # none in the river
+            for kx, ky, kr in self._keepout:
+                keep &= np.hypot(x - kx, y - ky) > kr * 0.45
+            for kx, ky, kr in self.grass_gaps:
+                if abs(kx - ccx) < cell * 0.5 + kr and abs(ky - ccy) < cell * 0.5 + kr:
+                    keep &= np.hypot(x - kx, y - ky) > kr
+            if not keep.any():
+                continue
+            x = x[keep]
+            y = y[keep]
+            h = h[keep]
+            reed = is_reed[keep]
+            meadow = meadow[keep]
+            m = len(x)
+            v = rng.random(m)
+            kind = np.where(reed, 3, np.where(v < 0.035 + 0.07 * meadow, 2, np.where(v < 0.30, 1, 0)))
+            height = np.where(reed, rng.uniform(1.0, 1.9, m),
+                              rng.uniform(0.34, 0.62, m) * (1.0 + 0.55 * meadow))
+            height = np.where(kind == 2, rng.uniform(0.45, 0.7, m), height)
+            width = np.where(reed, rng.uniform(0.6, 1.0, m), rng.uniform(0.60, 1.05, m))
+            yaw = rng.random(m) * math.pi
+            tone = rng.uniform(0.82, 1.12, m)
+            tint = np.ones((m, 3))
+            tint[:, 0] = tone * rng.uniform(0.92, 1.12, m)
+            tint[:, 1] = tone
+            tint[:, 2] = tone * rng.uniform(0.85, 1.05, m)
+            # flowers come in a few colours
+            fl = kind == 2
+            if fl.any():
+                pal = np.array([(1.0, 1.0, 1.0), (1.0, 0.92, 0.45), (0.82, 0.70, 1.0), (1.0, 0.72, 0.72)])
+                tint[fl] = pal[rng.integers(0, len(pal), int(fl.sum()))]
+            names = ("grass", "grass2", "flower", "reed")
+            rect = np.array([rects[k] for k in names])[kind]              # (m, 4)
+            nrm = ter.normals(x, y)
+            nrm = normalize_rows(nrm * 0.6 + np.array([0.0, 0.0, 0.4]))
+            # two crossed quads per tuft
+            pos = np.zeros((m, 2, 4, 3))
+            for q in range(2):
+                a = yaw + q * (math.pi * 0.5 + 0.3)
+                dx = np.cos(a) * width * 0.5
+                dy = np.sin(a) * width * 0.5
+                lean_x = rng.normal(0, 0.07, m) * height
+                lean_y = rng.normal(0, 0.07, m) * height
+                pos[:, q, 0] = np.stack([x - dx, y - dy, h - 0.05], axis=1)
+                pos[:, q, 1] = np.stack([x + dx, y + dy, h - 0.05], axis=1)
+                pos[:, q, 2] = np.stack([x + dx + lean_x, y + dy + lean_y, h + height], axis=1)
+                pos[:, q, 3] = np.stack([x - dx + lean_x, y - dy + lean_y, h + height], axis=1)
+            uv = np.zeros((m, 2, 4, 2))
+            uv[:, :, 0, 0] = rect[:, None, 0]
+            uv[:, :, 0, 1] = rect[:, None, 1]
+            uv[:, :, 1, 0] = rect[:, None, 2]
+            uv[:, :, 1, 1] = rect[:, None, 1]
+            uv[:, :, 2, 0] = rect[:, None, 2]
+            uv[:, :, 2, 1] = rect[:, None, 3]
+            uv[:, :, 3, 0] = rect[:, None, 0]
+            uv[:, :, 3, 1] = rect[:, None, 3]
+            col = np.ones((m, 2, 4, 4))
+            col[:, :, :, :3] = tint[:, None, None, :]
+            col[:, :, 0:2, :3] *= 0.84                      # a little darker at the base
+            col[:, :, 0:2, 3] = 0.0
+            col[:, :, 2:4, 3] = (height / GRASS_ALPHA_HEIGHT)[:, None, None]
+            nr = np.broadcast_to(nrm[:, None, None, :], (m, 2, 4, 3))
+            base = np.arange(m * 2) * 4
+            tri = np.concatenate([np.stack([base, base + 1, base + 2], axis=1),
+                                  np.stack([base, base + 2, base + 3], axis=1)])
+            mesh = Mesh()
+            mesh.add(pos.reshape(-1, 3), nr.reshape(-1, 3), uv.reshape(-1, 2), tri, col.reshape(-1, 4))
+            lod = LODNode("grass_%d_%d" % (cx, cy))
+            lod_np = root.attachNewNode(lod)
+            lod_np.setPos(ccx, ccy, float(h.mean()))
+            geom_np = lod_np.attachNewNode(mesh.to_node("g"))
+            geom_np.setPos(-ccx, -ccy, -float(h.mean()))
+            lod.addSwitch(80.0, 0.0)
+            self.grass_nodes.append(lod)
+            total += m
+        self.grass_count = total
+        self.apply_grass_setting()
+
+    def apply_grass_setting(self):
+        from panda3d.core import LVecBase4f
+        level = self.gfx.settings["grass"]
+        if not hasattr(self, "grass_root"):
+            return
+        if level == 0:
+            self.grass_root.hide()
+            return
+        self.grass_root.show()
+        self.grass_root.hide(BitMask32(cfg.MASK_SHADOW | cfg.MASK_REFLECT))
+        far = 34.0 if level == 1 else 62.0
+        self.gfx.set_input("u_grass", LVecBase4f(far * 0.62, far, GRASS_ALPHA_HEIGHT, 0.0))
+        for lod in self.grass_nodes:
+            lod.setSwitch(0, far + 10.0, 0.0)

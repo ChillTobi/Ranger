@@ -1,0 +1,338 @@
+"""Two sets of things side by side: the ranger's pack and a trader's wares, or the pack and what lies
+in a chest. A click moves a thing across. A trade costs or brings silver and must be accepted;
+from a chest things are simply taken.
+
+The ranger's side shows what the pack screen shows: as many places as the pack has, in the same
+rows, and under them the pockets of the herb bag if he has one. (What he wears is not for sale: it
+has to be taken off first.)"""
+import math
+
+from direct.gui import DirectGuiGlobals as DGG
+from direct.gui.DirectGui import DirectButton, DirectFrame
+from panda3d.core import TransparencyAttrib
+
+from .inventory import BAG_SLOTS, COLUMNS, Inventory, SLOTS
+from .items import ITEMS, item_name
+from .stats import HERB_BAG, TRADE
+from .ui import GOLD, PARCH, PARCH_DIM, RED, SLOT, SLOT_HI
+
+CELL = 0.172
+SIZE = 0.162
+BAG_CELL = CELL * COLUMNS / BAG_SLOTS
+BAG_SIZE = BAG_CELL - 0.008
+THEIR_COLS, THEIR_ROWS = 5, 4
+MY_X, THEIR_X, TOP = -1.26, 0.37, 0.40
+BAG_Y = TOP - (SLOTS // COLUMNS) * CELL - 0.045 - BAG_SIZE * 0.5
+THEIR_SLOTS = THEIR_COLS * THEIR_ROWS
+
+
+class Exchange:
+    def __init__(self, game):
+        self.game = game
+        th = game.theme
+        self.dim = DirectFrame(parent=game.render2d, frameColor=(0.02, 0.03, 0.02, 0.50), frameSize=(-1, 1, -1, 1))
+        self.dim.setTransparency(TransparencyAttrib.MAlpha)
+        self.root = game.aspect2d.attachNewNode("exchange")
+        th.panel(self.root, (-1.32, 1.32, -0.80, 0.64))
+        th.label(self.root, "Your pack", (MY_X, 0.50), 0.070, GOLD, title=True)
+        self.their_title = th.label(self.root, "", (THEIR_X, 0.50), 0.070, GOLD, title=True)
+        self.bag_title = th.label(self.root, "Herb bag", (MY_X, BAG_Y + BAG_SIZE * 0.5 + 0.010), 0.028, PARCH_DIM)
+        self.sides = {}
+        layout = (("mine", MY_X, TOP, COLUMNS, SLOTS, CELL, SIZE), ("bag", MY_X, BAG_Y + BAG_SIZE * 0.5, BAG_SLOTS,
+                                                                    BAG_SLOTS, BAG_CELL, BAG_SIZE),
+                  ("theirs", THEIR_X, TOP, THEIR_COLS, THEIR_SLOTS, CELL, SIZE))
+        for side, x0, top, cols, count, cell, size in layout:
+            cells = []
+            for i in range(count):
+                cx = x0 + (i % cols) * cell + size * 0.5
+                cy = top - (i // cols) * cell - size * 0.5
+                b = DirectButton(parent=self.root, pos=(cx, 0, cy), relief=DGG.FLAT,
+                                 frameSize=(-size * 0.5, size * 0.5, -size * 0.5, size * 0.5),
+                                 frameColor=(SLOT, SLOT_HI, SLOT_HI, SLOT), command=self.click, extraArgs=[side, i],
+                                 pressEffect=0, rolloverSound=None, clickSound=None)
+                b.setTransparency(TransparencyAttrib.MAlpha)
+                b.bind(DGG.B3PRESS, self._right, extraArgs=[side, i])
+                b.bind(DGG.ENTER, self._hover, extraArgs=[side, i])
+                b.bind(DGG.EXIT, self._hover, extraArgs=[None, -1])
+                count_label = th.label(self.root, "", (cx + size * 0.5 - 0.010, cy - size * 0.5 + 0.012),
+                                       0.036 if size == SIZE else 0.028, PARCH, "right")
+                cells.append([b, count_label, None, size])
+            self.sides[side] = cells
+        self.info = th.label(self.root, "", (THEIR_X + THEIR_COLS * CELL * 0.5, -0.36), 0.040, PARCH, "center", wrap=22)
+        self.money = th.label(self.root, "", (THEIR_X, -0.50), 0.038, PARCH_DIM, wrap=24)
+        self.b_ok = th.button(self.root, "Accept", (0.62, -0.70), self.accept, width=0.44, scale=0.048)
+        self.b_no = th.button(self.root, "Cancel", (1.08, -0.70), self.cancel, width=0.38, scale=0.048)
+        self.hint = th.label(self.root, "", (MY_X, -0.745), 0.034, PARCH_DIM)
+        self.mode = "trade"
+        self.mine = []                  # [item, count], one entry for each kind of thing
+        self.theirs = []
+        self.view = {"mine": [], "bag": [], "theirs": []}       # which entries the cells of each side show
+        self.has_bag = False
+        self.start = {}
+        self.coins = 0
+        self.prices = {}
+        self.on_done = None
+        self.hover = (None, -1)
+        self.is_open = False
+        self.dim.hide()
+        self.root.hide()
+
+    # ------------------------------------------------------------------ open / close
+    def open(self, mode, title, theirs, on_done, prices=None):
+        """mode "trade": things cost silver and the whole is accepted or cancelled.
+        mode "take": a chest; things change sides freely and the result stays."""
+        g = self.game
+        inv = g.player.inventory
+        self.mode = mode
+        self.on_done = on_done
+        self.prices = dict(prices or {})
+        self.their_title.setText(title)
+        self.theirs = [[i, c] for i, c in theirs if c > 0]
+        self.mine = []
+        self.has_bag = inv.bag_owned
+        for s in inv.slots + (inv.bag if inv.bag_owned else []):
+            if s is None or (mode == "trade" and s[0] == "coin"):
+                continue
+            self._put(self.mine, s[0], s[1])
+        self.start = {i: c for i, c in self.mine}
+        self.coins = inv.count("coin")
+        self.b_ok["text"] = "Accept" if mode == "trade" else "Take all"
+        self.b_no["text"] = "Cancel" if mode == "trade" else "Done"
+        self.hint.setText("Click: one piece      right click: five      Esc: cancel" if mode == "trade"
+                          else "Click: move it across      Esc: done")
+        self.is_open = True
+        self.dim.show()
+        self.root.show()
+        self.refresh()
+
+    def close(self):
+        self.is_open = False
+        self.dim.hide()
+        self.root.hide()
+        for cells in self.sides.values():
+            for cell in cells:
+                if cell[2] is not None:
+                    cell[2].removeNode()
+                    cell[2] = None
+
+    # ------------------------------------------------------------------ prices
+    def asks(self, item):
+        """Silver the trader wants for one piece."""
+        if item in self.prices:
+            return self.prices[item]
+        return int(math.ceil(ITEMS[item]["value"] * TRADE["sell"]))
+
+    def pays(self, item):
+        """Silver the trader gives for one piece."""
+        d = ITEMS[item]
+        return int(math.floor(d["value"] * (TRADE["buy_goods"] if d["kind"] == "loot" else TRADE["buy_other"])))
+
+    def cost(self):
+        """Silver the ranger has to pay for the trade as it stands (negative: he is paid)."""
+        if self.mode != "trade":
+            return 0
+        now = {i: c for i, c in self.mine}
+        total = 0
+        for item in set(now) | set(self.start):
+            net = now.get(item, 0) - self.start.get(item, 0)
+            total += net * self.asks(item) if net > 0 else net * self.pays(item)
+        return total
+
+    # ------------------------------------------------------------------ moving things
+    @staticmethod
+    def _put(stacks, item, count):
+        for s in stacks:
+            if s[0] == item:
+                s[1] += count
+                return
+        stacks.append([item, count])
+
+    def _bag_now(self):
+        """Does the ranger have a herb bag, or is he just buying one?"""
+        return self.has_bag or any(i == "herb_bag" for i, _c in self.mine)
+
+    def _layout(self):
+        """Which of the entries go into which cells."""
+        bag = self._bag_now()
+        mine, pockets = [], []
+        for k, (item, _count) in enumerate(self.mine):
+            if item == "herb_bag" and not self.has_bag:
+                mine.append(k)                  # the bag he is buying lies in the pack until the trade is done
+            elif bag and item in HERB_BAG["holds"] and len(pockets) < BAG_SLOTS:
+                pockets.append(k)
+            else:
+                mine.append(k)
+        self.view = {"mine": mine, "bag": pockets, "theirs": list(range(len(self.theirs)))}
+
+    def click(self, side, index, many=False):
+        own = side in ("mine", "bag")
+        src = self.mine if own else self.theirs
+        dst = self.theirs if own else self.mine
+        shown = self.view[side]
+        if index >= len(shown):
+            return
+        k = shown[index]
+        item, have = src[k]
+        if self.mode == "take":
+            n = have
+        else:
+            n = min(5 if many else 1, have)
+        if not any(s[0] == item for s in dst):
+            full = len(dst) >= THEIR_SLOTS if own else not self._room_for(item)
+            if full:
+                self.info.setText("There is no room for that.")
+                return
+        src[k][1] -= n
+        if src[k][1] <= 0:
+            del src[k]
+        self._put(dst, item, n)
+        self.game.sound.play("coins" if item == "coin" else "pickup", 0.8)
+        self.refresh()
+
+    def _room_for(self, item):
+        """Is there a cell on the ranger's side for one more kind of thing?"""
+        self._layout()
+        if self._bag_now() and item in HERB_BAG["holds"] and len(self.view["bag"]) < BAG_SLOTS:
+            return True
+        return len(self.view["mine"]) < SLOTS
+
+    def _right(self, side, index, _event=None):
+        self.click(side, index, True)
+
+    def _hover(self, side, index, _event=None):
+        self.hover = (side, index)
+        self._describe()
+
+    def take_all(self):
+        for item, count in list(self.theirs):
+            self._put(self.mine, item, count)
+        self.theirs = []
+        self.refresh()
+
+    # ------------------------------------------------------------------ ending
+    def _trial(self):
+        """The ranger's side packed into a pack like his (the bag first, so that herbs find its pockets)."""
+        trial = Inventory()
+        trial.bag_owned = self.has_bag
+        mine = self.game.player.inventory
+        trial.belt = dict(mine.belt)                # (what is on the belt is not traded)
+        trial.quick = [None if s is None else [s[0], s[1]] for s in mine.quick]
+        trial.quiver = [None if s is None else [s[0], s[1]] for s in mine.quiver]
+        trial.coins = mine.coins
+        left = 0
+        for item, count in sorted(self.mine, key=lambda s: s[0] != "herb_bag"):
+            left += trial.add(item, count)
+        return trial, left
+
+    def _fits(self):
+        """Would the ranger's side fit into the pack?"""
+        return self._trial()[1] == 0
+
+    def accept(self):
+        g = self.game
+        if self.mode == "take":
+            self.take_all()
+            if not self._fits():
+                self.info.setText("Your pack cannot hold all of it.")
+                return
+            self._apply()
+            return
+        cost = self.cost()
+        if cost > self.coins:
+            self.info.setText("You have not enough silver for that.")
+            g.sound.play("ui_click", pitch=0.7)
+            return
+        if not self._fits():
+            self.info.setText("Your pack cannot hold all of it.")
+            return
+        self._apply(cost)
+
+    def cancel(self):
+        if self.mode == "take":
+            if not self._fits():
+                self.info.setText("Your pack cannot hold all of it. Put something back.")
+                return
+            self._apply()                       # in a chest, what was moved stays moved
+        else:
+            self.game.close_exchange()
+
+    def _apply(self, cost=0):
+        g = self.game
+        inv = g.player.inventory
+        trial, _left = self._trial()
+        inv.clear_carried()                     # (what he wears stays on)
+        inv.slots = trial.slots
+        inv.bag = trial.bag
+        inv.bag_owned = trial.bag_owned
+        inv.belt = trial.belt
+        inv.quick = trial.quick
+        inv.quiver = trial.quiver
+        inv.coins = max(0, trial.coins - cost)      # (silver from a chest went into the purse in the trial)
+        if trial.bag_owned and not self.has_bag:
+            g.message("You hang the herb bag on your belt. Herbs, mushrooms and berries go into it from now on.")
+        if self.mode == "trade":
+            if cost:
+                g.sound.play("coins")
+                g.message("You pay %d silver." % cost if cost > 0 else "You are paid %d silver." % -cost)
+        if self.on_done is not None:
+            self.on_done([[i, c] for i, c in self.theirs])
+        g.player.pack_changed()
+        g.close_exchange()
+
+    # ------------------------------------------------------------------ drawing
+    def refresh(self):
+        g = self.game
+        make = g.inventory_ui._make_model
+        self._layout()
+        bag = self._bag_now()
+        for cell in self.sides["bag"]:
+            if bag:
+                cell[0].show()
+            else:
+                cell[0].hide()
+        if bag:
+            self.bag_title.show()
+        else:
+            self.bag_title.hide()
+        for side in ("mine", "bag", "theirs"):
+            stacks = self.theirs if side == "theirs" else self.mine
+            shown = self.view[side]
+            for i, cell in enumerate(self.sides[side]):
+                b, count, model, size = cell
+                if model is not None:
+                    model.removeNode()
+                    cell[2] = None
+                if i < len(shown):
+                    item, n = stacks[shown[i]]
+                    node = make(item, size)
+                    node.reparentTo(b)
+                    cell[2] = node
+                    count.setText(str(n) if (n > 1 or ITEMS[item]["stack"] > 1) else "")
+                else:
+                    count.setText("")
+        if self.mode == "trade":
+            cost = self.cost()
+            after = self.coins - cost
+            word = "you pay %d" % cost if cost > 0 else ("you are paid %d" % -cost if cost < 0 else "nothing yet")
+            self.money.setText("Your silver: %d      This trade: %s\nAfterwards: %d" % (self.coins, word, after))
+            self.money["fg"] = RED if after < 0 else PARCH_DIM
+        else:
+            self.money.setText("")
+        self._describe()
+
+    def _describe(self):
+        side, index = self.hover
+        shown = self.view.get(side, [])
+        if not 0 <= index < len(shown):
+            self.info.setText("")
+            return
+        stacks = self.theirs if side == "theirs" else self.mine
+        item = stacks[shown[index]][0]
+        text = item_name(item)
+        if self.mode == "trade":
+            if side == "theirs":
+                text += "      costs %d silver" % self.asks(item)
+            else:
+                pay = self.pays(item)
+                text += "      brings %d silver" % pay if pay > 0 else "      is worth nothing here"
+        self.info.setText(text)

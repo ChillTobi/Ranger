@@ -1,0 +1,943 @@
+"""Procedural people: one skinned mesh family for the player's own body, the friendly
+folk and the bandits, with procedural animation (walk, run, sneak, strike, block, draw a
+bow, flinch, fall)."""
+import math
+
+import numpy as np
+from panda3d.core import BitMask32, BoundingSphere, GeomNode, LMatrix4f, LPoint3f, LVecBase3f, composeMatrix
+
+from . import config as cfg
+from .mathutil import (clamp, damp, ease_in, ease_in_out, ease_out, lerp, mat_chain, mat_rot_x, mat_rot_y,
+                       mat_translate, smoothstep, stride)
+from .meshgen import Mesh, box, cylinder, ellipsoid, lathe, tube
+from .skeleton import Skeleton
+
+JOINTS = [
+    ("pelvis", None, (0.0, 0.0, 0.98)),
+    ("chest", "pelvis", (0.0, 0.0, 1.17)),
+    ("head", "chest", (0.0, 0.0, 1.54)),
+    ("uarm_l", "chest", (-0.205, 0.0, 1.46)),
+    ("farm_l", "uarm_l", (-0.225, 0.0, 1.17)),
+    ("hand_l", "farm_l", (-0.235, 0.0, 0.90)),
+    ("uarm_r", "chest", (0.205, 0.0, 1.46)),
+    ("farm_r", "uarm_r", (0.225, 0.0, 1.17)),
+    ("hand_r", "farm_r", (0.235, 0.0, 0.90)),
+    ("thigh_l", "pelvis", (-0.10, 0.0, 0.94)),
+    ("shin_l", "thigh_l", (-0.105, 0.0, 0.51)),
+    ("foot_l", "shin_l", (-0.105, 0.0, 0.09)),
+    ("thigh_r", "pelvis", (0.10, 0.0, 0.94)),
+    ("shin_r", "thigh_r", (0.105, 0.0, 0.51)),
+    ("foot_r", "shin_r", (0.105, 0.0, 0.09)),
+]
+SKEL = Skeleton(JOINTS)
+J = SKEL.index
+PELVIS, CHEST, HEAD = J["pelvis"], J["chest"], J["head"]
+UARM_L, FARM_L, HAND_L = J["uarm_l"], J["farm_l"], J["hand_l"]
+UARM_R, FARM_R, HAND_R = J["uarm_r"], J["farm_r"], J["hand_r"]
+THIGH_L, SHIN_L, FOOT_L = J["thigh_l"], J["shin_l"], J["foot_l"]
+THIGH_R, SHIN_R, FOOT_R = J["thigh_r"], J["shin_r"], J["foot_r"]
+
+LEG_UP = 0.43               # hip to knee (from the joint list above)
+LEG_LOW = 0.42              # knee to ankle
+ANKLE = 0.09                # the ankle joint above the sole
+LEG = LEG_UP + LEG_LOW
+# the stride of a walker and of a runner (for a body of size 1, speeds in m/s):
+#   length of a whole stride (two steps) = a + b * speed
+#   contact: the longest way a foot stays on the ground in one step (the leg reaches no further)
+#   front: the part of that way that lies before the hips
+#   heel: how high the heel comes off the ground at the end of the step; clear: the foot in the air
+GAIT = dict(
+    walk=dict(a=0.72, b=0.50, contact=0.80, front=0.50, heel=0.045, clear=0.06),
+    run=dict(a=1.25, b=0.45, contact=0.76, front=0.40, heel=0.12, clear=0.22),
+    change=(2.3, 3.6),          # between these speeds a walk turns into a run
+    hip_run=(0.800, 0.024),     # a runner's hips above the ground, and how far they rise in the air
+)
+
+
+def gait(v, crouch=0.0):
+    """The stride at a speed: (length, part of it a foot is on the ground, how far it reaches
+    forward of the hips, how far back, how much of a run it is 0 .. 1)."""
+    w, r = GAIT["walk"], GAIT["run"]
+    g = smoothstep(GAIT["change"][0], GAIT["change"][1], v)
+    length = lerp(w["a"] + w["b"] * v, r["a"] + r["b"] * v, g)
+    contact = lerp(min(length * 0.5, w["contact"]), min(length * 0.5, r["contact"]), g)
+    front = contact * lerp(w["front"], r["front"], g)
+    return length, contact / length, front, contact - front, g
+
+# where a held item sits in the hand joint's frame (the arm hangs down in the bind pose)
+GRIP_OFFSET = LVecBase3f(0.0, 0.02, -0.075)
+# the spear in both hands (see fit_spear.py): left upper arm, forearm, hand, right upper arm, forearm, hand.
+# The guard (its point to the foe), drawn back for a thrust, the thrust, and held across to ward off a blow
+SPEAR_GUARD = ([-9.2, 17.0, -5.0], [4.3, 56.3, 0.0], [52.9, -41.2, 7.3], [50.0, -5.9, 32.0], [-33.4, 88.7, 0.0], [46.7, -58.2, 26.3])
+SPEAR_BACK = ([-5.6, 21.5, -3.0], [4.2, 48.9, 0.0], [59.9, -43.2, 7.2], [54.2, -25.2, 40.8], [-32.7, 100.9, 0.0], [52.0, -49.3, 23.8])
+SPEAR_THRUST = ([2.0, 57.1, -20.5], [-4.5, 23.4, 0.0], [39.6, -43.6, 10.0], [28.5, 39.0, 29.4], [-45.6, 67.7, 0.0], [60.3, -61.9, -9.1])
+SPEAR_BLOCK = ([4.8, 4.6, -3.8], [13.6, 142.2, 0.0], [60.0, -35.7, -3.9], [47.4, 1.1, -1.4], [-29.5, 83.6, 0.0], [49.3, 3.2, 31.7])
+SPEAR_TWIST = (-30.0, -36.0, -10.0)     # how far the chest is turned: in the guard, drawn back, at the thrust
+# poses of the right arm with the pipe: (upper arm, forearm, hand) as heading, pitch, roll each;
+# resting before the chest, and at the mouth
+SMOKE_LOW = ([-8.0, 30.0, -8.0], [20.0, 100.0, 0.0], [0.0, 40.0, 0.0])
+SMOKE_UP = ([-9.8, 60.6, 7.4], [55.0, 108.9, 0.0], [15.8, -13.3, -34.4])
+# both arms with the flute: left upper arm, left forearm, right upper arm, right forearm, left hand, right hand
+FLUTE = ([1.5, 58.0, 2.5], [-57.1, 115.6, 0.0], [35.7, 51.0, -42.4], [50.0, 99.9, 0.0], [1.4, -3.2, -0.1], [-6.8, 0.3, -49.9])
+# carving: the left arm that holds the wood, and the right arm with the knife at the two ends of a
+# stroke (upper arm, forearm, hand each)
+CARVE_L = ([-1.4, 3.7, -23.6], [-12.5, 84.7, 0.0], [-13.9, 29.6, -10.1])
+CARVE_A = ([-13.7, -11.4, -1.1], [64.4, 106.8, 0.0], [10.2, -60.4, -57.3])
+CARVE_B = ([-18.9, -4.7, 10.9], [63.8, 101.5, 0.0], [11.3, -60.7, -57.4])
+# stirring a pot, bent over it: the left arm, and the right arm at four points of the spoon's round
+STIR_L = ([6.0, 14.0, 8.0], [10.0, 40.0, 0.0], [0.0, 0.0, 0.0])
+STIR = (([-6.0, 61.4, 27.4], [-29.6, 11.5, 0.0], [-60.0, -60.9, 13.2]),
+        ([-17.3, 67.5, 37.2], [-31.0, 2.7, 0.0], [-60.2, -62.8, 11.0]),
+        ([-18.0, 64.2, 42.4], [-32.1, 3.0, 0.0], [-60.2, -61.6, 10.2]),
+        ([-17.8, 61.6, 44.3], [-34.0, 4.7, 0.0], [-60.1, -50.0, 11.5]))
+# eating: the bowl in the left hand before the chest; the right arm with the spoon in the bowl, and at the mouth
+EAT_L = ([-13.8, -0.2, -36.8], [5.2, 106.4, 0.0], [39.6, 1.8, -4.5])
+EAT_A = ([8.4, 55.3, -13.2], [47.1, 86.4, 0.0], [60.4, 17.8, 28.5])
+EAT_B = ([-8.8, 70.7, -4.9], [49.0, 121.9, 0.0], [16.6, -26.6, 7.7])
+
+LOOKS = {
+    "ranger": dict(skin=(0.86, 0.66, 0.52), hair=(0.30, 0.20, 0.12), tunic=(0.24, 0.36, 0.20),
+                   sleeves=(0.20, 0.30, 0.17), trousers=(0.33, 0.25, 0.17), boots=(0.20, 0.14, 0.10),
+                   belt=(0.16, 0.11, 0.08), hood=(0.20, 0.31, 0.17), bracers=(0.30, 0.20, 0.13), quiver=True),
+    "hunter": dict(skin=(0.82, 0.62, 0.50), hair=(0.62, 0.60, 0.58), tunic=(0.44, 0.32, 0.20),
+                   sleeves=(0.52, 0.47, 0.38), trousers=(0.27, 0.26, 0.22), boots=(0.19, 0.14, 0.10),
+                   belt=(0.14, 0.10, 0.08), beard=(0.66, 0.64, 0.62), hat=(0.26, 0.34, 0.20),
+                   bracers=(0.26, 0.18, 0.12), quiver=True),
+    "herbalist": dict(skin=(0.90, 0.72, 0.60), hair=(0.55, 0.30, 0.14), tunic=(0.40, 0.46, 0.56),
+                      sleeves=(0.80, 0.76, 0.66), trousers=(0.40, 0.46, 0.56), boots=(0.24, 0.17, 0.12),
+                      belt=(0.36, 0.22, 0.12), robe=True, long_hair=True, scarf=(0.74, 0.70, 0.60), build=0.92),
+    "elder": dict(skin=(0.78, 0.61, 0.50), hair=(0.88, 0.87, 0.85), tunic=(0.33, 0.30, 0.20),
+                  sleeves=(0.46, 0.40, 0.29), trousers=(0.26, 0.23, 0.18), boots=(0.20, 0.14, 0.10),
+                  belt=(0.16, 0.11, 0.08), beard=(0.90, 0.89, 0.87), bracers=(0.24, 0.17, 0.11), build=1.05),
+    "stranger": dict(skin=(0.80, 0.64, 0.53), hair=(0.60, 0.59, 0.58), tunic=(0.17, 0.16, 0.20),
+                     sleeves=(0.15, 0.14, 0.18), trousers=(0.14, 0.13, 0.15), boots=(0.13, 0.11, 0.10),
+                     belt=(0.30, 0.22, 0.12), hood=(0.15, 0.14, 0.18), beard=(0.72, 0.71, 0.70), robe=True),
+    "orc": dict(skin=(0.42, 0.50, 0.34), hair=(0.08, 0.08, 0.07), tunic=(0.31, 0.32, 0.35),
+                sleeves=(0.42, 0.50, 0.34), trousers=(0.22, 0.19, 0.16), boots=(0.12, 0.10, 0.09),
+                belt=(0.36, 0.24, 0.12), mask=None, bracers=(0.33, 0.34, 0.37), helmet=True, tusks=True, build=1.24),
+    "orc_archer": dict(skin=(0.46, 0.52, 0.36), hair=(0.08, 0.08, 0.07), tunic=(0.27, 0.24, 0.19),
+                       sleeves=(0.30, 0.31, 0.34), trousers=(0.21, 0.19, 0.16), boots=(0.12, 0.10, 0.09),
+                       belt=(0.14, 0.11, 0.09), mask=None, bracers=(0.33, 0.34, 0.37), helmet=True, tusks=True,
+                       quiver=True, build=1.14),
+    "bandit": dict(skin=(0.78, 0.60, 0.48), hair=(0.12, 0.10, 0.09), tunic=(0.22, 0.20, 0.19),
+                   sleeves=(0.30, 0.24, 0.20), trousers=(0.20, 0.18, 0.16), boots=(0.12, 0.10, 0.09),
+                   belt=(0.32, 0.12, 0.10), hood=(0.17, 0.15, 0.15), mask=(0.34, 0.10, 0.09),
+                   bracers=(0.14, 0.12, 0.11)),
+    "bandit_archer": dict(skin=(0.80, 0.62, 0.50), hair=(0.25, 0.16, 0.10), tunic=(0.30, 0.26, 0.20),
+                          sleeves=(0.24, 0.22, 0.19), trousers=(0.22, 0.20, 0.17), boots=(0.13, 0.10, 0.09),
+                          belt=(0.12, 0.10, 0.09), hood=(0.26, 0.22, 0.17), mask=(0.16, 0.16, 0.17),
+                          bracers=(0.14, 0.12, 0.11), quiver=True, build=0.96),
+    "bandit_brute": dict(skin=(0.74, 0.56, 0.45), hair=(0.10, 0.09, 0.08), tunic=(0.28, 0.17, 0.13),
+                         sleeves=(0.74, 0.56, 0.45), trousers=(0.18, 0.17, 0.16), boots=(0.11, 0.09, 0.08),
+                         belt=(0.10, 0.09, 0.08), beard=(0.11, 0.10, 0.09), mask=None, bracers=(0.12, 0.11, 0.10),
+                         helmet=True,
+                         build=1.12),
+}
+
+
+# ====================================================================== mesh
+def _c(rgb, k=1.0):
+    return (rgb[0] * k, rgb[1] * k, rgb[2] * k, 1.0)
+
+
+def _weight_split(mesh, j_low, j_high, z_split, band):
+    """Vertices below z_split follow j_low, above j_high, blended across +-band."""
+    z = mesh.pos[:, 2]
+    t = np.clip((z - (z_split - band)) / (2.0 * band), 0.0, 1.0)
+    t = t * t * (3.0 - 2.0 * t)
+    mesh.skin[:, 0] = j_high
+    mesh.skin[:, 1] = j_low
+    mesh.skin[:, 2] = t
+    return mesh
+
+
+def _limb(rings, x_fn, colors, segs=9, cap_top=True):
+    """Tube through rings (z, rx, ry) from the top down, centred on x_fn(z)."""
+    pts = [(x_fn(z), yoff, z) for z, rx, ry, yoff in rings]
+    radii = [(rx, ry) for z, rx, ry, yoff in rings]
+    return tube(pts, radii, segs=segs, cap_start=cap_top, ring_colors=colors, frame_x=(1.0, 0.0, 0.0))
+
+
+def build_humanoid(look):
+    """Returns {"body": Mesh, "head": Mesh, "arms": Mesh} in the bind pose."""
+    skin = look["skin"]
+    tunic = look["tunic"]
+    sleeves = look.get("sleeves", tunic)
+    trousers = look["trousers"]
+    boots = look["boots"]
+    belt = look["belt"]
+    hair = look["hair"]
+    robe = look.get("robe", False)
+    body = Mesh()
+    head = Mesh()
+    arms = Mesh()
+
+    # ---------------- legs and feet
+    for s, thigh, shin, foot in ((-1.0, THIGH_L, SHIN_L, FOOT_L), (1.0, THIGH_R, SHIN_R, FOOT_R)):
+        def xf(z, s=s):
+            return s * (0.105 - 0.005 * clamp((z - 0.51) / 0.43, 0.0, 1.0))
+        tro = _c(trousers)
+        boo = _c(boots)
+        rings = [(0.99, 0.086, 0.094, 0.0), (0.87, 0.087, 0.093, 0.0), (0.70, 0.074, 0.080, 0.0),
+                 (0.56, 0.060, 0.064, 0.005), (0.51, 0.058, 0.062, 0.008), (0.44, 0.058, 0.065, 0.0),
+                 (0.37, 0.060, 0.070, -0.012), (0.345, 0.058, 0.066, -0.010)]
+        cols = [tro] * len(rings)
+        leg = _limb(rings, xf, cols)
+        rings2 = [(0.35, 0.064, 0.072, -0.010), (0.33, 0.063, 0.071, -0.010), (0.20, 0.052, 0.057, -0.004),
+                  (0.11, 0.046, 0.050, 0.0), (0.05, 0.047, 0.052, 0.0)]
+        boot = _limb(rings2, xf, [boo] * len(rings2), cap_top=True)
+        leg.add_mesh(boot)
+        z = leg.pos[:, 2]
+        upper = z > 0.30
+        t_knee = np.clip((z - (0.51 - 0.07)) / 0.14, 0.0, 1.0)
+        t_knee = t_knee * t_knee * (3.0 - 2.0 * t_knee)
+        t_ank = np.clip((z - (0.09 - 0.035)) / 0.07, 0.0, 1.0)
+        leg.skin[:, 0] = np.where(upper, thigh, shin)
+        leg.skin[:, 1] = np.where(upper, shin, foot)
+        leg.skin[:, 2] = np.where(upper, t_knee, t_ank)
+        body.add_mesh(leg)
+        x = s * 0.105
+        ft = tube([(x, -0.068, 0.046), (x, -0.01, 0.050), (x, 0.085, 0.046), (x + s * 0.004, 0.165, 0.036),
+                   (x + s * 0.006, 0.215, 0.028)],
+                  [(0.040, 0.040), (0.047, 0.049), (0.050, 0.043), (0.048, 0.033), (0.032, 0.022)],
+                  segs=8, cap_start=True, cap_end=True, color=_c(boots, 0.9))
+        ft.set_skin(foot)
+        body.add_mesh(ft)
+
+    # ---------------- torso
+    tun = _c(tunic)
+    rings = [(0.90, 0.150, 0.105), (0.96, 0.168, 0.118), (1.04, 0.160, 0.112), (1.12, 0.150, 0.106),
+             (1.24, 0.170, 0.118), (1.36, 0.190, 0.128), (1.44, 0.192, 0.116), (1.495, 0.120, 0.090),
+             (1.53, 0.064, 0.062)]
+    torso = tube([(0.0, 0.004 if z > 1.2 else 0.0, z) for z, rx, ry in rings], [(rx, ry) for z, rx, ry in rings],
+                 segs=12, cap_start=True, cap_end=True, color=tun, frame_x=(1.0, 0.0, 0.0))
+    _weight_split(torso, PELVIS, CHEST, 1.13, 0.10)
+    body.add_mesh(torso)
+
+    # ---------------- the tunic's skirt (or a long robe)
+    if robe:
+        srings = [(1.05, 0.166, 0.118), (0.92, 0.200, 0.150), (0.70, 0.235, 0.185), (0.45, 0.262, 0.215),
+                  (0.16, 0.285, 0.240)]
+    else:
+        srings = [(1.05, 0.166, 0.118), (0.92, 0.196, 0.142), (0.76, 0.218, 0.162), (0.61, 0.232, 0.176)]
+    scol = [_c(tunic, 1.0 - 0.10 * i / (len(srings) - 1)) for i in range(len(srings))]
+    skirt = tube([(0.0, 0.0, z) for z, rx, ry in srings], [(rx, ry) for z, rx, ry in srings], segs=14,
+                 ring_colors=scol, frame_x=(1.0, 0.0, 0.0))
+    inner = skirt.copy().flip()
+    inner.tint((0.55, 0.55, 0.55))
+    skirt.add_mesh(inner)
+    z = skirt.pos[:, 2]
+    x = skirt.pos[:, 0]
+    w_leg = np.clip((1.0 - z) / 0.42, 0.0, 1.0) * (0.72 if robe else 0.62)
+    w_leg *= np.clip(np.abs(x) / 0.08, 0.0, 1.0)
+    low = z < 0.50
+    skirt.skin[:, 0] = PELVIS
+    skirt.skin[:, 1] = np.where(x < 0.0, np.where(low, SHIN_L, THIGH_L), np.where(low, SHIN_R, THIGH_R))
+    skirt.skin[:, 2] = 1.0 - w_leg
+    body.add_mesh(skirt)
+
+    # ---------------- belt
+    b = tube([(0, 0, 1.005), (0, 0, 1.075)], [(0.173, 0.125), (0.168, 0.121)], segs=14, color=_c(belt),
+             frame_x=(1.0, 0.0, 0.0))
+    b.set_skin(PELVIS)
+    body.add_mesh(b)
+    buckle = box(0.05, 0.012, 0.05, (0.0, 0.125, 1.04), (0.62, 0.52, 0.26, 1.0))
+    buckle.set_skin(PELVIS)
+    body.add_mesh(buckle)
+    pouch = box(0.085, 0.05, 0.10, (0.135, 0.085, 0.975), _c(belt, 1.25))
+    pouch.set_skin(PELVIS)
+    body.add_mesh(pouch)
+
+    # ---------------- neck
+    neck = tube([(0, 0.004, 1.49), (0, 0.006, 1.60)], [0.056, 0.052], segs=8, color=_c(skin, 0.94))
+    _weight_split(neck, CHEST, HEAD, 1.545, 0.03)
+    collar = Mesh()                 # neck, cowl and scarf: hidden together with the head in first person
+    collar.add_mesh(neck)
+
+    # ---------------- a quiver on the back
+    if look.get("quiver"):
+        q = cylinder(0.052, 0.058, 0.50, 8, cap_bottom=True, cap_top=True, color=(0.30, 0.20, 0.12, 1.0))
+        for k in range(4):
+            a = k * 1.7
+            shaft = cylinder(0.006, 0.006, 0.20, 4, color=(0.78, 0.70, 0.52, 1.0), z0=0.46)
+            shaft.translate(math.cos(a) * 0.022, math.sin(a) * 0.022, 0.0)
+            q.add_mesh(shaft)
+            fl = box(0.004, 0.035, 0.09, (math.cos(a) * 0.022, math.sin(a) * 0.022, 0.61),
+                     (0.82, 0.80, 0.76, 1.0) if k % 2 else (0.60, 0.20, 0.16, 1.0))
+            q.add_mesh(fl)
+        q.transform(mat_chain(mat_translate(0.04, -0.158, 1.05), mat_rot_y(-24.0), mat_rot_x(-6.0)))
+        strap = tube([(0.14, 0.11, 1.10), (0.02, 0.135, 1.30), (-0.13, 0.10, 1.44), (-0.15, -0.06, 1.47),
+                      (-0.02, -0.13, 1.36), (0.10, -0.125, 1.16), (0.15, 0.0, 1.07), (0.14, 0.11, 1.10)],
+                     [0.016] * 8, segs=4, color=(0.24, 0.16, 0.10, 1.0))
+        q.add_mesh(strap)
+        q.set_skin(CHEST)
+        body.add_mesh(q)
+
+    # ---------------- cowl of a hood
+    hood = look.get("hood")
+    if hood:
+        cowl = tube([(0, 0.0, 1.62), (0, 0.0, 1.56), (0, 0.0, 1.48), (0, 0.0, 1.415)],
+                    [(0.085, 0.09), (0.12, 0.115), (0.205, 0.14), (0.228, 0.152)], segs=12, color=_c(hood, 0.95),
+                    frame_x=(1.0, 0.0, 0.0))
+        cowl.set_skin(CHEST)
+        collar.add_mesh(cowl)
+    scarf = look.get("scarf")
+    if scarf:
+        sc = tube([(0, 0.0, 1.585), (0, 0.0, 1.53), (0, 0.0, 1.46)], [(0.075, 0.08), (0.10, 0.10), (0.16, 0.125)],
+                  segs=10, color=_c(scarf), frame_x=(1.0, 0.0, 0.0))
+        sc.set_skin(CHEST)
+        collar.add_mesh(sc)
+
+    # ---------------- head
+    cz = 1.668
+    skull = ellipsoid(0.092, 0.107, 0.122, 12, 9, _c(skin), (0.0, 0.012, cz))
+    p = skull.pos
+    below = np.clip((cz - p[:, 2]) / 0.122, 0.0, 1.0)
+    p[:, 0] *= 1.0 - 0.26 * below ** 1.5            # jaw narrows
+    p[:, 1] += 0.012 * below
+    skull.smooth_shade(weld=True)
+    head.add_mesh(skull)
+    head.add_mesh(ellipsoid(0.015, 0.024, 0.030, 6, 5, _c(skin, 0.95), (0.0, 0.122, cz - 0.016)))      # nose
+    for s in (-1.0, 1.0):
+        head.add_mesh(ellipsoid(0.015, 0.008, 0.011, 6, 4, (0.94, 0.93, 0.90, 1.0), (s * 0.036, 0.101, cz + 0.022)))
+        head.add_mesh(ellipsoid(0.008, 0.006, 0.009, 5, 4, (0.10, 0.08, 0.07, 1.0), (s * 0.036, 0.107, cz + 0.022)))
+        head.add_mesh(box(0.038, 0.012, 0.008, (s * 0.036, 0.105, cz + 0.044), _c(hair, 0.8)))            # brow
+        head.add_mesh(ellipsoid(0.012, 0.022, 0.03, 5, 4, _c(skin, 0.92), (s * 0.090, 0.004, cz)))        # ear
+    head.add_mesh(box(0.042, 0.008, 0.007, (0.0, 0.108, cz - 0.058), _c(skin, 0.55)))                     # mouth
+
+    def shell(rx, ry, rz, center, color, keep):
+        m = ellipsoid(rx, ry, rz, 12, 9, color, center)
+        cen = m.pos[m.tri].mean(axis=1)
+        m.tri = m.tri[keep(cen)]
+        back = m.copy().flip()
+        back.tint((0.5, 0.5, 0.5))
+        m.add_mesh(back)
+        return m
+
+    if hood:
+        head.add_mesh(shell(0.114, 0.130, 0.146, (0.0, -0.004, cz + 0.008), _c(hood),
+                            lambda c: ~((c[:, 1] > 0.045) & (c[:, 2] < cz + 0.085))))
+    else:
+        head.add_mesh(shell(0.099, 0.114, 0.128, (0.0, 0.004, cz + 0.008), _c(hair),
+                            lambda c: (c[:, 2] > cz + 0.052) | ((c[:, 1] < 0.012) & (c[:, 2] > cz - 0.075))))
+        if look.get("long_hair"):
+            lh = tube([(0, -0.085, cz + 0.02), (0, -0.115, cz - 0.10), (0, -0.125, cz - 0.24), (0, -0.115, cz - 0.36)],
+                      [(0.085, 0.045), (0.095, 0.05), (0.085, 0.045), (0.05, 0.03)], segs=8, cap_end=True,
+                      color=_c(hair, 0.95), frame_x=(1.0, 0.0, 0.0))
+            head.add_mesh(lh)
+    beard = look.get("beard")
+    if beard:
+        bd = ellipsoid(0.074, 0.062, 0.082, 9, 6, _c(beard), (0.0, 0.070, cz - 0.098))
+        head.add_mesh(bd)
+        head.add_mesh(box(0.07, 0.018, 0.016, (0.0, 0.112, cz - 0.045), _c(beard)))       # moustache
+    if look.get("tusks"):
+        for s in (-1.0, 1.0):                               # two tusks from the lower jaw
+            head.add_mesh(tube([(s * 0.036, 0.100, cz - 0.082), (s * 0.044, 0.116, cz - 0.050), (s * 0.046, 0.118, cz - 0.022)],
+                               [0.011, 0.008, 0.002], segs=5, color=(0.90, 0.87, 0.76, 1.0)))
+        head.add_mesh(box(0.11, 0.03, 0.022, (0.0, 0.100, cz + 0.034), _c(skin, 0.85)))      # a heavy brow
+    mask = look.get("mask")
+    if mask:
+        head.add_mesh(shell(0.098, 0.116, 0.070, (0.0, 0.014, cz - 0.060), _c(mask),
+                            lambda c: (c[:, 1] > -0.02) & (c[:, 2] < cz - 0.005)))
+    if look.get("helmet"):
+        # an iron cap with a rim and a nose guard
+        iron = (0.46, 0.47, 0.50, 1.0)
+        cap = lathe([(0.132, 0.0), (0.128, 0.012), (0.118, 0.014), (0.116, 0.07), (0.095, 0.125), (0.05, 0.158),
+                     (0.0, 0.166)], 12, iron)
+        cap.transform(mat_translate(0.0, 0.0, cz + 0.035))
+        head.add_mesh(cap)
+        head.add_mesh(box(0.022, 0.012, 0.10, (0.0, 0.116, cz + 0.0), (0.38, 0.39, 0.42, 1.0)))
+    hat = look.get("hat")
+    if hat:
+        hm = lathe([(0.185, 0.0), (0.175, 0.012), (0.105, 0.02), (0.105, 0.02), (0.098, 0.07), (0.07, 0.13),
+                    (0.02, 0.175), (0.0, 0.18)], 12, _c(hat))
+        under = lathe([(0.105, 0.019), (0.185, -0.001)], 12, _c(hat, 0.6))
+        hm.add_mesh(under)
+        hm.transform(mat_chain(mat_translate(0.0, 0.0, cz + 0.085), mat_rot_x(-9.0)))
+        feather = box(0.012, 0.19, 0.045, (0.085, -0.06, cz + 0.16), (0.72, 0.16, 0.12, 1.0))
+        feather.transform(mat_chain(mat_translate(0, 0, cz + 0.16), mat_rot_x(28.0), mat_translate(0, 0, -(cz + 0.16))))
+        hm.add_mesh(feather)
+        head.add_mesh(hm)
+    head.set_skin(HEAD)
+    head.add_mesh(collar)
+
+    # ---------------- arms and hands
+    bracers = look.get("bracers")
+    for s, ua, fa, ha in ((-1.0, UARM_L, FARM_L, HAND_L), (1.0, UARM_R, FARM_R, HAND_R)):
+        def xf(z, s=s):
+            return s * (0.205 + 0.030 * clamp((1.46 - z) / 0.56, 0.0, 1.0))
+        slv = _c(sleeves)
+        rings = [(1.50, 0.050, 0.054, 0.0), (1.455, 0.066, 0.068, 0.0), (1.33, 0.057, 0.060, 0.0),
+                 (1.21, 0.049, 0.052, 0.0), (1.17, 0.047, 0.050, 0.0), (1.12, 0.047, 0.050, 0.0),
+                 (1.03, 0.043, 0.046, 0.0), (0.935, 0.035, 0.038, 0.0)]
+        cols = [slv] * len(rings)
+        arm = _limb(rings, xf, cols, segs=8)
+        if bracers:
+            br = _limb([(1.10, 0.050, 0.053, 0.0), (1.02, 0.047, 0.050, 0.0), (0.94, 0.039, 0.042, 0.0),
+                        (0.925, 0.037, 0.040, 0.0)], xf, [_c(bracers)] * 4, segs=8, cap_top=False)
+            arm.add_mesh(br)
+        wrist = _limb([(0.945, 0.032, 0.035, 0.0), (0.90, 0.030, 0.034, 0.0)], xf, [_c(skin)] * 2, segs=7,
+                      cap_top=False)
+        arm.add_mesh(wrist)
+        z = arm.pos[:, 2]
+        upper = z > 1.035
+        t_el = np.clip((z - (1.17 - 0.06)) / 0.12, 0.0, 1.0)
+        t_el = t_el * t_el * (3.0 - 2.0 * t_el)
+        t_wr = np.clip((z - (0.90 - 0.03)) / 0.06, 0.0, 1.0)
+        arm.skin[:, 0] = np.where(upper, ua, fa)
+        arm.skin[:, 1] = np.where(upper, fa, ha)
+        arm.skin[:, 2] = np.where(upper, t_el, t_wr)
+        # the shoulder follows the chest a little so it does not tear open
+        sh = z > 1.44
+        arm.skin[sh, 0] = ua
+        arm.skin[sh, 1] = CHEST
+        arm.skin[sh, 2] = 0.6
+        arms.add_mesh(arm)
+        hx = s * 0.236
+        hand = ellipsoid(0.027, 0.044, 0.060, 8, 6, _c(skin), (hx, 0.006, 0.842))
+        thumb = ellipsoid(0.014, 0.022, 0.032, 6, 4, _c(skin), (hx - s * 0.006, 0.048, 0.868))
+        hand.add_mesh(thumb)
+        hand.set_skin(ha)
+        arms.add_mesh(hand)
+
+    build = look.get("build", 1.0)
+    if build != 1.0:
+        # width only; the joints stay where they are
+        for part in (body, arms):
+            part.pos[:, 0] *= build
+            part.pos[:, 1] *= build
+    return {"body": body, "head": head, "arms": arms}
+
+
+_MESH_CACHE = {}
+
+
+def humanoid_nodes(look_name):
+    if look_name not in _MESH_CACHE:
+        parts = build_humanoid(LOOKS[look_name])
+        _MESH_CACHE[look_name] = {k: v.to_node(look_name + "_" + k, skinned=True) for k, v in parts.items()}
+    return _MESH_CACHE[look_name]
+
+
+def skin_table(look_name):
+    """(positions, skin) of a person's whole mesh as it was built: what a wound is laid on."""
+    key = look_name + " skin"
+    if key not in _MESH_CACHE:
+        humanoid_nodes(look_name)
+        from .meshgen import SKINS
+        parts = [SKINS[look_name + "_" + k] for k in ("body", "head", "arms")]
+        _MESH_CACHE[key] = (np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts]))
+    return _MESH_CACHE[key]
+
+
+def humanoid_whole(look_name):
+    """Body, head and arms as one mesh. Every mesh costs time in each picture a frame is made of
+    (the view, the shadow map, the lake's mirror image), so whoever never has to hide his head is
+    drawn in one piece."""
+    key = look_name + " whole"
+    if key not in _MESH_CACHE:
+        nodes = humanoid_nodes(look_name)
+        whole = GeomNode(look_name + "_whole")
+        for part in ("body", "head", "arms"):
+            whole.addGeomsFrom(nodes[part])
+        whole.unify(1 << 20, False)
+        _MESH_CACHE[key] = whole
+    return _MESH_CACHE[key]
+
+
+# ====================================================================== animation
+def _set(pose, j, h, p, r):
+    v = pose[j]
+    v.set(h, p, r)
+
+
+class Humanoid:
+    """A visible person. Game logic sets the public animation inputs, update() poses the mesh."""
+
+    def __init__(self, gfx, parent, look="ranger", scale=1.0, whole=False):
+        """whole: drawn in one piece (not for the ranger: see set_first_person)."""
+        self.gfx = gfx
+        self.root = parent.attachNewNode("humanoid")
+        self.root.setScale(scale)
+        self.scale = scale
+        self.look = look
+        self.whole = whole
+        if whole:
+            self.body_np = self.head_np = self.arms_np = self.root.attachNewNode(humanoid_whole(look))
+        else:
+            nodes = humanoid_nodes(look)
+            self.body_np = self.root.attachNewNode(nodes["body"])
+            self.head_np = self.root.attachNewNode(nodes["head"])
+            self.arms_np = self.root.attachNewNode(nodes["arms"])
+        self.root.setShader(gfx.shaders.get("skinned"))
+        self.root.setTexture(gfx.tex.detail)
+        self.root.setTag("shadow", "skin")
+        self.root.node().setBounds(BoundingSphere(LPoint3f(0, 0, 0.9), 1.9))
+        self.root.node().setFinal(True)
+        self.pose = SKEL.new_pose()
+        self.world = [LMatrix4f() for _ in range(SKEL.count)]
+        self.bones = SKEL.new_bones()
+        self.root_shift = LVecBase3f(0, 0, 0)
+        self.held = {}                    # "r"/"l" -> (NodePath, LMatrix4f grip)
+
+        # ---- animation inputs
+        self.speed = 0.0                  # horizontal speed in m/s
+        self.phase = 0.0                  # walk cycle phase (radians)
+        self.crouch = 0.0                 # 0 standing .. 1 ducked
+        self.stance = "idle"              # idle, armed, bow
+        self.action = None                # slash, stab, block, bow_draw, bow_loose, hit, talk, carve
+        self.sit = 0.0                    # 0 standing .. 1 seated on a log or a stump
+        self.move_dir = 0.0               # which way he goes, against the way he faces (degrees, + to his right)
+        self._spear_w = 0.0
+        self.lie = 0.0                    # 0 up .. 1 lying on the back, asleep
+        self.action_t = 0.0               # 0 .. 1 progress of the action
+        self.block = 0.0                  # 0 .. 1 how far the guard is raised
+        self.draw = 0.0                   # 0 .. 1 bow draw
+        self.look_h = 0.0                 # head turn towards a target (degrees)
+        self.look_p = 0.0
+        self.death = 0.0                  # 0 alive .. 1 lying on the ground
+        self.death_side = 1.0
+        self.flinch = 0.0                 # decays by itself
+        self.time = np.random.random() * 10.0
+        self.airborne = 0.0
+        self._armed_w = 0.0
+        # ground_fn(x, y, feet) gives the height of what lies under a point; with it the feet are
+        # put on the step or the slope they really stand on (see _plant_feet)
+        self.ground_fn = None
+        self._lift = [0.0, 0.0]
+        self._drop = 0.0
+        self.update(0.0)
+
+    # ------------------------------------------------------------------ items in the hands
+    def hold(self, side, node, hpr=(0, 0, 0), pos=(0, 0, 0)):
+        """Attach a NodePath to a hand ('r' or 'l'); None removes it."""
+        old = self.held.pop(side, None)
+        if old is not None:
+            old[0].detachNode()
+        if node is None:
+            return
+        node.reparentTo(self.root)
+        if self.whole:
+            node.hide(BitMask32(cfg.MASK_REFLECT))      # (too small a thing for the lake's mirror image)
+        grip = LMatrix4f()
+        composeMatrix(grip, LVecBase3f(1, 1, 1), LVecBase3f(0, 0, 0), LVecBase3f(*hpr),
+                      LVecBase3f(GRIP_OFFSET[0] + pos[0], GRIP_OFFSET[1] + pos[1], GRIP_OFFSET[2] + pos[2]))
+        self.held[side] = (node, grip)
+
+    def hand_world(self, side):
+        return self.world[HAND_R if side == "r" else HAND_L]
+
+    def joint_pos(self, joint):
+        """World (render) space position of a joint."""
+        m = self.world[joint]
+        return self.root.getMat(self.gfx.render).xformPoint(LPoint3f(m.getCell(3, 0), m.getCell(3, 1), m.getCell(3, 2)))
+
+    # ------------------------------------------------------------------ posing
+    def update(self, dt):
+        self.time += dt
+        t = self.time
+        pose = self.pose
+        speed = self.speed
+        run = clamp((speed - 2.6) / 3.2, 0.0, 1.0)
+        walk = clamp(speed / 2.0, 0.0, 1.0)
+        cr = self.crouch
+        # ---- the stride: its length follows from the speed, the pace from its length. That keeps
+        # a foot that stands on the ground where it stands (see GAIT)
+        v = speed / self.scale
+        length, duty, front, back, g = gait(v, cr)
+        # going sideways (a fighter keeps his face to his foe): shorter steps and more of them, and the
+        # feet set wider apart, so that they do not cross
+        md = math.radians(self.move_dir) if v > 0.05 else 0.0
+        lateral = abs(math.sin(md))
+        if lateral > 0.01:
+            k = 1.0 - 0.55 * lateral
+            length *= k
+            front *= k
+            back *= k
+        cos_md, sin_md = math.cos(md), math.sin(md)
+        self.phase += dt * math.tau * v / length
+        ph = self.phase
+        s = math.sin(ph)
+        c = math.cos(ph)
+        idle = 1.0 - walk
+        breath = math.sin(t * 1.7)
+        moving = smoothstep(0.03, 0.35, v)
+        front *= moving
+        back *= moving
+        gm = g * moving
+        heel_h = lerp(GAIT["walk"]["heel"], GAIT["run"]["heel"], g) * moving
+        clear = lerp(GAIT["walk"]["clear"], GAIT["run"]["clear"], g) * moving
+
+        # ---- the hips above the ground. Walking, they are highest over the leg that stands and
+        # lowest when both feet are down, just low enough for the legs to reach that far; running,
+        # they are lowest over the leg that stands and highest in the air
+        far = max(front, back)
+        dip = LEG - math.sqrt(max((LEG - 0.003) ** 2 - far * far, 0.2))
+        hip_w = LEG - 0.002 - 0.58 * dip + 0.42 * dip * math.cos(2.0 * ph)
+        hip_r = GAIT["hip_run"][0] - GAIT["hip_run"][1] * math.cos(2.0 * ph)
+        hip = lerp(hip_w, hip_r, gm) - 0.36 * cr
+        hips_p = -2.0 * run
+        self.root_shift.set(0.0, -0.06 * cr, hip - LEG - 0.01 * idle * (breath * 0.3))
+
+        # ---- legs: each foot has its place (before or behind the hips, on the ground or in the
+        # air), and hip and knee bend so that it is there
+        for thigh, shin, foot, psi, side in ((THIGH_L, SHIN_L, FOOT_L, ph, 1.0), (THIGH_R, SHIN_R, FOOT_R, ph + math.pi, -1.0)):
+            down, k = stride(psi, duty)
+            if down:
+                ay = front - (front + back) * k
+                az = heel_h * smoothstep(0.60, 1.0, k)
+                tilt = 10.0 * moving * (1.0 - smoothstep(0.0, 0.22, k)) - math.degrees(math.asin(min(az / 0.17, 0.85)))
+            else:
+                ay = -back + (front + back) * (0.5 - 0.5 * math.cos(math.pi * k))
+                az = heel_h * (1.0 - smoothstep(0.0, 0.40, k)) + clear * math.sin(math.pi * k)
+                tilt = lerp(-math.degrees(math.asin(min(heel_h / 0.17, 0.85))), 10.0 * moving, smoothstep(0.15, 0.90, k))
+            dy = ay * cos_md + 0.06 * cr
+            dz = az - hip
+            # (the part of the step that goes to the side swings the leg out from the hip)
+            roll = -math.degrees(math.atan2(ay * sin_md, max(hip - az, 0.3))) + (2.0 * idle + 7.0 * lateral * moving) * side
+            dist = clamp(math.hypot(dy, dz), 0.20, LEG - 0.002)
+            lean = math.atan2(dy, -dz)
+            fold = math.acos(clamp((LEG_UP * LEG_UP + dist * dist - LEG_LOW * LEG_LOW) / (2.0 * LEG_UP * dist), -1.0, 1.0))
+            knee = math.acos(clamp((LEG_UP * LEG_UP + LEG_LOW * LEG_LOW - dist * dist) / (2.0 * LEG_UP * LEG_LOW), -1.0, 1.0))
+            p_thigh = math.degrees(lean + fold)
+            p_shin = -math.degrees(math.pi - knee)
+            _set(pose, thigh, 0.0, p_thigh - hips_p, roll)
+            _set(pose, shin, 0.0, p_shin, 0.0)
+            _set(pose, foot, 0.0, tilt - p_thigh - p_shin, -roll)
+
+        # ---- pelvis and spine
+        _set(pose, PELVIS, 4.5 * s * walk, hips_p, 2.2 * c * walk)
+        lean = -(3.0 * walk + 9.0 * run + 24.0 * cr)
+        _set(pose, CHEST, -8.0 * s * walk, lean + 0.9 * breath * idle, -2.0 * c * walk)
+        _set(pose, HEAD, clamp(self.look_h, -70.0, 70.0), -lean * 0.75 + clamp(self.look_p, -40.0, 40.0), 0.0)
+
+        # ---- seated: the thighs level, the shins down, a little bowed forward
+        st = self.sit
+        if st > 0.0:
+            for jt, js, jf, side in ((THIGH_L, SHIN_L, FOOT_L, 1.0), (THIGH_R, SHIN_R, FOOT_R, -1.0)):
+                pose[jt].set(0.0, lerp(pose[jt][1], 84.0, st), lerp(pose[jt][2], 9.0 * side, st))
+                pose[js].set(0.0, lerp(pose[js][1], -84.0, st), 0.0)
+                pose[jf].set(0.0, lerp(pose[jf][1], 2.0, st), 0.0)
+            self.root_shift.set(0.0, self.root_shift[1], lerp(self.root_shift[2], -0.445, st))
+            pose[CHEST].setY(pose[CHEST][1] - 11.0 * st)
+            pose[HEAD].setY(pose[HEAD][1] + 6.0 * st)
+
+        # ---- arms: swing with the stride
+        a_amp = (20.0 + 22.0 * run) * walk
+        el = 10.0 + 58.0 * run + 6.0 * walk
+        ual = [0.0, -a_amp * s + 3.0 * cr * 0, 3.0 + 1.5 * breath * idle]
+        uar = [0.0, a_amp * s, -3.0 - 1.5 * breath * idle]
+        fal = [0.0, el + 8.0 * max(0.0, -s) * walk, 0.0]
+        far = [0.0, el + 8.0 * max(0.0, s) * walk, 0.0]
+        hl = [0.0, 0.0, 0.0]
+        hr = [0.0, 0.0, 0.0]
+        chest_h = 0.0
+        chest_p = 0.0
+
+        # ---- stance: a weapon held ready
+        armed = 1.0 if self.stance == "armed" else 0.0
+        self._armed_w = damp(self._armed_w, armed, 8.0, dt) if dt > 0 else armed
+        w = self._armed_w
+        if w > 0.01:
+            sw = 0.35 * a_amp * s
+            uar = _mix3(uar, [-6.0, 24.0 + sw, -10.0], w)
+            far = _mix3(far, [-12.0, 78.0, 0.0], w)
+            ual = _mix3(ual, [0.0, 10.0 - sw, 8.0], w * 0.6)
+            fal = _mix3(fal, [10.0, 48.0, 0.0], w * 0.6)
+        if self.stance == "bow":
+            # bow carried low in the left hand
+            ual = _mix3(ual, [0.0, 18.0, 10.0], 0.9)
+            fal = _mix3(fal, [18.0, 62.0, 0.0], 0.9)
+        # a spear in both hands, its point to the foe
+        sp_t = 1.0 if self.stance == "spear" else 0.0
+        self._spear_w = damp(self._spear_w, sp_t, 7.0, dt) if dt > 0 else sp_t
+        sw = self._spear_w
+        if sw > 0.01:
+            q = SPEAR_GUARD
+            ual, fal, hl = _mix3(ual, q[0], sw), _mix3(fal, q[1], sw), _mix3(hl, q[2], sw)
+            uar, far, hr = _mix3(uar, q[3], sw), _mix3(far, q[4], sw), _mix3(hr, q[5], sw)
+            chest_h += SPEAR_TWIST[0] * sw                  # half turned, the left shoulder to the foe
+            pose[HEAD].setX(pose[HEAD][0] - SPEAR_TWIST[0] * sw)    # (the head still looks at him)
+
+        # ---- actions
+        act = self.action
+        a = self.action_t
+        if act == "slash":
+            if a < 0.42:                                   # wind up
+                k = ease_out(a / 0.42)
+                uar = _mix3(uar, [-28.0, 150.0, -38.0], k)
+                far = _mix3(far, [0.0, 78.0, 0.0], k)
+                chest_h = -22.0 * k
+                chest_p = 6.0 * k
+            else:
+                k = ease_out((a - 0.42) / 0.30)
+                back = smoothstep(0.80, 1.0, a)
+                up = [-28.0, 150.0, -38.0]
+                down = [34.0, 30.0, 26.0]
+                uar = _mix3(_mix3(up, down, k), uar, back)
+                far = _mix3(_mix3([0.0, 78.0, 0.0], [0.0, 22.0, 0.0], k), far, back)
+                chest_h = lerp(lerp(-22.0, 30.0, k), 0.0, back)
+                chest_p = lerp(lerp(6.0, -14.0, k), 0.0, back)
+        elif act == "stab":
+            if a < 0.40:
+                k = ease_out(a / 0.40)
+                uar = _mix3(uar, [-10.0, -32.0, -16.0], k)
+                far = _mix3(far, [-8.0, 112.0, 0.0], k)
+                chest_h = -26.0 * k
+            else:
+                k = ease_out((a - 0.40) / 0.22)
+                back = smoothstep(0.78, 1.0, a)
+                uar = _mix3(_mix3([-10.0, -32.0, -16.0], [10.0, 82.0, 4.0], k), uar, back)
+                far = _mix3(_mix3([-8.0, 112.0, 0.0], [0.0, 10.0, 0.0], k), far, back)
+                chest_h = lerp(lerp(-26.0, 24.0, k), 0.0, back)
+                chest_p = lerp(-10.0 * k, 0.0, back)
+        elif act == "spear":
+            # the thrust: drawn back a little, driven forward along the shaft, held a moment, and back
+            g0, g1, g2 = SPEAR_TWIST
+            if a < 0.40:
+                k = ease_in_out(a / 0.40)
+                q = _mix6(SPEAR_GUARD, SPEAR_BACK, k)
+                twist = lerp(g0, g1, k)
+            elif a < 0.56:
+                k = ease_in(clamp((a - 0.40) / 0.16, 0.0, 1.0))
+                q = _mix6(SPEAR_BACK, SPEAR_THRUST, k)
+                twist = lerp(g1, g2, k)
+            elif a < 0.72:
+                q = SPEAR_THRUST
+                twist = g2
+            else:
+                k = ease_in_out(clamp((a - 0.72) / 0.28, 0.0, 1.0))
+                q = _mix6(SPEAR_THRUST, SPEAR_GUARD, k)
+                twist = lerp(g2, g0, k)
+            ual, fal, hl, uar, far, hr = (list(v) for v in q)
+            chest_h += (twist - g0) * self._spear_w             # (the guard's turn is in already)
+            lunge = smoothstep(0.40, 0.56, a) * (1.0 - smoothstep(0.72, 1.0, a))
+            chest_p -= 10.0 * lunge
+            self.root_shift.setY(self.root_shift[1] + 0.12 * lunge)
+        elif act == "talk":
+            g = math.sin(a * math.tau * 2.0)
+            uar = _mix3(uar, [-10.0, 30.0 + 8.0 * g, -14.0], 0.9)
+            far = _mix3(far, [-20.0, 82.0 + 14.0 * g, 0.0], 0.9)
+        elif act == "smoke":
+            # the left hand rests on the knee; the right brings the pipe to the mouth, holds, and sinks again
+            # (resting, the hand holds the pipe before the chest, the wrist bent so that the bowl stands upright)
+            up = smoothstep(0.08, 0.26, a) * (1.0 - smoothstep(0.50, 0.72, a))
+            ual = [10.0, 26.0, 10.0]
+            fal = [24.0, 70.0, 0.0]
+            uar = _mix3(SMOKE_LOW[0], SMOKE_UP[0], up)
+            far = _mix3(SMOKE_LOW[1], SMOKE_UP[1], up)
+            hr = _mix3(SMOKE_LOW[2], SMOKE_UP[2], up)
+            pose[HEAD].setY(pose[HEAD][1] - 4.0 + 6.0 * up)
+        elif act == "flute":
+            # a flute before the lips, both hands on it; the player sways a little with the tune
+            g = math.sin(a * math.tau)
+            ual, fal, uar, far = (list(v) for v in FLUTE[:4])
+            hl, hr = list(FLUTE[4]), list(FLUTE[5])
+            chest_p -= 3.0 + 2.0 * g
+            pose[HEAD].setY(pose[HEAD][1] - 7.0 + 3.0 * g)
+        elif act == "carve":
+            # both hands before the belly: the left holds the wood, the right pushes the knife along
+            # it, lifts it and sets it on again
+            k = smoothstep(0.10, 0.55, a) * (1.0 - smoothstep(0.70, 0.95, a))
+            ual, fal, hl = (list(v) for v in CARVE_L)
+            uar = _mix3(CARVE_A[0], CARVE_B[0], k)
+            far = _mix3(CARVE_A[1], CARVE_B[1], k)
+            hr = _mix3(CARVE_A[2], CARVE_B[2], k)
+            back = smoothstep(0.62, 0.80, a) * (1.0 - smoothstep(0.88, 1.0, a))     # the blade comes back clear of the wood
+            uar[1] += 5.0 * back
+            chest_p -= 5.0
+            pose[HEAD].setY(pose[HEAD][1] - 16.0)       # he looks at his work
+        elif act == "cook":
+            # bent over the pot, the right hand takes the long spoon round and round in it
+            q = (a % 1.0) * 4.0
+            i = int(q) % 4
+            f = q - int(q)
+            f = f * f * (3.0 - 2.0 * f)
+            ual, fal, hl = (list(v) for v in STIR_L)
+            uar = _mix3(STIR[i][0], STIR[(i + 1) % 4][0], f)
+            far = _mix3(STIR[i][1], STIR[(i + 1) % 4][1], f)
+            hr = _mix3(STIR[i][2], STIR[(i + 1) % 4][2], f)
+            chest_p -= 20.0
+            pose[HEAD].setY(pose[HEAD][1] - 6.0)
+        elif act == "eat":
+            # the bowl in the left hand; the spoon goes into it, up to the mouth, and back
+            up = smoothstep(0.18, 0.40, a) * (1.0 - smoothstep(0.60, 0.82, a))
+            ual, fal, hl = (list(v) for v in EAT_L)
+            uar = _mix3(EAT_A[0], EAT_B[0], up)
+            far = _mix3(EAT_A[1], EAT_B[1], up)
+            hr = _mix3(EAT_A[2], EAT_B[2], up)
+            pose[HEAD].setY(pose[HEAD][1] - 8.0 + 6.0 * up)
+        if self.block > 0.01 and self._spear_w > 0.5:
+            # the spear held across before him, in both hands
+            k = ease_out(self.block)
+            q = SPEAR_BLOCK
+            ual, fal, hl = _mix3(ual, q[0], k), _mix3(fal, q[1], k), _mix3(hl, q[2], k)
+            uar, far, hr = _mix3(uar, q[3], k), _mix3(far, q[4], k), _mix3(hr, q[5], k)
+        elif self.block > 0.01:
+            k = ease_out(self.block)
+            uar = _mix3(uar, [26.0, 62.0, 20.0], k)
+            far = _mix3(far, [-52.0, 96.0, 0.0], k)
+            ual = _mix3(ual, [-16.0, 48.0, -12.0], k)
+            fal = _mix3(fal, [44.0, 98.0, 0.0], k)
+            chest_p -= 6.0 * k
+        if self.draw > 0.005 or act == "bow_loose":
+            d = ease_in_out(self.draw)
+            # side-on archer: bow arm out, string hand to the cheek
+            k = 1.0 if act != "bow_loose" else 1.0 - smoothstep(0.35, 1.0, a)
+            aim = [34.0, 86.0, 10.0]
+            ual = _mix3(ual, aim, k)
+            fal = _mix3(fal, [0.0, 4.0, 0.0], k)
+            pull = _mix3([52.0, 74.0, -22.0], [18.0, 76.0, -78.0], d)
+            fold = _mix3([-40.0, 52.0, 0.0], [-98.0, 128.0, 0.0], d)
+            if act == "bow_loose":
+                rel = ease_out(clamp(a / 0.2, 0.0, 1.0))
+                pull = _mix3(pull, [6.0, 70.0, -92.0], rel)
+                fold = _mix3(fold, [-70.0, 100.0, 0.0], rel)
+            uar = _mix3(uar, pull, k)
+            far = _mix3(far, fold, k)
+            chest_h += -34.0 * k
+            pose[HEAD].setX(pose[HEAD][0] + 30.0 * k)
+        if self.flinch > 0.0:
+            f = self.flinch
+            chest_p += 16.0 * f
+            pose[HEAD].setY(pose[HEAD][1] + 14.0 * f)
+            uar[1] -= 20.0 * f
+            ual[1] -= 20.0 * f
+            self.flinch = max(0.0, f - dt * 3.2)
+        if self.airborne > 0.0:
+            k = self.airborne
+            uar = _mix3(uar, [0.0, 30.0, -34.0], k * 0.7)
+            ual = _mix3(ual, [0.0, 30.0, 34.0], k * 0.7)
+
+        _set(pose, UARM_L, *ual)
+        _set(pose, FARM_L, *fal)
+        _set(pose, HAND_L, *hl)
+        _set(pose, UARM_R, *uar)
+        _set(pose, FARM_R, *far)
+        _set(pose, HAND_R, *hr)
+        ch = pose[CHEST]
+        ch.set(ch[0] + chest_h, ch[1] + chest_p, ch[2])
+
+        # ---- dying: topple over and lie still
+        if self.death > 0.0:
+            d = self.death
+            fall = ease_in_out(clamp(d / 0.75, 0.0, 1.0))
+            settle = 1.0 - 0.06 * math.sin(clamp((d - 0.75) / 0.25, 0.0, 1.0) * math.pi)
+            ang = 88.0 * fall * settle
+            pose[PELVIS].set(pose[PELVIS][0] * (1 - fall) + 14.0 * fall * self.death_side,
+                             ang * self.death_side * 0.0 + ang, pose[PELVIS][2] * (1 - fall))
+            self.root_shift.set(0.0, -0.55 * fall, self.root_shift[2] * (1 - fall) - 0.80 * fall)
+            for j, tgt in ((THIGH_L, (0, 8, 6)), (THIGH_R, (0, 22, -8)), (SHIN_L, (0, -14, 0)), (SHIN_R, (0, -40, 0)),
+                           (FOOT_L, (0, 30, 0)), (FOOT_R, (0, 30, 0)), (CHEST, (6, 4, 0)), (HEAD, (24, 6, 0)),
+                           (UARM_L, (0, -18, 58)), (UARM_R, (0, -10, -44)), (FARM_L, (0, 30, 0)), (FARM_R, (0, 46, 0))):
+                v = pose[j]
+                v.set(lerp(v[0], tgt[0], fall), lerp(v[1], tgt[1], fall), lerp(v[2], tgt[2], fall))
+
+        # ---- asleep: on the back, the legs stretched out, the arms beside the body (he lies behind
+        # the place he stood at: his head 1.3 m back, his feet 0.4 m in front of it)
+        if self.lie > 0.0 and self.death <= 0.0:
+            k = ease_in_out(clamp(self.lie, 0.0, 1.0))
+            breath_ = 1.2 * math.sin(self.time * 0.9) if hasattr(self, "time") else 0.0
+            pose[PELVIS].set(pose[PELVIS][0] * (1 - k), lerp(pose[PELVIS][1], 88.0, k), pose[PELVIS][2] * (1 - k))
+            self.root_shift.set(0.0, -0.55 * k, self.root_shift[2] * (1 - k) - 0.80 * k)
+            for j, tgt in ((THIGH_L, (0, 4, 4)), (THIGH_R, (0, 7, -4)), (SHIN_L, (0, -6, 0)), (SHIN_R, (0, -12, 0)),
+                           (FOOT_L, (0, 28, 0)), (FOOT_R, (0, 28, 0)), (CHEST, (0, 2 + breath_, 0)), (HEAD, (12, 6, 0)),
+                           (UARM_L, (0, 6, 12)), (UARM_R, (0, 6, -12)), (FARM_L, (0, 14, 0)), (FARM_R, (0, 14, 0)),
+                           (HAND_L, (0, 0, 0)), (HAND_R, (0, 0, 0))):
+                v = pose[j]
+                v.set(lerp(v[0], tgt[0], k), lerp(v[1], tgt[1], k), lerp(v[2], tgt[2], k))
+
+        SKEL.solve(pose, self.world, self.root_shift)
+        if (self.ground_fn is not None and self.death <= 0.0 and self.airborne < 0.5 and self.sit < 0.5
+                and self.lie < 0.01):
+            if self._plant_feet(dt):
+                SKEL.solve(pose, self.world, self.root_shift)
+        else:
+            self._lift[0] = self._lift[1] = self._drop = 0.0
+        SKEL.skin(self.world, self.bones)
+        self.root.setShaderInput("bones", self.bones)
+        for side, (node, grip) in self.held.items():
+            node.setMat(grip * self.world[HAND_R if side == "r" else HAND_L])
+
+    def _plant_feet(self, dt):
+        """Stand on what is really under each foot. On a stair or a slope one foot is higher than
+        the other: the hips come down to the lower foot, and the knee of the other leg bends until
+        its foot is on its own step instead of inside it. Returns True if the pose was changed."""
+        root = self.root
+        sc = self.scale
+        rx, ry, rz = root.getX(), root.getY(), root.getZ()
+        hr = math.radians(root.getH())
+        ch, sh = math.cos(hr), math.sin(hr)
+        world = self.world
+        ground = self.ground_fn
+        ahead = 0.14 if self.speed > 0.4 else 0.0       # a walking foot rises before it meets the step
+        feet = []
+        low = rz
+        for thigh, shin, foot in ((THIGH_L, SHIN_L, FOOT_L), (THIGH_R, SHIN_R, FOOT_R)):
+            m = world[foot]
+            ax, ay, az = m.getCell(3, 0), m.getCell(3, 1), m.getCell(3, 2)
+            wx = rx + (ax * ch - ay * sh) * sc
+            wy = ry + (ax * sh + ay * ch) * sc
+            g = ground(wx, wy, rz)
+            if g < rz - 0.45:
+                g = rz                                  # nothing within reach under this foot
+            up = g
+            if ahead:
+                up = max(g, ground(wx - sh * ahead, wy + ch * ahead, rz))
+            feet.append((thigh, shin, foot, ay, az, up))
+            low = min(low, g)
+        k = min(1.0, dt * 16.0) if dt > 0.0 else 1.0
+        self._drop += (low - rz - self._drop) * k
+        drop = self._drop
+        changed = False
+        if abs(drop) > 0.002:
+            self.root_shift.setZ(self.root_shift[2] + drop / sc)
+            changed = True
+        pose = self.pose
+        for i, (thigh, shin, foot, ay, az, up) in enumerate(feet):
+            # how far the ankle has to come up so that the sole is on the ground under it
+            need = clamp((up - rz - drop) / sc + ANKLE - az, 0.0, 0.42)
+            cur = self._lift[i]
+            cur += (need - cur) * (min(1.0, dt * (30.0 if need > cur else 14.0)) if dt > 0.0 else 1.0)
+            self._lift[i] = cur
+            if cur < 0.004:
+                continue
+            hip = world[thigh]
+            dy = ay - hip.getCell(3, 1)
+            dz = az + cur - hip.getCell(3, 2)
+            dist = clamp(math.hypot(dy, dz), 0.14, LEG_UP + LEG_LOW - 0.004)
+            lean = math.atan2(dy, -dz)                  # the line from hip to ankle, forward of straight down
+            fold = math.acos(clamp((LEG_UP * LEG_UP + dist * dist - LEG_LOW * LEG_LOW) / (2.0 * LEG_UP * dist),
+                                   -1.0, 1.0))
+            knee = math.acos(clamp((LEG_UP * LEG_UP + LEG_LOW * LEG_LOW - dist * dist) / (2.0 * LEG_UP * LEG_LOW),
+                                   -1.0, 1.0))
+            p_thigh = math.degrees(lean + fold)         # in the body's frame
+            p_shin = -math.degrees(math.pi - knee)
+            hips = pose[PELVIS][1]
+            sole = hips + pose[thigh][1] + pose[shin][1] + pose[foot][1]     # the foot keeps its tilt
+            pose[thigh].setY(p_thigh - hips)
+            pose[shin].setY(p_shin)
+            pose[foot].setY(sole - p_thigh - p_shin)
+            changed = True
+        return changed
+
+    def set_first_person(self, flag):
+        """Hide the head and arms from the main camera (they still cast a shadow)."""
+        mask = BitMask32(cfg.MASK_MAIN)
+        if flag:
+            self.head_np.hide(mask)
+            self.arms_np.hide(mask)
+        else:
+            self.head_np.show(mask)
+            self.arms_np.show(mask)
+
+    def destroy(self):
+        self.root.removeNode()
+
+
+def _mix3(a, b, t):
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+
+
+def _mix6(a, b, t):
+    return tuple(_mix3(a[i], b[i], t) for i in range(6))

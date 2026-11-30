@@ -1,0 +1,809 @@
+"""Everything about the game that is a number to be tuned, in one place: what the items are worth and
+what they do, how hard the weapons hit, how the bow shoots, how often an arrow can be used again,
+how well a ducking ranger is hidden, how tough the animals are, the flare and the water bottle,
+what can be cooked and made, what enemies' blows do, fires, sleep, the bear, the wolves, diving
+and fishing.
+
+Change a value here and start the game again. Saved games keep working."""
+
+# ====================================================================== items
+# name / plural: how the item is called        kind: weapon, ammo, food, loot, coin, tool, bottle,
+#                                              armor, amulet, boots, cloak (these four are worn),
+#                                              blanket, wood, stuff, bait, remedy, bag
+# worn things: wear = a dict of what wearing it does (see WEAR_EFFECTS further down)
+# stack: how many fit into one place of the pack        value: what it is worth in silver
+# food and remedies:  heal = points of health it gives back, spread over `time` seconds
+#                     heal_now = points of health it gives at once
+#                     stamina = points of stamina it gives at once
+#                     buff = (what, factor, seconds): "attack" makes blows and arrows harder by the
+#                            factor, "stamina" makes stamina come back faster by it
+#                     cures = what it ends: "bleeding", "poison"
+ITEMS = {
+    "knife": dict(name="Hunting knife", kind="weapon", stack=1, value=12,
+                  desc="A keen single-edged blade. Quick to slash, deadly when it finds a gap."),
+    "axe": dict(name="Woodsman's axe", kind="weapon", stack=1, value=18,
+                desc="Heavy and slow, but few things stay standing after it lands."),
+    "bow": dict(name="Yew longbow", kind="weapon", stack=1, value=30,
+                desc="Hold the draw for a hard, true shot. A snap shot is fast but weak."),
+    "arrow": dict(name="Arrow", plural="Arrows", kind="ammo", stack=99, value=1,
+                  desc="Ash shaft, goose feathers, iron head. Can often be pulled out and used again. Only "
+                       "arrows in the quiver can be shot."),
+    # food: `heal` points of health come back over `time` seconds, not at once
+    "apple": dict(name="Apple", plural="Apples", kind="food", stack=20, value=1, heal=10, time=8, stamina=20,
+                  desc="Crisp and a little sour. Restores some health and stamina."),
+    "bread": dict(name="Bread", plural="Loaves of bread", kind="food", stack=20, value=2, heal=22, time=16,
+                  stamina=10, desc="A dark, heavy loaf. Restores health."),
+    "herb": dict(name="Healing herb", plural="Healing herbs", kind="food", stack=20, value=3, heal=30, time=12,
+                 desc="White starflower. Chewed, it closes wounds."),
+    "mushroom": dict(name="Forest mushroom", plural="Forest mushrooms", kind="food", stack=20, value=1, heal=7,
+                     time=6, desc="Edible, if not exciting. The herb woman prizes them."),
+    "raw_meat": dict(name="Raw meat", plural="Raw meat", kind="food", stack=20, value=2, heal=5, time=8,
+                     desc="Better roasted: use a camp fire."),
+    "roast_meat": dict(name="Roast meat", plural="Roast meat", kind="food", stack=20, value=4, heal=38, time=24,
+                       stamina=30, desc="Hot from the fire. Restores much health and stamina."),
+    "potion": dict(name="Healing draught", plural="Healing draughts", kind="food", stack=10, value=15, heal=75,
+                   time=10, desc="Bitter and green. Heals grievous wounds."),
+    "pelt": dict(name="Rabbit pelt", plural="Rabbit pelts", kind="loot", stack=20, value=4,
+                 desc="Soft grey fur. The hunter pays for these."),
+    "hide": dict(name="Deer hide", plural="Deer hides", kind="loot", stack=20, value=10,
+                 desc="A fine supple hide. The hunter pays well for these."),
+    "antlers": dict(name="Antlers", plural="Antlers", kind="loot", stack=10, value=14,
+                    desc="A stag's crown. Worth good silver."),
+    "coin": dict(name="Silver coin", plural="Silver coins", kind="coin", stack=9999, value=1,
+                 desc="Worn silver pennies."),
+    "amulet": dict(name="Old amulet", plural="Old amulets", kind="amulet", stack=1, value=45,
+                   wear=dict(ward=0.5),
+                   desc="A silver disc with a green stone, cold to the touch. Worn, it wards off half of the "
+                        "bleeding wounds and the poison that blows would bring."),
+    # ---- things added later
+    "flare": dict(name="Flare", plural="Flares", kind="weapon", stack=1, value=6,
+                  desc="A stick with a head of pitch-soaked rag. Lit with flint and steel (the right mouse "
+                       "button) or at a fire, it gives light for three minutes in all, and burns whoever it "
+                       "strikes. It can be stuck into a flare holder."),
+    "burnt_stick": dict(name="Burnt stick", plural="Burnt sticks", kind="weapon", stack=1, value=0,
+                        desc="What is left of a flare. Still good for a blow."),
+    "firestriker": dict(name="Fire striker", plural="Fire strikers", kind="tool", stack=1, value=8,
+                        desc="A curl of steel and a flint. Take them in your hands and strike: the sparks light a "
+                             "pile of wood or the flare you carry. Not when they are wet."),
+    "bottle": dict(name="Water bottle", plural="Water bottles", kind="bottle", stack=1, value=5,
+                   desc="A leather bottle. Fill it at the lake; drink when you are thirsty."),
+    "armor": dict(name="Leather jerkin", plural="Leather jerkins", kind="armor", stack=1, value=60,
+                  wear=dict(protect=0.30, bleed=0.5),
+                  desc="Boiled leather over the chest and shoulders. Worn, it takes the edge off every blow "
+                       "and arrow."),
+    "blanket": dict(name="Blanket", plural="Blankets", kind="blanket", stack=1, value=20,
+                    desc="A rolled woollen blanket. With it you can sleep through the night wherever you are."),
+    # plants: `water` is what eating them does against thirst
+    "yarrow": dict(name="Yarrow", plural="Yarrow", kind="food", stack=20, value=2, heal=12, time=10,
+                   desc="White umbels on a stiff stem. Staunches wounds."),
+    "blowball": dict(name="Blowball", plural="Blowballs", kind="food", stack=20, value=1, heal=3, time=4,
+                     desc="A dandelion gone to seed. The leaves can be eaten."),
+    "thistle": dict(name="Thistle", plural="Thistles", kind="loot", stack=20, value=2,
+                    desc="A prickly purple head. Mira may have a use for it."),
+    "wild_garlic": dict(name="Wild garlic", plural="Wild garlic", kind="food", stack=20, value=2, heal=6, time=6,
+                        stamina=10, desc="Broad leaves that smell from afar. Good for the blood."),
+    "berries": dict(name="Berries", plural="Berries", kind="food", stack=40, value=1, heal=2, time=3, water=4,
+                    desc="A handful of red berries, sweet and a little sour."),
+    # ---- round four: the fire, the pot and what goes into it
+    "wood": dict(name="Firewood", plural="Firewood", kind="wood", stack=20, value=1,
+                 desc="Dry branches from the forest floor. Three make a fire, more keep it burning."),
+    "pot": dict(name="Pot and spoon", plural="Pots", kind="tool", stack=1, value=25,
+                desc="An iron pot on a chain, and a wooden spoon. Hung over a fire it cooks whatever you "
+                     "know how to cook."),
+    "potato": dict(name="Potato", plural="Potatoes", kind="food", stack=20, value=2, heal=4, time=6,
+                   desc="Firm and earthy. Poor fare raw, good in a stew."),
+    "oat": dict(name="Oats", plural="Oats", kind="stuff", stack=20, value=2,
+                desc="A measure of rolled oats. Boiled with water it is porridge."),
+    "cloth": dict(name="Linen cloth", plural="Linen cloth", kind="stuff", stack=20, value=3,
+                  desc="A strip of clean linen. With the right herbs it binds a wound."),
+    "stew": dict(name="Hunter's stew", plural="Hunter's stew", kind="food", stack=10, value=14, heal=40, time=5,
+                 buff=("attack", 1.25, 120.0),
+                 desc="Meat with wild garlic and potatoes. Puts strength into the arm for a while."),
+    "porridge": dict(name="Porridge", plural="Porridge", kind="food", stack=10, value=8, heal=30, time=8,
+                     buff=("stamina", 1.6, 600.0),
+                     desc="Oats boiled with berries. Keeps a man going for a long time."),
+    "bandage": dict(name="Healing bandage", plural="Healing bandages", kind="remedy", stack=10, value=10, heal=40,
+                    time=12, cures=("bleeding",),
+                    desc="Linen with yarrow and the down of a blowball. Stops a bleeding wound and heals."),
+    "antidote": dict(name="Anti-poison", plural="Anti-poison", kind="remedy", stack=10, value=14,
+                     cures=("poison",),
+                     desc="A bitter draught strained through linen. Drives poison out of the blood."),
+    # ---- fishing
+    "rod": dict(name="Fishing rod", plural="Fishing rods", kind="tool", stack=1, value=15,
+                desc="A hazel rod with a line, a float and a hook. It wants bait: worms are best, bread "
+                     "crumbs will do."),
+    "worm": dict(name="Worm", plural="Worms", kind="bait", stack=40, value=0,
+                 desc="Dug out of damp earth near the water. No fish can resist one."),
+    "crumbs": dict(name="Bread crumbs", plural="Bread crumbs", kind="bait", stack=40, value=0,
+                   desc="Crumbled bread. Fish take it, if they are hungry enough."),
+    "fish": dict(name="Fish", plural="Fish", kind="food", stack=20, value=3, heal=4, time=8,
+                 desc="A silver lake trout. Better roasted over a fire."),
+    "roast_fish": dict(name="Roast fish", plural="Roast fish", kind="food", stack=20, value=6, heal=26, time=16,
+                       stamina=15, desc="Crisp skin, white flesh. Restores health and some stamina."),
+    # ---- from the bear and the wolves
+    "bear_hide": dict(name="Bear hide", plural="Bear hides", kind="loot", stack=5, value=45,
+                      desc="Heavy, dark and thick. The hunter will hardly believe his eyes."),
+    "wolf_pelt": dict(name="Wolf pelt", plural="Wolf pelts", kind="loot", stack=10, value=16,
+                      desc="Grey and dense. Worth good silver."),
+    # ---- round five: things to wear
+    "boots": dict(name="Ranger's boots", plural="Ranger's boots", kind="boots", stack=1, value=20,
+                  wear=dict(quiet=0.8, sprint=0.8, fall=0.7),
+                  desc="Soft soles, laced high. Worn, your step is quieter, running tires you less and a "
+                       "hard landing hurts less."),
+    "nail_boots": dict(name="Nailed boots", plural="Nailed boots", kind="boots", stack=1, value=34,
+                       wear=dict(grip=1.0, fall=0.7),
+                       desc="Heavy boots with iron nails in their soles. Worn, your feet find hold on ice, and a "
+                            "hard landing hurts less."),
+    "letter": dict(name="Frozen letter", plural="Frozen letters", kind="loot", stack=1, value=0,
+                   desc="A folded sheet, stiff with frost, its seal broken. Your quest book has what it says."),
+    "cloak": dict(name="Wool cloak", plural="Wool cloaks", kind="cloak", stack=1, value=18,
+                  wear=dict(warm=25.0, hide=0.9),
+                  desc="Grey-green wool with a hood. Worn, a night without a fire is less cold, and you are "
+                       "a little harder to see."),
+    "watcher_cloak": dict(name="Watcher's cloak", plural="Watcher's cloaks", kind="cloak", stack=1, value=60,
+                          wear=dict(warm=40.0, hide=0.72),
+                          desc="Dark, light and weatherproof; feathers are sewn into its hem. Worn, eyes "
+                               "slide off you, and no night is cold."),
+    "eagle_feather": dict(name="Eagle's feather", plural="Eagle's feathers", kind="amulet", stack=1, value=50,
+                          wear=dict(keen=1.5),
+                          desc="A long brown pinion on a leather thong. Worn, your arrows find their mark "
+                               "more often."),
+    # ---- tools and supplies
+    "whetstone": dict(name="Whetstone", plural="Whetstones", kind="tool", stack=1, value=8,
+                      desc="A flat grey stone. Use it and the knife and the axe are keen again."),
+    "herb_bag": dict(name="Herb bag", plural="Herb bags", kind="bag", stack=1, value=20,
+                     desc="A linen bag for the belt with six small pockets. It holds herbs, mushrooms and "
+                          "berries, so that they do not fill the pack."),
+    "resin": dict(name="Pine resin", plural="Pine resin", kind="stuff", stack=20, value=2,
+                  desc="A sticky amber lump from the bark of a pine. It glues, and it burns."),
+    "feather": dict(name="Feather", plural="Feathers", kind="stuff", stack=40, value=1,
+                    desc="A grey goose feather. Split, it guides an arrow."),
+    "wire": dict(name="Wire", plural="Wire", kind="stuff", stack=20, value=2,
+                 desc="A length of thin iron wire. It binds what must not burn through."),
+    "blunt_arrow": dict(name="Blunt arrow", plural="Blunt arrows", kind="ammo", stack=99, value=2,
+                        desc="An arrow with a blunt tip of hardened antler. It kills a rabbit or a duck wherever it "
+                             "strikes, stuns a fox (and sometimes kills it), does little to bigger beasts, and knocks a "
+                             "man without a helmet senseless from behind. It flies slower than an arrow and drops "
+                             "sooner, does not stick where it strikes, and seldom breaks, even on stone."),
+    "fur_hat": dict(name="Fox fur hat", plural="Fox fur hats", kind="hat", stack=1, value=30, wear=dict(warm=20.0),
+                    desc="Soft red fox fur, with flaps to pull down over the ears: clothing for the winter. Worn, a "
+                         "night without a fire is less cold."),
+    "fire_arrow": dict(name="Fire arrow", plural="Fire arrows", kind="ammo", stack=20, value=10,
+                       desc="An arrow with a head of resin-soaked linen, bound with wire. It catches fire as "
+                            "the bow is drawn, sets alight what it strikes, and burns for ten seconds where it "
+                            "lands. Nothing is left of it; and fire chars the meat and scorches the hide."),
+    # ---- round seven: rope, the trap and its bait
+    "rope": dict(name="Rope", plural="Ropes", kind="stuff", stack=20, value=3,
+                 desc="A length of cord cut and twisted from a hide. The bigger the hide, the more of it."),
+    "trap": dict(name="Paiute trap", plural="Paiute traps", kind="trap", stack=1, value=10, uses=4,
+                 desc="A flat stone propped on three sticks, with a cord for a trigger: the deadfall of the "
+                      "Paiute. Set up and baited, it catches small game. It can fall four times."),
+    "trap3": dict(name="Paiute trap (3 left)", plural="Paiute traps", kind="trap", stack=1, value=7, uses=3,
+                  desc="A Paiute trap that has fallen once. It can fall three more times."),
+    "trap2": dict(name="Paiute trap (2 left)", plural="Paiute traps", kind="trap", stack=1, value=5, uses=2,
+                  desc="A Paiute trap that has fallen twice. It can fall two more times."),
+    "trap1": dict(name="Paiute trap (1 left)", plural="Paiute traps", kind="trap", stack=1, value=2, uses=1,
+                  desc="A worn Paiute trap. It can fall once more."),
+    "meat_bait": dict(name="Meat bait", plural="Meat baits", kind="bait", stack=20, value=1,
+                      desc="Half a piece of raw meat on a peg. A fox cannot leave it alone."),
+    # ---- round nine: tallow and hide glue, for the bow
+    "tallow": dict(name="Tallow", plural="Tallow", kind="stuff", stack=20, value=3,
+                   desc="Hard white fat. A deer has some now and then, a bear always. It keeps hide supple and "
+                        "the wet out of a bowstring."),
+    "hide_glue": dict(name="Hide glue", plural="Hide glue", kind="stuff", stack=10, value=12,
+                      desc="Hides boiled down with resin to a brown glue that holds for good. With it a hide is "
+                           "laid on the back of a bow."),
+    "fox_pelt": dict(name="Fox pelt", plural="Fox pelts", kind="loot", stack=10, value=14,
+                     desc="Red and thick, very soft and fluffy, with a white tip to the tail: just the thing for "
+                          "winter clothing, such as a hat. The hunter pays well for it."),
+    # ---- food and medicine
+    "carrot": dict(name="Wild carrot", plural="Wild carrots", kind="food", stack=20, value=2, heal=5, time=6,
+                   desc="A pale, sweet root. Good raw, better in a stew."),
+    "acorn": dict(name="Acorns", plural="Acorns", kind="stuff", stack=40, value=1,
+                  desc="A handful of acorns. Too bitter to eat raw: roast them at a fire, or brew them."),
+    "roast_acorn": dict(name="Roasted acorns", plural="Roasted acorns", kind="food", stack=40, value=1, heal=8,
+                        time=8, stamina=6, desc="Brown and nutty. Not much, but they fill the belly."),
+    "acorn_brew": dict(name="Oak brew", plural="Oak brew", kind="remedy", stack=10, value=8,
+                       cures=("bleeding",), buff=("clot", 0.0, 300.0),
+                       desc="Acorns boiled until the water is black. It closes a bleeding wound, and for a "
+                            "while no blow opens a new one."),
+    "pipe": dict(name="Pipe", plural="Pipes", kind="tool", stack=1, value=6,
+                 desc="A short briar pipe, and a pouch of leaf that never seems to empty. A quiet smoke here "
+                      "and there does a man good."),
+    "rose_hip": dict(name="Rose hips", plural="Rose hips", kind="food", stack=40, value=1, heal=2, time=3,
+                     desc="The red fruit of the wild rose. Sour and good; better still as tea."),
+    "honey": dict(name="Honey", plural="Honey", kind="food", stack=20, value=4, heal=8, time=6, stamina=10,
+                  desc="A piece of comb from the wild bees, dark and sweet."),
+    "rose_tea": dict(name="Wild rose tea", plural="Wild rose tea", kind="food", stack=10, value=9, heal_now=10,
+                     heal=10, time=10, buff=("stamina", 1.5, 120.0),
+                     desc="Rose hips steeped in hot water, with honey. Warms at once, and puts the breath back "
+                          "into a tired man."),
+    "horn": dict(name="Goat horn", plural="Goat horns", kind="loot", stack=20, value=9,
+                 desc="Ridged and curved, from a mountain goat. Carvers and knife makers pay for these."),
+    "goat_hide": dict(name="Goat hide", plural="Goat hides", kind="loot", stack=20, value=8,
+                      desc="White and shaggy. The hunter pays for it."),
+    "silver_ore": dict(name="Silver nugget", plural="Silver nuggets", kind="loot", stack=20, value=18,
+                       desc="A dull grey lump, heavy for its size. What the old mine was dug for."),
+    "gold_nugget": dict(name="Gold nugget", plural="Gold nuggets", kind="loot", stack=10, value=70,
+                        desc="A lump of gold the size of a thumb. Somebody died without it."),
+    "ranger_stew": dict(name="Ranger's stew", plural="Ranger's stew", kind="food", stack=10, value=12, heal=35,
+                        time=6, buff=("tough", 0.8, 240.0),
+                        desc="Meat with carrots and wild garlic. With it in your belly, blows hurt less for "
+                             "a while."),
+}
+
+# what the worn things do:
+#   protect  the part of every blow and arrow that is taken away
+#   bleed    the part of the bleeding wounds that still gets through
+#   ward     the part of the bleeding wounds and of the poison that still gets through
+#   quiet    how far the ranger is noticed, as a part of the usual distance (people and animals)
+#   sprint   what running costs in stamina, as a part of the usual
+#   fall     what a hard landing costs in health, as a part of the usual
+#   warm     points of health a sleep without a fire gives on top (up to what a fire gives)
+#   hide     how far enemies see the ranger, as a part of the usual distance
+#   keen     how much more often an arrow is a critical hit
+WEAR_SLOTS = (("armor", "Armour"), ("amulet", "Amulet"), ("boots", "Boots"), ("cloak", "Cloak"), ("hat", "Hat"))
+
+# ====================================================================== the rabbit stick
+# A short club of fire-hardened wood with a light bend, made to be thrown (left button: a blow with it;
+# right button: a throw; held, the aim grows steadier over `aim_time` seconds: `spread` degrees at the
+# least and at the most, `speed` m/s). Thrown, it kills a rabbit, does `dmg_animal` (at least, at most)
+# to other beasts, and `dmg_people` to a man: one who is after the ranger it holds up for a moment, one
+# it strikes from behind it knocks senseless, unless he wears a helmet (see KNOCK). It stands `throws`
+# throws, bound with hide `bound`; then it breaks. It is made with the knife at a burning fire (within
+# `fire_reach` metres).
+STICK = dict(throws=4, bound=10, fire_reach=3.0, aim_time=0.7, speed=(17.0, 25.0), spread=(6.0, 1.2), stam=6.0,
+             dmg_animal=(1, 5), dmg_people=5.0, throw_time=0.5, release=0.28,
+             fall=0.5,              # it falls at this part of the pace a stone falls (it spins flat: some lift)
+             aim_at=12.0)           # its arc passes through the point under the crosshair this far off
+
+
+def stick_id(bound, left):
+    """The item of a rabbit stick with so many throws left in it."""
+    base, full = ("hide_stick", STICK["bound"]) if bound else ("rabbit_stick", STICK["throws"])
+    return base if left >= full else "%s_%d" % (base, left)
+
+
+def stick_left(item):
+    """(bound with hide?, throws left) of a rabbit stick; None for anything else."""
+    for base, full, bound in (("rabbit_stick", STICK["throws"], False), ("hide_stick", STICK["bound"], True)):
+        if item == base:
+            return bound, full
+        if item.startswith(base + "_") and item[len(base) + 1:].isdigit():
+            return bound, int(item[len(base) + 1:])
+    return None
+
+
+# every rabbit stick there can be, the most worn first (it is the one taken in the hand first)
+STICKS = sorted([stick_id(_b, _n) for _b, _full in ((False, STICK["throws"]), (True, STICK["bound"]))
+                 for _n in range(1, _full + 1)], key=lambda _i: stick_left(_i)[1])
+for _item in STICKS:
+    _bound, _left = stick_left(_item)
+    ITEMS[_item] = dict(
+        name="Rabbit stick, bound with hide" if _bound else "Rabbit stick",
+        plural="Rabbit sticks, bound with hide" if _bound else "Rabbit sticks", kind="weapon", stack=1,
+        value=8 if _bound else 3,
+        desc="A short club of fire-hardened wood with a light bend, made to be thrown%s. The left button strikes "
+             "with it, the right one throws it (hold the button to aim better). Thrown, it kills a rabbit, knocks "
+             "a man without a helmet senseless from behind, holds up one who is after you, and does little to "
+             "other beasts. It will stand %d more throw%s." % (
+                 ", its ends bound with strips of hide" if _bound else "", _left, "" if _left == 1 else "s"))
+
+# the herb bag: so many extra places, for these things only
+HERB_BAG = dict(places=6, holds=("herb", "yarrow", "blowball", "thistle", "wild_garlic", "mushroom", "berries",
+                                 "rose_hip"))
+
+# Where a recipe says "a hide" or "a fur", any of these will do (the first is used up first, so that
+# deer hides are kept for what needs them; a bear's hide is too good for it and is never taken).
+ANY = dict(
+    any_hide=dict(name="Hide", plural="Hides", items=("goat_hide", "hide")),
+    any_fur=dict(name="Fur", plural="Furs", items=("pelt", "fox_pelt", "wolf_pelt")),
+    # (a worn stick is bound first: the binding makes it whole again)
+    any_stick=dict(name="Rabbit stick", plural="Rabbit sticks", items=tuple(i for i in STICKS if not stick_left(i)[0])),
+)
+
+# ====================================================================== blades wear out
+# The knife and the axe lose their edge with use: `hit` of it with every blow that lands on a body,
+# `hard` with one that lands on wood, stone or the ground, `skin` with every animal that is skinned.
+# keen 1.0 .. 0.0; a blunt blade does `dull_damage` of its damage (in between it falls evenly).
+# Below `dull` the knife is called dull: skinning with it gives half the meat (rounded up), and the
+# hide, pelt or antlers only `dull_hide` of the times. The whetstone makes both blades keen again.
+EDGE = dict(
+    knife=dict(hit=0.020, hard=0.060, skin=0.050),
+    axe=dict(hit=0.016, hard=0.030),
+    dull_damage=0.55,
+    dull=0.35,
+    dull_hide=0.25,
+)
+
+# ====================================================================== melee weapons
+# reach: metres from the eye        block: part of a blow that still gets through a held guard (0 .. 1)
+# for each kind of blow:  dur = seconds it takes,  hit = moment of the impact (0 .. 1 of dur),
+#                         dmg = damage,  stam = stamina it costs,  arc = half width of the swing in degrees
+WEAPONS = {
+    "fist": dict(reach=1.65, block=0.50,
+                 slash=dict(dur=0.44, hit=0.52, dmg=9.0, stam=6.0, arc=34.0),
+                 stab=dict(dur=0.34, hit=0.50, dmg=7.0, stam=4.0, arc=14.0)),
+    "knife": dict(reach=1.85, block=0.30,
+                  slash=dict(dur=0.46, hit=0.52, dmg=18.0, stam=8.0, arc=40.0),
+                  stab=dict(dur=0.50, hit=0.50, dmg=27.0, stam=10.0, arc=13.0)),
+    # the axe cannot stab. Instead the right button draws it back (which costs nothing while it is
+    # held) and lets it fly on release:  charge = seconds to the full blow,  dmg .. dmg_full = damage
+    # from a short to a full charge. The long `dur` after an early `hit` is the slow recovery.
+    "axe": dict(reach=2.20, block=0.18,
+                slash=dict(dur=0.86, hit=0.56, dmg=40.0, stam=17.0, arc=36.0),
+                heavy=dict(charge=0.8, dur=1.35, hit=0.30, dmg=40.0, dmg_full=68.0, stam=24.0, arc=40.0)),
+    # the flare, lit or burnt out, is a club; while it burns FLARE["fire_damage"] comes on top
+    "flare": dict(reach=1.95, block=0.40,
+                  slash=dict(dur=0.56, hit=0.54, dmg=14.0, stam=9.0, arc=36.0),
+                  stab=dict(dur=0.48, hit=0.50, dmg=10.0, stam=7.0, arc=14.0)),
+    "bow": dict(reach=0.0, block=1.0),
+    # the rabbit stick: the left button is a blow with it (the right one throws it, see STICK)
+    "stick": dict(reach=1.90, block=0.40,
+                  slash=dict(dur=0.50, hit=0.52, dmg=11.0, stam=7.0, arc=34.0)),
+    # the pipe: the "blow" is a draw at it
+    "pipe": dict(reach=0.0, block=1.0, slash=dict(dur=3.2, hit=0.42, dmg=0.0, stam=0.0, arc=0.0)),
+    # flint and steel: the "blow" is the strike that throws the sparks
+    "striker": dict(reach=0.0, block=1.0, slash=dict(dur=0.40, hit=0.48, dmg=0.0, stam=0.0, arc=0.0)),
+}
+HEAD_HIT = dict(melee=1.5, arrow=2.0)       # a hit to a person's head counts this many times
+SNEAK_HIT = dict(slash=2.0, stab=2.5, arrow=1.8)    # a blow or (people only) an arrow nobody saw coming
+
+# ====================================================================== critical hits
+# chance: how often a blow is a critical one        factor: what it does to the damage
+# knife only: sneak_kill = how often a stab into someone who has not noticed the ranger kills outright
+# bow: the chance falls from `near` (at near_dist metres or closer) to `far` (at far_dist or further)
+CRIT = dict(
+    fist=dict(chance=0.05, factor=1.5),
+    knife=dict(chance=0.25, factor=2.0, sneak_kill=0.60),
+    axe=dict(chance=0.08, factor=1.6),
+    flare=dict(chance=0.05, factor=1.5),
+    stick=dict(chance=0.06, factor=1.5),
+    bow=dict(near=0.40, far=0.05, near_dist=8.0, far_dist=45.0, factor=1.8),
+)
+# a wound that goes on bleeding: every hit of the axe leaves one
+BLEED = dict(axe=dict(per_second=3.0, seconds=6.0))
+# an arrow to the head kills, unless the head wears a helmet: then it counts like any other hit. A
+# helmet also always keeps its wearer from being knocked senseless (a rabbit stick or a blunt arrow
+# from behind only holds him up for a moment). These kinds of people wear one:
+HELMETS = ("bandit_brute", "orc", "orc_archer")
+# how far the crack of an arrow that hit nothing alive is heard (metres)
+NOISE = dict(arrow_people=14.0, arrow_animals=9.0)
+
+# ====================================================================== the bow
+BOW = dict(
+    draw_time=0.85,             # seconds to a full draw
+    quick_draw=0.45,            # how far a snap shot (left button) is drawn, 0 .. 1
+    quick_time=0.20,            # seconds a snap shot takes
+    speed=(22.0, 30.0, 43.0),   # arrow speed in m/s = a + b * draw + c * draw^3  (full draw: a + b + c)
+    damage=(14.0, 44.0),        # damage = a + b * draw
+)
+# What can be done to the bow, once each (see the recipes "bow_backing" and "bow_string"): a hide
+# glued on its back makes it stronger (arrows strike harder and fly faster), a reinforced string
+# makes it quicker (the draw, the snap shot and the next arrow on the string take less time).
+BOW_UPGRADES = dict(
+    backing=dict(name="a backing of hide", damage=1.20, speed=1.10),
+    string=dict(name="a reinforced string", draw=0.75, nock=0.70),
+)
+# how likely an arrow can be pulled out and used again, by what it struck
+ARROW_KEEP = dict(wood=0.80, stone=0.10, creature=0.95, ground=0.50)
+
+# ====================================================================== sneaking
+# a ducking ranger compared with one who stands
+SNEAK = dict(
+    sight=0.40,                 # bandits see only this part as far
+    hear_base=(0.6, 2.2),       # metres at which a ranger standing still is heard: ducked, upright
+    hear_speed=(0.3, 1.3),      # extra metres for every m/s he moves: ducked, upright
+    animals=0.40,               # animals notice him only at this part of the distance
+)
+
+# ====================================================================== animals
+# health, and what skinning gives
+ANIMALS = dict(
+    rabbit=dict(health=8.0, loot=(("raw_meat", 1), ("pelt", 1))),
+    # (tallow: how often an animal has some, and how many lumps then)
+    doe=dict(health=90.0, loot=(("raw_meat", 4), ("hide", 1)), tallow=(0.5, (1, 2))),
+    stag=dict(health=115.0, loot=(("raw_meat", 6), ("hide", 1), ("antlers", 1)), tallow=(0.5, (1, 2))),
+    wolf=dict(health=60.0, loot=(("raw_meat", 2), ("wolf_pelt", 1))),
+    bear=dict(health=520.0, loot=(("raw_meat", 16), ("bear_hide", 1)), tallow=(1.0, (4, 4))),
+    goat=dict(health=48.0, loot=(("raw_meat", 3), ("goat_hide", 1), ("horn", 2))),
+    fox=dict(health=22.0, loot=(("fox_pelt", 1),)),            # (no meat on a fox worth the name; the pelt is the thing)
+    duck=dict(health=6.0, loot=(("raw_meat", 1), ("feather", 3))),
+)
+# foxes: shy and quick. By day they lie up near their den a good deal, from dusk to dawn they are about
+FOX = dict(walk=1.3, trot=2.5, run=7.8,
+           sense=11.0, sense_speed=3.6,     # metres at which a ranger who stands is noticed, and more for each m/s he moves
+           roam=26.0,                       # how far from its den a fox goes
+           rest=(18.0, 45.0))               # seconds it lies curled up by day
+# ducks on the lake
+DUCK = dict(swim=0.45, fly=10.5, climb=3.2,
+            height=(8.0, 13.0),             # how high over the water they fly
+            sense=15.0, sense_speed=3.0,    # like the foxes' numbers
+            flock=16.0,                     # when one gets up, those within this many metres go with it
+            far=42.0,                       # they come down again at least this far from the ranger
+            longest=45.0,                   # seconds in the air after which they come down wherever they can
+            roam=13.0,                      # how far from their place on the water they paddle about
+            draught=0.12,                   # the water must be this deep to swim in
+            wade=0.35, drift=0.45)          # a dead duck drifts (m/s) until the water is no deeper than this
+# Stalking deer (and goats). Within `look` times the distance at which a deer runs it raises its head
+# now and then (every `every` seconds) and stares at the ranger for `stare` seconds. A ducking ranger
+# who keeps still then (slower than `still` m/s, after the `grace` seconds it takes to raise the
+# head) is not made out, and it grazes on; one who moves while it stares is seen, and it runs. While
+# it grazes, it runs from a ducking ranger only at `duck` of the usual distance (which ducking has
+# already shortened, see SNEAK): about 6 m from one who creeps, 3.6 m from one who keeps still.
+STALK = dict(look=1.6, every=(3.0, 8.0), stare=(2.5, 5.0), grace=0.7, still=0.35, duck=0.7)
+# mountain goats see further than deer: they notice the ranger at so many times a deer's distance
+GOAT = dict(sight=1.6, flee_speed=9.2)
+# a hit on a deer counts  base + the larger of  head * closeness to the head,  heart * closeness to the heart
+DEER_HIT = dict(base=0.7, head=2.3, heart=1.7, head_width=0.17, heart_width=0.28)
+
+# ====================================================================== the flare
+FLARE = dict(
+    burn_seconds=180.0,         # how long it burns, all lightings together
+    fire_damage=12.0,           # extra damage of a blow while it burns
+    light_radius=13.0,          # metres its light reaches
+    light=(1.0, 0.62, 0.30),    # colour of the light
+    brightness=2.4,
+)
+
+# blood on the ground: how long a stain is seen, and how many there can be at once (the oldest go first)
+BLOOD = dict(seconds=150.0, stains=220,
+             # blood on the body itself: how wide a wound is (metres), by what made it; a body shows four at most
+             wound=dict(arrow=0.045, knife=0.050, axe=0.085, flare=0.045, other=0.050), kill=1.25)
+
+# a flare that stands in a holder gives this much of the light of one in the hand. In some holders a
+# flare burns without end (`endless`: the camp's and the mine's), and so does one that the bandits lit:
+# at `lit_at` o'clock one of `lighters` (the first who is alive and calm) goes round their holders
+# (`bandits`) and lights the flares that stand in them; at `out_at` o'clock those flares go out. A
+# ranger within `seen` metres of a flare that burns in a holder is seen at night as if it were day.
+HOLDER = dict(light=0.9, endless=("camp", "mine_gate", "mine_1", "mine_2"),
+              bandits=("tower_door", "tower_left", "tower_top"), lit_at=18.5, out_at=6.0,
+              lighters=("bandit_guard", "bandit_prowler", "bandit_brute"), seen=9.0)
+
+# ====================================================================== flint and steel
+STRIKER = dict(
+    chance=0.40,                # how often a strike sets the wood (or the flare) alight
+    reach=2.6,                  # metres to a pile of wood that the sparks can reach
+    wet_seconds=40.0,           # after wading or swimming the flint stays wet this long
+)
+
+# ====================================================================== armour and sleep
+# (what worn things do stands with the things themselves: ITEMS[...]["wear"])
+# A full sleep (`hours` or more) gives back `fire` points of health by a burning fire and `no_fire`
+# without one (next to a fire all of it, without one half); a shorter sleep gives the same part of
+# it. The ranger can lie down at any time and says until when he wants to sleep (hour of the day).
+SLEEP = dict(fire=100.0, no_fire=50.0, hours=6.0,
+             until=(("morning", 6.5), ("noon", 12.0), ("evening", 18.5), ("midnight", 0.0)))
+
+# ====================================================================== stamina
+# It comes back only while the ranger stands (fast) or walks (slowly): not while he runs, jumps,
+# strikes, holds his guard or draws the bow. Swimming at the surface counts as walking; under water
+# nothing comes back. A sleep brings all of it back. (Points per second, of 100.)
+# With no stamina left he is exhausted, and stays so until `recover` points are back: an exhausted
+# ranger can neither strike nor draw the bow.
+STAMINA = dict(stand=22.0, walk=7.0, swim=4.0, recover=22.0)
+
+# ====================================================================== the belt
+# These small things hang on the belt and take no place in the pack (one of each).
+BELT = ("knife", "firestriker", "pipe", "bottle")
+# the quiver: so many kinds of arrow side by side, and so many arrows in all. Only what is in the
+# quiver can be shot. It is filled from the pack, but not while somebody is after the ranger
+QUIVER = dict(places=3, holds=20,
+              pack=20)          # and the pack takes no more than so many arrows (both kinds together)
+# Besides these the purse hangs there (silver takes no place in the pack either), and so many
+# things to eat or to tend a wound with can be kept at hand on it (a stack each; keys: see the Keys page).
+QUICK_SLOTS = 2
+
+# ====================================================================== the pipe
+# (a pipe is a pleasure and nothing else: it brings no stamina back)
+PIPE = dict(
+    puff=3.2,                   # seconds one draw at the pipe takes
+    calm_seconds=25.0,          # so long after a draw smoke hangs about him: wild bees are calm
+    draws=4,                    # after so many draws in a row the game has a word for it
+)
+
+# ====================================================================== the night
+# How far the eye reaches in the dark: the air swallows what lies further off (half of it is gone at
+# 0.69 / fog metres: 0.024 -> 29 m, 0.015 -> 46 m). A light, however, is seen from far away.
+NIGHT = dict(
+    fog=0.024,              # a night without a moon
+    fog_moon=0.015,         # with the moon high in the sky
+    fog_tone=0.50,          # how dark the distance is, as a part of the sky's colour at the horizon
+    exposure=1.12,          # how much the eye opens at night (day: 0.62)
+    glow_from=18.0,         # a fire shows as a spot of light from this distance on (metres) ...
+    glow_full=40.0,         # ... and in full from here
+)
+
+# ====================================================================== fires
+FIRE = dict(
+    build_wood=3,               # pieces of firewood it takes to lay a fire
+    seconds_per_wood=120.0,     # how long one piece burns
+    max_seconds=900.0,          # more wood than burns this long does not fit on a fire
+    pile_seconds=360.0,         # the wood laid ready at the two old fire places burns this long
+    max_fires=3,                # fires of the ranger's own at one time (the oldest is given up for a new one)
+    sleep_reach=6.5,            # "next to a fire" means within this many metres
+    bare=1.2,                   # no grass grows and no plant stands this near a fire place (metres)
+    douse_water=1,              # drinks of water it takes to put a fire out
+    left_wood=0.35,             # how often a piece of wood is left in the ashes of a fire that burnt down
+    left_wood_from=100.0,       # put out with wood for this many seconds still on it, a piece is left for sure
+    remains_seconds=420.0,      # so long a fire place of the ranger's lies there cold, with its charcoal; then it is gone
+)
+
+# ====================================================================== cooking and making
+# needs: what goes in ("water" is a drink from the bottle)        gives: (item, how many)
+# where: "fire" = at any burning fire, "pot" = in the pot hung over a burning fire,
+#        "craft" = anywhere, with the knife (the crafting of the pack: choose the knife there)
+# gives: (item, how many), or (item, (at least, at most))
+# known: True = every ranger knows it; the others have to be learned (from: who teaches it)
+RECIPES = dict(
+    roast_meat=dict(name="Roast meat", needs=dict(raw_meat=1), gives=("roast_meat", 1), where="fire", known=True),
+    roast_fish=dict(name="Roast fish", needs=dict(fish=1), gives=("roast_fish", 1), where="fire", known=True),
+    stew=dict(name="Meat with wild garlic and potatoes", needs=dict(water=1, raw_meat=2, wild_garlic=1, potato=2),
+              gives=("stew", 1), where="pot", teacher="garrick"),
+    porridge=dict(name="Porridge with berries", needs=dict(berries=2, oat=1, water=1), gives=("porridge", 1),
+                  where="pot", teacher="garrick"),
+    bandage=dict(name="Healing bandage", needs=dict(cloth=1, yarrow=1, blowball=1), gives=("bandage", 1),
+                 where="craft", teacher="mira"),
+    antidote=dict(name="Anti-poison", needs=dict(cloth=1, water=1, thistle=1, yarrow=1, blowball=1),
+                  gives=("antidote", 1), where="pot", teacher="mira"),
+    # (Mira teaches this one when she has been brought her four brown caps)
+    potion=dict(name="Healing draught", needs=dict(mushroom=4, water=1), gives=("potion", 1), where="pot",
+                teacher="mira"),
+    # ---- round five
+    roast_acorn=dict(name="Roasted acorns", needs=dict(acorn=2), gives=("roast_acorn", 2), where="fire", known=True),
+    acorn_brew=dict(name="Oak brew", needs=dict(acorn=3, water=1), gives=("acorn_brew", 1), where="pot",
+                    teacher="mira"),
+    ranger_stew=dict(name="Ranger's stew", needs=dict(water=1, raw_meat=2, carrot=2, wild_garlic=1),
+                     gives=("ranger_stew", 1), where="pot", teacher="oswin"),
+    arrows=dict(name="Arrows", needs=dict(wood=1, feather=1, resin=1), gives=("arrow", 3), where="craft", known=True),
+    fire_arrow=dict(name="Fire arrow", needs=dict(resin=5, cloth=2, wire=1, wood=1, feather=1),
+                    gives=("fire_arrow", 1), where="craft", known=True),
+    flare=dict(name="Flare", needs=dict(cloth=2, resin=2, wire=1, wood=1), gives=("flare", 1), where="craft", known=True),
+    # ---- round nine: glue from hides, and what it and tallow do for the bow ("upgrade": not a thing
+    # that is made, but something done to the bow he carries, once)
+    hide_glue=dict(name="Hide glue", needs=dict(water=3, any_hide=3, resin=2), gives=("hide_glue", 1), where="pot", known=True),
+    bow_backing=dict(name="Bow: a backing of hide", needs=dict(hide_glue=1, hide=2, tallow=2), upgrade="backing",
+                     where="craft", known=True),
+    bow_string=dict(name="Bow: a reinforced string", needs=dict(any_hide=4, tallow=1, any_fur=1), upgrade="string",
+                    where="craft", known=True),
+    # ---- round seven: rope from hides (the bigger the hide, the more), the trap, bait for the fox
+    rope_pelt=dict(name="Rope from a rabbit pelt", needs=dict(pelt=1), gives=("rope", 1), where="craft", known=True),
+    rope_fox=dict(name="Rope from a fox pelt", needs=dict(fox_pelt=1), gives=("rope", 1), where="craft", known=True),
+    rope_hide=dict(name="Rope from a deer hide", needs=dict(hide=1), gives=("rope", (2, 3)), where="craft",
+                   known=True),
+    rope_goat=dict(name="Rope from a goat hide", needs=dict(goat_hide=1), gives=("rope", 2), where="craft",
+                   known=True),
+    rope_wolf=dict(name="Rope from a wolf pelt", needs=dict(wolf_pelt=1), gives=("rope", 3), where="craft",
+                   known=True),
+    rope_bear=dict(name="Rope from a bear hide", needs=dict(bear_hide=1), gives=("rope", 8), where="craft",
+                   known=True),
+    trap=dict(name="Paiute trap", needs=dict(rope=2, wood=3), gives=("trap", 1), where="craft", known=True),
+    meat_bait=dict(name="Meat bait", needs=dict(raw_meat=1), gives=("meat_bait", 2), where="craft", known=True),
+    blunt_arrow=dict(name="Blunt arrows", needs=dict(wood=1, feather=1, resin=1, antlers=1), gives=("blunt_arrow", 2),
+                     where="craft", known=True),
+    fur_hat=dict(name="Fox fur hat", needs=dict(fox_pelt=1), gives=("fur_hat", 1), where="craft", known=True),
+    # ("fire": a burning fire close by, to harden the wood)
+    rabbit_stick=dict(name="Rabbit stick", needs=dict(wood=1, fire=1), gives=("rabbit_stick", 1), where="craft",
+                      known=True),
+    hide_stick=dict(name="Rabbit stick bound with hide", needs=dict(any_stick=1, any_hide=1), gives=("hide_stick", 1),
+                    where="craft", known=True),
+    rose_tea=dict(name="Wild rose tea", needs=dict(water=1, rose_hip=2, honey=1), gives=("rose_tea", 1), where="pot",
+                  teacher="mira"),
+)
+
+# ====================================================================== the Paiute trap
+# A trap is set up on the ground and baited; what comes to it depends on the bait. Nothing comes while
+# the ranger is near. When something has come the trap has fallen: with luck there is game under the
+# stone, else only the bait is gone. A fallen trap can be baited again where it stands or taken along;
+# after `uses` falls it breaks.
+TRAP = dict(
+    uses=4,
+    baits=dict(carrot="rabbit", bread="duck", meat_bait="fox"),
+    wait=(70.0, 200.0),         # seconds until something comes to a baited trap ...
+    away=22.0,                  # ... which nothing does while the ranger is nearer than this (metres)
+    chance=0.75,                # how often what comes is caught
+    water=14.0,                 # a duck comes only to a trap this near the water of the lake or the river
+    people=30.0,                # nothing comes to a trap this near the camp, the tower or the herb woman's shore
+    catch=dict(rabbit=(("raw_meat", 1), ("pelt", 1)),
+               duck=(("raw_meat", 1), ("feather", 3)),
+               fox=(("fox_pelt", 1),)),
+)
+
+# ====================================================================== the practice target at the camp
+# rings: radius (metres) of the gold, the red, the blue and the black; points for each
+TARGET = dict(rings=(0.07, 0.16, 0.26, 0.37), points=(10, 7, 4, 1), radius=0.40)
+
+# ====================================================================== the fire arrow
+FIRE_ARROW = dict(
+    damage=10.0,                # on top of the arrow's own
+    burn=(3.0, 10.0),           # whoever it strikes burns: health lost per second, seconds (ten, like the arrow)
+    light_seconds=10.0,         # where it lands it burns on and gives light this long, then it is out
+    lit_at=0.12,                # it catches fire when the bow is drawn this far
+    spoil_meat=1,               # fire chars meat: so many pieces less from an animal, for each fire arrow in it
+    spoil_hide=0.5,             # ... and how likely each one is to scorch the hide so that it is worth nothing
+    light_radius=9.0,
+    fear=18.0,                  # animals within this many metres of where it lands run (wolves too)
+    reach=2.2,                  # it sets alight wood that lies ready on a fire place this near
+)
+
+# ====================================================================== what enemies' blows do to the ranger
+# crit = (how often, damage factor)        bleed = (how often, health lost per second, seconds)
+# poison = (how often, health lost per second, seconds)
+# A blow that is parried or blocked does none of this.
+# How bandits and orcs fight a ranger who stands up to them (Bandit.engage in npc.py). Within `engage`
+# metres beyond their own reach they keep `keep` metres outside it, go round him sideways (at
+# `side_speed`, turning the other way every `circle` seconds), and step in to strike now and then
+# (`attack_wait` seconds between two blows). His blows they ward off (`parry_time` seconds of guard) or
+# spring away from (`dodge_time` seconds at `dodge_speed`), as often as FIGHT says. While he aims his
+# bow at them they do not come straight on (`weave` degrees off, to and fro).
+FOOTWORK = dict(engage=1.9, keep=0.55, side_speed=1.15, in_speed=1.5, circle=(0.9, 2.4), attack_wait=(0.5, 1.6),
+                parry_time=0.55, dodge_time=0.32, dodge_speed=4.2, weave=30.0, weave_time=0.7)
+# how often they ward off a blow, and how often they spring away from one: (parry, dodge), by who they are
+FIGHT = dict(bandit=(0.25, 0.10), cutthroat=(0.22, 0.20), brute=(0.15, 0.05), orc=(0.30, 0.08))
+# a blunt blow from behind (a thrown rabbit stick, a blunt arrow): how long a man lies senseless, and how
+# long one who is after the ranger, or who wears a helmet (see HELMETS), is held up instead
+KNOCK = dict(out=30.0, slow=0.8)
+# The blunt arrow: it flies at `speed` of an arrow's speed and falls `fall` times as fast. It kills a
+# rabbit or a duck; a fox it kills `fox_kill` of the time wherever it strikes, else it stuns it (for
+# `stun` seconds it runs at `slow` of its pace). To bigger beasts it does `dmg_animal`, to a man
+# `dmg_people` (and see KNOCK). On stone it breaks one time in so many less (`keep_stone`: kept).
+BLUNT = dict(speed=0.72, fall=1.6, fox_kill=0.35, stun=4.0, slow=0.4, dmg_animal=(1, 5), dmg_people=5.0, keep_stone=0.6)
+FOES = dict(
+    bandit=dict(crit=(0.08, 1.6), bleed=(0.30, 1.5, 8.0)),          # an axe
+    brute=dict(crit=(0.10, 1.7), bleed=(0.45, 2.0, 8.0)),
+    cutthroat=dict(crit=(0.20, 1.8), poison=(0.35, 1.0, 25.0)),     # his knife is poisoned
+    archer=dict(crit=(0.12, 1.6), bleed=(0.25, 1.5, 6.0)),
+    bear=dict(crit=(0.15, 1.5), bleed=(0.60, 2.5, 8.0)),
+    wolf=dict(crit=(0.10, 1.5), bleed=(0.35, 1.5, 6.0)),            # a bite
+    orc=dict(crit=(0.12, 1.6), bleed=(0.45, 2.0, 8.0)),             # a spear
+    orc_archer=dict(crit=(0.14, 1.6), bleed=(0.30, 1.5, 6.0)),
+)
+
+# ====================================================================== the orcs on the pass
+# Three of them hold the trail beyond the glacier: two with spears, one with a bow. They are bigger
+# than men, strong, and in iron: `armor` is the part of every blow and arrow their mail takes away
+# (a helmet on top: an arrow to the head does not kill outright).
+ORC = dict(
+    health=165.0, damage=27.0, reach=3.15,      # the spear reaches further than an axe
+    windup=0.62, recover=0.60, run=5.0,
+    armor=0.35, sight=30.0, size=1.12,
+    archer_health=125.0, arrow_damage=21.0, arrow_speed=48.0, archer_sight=46.0,
+    # their patrol on the trail: so many metres from their fire towards the glacier (they turn round
+    # well before the ice), so many down towards the far meadow; how fast they walk, how long they rest
+    # at the fire between two rounds (seconds), how far the second man keeps behind the first, and the
+    # hours of the night they spend at the fire
+    west=13.0, east=56.0, patrol_speed=1.2, rest=(45.0, 80.0), file=3.4, night=(21.5, 5.5),
+)
+POISON = dict(stamina=0.5,      # while poisoned, stamina comes back at this part of the usual pace
+              floor=5.0)        # poison alone does not kill: it stops at this much health
+
+# ====================================================================== the bear
+BEAR = dict(
+    size=1.3,                   # how big it is (1.0: its back reaches a man's chest; 1.3: his shoulder)
+    damage=38.0,                # one blow of its paw
+    reach=3.0,                  # metres
+    windup=0.55, recover=0.95,  # seconds before and after the blow lands
+    walk=1.3, run=5.9,          # m/s (the ranger walks 4.1 and sprints 7.0)
+    notice=15.0,                # metres at which it notices a ranger; ducking: times SNEAK["animals"]
+    chase_seconds=16.0,         # it gives up after this long ...
+    leash=62.0,                 # ... or this far from its cave
+    calm_seconds=20.0,          # after giving up it leaves the ranger alone this long (unless it is struck)
+    drink_every=(240.0, 420.0), # seconds between its walks to the water
+    drink_seconds=14.0,
+    roam=13.0,                  # how far from the cave's mouth it wanders
+)
+
+# ====================================================================== the wolves
+WOLF = dict(
+    walk=1.5, trot=3.6, run=8.6,
+    keep_away=24.0,             # nearer than this they stop and watch the ranger
+    warn=14.0,                  # nearer than this they growl at him: back off ...
+    warn_seconds=5.0,           # ... within this time,
+    attack_at=6.0,              # and do not come this near, or they attack
+    damage=11.0,                # one bite
+    reach=1.7,                  # metres
+    windup=0.30, recover=0.42,  # seconds before and after the bite
+    back_speed=3.8,             # after a bite it springs back, its face to him, at this speed (for back_time
+    back_time=0.45,             # seconds), then turns and trots out at out_speed ...
+    out_speed=5.2,
+    circle_at=5.5,              # ... to about this far from him, and goes round him there,
+    circle_speed=4.4,
+    circle=(2.2, 4.0),          # for so many seconds, before it comes in again
+    behind=115.0,               # (sooner, if he turns his back to it: so many degrees off the way he faces)
+    chase_seconds=22.0,         # they give up after this long ...
+    lose=46.0,                  # ... or when he is this far away
+    flee_health=0.35,           # a wolf with less than this part of its health left runs
+    fire_fear=8.0,              # they attack nobody who stands this near a burning fire, or holds a burning flare
+    flee=11.0,                  # (a wolf that is afraid of the fire keeps this far off)
+    shun=30.0,                  # they give the camp, the tower and people this wide a berth: there he is safe
+    give_up=7.0,                # prowling, a wolf that comes no nearer to where it wants to go for this long goes elsewhere
+)
+
+# ====================================================================== diving
+BREATH = dict(
+    seconds=28.0,               # how long the ranger can hold his breath
+    recover=6.0,                # seconds at the surface to fill the lungs again
+    drown=9.0,                  # health lost per second with no air left
+)
+
+# ====================================================================== fishing
+FISHING = dict(
+    cast=(4.0, 15.0),           # the float lands this far away (looking down .. looking up)
+    wait=dict(worm=(4.0, 10.0), crumbs=(8.0, 20.0)),    # seconds until a fish comes
+    chance=dict(worm=0.70, crumbs=0.40),                # how often it takes the hook (else it eats the bait)
+    slip=dict(worm=0.10, crumbs=0.15),                  # how often a hooked fish still gets off while it is pulled in
+    strike=1.4,                 # seconds to pull once the float went under
+    crumbs_per_bread=4,
+    fish=16,                    # how many fish swim in the lake
+)
+
+# ====================================================================== things that grow again
+# plants that were gathered, branches that were picked up and worms that were dug out come back
+# after this many seconds, once the ranger is at least `far` metres away
+REGROW = dict(seconds=480.0, far=35.0,
+              items=("yarrow", "blowball", "thistle", "wild_garlic", "mushroom", "herb", "wood", "worm", "carrot",
+                     "acorn", "feather", "honey"))
+
+# ====================================================================== pine resin
+# Lumps of resin sit on the trunks of some pines. Each such pine bears one from time to time:
+# after one was taken (or at the start of a game) the next comes after `wait` seconds (a random time
+# between the two numbers), and not while the ranger stands within `far` metres.
+RESIN = dict(trees=38, start=0.45, wait=(240.0, 900.0), far=25.0, reach=2.6)
+
+# ====================================================================== trade
+# what a trader asks for a thing = its value * sell (rounded up), unless his list names a price;
+# what he pays for goods (pelts, hides, ...) = value * buy_goods, for anything else value * buy_other
+TRADE = dict(sell=1.5, buy_goods=1.0, buy_other=0.5)
+# wares at the start of a game: (item, how many, price each)
+TRADERS = dict(
+    garrick=dict(title="Garrick's wares",
+                 stock=(("arrow", 40, 1), ("flare", 3, 6), ("roast_meat", 5, 5), ("armor", 1, 60), ("blanket", 1, 20),
+                        ("pot", 1, 25), ("rod", 1, 15), ("potato", 10, 2), ("oat", 8, 2), ("carrot", 8, 2),
+                        ("whetstone", 1, 12), ("boots", 1, 30), ("cloak", 1, 28), ("feather", 12, 1), ("wire", 6, 3))),
+    mira=dict(title="Mira's basket",
+              stock=(("potion", 3, 12), ("herb", 6, 4), ("yarrow", 4, 3), ("cloth", 8, 3), ("bandage", 1, 10),
+                     ("antidote", 1, 14), ("herb_bag", 1, 30), ("honey", 3, 6))),
+)
+# what lies in the tower's chest
+CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1), ("wire", 2))
+
+# ====================================================================== Mira's day
+# (hours of the day; the sun rises at 6 and sets at 20)
+MIRA = dict(
+    to_camp=18.0,               # the hour she is back at the camp (she leaves the lake early enough for that)
+    sleep=22.5,                 # she goes into the tent
+    wake=5.5,                   # she comes out again and sits by the fire
+    to_lake=8.0,                # in the morning she leaves the camp for the lake
+    walk=1.7,                   # m/s on the way
+)
+# Garrick's evening: he hangs the camp's pot over the fire and cooks, then sits down on the log next
+# to Mira and eats; later he gets up again and keeps his watch
+GARRICK = dict(cook=18.5, eat=19.25, rest=20.5, up=22.5)
+# the stranger on the lookout: from `fire` on he sits by his fire with his pipe and sings now and then
+# (every so many seconds), at `sleep` he lies down on his bed, at `wake` he is up again
+STRANGER = dict(fire=19.5, sleep=23.0, wake=6.0, song=(15.0, 24.0))
+
+# ====================================================================== plants and berries
+BERRIES = dict(handful=(3, 5), regrow_seconds=300.0)    # berries from one bush, and when it bears again
+ROSES = dict(handful=(2, 4), regrow_seconds=360.0)      # rose hips from one wild rose bush
+# wild bees live in a few old oaks. Taking their honey with bare hands costs `sting` points of
+# health, unless pipe smoke hangs about the ranger (see PIPE): then they are calm.
+# (without smoke the bees drive him off at first: only the second or third try gets the honey)
+BEES = dict(nests=4, honey=(1, 2), sting=7.0, tries=(2, 3))
+
+# ====================================================================== water
+WATER = dict(
+    bottle_drinks=6,            # drinks in a full bottle
+    drink=40.0,                 # points of thirst one drink takes away (of 100)
+    minutes=18.0,               # a ranger at rest goes from quenched to parched in this time
+    sprint_factor=2.5,          # running makes thirsty faster
+    thirsty_below=25.0,         # below this stamina comes back more slowly
+    thirsty_stamina=0.6,        # ... at this part of the usual pace
+    parched_stamina=0.3,        # with no water left
+    parched_harm=0.25,          # health lost per second with no water left
+    parched_floor=15.0,         # ... but thirst alone does not kill: it stops here
+)
+
+# ====================================================================== what the ranger sets out with
+START_PACK = (("knife", 1), ("axe", 1), ("bow", 1), ("arrow", 14), ("apple", 2), ("bread", 1), ("bottle", 1),
+              ("firestriker", 1), ("flare", 1), ("pipe", 1))

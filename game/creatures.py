@@ -1,0 +1,305 @@
+"""Who lives in the valley, and the things they do to each other."""
+import math
+
+from panda3d.core import BitMask32
+
+from . import config as cfg
+from . import tower as tw
+from .animals import Goat, Animal, Deer, Rabbit
+from .beasts import Bear, Fox, Wolf
+from .ducks import Duck, Flock
+from .mathutil import heading_to
+from .npc import Orc, OrcArcher, Elder, Archer, Bandit, Brute, Cutpurse, Herbalist, Hunter, Stranger
+from .stats import ORC
+
+
+# Far from the ranger nobody watches closely. Beyond LIVE_FAR metres a creature lives in steps of
+# LIVE_STEP seconds instead of frame by frame; beyond SEE_FAR it is not drawn (it would be a dot).
+# It is drawn into the lake's mirror image within MIRROR_NEAR of the eye and MIRROR_LAKE of the
+# middle of the lake, and into the shadow map only as far as shadows are seen at all.
+LIVE_FAR = 160.0
+FOX_DENS = ((-90.0, -50.0), (86.0, -66.0), (-92.0, 66.0))      # in the woods, away from the paths and from people
+DUCKS = 5
+LIVE_STEP = 0.1
+SEE_FAR = 300.0
+MIRROR_NEAR = 140.0
+MIRROR_LAKE = 95.0
+
+
+class Creatures:
+    def __init__(self, game):
+        self.game = game
+        self.all = []
+        self.by_id = {}
+        self.frame = 0
+        self._cull_at = (0.0, 0.0)
+
+    # ------------------------------------------------------------------ population
+    def _land(self, x, y, need=0.7):
+        """Nearest dry, free spot to (x, y)."""
+        world = self.game.world
+        ter = world.terrain
+        phys = world.physics
+        for i in range(60):
+            a = i * 2.39996
+            r = 0.0 if i == 0 else 0.9 * math.sqrt(i)
+            px = x + math.cos(a) * r
+            py = y + math.sin(a) * r
+            if ter.height(px, py) < need or math.hypot(px, py) > cfg.PLAY_RADIUS - 8.0:
+                continue
+            free = True
+            for c in phys.nearby(px, py, 0.6):
+                if math.hypot(px - c.x, py - c.y) < c.r + 0.5:
+                    free = False
+                    break
+            if free:
+                return px, py
+        return x, y
+
+    def add(self, c):
+        self.all.append(c)
+        self.by_id[c.id] = c
+        return c
+
+    def spawn_all(self):
+        game = self.game
+        world = game.world
+        tower = world.tower
+        cx, cy = cfg.CAMP_POS
+        fx, fy = cx, cy
+
+        # ---- friends
+        x, y = self._land(cx + 1.9, cy + 2.2)
+        self.add(Hunter(game, "garrick", x, y, heading_to(fx - x, fy - y)))
+        x, y = self._land(21.0, -27.0, 0.9)
+        self.add(Herbalist(game, "mira", x, y, 20.0))
+        seat = world.camp.stump_seat                    # her father sits on the stump by the fire
+        self.add(Elder(game, "oswin", seat[0], seat[1], seat[3]))
+
+        # ---- the bandits at the tower
+        d_out, d_in = tower.door_points()
+        ox = d_out[0] + (d_out[0] - tower.cx) * 0.45
+        oy = d_out[1] + (d_out[1] - tower.cy) * 0.45
+        x, y = self._land(ox + 1.0, oy - 1.5)
+        self.add(Bandit(game, "bandit_guard", x, y, heading_to(x - tower.cx, y - tower.cy)))
+        pts = []
+        for ang in (40.0, 120.0, 200.0, 280.0):
+            px, py, _ = tower.point(ang, tw.RO + 6.5)
+            pts.append(self._land(px, py))
+        self.add(Cutpurse(game, "bandit_prowler", pts[0][0], pts[0][1], 0.0, patrol=pts))
+        x, y, z = tower.point(150.0, 1.3, 0.04)
+        self.add(Brute(game, "bandit_brute", x, y, heading_to(d_in[0] - x, d_in[1] - y)))
+        ang = tw.LEDGE_A0 + 3.5 * tw.COL_DEG
+        x, y, z = tower.point(ang, tw.RI - 0.75, tw.FLOOR_H)
+        a = self.add(Archer(game, "bandit_archer", x, y, heading_to(x - tower.cx, y - tower.cy), post=True))
+        a.z = z
+        a.place()
+
+        # ---- deer
+        mx, my = cfg.MEADOW_POS
+        for i, (dx, dy, buck) in enumerate(((-6.0, 5.0, False), (7.0, -5.0, False), (2.0, 11.0, True))):
+            x, y = self._land(mx + dx, my + dy, 1.0)
+            self.add(Deer(game, "deer_meadow_%d" % i, x, y, 40.0 * i, buck=buck))
+        for i, (px, py, buck) in enumerate(((66.0, 58.0, False), (38.0, 80.0, True), (-82.0, 6.0, False),
+                                            (-70.0, -30.0, False))):
+            x, y = self._land(px, py, 1.0)
+            self.add(Deer(game, "deer_wood_%d" % i, x, y, 70.0 * i, buck=buck))
+        # ---- rabbits
+        for i, (px, py) in enumerate(((-11.0, -72.0), (-42.0, -48.0), (50.0, -54.0), (74.0, -28.0), (-33.0, 4.0),
+                                      (-62.0, 38.0), (8.0, 78.0), (86.0, 22.0), (-6.0, -52.0), (30.0, -30.0))):
+            x, y = self._land(px, py, 0.8)
+            self.add(Rabbit(game, "rabbit_%d" % i, x, y, 36.0 * i))
+        # ---- two wolves in the north of the valley, far from the camp and the tower
+        x, y = self._land(16.0, 100.0, 1.0)
+        lead = self.add(Wolf(game, "wolf_0", x, y, 200.0))
+        x, y = self._land(23.0, 96.0, 1.0)
+        self.add(Wolf(game, "wolf_1", x, y, 170.0, leader=lead))
+        # ---- the bear in its cave
+        lm = world.landmarks
+        dx, dy, _dz = lm.den
+        self.add(Bear(game, "bear", dx, dy, heading_to(lm.cave_mouth[0] - dx, lm.cave_mouth[1] - dy)))
+        # ---- the orcs on the pass: two with spears by their fire, one with a bow on the rocks above
+        ter = world.terrain
+        ox, oy, _oz = ter.orc_post
+        fx_, fy_, _fz = lm.orc_fire
+        # the two keep a patrol on the trail: a little way back towards the glacier (not as far as the
+        # ice), then down towards the far meadow, with a rest at the fire in between
+        _a, b_, c_ = ter.high_samples
+        west = [(float(b_[0][-1 - k]), float(b_[1][-1 - k])) for k in (12, int(ORC["west"]))]
+        east = [(float(c_[0][k]), float(c_[1][k])) for k in range(12, int(ORC["east"]) + 1, 11)]
+        lead = None
+        for k, (dx_, dy_) in enumerate(((-2.6, 2.2), (2.4, -2.8))):
+            x, y = fx_ + dx_, fy_ + dy_
+            way = [(x, y)] + west + west[-2::-1] + [(x, y)] + east + east[-2::-1]
+            stops = {0: "fire", len(west): "turn", 2 * len(west): "fire", 2 * len(west) + len(east): "turn"}
+            orc = self.add(Orc(game, "orc_%d" % k, x, y, heading_to(-1.0, -0.3), patrol=way, leader=lead, stops=stops))
+            lead = lead or orc
+        x, y = ox + 6.5, oy + 4.5
+        self.add(OrcArcher(game, "orc_archer", x, y, heading_to(-1.0, -0.4), post=True))
+        # ---- goats on the mountains
+        # (the third one's old place lies under the ice south of the trail now)
+        for k, (x, y) in enumerate(((213.0, -124.0), (228.0, -106.0), (256.0, -122.0), (272.0, -100.0), (322.0, -52.0),
+                                    (146.0, -100.0), (152.0, -22.0), (236.0, -128.0))):
+            self.add(Goat(game, "goat_%d" % k, x, y, 47.0 * k))
+        # ---- the stranger on the lookout, looking out over the valley
+        sx, sy, _sz = lm.lookout_stand
+        vx, vy = world.terrain.lookout_view
+        self.add(Stranger(game, "stranger", sx, sy, heading_to(vx, vy)))
+        # ---- three foxes in the woods, each about its own den
+        for k, (px, py) in enumerate(FOX_DENS):
+            x, y = self._land(px, py, 1.0)
+            self.add(Fox(game, "fox_%d" % k, x, y, 110.0 * k))
+        # ---- a flock of ducks on the lake
+        self.flock = Flock(game)
+        hx, hy = self.flock.home
+        for k in range(DUCKS):
+            a = k * 2.4
+            r = 0.0 if k == 0 else 1.6 + 0.7 * k
+            x, y = hx + math.cos(a) * r, hy + math.sin(a) * r
+            if world.terrain.height(x, y) > cfg.WATER_LEVEL - 0.3:
+                x, y = hx, hy
+            self.add(Duck(game, "duck_%d" % k, x, y, 70.0 * k, drake=k % 2 == 0, flock=self.flock, slot=k))
+
+    def clear(self):
+        for c in self.all:
+            c.destroy()
+        self.all = []
+        self.by_id = {}
+
+    # ------------------------------------------------------------------ frame
+    def update(self, dt):
+        p = self.game.player
+        px, py = p.x, p.y
+        far2 = LIVE_FAR * LIVE_FAR
+        for c in self.all:
+            dx = c.x - px
+            dy = c.y - py
+            if dx * dx + dy * dy > far2:
+                c.lag += dt
+                if c.lag < LIVE_STEP:
+                    continue
+            elif not c.lag:
+                c.update(dt)
+                continue
+            lag, c.lag = c.lag, 0.0
+            c.update(lag if lag >= LIVE_STEP else lag + dt)
+        self._separate()
+        self.frame += 1
+        if self.frame % 5 == 0 or abs(px - self._cull_at[0]) > 4.0 or abs(py - self._cull_at[1]) > 4.0:
+            self._cull()                    # (at once when the ranger is suddenly somewhere else: a loaded game)
+
+    def _cull(self):
+        """Which cameras draw whom. Every creature drawn costs time in each of the three pictures
+        a frame is made of (the view, the shadow map, the lake's mirror image)."""
+        game = self.game
+        ex, ey = game.player.x, game.player.y
+        self._cull_at = (ex, ey)
+        shadow = game.gfx.shadow
+        reach = (shadow.extent * 0.5 + 6.0) if shadow.size else 0.0
+        lx, ly = cfg.LAKE_CENTER
+        for c in self.all:
+            node = c.node
+            if node is None:
+                continue
+            dx = c.x - ex
+            dy = c.y - ey
+            d2 = dx * dx + dy * dy
+            off = 0
+            if d2 > SEE_FAR * SEE_FAR:
+                off = cfg.MASK_MAIN | cfg.MASK_SHADOW | cfg.MASK_REFLECT
+            else:
+                if d2 > reach * reach:
+                    off |= cfg.MASK_SHADOW
+                if d2 > MIRROR_NEAR * MIRROR_NEAR or (c.x - lx) ** 2 + (c.y - ly) ** 2 > MIRROR_LAKE * MIRROR_LAKE:
+                    off |= cfg.MASK_REFLECT
+            if off != c.unseen:
+                changed = off ^ c.unseen
+                if changed & ~off:
+                    node.show(BitMask32(changed & ~off))
+                if changed & off:
+                    node.hide(BitMask32(changed & off))
+                c.unseen = off
+
+    def _separate(self):
+        """Nobody stands inside anybody else."""
+        alive = [c for c in self.all if c.alive]
+        p = self.game.player
+        px, py, pz = p.feet()
+        pr = cfg.PLAYER_RADIUS
+        for i, a in enumerate(alive):
+            dx = a.x - px
+            dy = a.y - py
+            rr = a.radius + pr
+            d2 = dx * dx + dy * dy
+            if d2 < rr * rr and abs(a.z - pz) < 1.6 and p.alive:
+                d = math.sqrt(d2) or 0.001
+                k = (rr - d) / d
+                a.x += dx * k
+                a.y += dy * k
+            for b in alive[i + 1:]:
+                dx = b.x - a.x
+                if dx > 1.2 or dx < -1.2:
+                    continue
+                dy = b.y - a.y
+                rr = a.radius + b.radius
+                d2 = dx * dx + dy * dy
+                if d2 < rr * rr and abs(a.z - b.z) < 1.6:
+                    d = math.sqrt(d2) or 0.001
+                    k = (rr - d) / d * 0.5
+                    a.x -= dx * k
+                    a.y -= dy * k
+                    b.x += dx * k
+                    b.y += dy * k
+
+    # ------------------------------------------------------------------ signals
+    def alarm_animals(self, x, y, radius, from_x, from_y, source, fire=False):
+        """Something frightening happened at (x, y): the shy animals near by run from (from_x, from_y).
+        Wolves and the bear do not bolt at a noise; fire, however, drives wolves off."""
+        for c in self.all:
+            if c is source or not c.alive or not isinstance(c, Animal):
+                continue
+            if c.state != "flee" and math.hypot(c.x - x, c.y - y) < radius:
+                if getattr(c, "shy", True):
+                    c.flee_from(from_x, from_y)
+                elif fire and c.kind == "wolf":
+                    c._break_off()
+
+    def hear_noise(self, x, y, z, radius):
+        """Something made a noise: enemies within earshot go and look."""
+        for c in self.all:
+            if c.alive and c.hostile and math.hypot(c.x - x, c.y - y) < radius:
+                c.investigate(x, y, z)
+
+    def alert_hostiles(self, x, y, radius, source):
+        for c in self.all:
+            if c is source or not c.alive or not c.hostile:
+                continue
+            if math.hypot(c.x - x, c.y - y) < radius:
+                c.spot(False)
+
+    def hostiles_left(self):
+        """How many of the bandits of the tower are still alive (the orcs of the pass are another matter)."""
+        return sum(1 for c in self.all if c.hostile and c.alive and getattr(c, "band", "tower") == "tower")
+
+    def orcs_left(self):
+        return sum(1 for c in self.all if c.alive and getattr(c, "band", "") == "orcs")
+
+    def interactables(self):
+        for c in self.all:
+            if c.removed or getattr(c, "away", False):
+                continue
+            if c.alive:
+                if c.friendly:
+                    yield c
+            elif not c.looted:
+                yield c
+
+    # ------------------------------------------------------------------ saving
+    def to_save(self):
+        return {c.id: c.to_save() for c in self.all}
+
+    def from_save(self, data):
+        for c in self.all:
+            d = data.get(c.id)
+            if d is not None:
+                c.from_save(d)

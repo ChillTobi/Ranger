@@ -1,0 +1,785 @@
+"""First person arms, hands and weapons.
+
+Both arms are skinned meshes with real fingers. A pose only says where each hand is and
+how it is turned (in camera space: x right, y forward, z up); two-bone IK finds the elbow.
+Hand frame: +Y from the wrist to the knuckles, +Z the back of the hand, the thumb on -X
+(right hand) or +X (left hand)."""
+import math
+
+import numpy as np
+from panda3d.core import (BitMask32, ColorBlendAttrib, TransparencyAttrib,
+                          LMatrix3f, LMatrix4f, LPoint3f, LQuaternionf, LVecBase3f, LVector3f,
+                          OmniBoundingVolume, composeMatrix)
+
+from .items import ARROW_LENGTH, BowModel, ROD_LENGTH, bow_nock_y, make_item
+from . import config as cfg
+from .mathutil import clamp, damp, ease_in, ease_in_out, ease_out, mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_translate, smoothstep
+from .meshgen import Mesh, card, ellipsoid, tube
+from .skeleton import Skeleton
+
+LU = 0.30           # upper arm
+LF = 0.27           # forearm
+WRIST_Y = LU + LF
+
+SKIN = (0.86, 0.66, 0.52, 1.0)
+SLEEVE = (0.20, 0.30, 0.17, 1.0)
+BRACER = (0.30, 0.20, 0.13, 1.0)
+STRAP = (0.17, 0.11, 0.07, 1.0)
+GLOVE = (0.44, 0.31, 0.20, 1.0)
+
+# finger: (name, knuckle (x, y, z), phalanx lengths, radius)
+FINGERS = [
+    ("index", (-0.031, 0.666, 0.000), (0.040, 0.025, 0.022), 0.0090),
+    ("middle", (-0.010, 0.670, 0.002), (0.043, 0.028, 0.024), 0.0092),
+    ("ring", (0.011, 0.666, 0.000), (0.039, 0.026, 0.022), 0.0087),
+    ("pinky", (0.031, 0.655, -0.003), (0.030, 0.020, 0.019), 0.0078),
+]
+THUMB_BASE = (-0.031, 0.596, -0.010)
+THUMB_DIR = (-0.56, 0.82, -0.10)
+THUMB_LEN = (0.040, 0.031)
+
+ONE = LVecBase3f(1, 1, 1)
+ZERO = LVecBase3f(0, 0, 0)
+
+
+def _norm(v):
+    n = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+    return (v[0] / n, v[1] / n, v[2] / n)
+
+
+def _arm_joints(side):
+    s = side
+    td = _norm(THUMB_DIR)
+    t1 = THUMB_BASE
+    t2 = (t1[0] + td[0] * THUMB_LEN[0], t1[1] + td[1] * THUMB_LEN[0], t1[2] + td[2] * THUMB_LEN[0])
+    joints = [("uarm", None, (0.0, 0.0, 0.0)), ("farm", "uarm", (0.0, LU, 0.0)), ("hand", "farm", (0.0, WRIST_Y, 0.0)),
+              ("thumb1", "hand", (t1[0] * s, t1[1], t1[2])), ("thumb2", "thumb1", (t2[0] * s, t2[1], t2[2]))]
+    for name, (x, y, z), lens, r in FINGERS:
+        joints.append((name + "1", "hand", (x * s, y, z)))
+        joints.append((name + "2", name + "1", (x * s, y + lens[0], z)))
+        joints.append((name + "3", name + "2", (x * s, y + lens[0] + lens[1], z)))
+    return joints
+
+
+def _ring_skin(mesh, segs, rings):
+    """rings: list of (joint a, joint b, weight of a) per ring of a tube; the cap follows the last."""
+    n = len(rings)
+    per = segs + 1
+    for i, (a, b, w) in enumerate(rings):
+        sl = slice(i * per, (i + 1) * per)
+        mesh.skin[sl, 0] = a
+        mesh.skin[sl, 1] = b
+        mesh.skin[sl, 2] = w
+    a, b, w = rings[-1]
+    mesh.skin[n * per:, 0] = a
+    mesh.skin[n * per:, 1] = b
+    mesh.skin[n * per:, 2] = w
+
+
+def build_arm():
+    """The right arm in its bind pose: straight along +Y from the shoulder."""
+    J = {name: i for i, (name, _, _) in enumerate(_arm_joints(1.0))}
+    UA, FA, HA = J["uarm"], J["farm"], J["hand"]
+    m = Mesh()
+    fx = (1.0, 0.0, 0.0)
+    # upper arm and forearm sleeve
+    arm = tube([(0, -0.16, 0), (0, 0.0, 0), (0, 0.15, 0), (0, 0.26, 0), (0, 0.30, 0), (0, 0.34, 0), (0, 0.41, 0)],
+               [(0.058, 0.056), (0.060, 0.058), (0.054, 0.052), (0.049, 0.047), (0.048, 0.046), (0.049, 0.047),
+                (0.046, 0.043)], segs=10, cap_start=True, color=SLEEVE, frame_x=fx)
+    y = arm.pos[:, 1]
+    t = np.clip((y - 0.25) / 0.10, 0.0, 1.0)
+    t = t * t * (3.0 - 2.0 * t)
+    arm.skin[:, 0] = FA
+    arm.skin[:, 1] = UA
+    arm.skin[:, 2] = t
+    m.add_mesh(arm)
+    # leather bracer with two straps
+    br = tube([(0, 0.395, 0), (0, 0.41, 0), (0, 0.47, 0), (0, 0.535, 0), (0, 0.548, 0)],
+              [(0.047, 0.044), (0.050, 0.047), (0.044, 0.040), (0.035, 0.029), (0.032, 0.026)], segs=10, color=BRACER,
+              frame_x=fx, cap_start=True)
+    br.set_skin(FA)
+    m.add_mesh(br)
+    for yy, rr in ((0.425, (0.0505, 0.0475)), (0.505, (0.0405, 0.0355))):
+        st = tube([(0, yy - 0.009, 0), (0, yy + 0.009, 0)], [rr, (rr[0] - 0.002, rr[1] - 0.002)], segs=10, color=STRAP,
+                  frame_x=fx)
+        st.set_skin(FA)
+        m.add_mesh(st)
+        bk = tube([(0, yy - 0.007, rr[1] + 0.001), (0, yy + 0.007, rr[1] + 0.001)], [0.006, 0.006], segs=4,
+                  cap_start=True, cap_end=True, color=(0.62, 0.55, 0.34, 1.0))
+        bk.set_skin(FA)
+        m.add_mesh(bk)
+    # wrist and palm (a fingerless glove)
+    wr = tube([(0, 0.540, 0), (0, 0.560, 0), (0, 0.578, 0)], [(0.030, 0.023), (0.028, 0.0205), (0.029, 0.019)],
+              segs=10, color=SKIN, frame_x=fx)
+    yw = wr.pos[:, 1]
+    tw = np.clip((yw - 0.545) / 0.035, 0.0, 1.0)
+    wr.skin[:, 0] = HA
+    wr.skin[:, 1] = FA
+    wr.skin[:, 2] = tw
+    m.add_mesh(wr)
+    palm = tube([(0, 0.572, -0.001), (0, 0.592, -0.002), (0, 0.625, -0.002), (0.0005, 0.655, -0.001),
+                 (0.0005, 0.672, 0.0)],
+                [(0.0295, 0.0195), (0.0365, 0.0180), (0.0425, 0.0160), (0.0445, 0.0135), (0.0435, 0.0115)], segs=10,
+                cap_start=True, cap_end=True, color=SKIN, frame_x=fx)
+    palm.set_skin(HA)
+    m.add_mesh(palm)
+    thenar = ellipsoid(0.0165, 0.029, 0.0145, 8, 5, SKIN, (-0.027, 0.606, -0.0125))
+    thenar.set_skin(HA)
+    m.add_mesh(thenar)
+    wrap = tube([(0, 0.598, -0.002), (0, 0.612, -0.002), (0, 0.634, -0.002), (0, 0.646, -0.0015)],
+                [(0.0385, 0.0190), (0.0420, 0.0186), (0.0448, 0.0172), (0.0452, 0.0158)], segs=10, color=GLOVE,
+                frame_x=fx)
+    wrap.set_skin(HA)
+    m.add_mesh(wrap)
+    for kx, ky, kz, kr in ((-0.031, 0.668, 0.006, 0.0105), (-0.010, 0.672, 0.008, 0.011), (0.011, 0.668, 0.006, 0.0102),
+                           (0.031, 0.657, 0.003, 0.0092)):
+        kn = ellipsoid(kr, kr * 1.1, kr * 0.8, 6, 4, SKIN, (kx, ky, kz))
+        kn.set_skin(HA)
+        m.add_mesh(kn)
+    # fingers
+    segs = 6
+    for name, (x, yk, z), lens, r in FINGERS:
+        j1, j2, j3 = J[name + "1"], J[name + "2"], J[name + "3"]
+        y1 = yk
+        y2 = yk + lens[0]
+        y3 = y2 + lens[1]
+        y4 = y3 + lens[2]
+        pts = [(x, y1 - 0.006, z), (x, (y1 + y2) * 0.5, z), (x, y2, z), (x, (y2 + y3) * 0.5, z), (x, y3, z),
+               (x, (y3 + y4) * 0.5, z), (x, y4 - 0.006, z), (x, y4, z)]
+        radii = [r * 1.06, r * 1.0, r * 1.02, r * 0.94, r * 0.95, r * 0.88, r * 0.80, r * 0.42]
+        f = tube(pts, radii, segs=segs, cap_end=True, color=SKIN, frame_x=fx)
+        _ring_skin(f, segs, [(j1, HA, 0.55), (j1, j1, 1.0), (j2, j1, 0.5), (j2, j2, 1.0), (j3, j2, 0.5),
+                             (j3, j3, 1.0), (j3, j3, 1.0), (j3, j3, 1.0)])
+        m.add_mesh(f)
+    # thumb
+    td = np.array(_norm(THUMB_DIR))
+    t1 = np.array(THUMB_BASE)
+    t2 = t1 + td * THUMB_LEN[0]
+    t3 = t2 + td * THUMB_LEN[1]
+    pts = [t1 - td * 0.008, (t1 + t2) * 0.5, t2, (t2 + t3) * 0.5, t3 - td * 0.006, t3]
+    radii = [0.0128, 0.0118, 0.0112, 0.0102, 0.0090, 0.0048]
+    th = tube(pts, radii, segs=segs, cap_end=True, color=SKIN, frame_x=fx)
+    _ring_skin(th, segs, [(J["thumb1"], HA, 0.6), (J["thumb1"], J["thumb1"], 1.0), (J["thumb2"], J["thumb1"], 0.5),
+                          (J["thumb2"], J["thumb2"], 1.0), (J["thumb2"], J["thumb2"], 1.0),
+                          (J["thumb2"], J["thumb2"], 1.0)])
+    m.add_mesh(th)
+    return m
+
+
+_ARM_NODES = {}
+
+
+def _arm_node(side):
+    if side not in _ARM_NODES:
+        mesh = build_arm()
+        if side < 0:
+            mesh.pos[:, 0] *= -1.0
+            mesh.nrm[:, 0] *= -1.0
+            mesh.tri = mesh.tri[:, ::-1].copy()
+        _ARM_NODES[side] = mesh.to_node("arm_r" if side > 0 else "arm_l", skinned=True)
+    return _ARM_NODES[side]
+
+
+def _axes_mat(x, y, z, p):
+    return LMatrix4f(x[0], x[1], x[2], 0.0, y[0], y[1], y[2], 0.0, z[0], z[1], z[2], 0.0, p[0], p[1], p[2], 1.0)
+
+
+class HandPose:
+    """Where a hand is: position, orientation, how far the fingers and the thumb are curled."""
+    __slots__ = ("pos", "quat", "curl", "thumb")
+
+    def __init__(self, pos, quat, curl=1.0, thumb=1.0):
+        self.pos = LVector3f(*pos) if not isinstance(pos, LVector3f) else LVector3f(pos)
+        self.quat = LQuaternionf(quat)
+        self.curl = curl
+        self.thumb = thumb
+
+    def copy(self):
+        return HandPose(self.pos, self.quat, self.curl, self.thumb)
+
+
+def hand(side, pos, thumb_dir, knuckle_dir, curl=1.0, thumb=None):
+    """A hand pose from two directions: where the thumb side of the fist points and where
+    the knuckles point (made perpendicular)."""
+    t = LVector3f(*thumb_dir)
+    t.normalize()
+    k = LVector3f(*knuckle_dir)
+    k = k - t * k.dot(t)
+    k.normalize()
+    x = t * (-1.0 if side > 0 else 1.0)
+    z = x.cross(k)
+    q = LQuaternionf()
+    q.setFromMatrix(LMatrix3f(x[0], x[1], x[2], k[0], k[1], k[2], z[0], z[1], z[2]))
+    return HandPose(pos, q, curl, curl if thumb is None else thumb)
+
+
+def mix_hand(a, b, t, out=None):
+    if out is None:
+        out = a.copy()
+    out.pos = a.pos + (b.pos - a.pos) * t
+    qa = a.quat
+    qb = b.quat
+    if qa.dot(qb) < 0.0:
+        qb = qb * -1.0
+    q = qa * (1.0 - t) + qb * t
+    q.normalize()
+    out.quat = q
+    out.curl = a.curl + (b.curl - a.curl) * t
+    out.thumb = a.thumb + (b.thumb - a.thumb) * t
+    return out
+
+
+class ViewArm:
+    def __init__(self, gfx, parent, side):
+        self.side = side
+        self.skel = Skeleton(_arm_joints(side))
+        self.node = parent.attachNewNode(_arm_node(side))
+        self.node.setShader(gfx.shaders.get("skinned"))
+        self.node.setTexture(gfx.tex.detail)
+        self.node.node().setBounds(OmniBoundingVolume())
+        self.node.node().setFinal(True)
+        self.world = [LMatrix4f() for _ in range(self.skel.count)]
+        self.bones = self.skel.new_bones()
+        self.shoulder = LVector3f(0.19 * side, -0.04, -0.20)
+        self.pole = LVector3f(0.62 * side, -0.30, -0.72)
+        self._tmp = LMatrix4f()
+        self._rot = LMatrix3f()
+        self.J = self.skel.index
+
+    def solve(self, pose, shoulder_shift=None):
+        side = self.side
+        W = pose.pos
+        S = LVector3f(self.shoulder)
+        if shoulder_shift is not None:
+            S += shoulder_shift
+        d = W - S
+        dist = d.length()
+        reach = LU + LF - 0.006
+        if dist > reach:
+            S = W - d * (reach / dist)
+            d = W - S
+            dist = reach
+        elif dist < 0.16:
+            S = W - (d / max(dist, 1e-5)) * 0.16
+            d = W - S
+            dist = 0.16
+        dn = d / dist
+        a = (LU * LU - LF * LF + dist * dist) / (2.0 * dist)
+        h = math.sqrt(max(LU * LU - a * a, 0.0))
+        p = self.pole - dn * self.pole.dot(dn)
+        if p.lengthSquared() < 1e-8:
+            p = LVector3f(side, 0, 0)
+        p.normalize()
+        E = S + dn * a + p * h
+        pose.quat.extractToMatrix(self._rot)
+        hx = self._rot.getRow(0)
+        hy = self._rot.getRow(1)
+        hz = self._rot.getRow(2)
+        # upper arm
+        uy = E - S
+        uy.normalize()
+        ux = uy.cross(LVector3f(0, 0, 1))
+        if ux.lengthSquared() < 1e-6:
+            ux = LVector3f(1, 0, 0)
+        ux.normalize()
+        uz = ux.cross(uy)
+        # forearm: twists with the hand
+        fy = W - E
+        fy.normalize()
+        fx = hx - fy * hx.dot(fy)
+        if fx.lengthSquared() < 1e-6:
+            fx = LVector3f(ux)
+        fx.normalize()
+        fz = fx.cross(fy)
+        w = self.world
+        w[0].assign(_axes_mat(ux, uy, uz, S))
+        w[1].assign(_axes_mat(fx, fy, fz, E))
+        w[2].assign(_axes_mat(hx, hy, hz, W))
+        # fingers
+        skel = self.skel
+        off = skel.offset
+        par = skel.parent
+        c = pose.curl
+        tc = pose.thumb
+        J = self.J
+        tmp = self._tmp
+        hpr = LVecBase3f()
+        for name, k1, k2, k3 in (("index", 74.0, 96.0, 62.0), ("middle", 78.0, 98.0, 64.0),
+                                 ("ring", 80.0, 99.0, 66.0), ("pinky", 82.0, 100.0, 68.0)):
+            j = J[name + "1"]
+            for n, k in enumerate((k1, k2, k3)):
+                hpr.set(0.0, -k * c, 0.0)
+                composeMatrix(tmp, ONE, ZERO, hpr, off[j + n])
+                w[j + n].assign(tmp * w[par[j + n]])
+        j = J["thumb1"]
+        hpr.set(-34.0 * tc * side, -18.0 * tc, -62.0 * tc * side)
+        composeMatrix(tmp, ONE, ZERO, hpr, off[j])
+        w[j].assign(tmp * w[par[j]])
+        hpr.set(-46.0 * tc * side, 0.0, -20.0 * tc * side)
+        composeMatrix(tmp, ONE, ZERO, hpr, off[j + 1])
+        w[j + 1].assign(tmp * w[j])
+        skel.skin(w, self.bones)
+        self.node.setShaderInput("bones", self.bones)
+
+    def hand_mat(self):
+        return self.world[2]
+
+
+# ====================================================================== grips
+# weapon frame -> hand frame (rows: images of the weapon's X, Y, Z axes, then the position)
+GRIP_R = LMatrix4f(0, 0, 1, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0.004, 0.064, -0.031, 1)
+# the pipe is held by its bowl, in the crook of the half curled fingers, the thumb against its side:
+# the bowl opens to where the thumb points, the stem runs back past the heel of the hand to the mouth
+PIPE_AT = (-0.030, 0.095, -0.036)       # where the bowl sits, in the hand's frame
+PIPE_CURL = 0.60                        # how far the fingers close round it
+GRIP_PIPE = LMatrix4f(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, PIPE_AT[0], PIPE_AT[1], PIPE_AT[2], 1)
+# (the hand holds the bow a little below its middle, so that the arrow lies on top of the fist)
+GRIP_L_BOW = LMatrix4f(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0.044, 0.066, -0.029, 1)
+ARROW_REST_X = -0.017        # the arrow lies on the left side of the stave
+
+
+# ====================================================================== poses
+R, L = 1.0, -1.0
+
+
+def _p(right, left):
+    return {"r": right, "l": left}
+
+
+def _fist_r(pos, kn=(-0.22, 0.90, 0.38), th=(-0.38, -0.25, 0.89)):
+    return hand(R, pos, th, kn, 1.0)
+
+
+def _fist_l(pos, kn=(0.22, 0.90, 0.38), th=(0.38, -0.25, 0.89)):
+    return hand(L, pos, th, kn, 1.0)
+
+
+REST_L = hand(L, (-0.25, 0.33, -0.30), (0.5, 0.5, 0.7), (0.2, 0.85, 0.3), 0.45, 0.3)
+REST_R = hand(R, (0.25, 0.33, -0.30), (-0.5, 0.5, 0.7), (-0.2, 0.85, 0.3), 0.45, 0.3)
+
+POSES = {
+    "fist": {
+        "idle": _p(_fist_r((0.195, 0.42, -0.185)), _fist_l((-0.195, 0.44, -0.185))),
+        "sprint": _p(_fist_r((0.24, 0.37, -0.25), (-0.1, 0.9, 0.4)), _fist_l((-0.24, 0.37, -0.25), (0.1, 0.9, 0.4))),
+        # LMB: right hook / cross
+        "slash_a": _p(_fist_r((0.30, 0.27, -0.13), (-0.3, 0.75, 0.55), (-0.5, 0.2, 0.85)),
+                      _fist_l((-0.17, 0.40, -0.15))),
+        "slash_b": _p(_fist_r((-0.02, 0.74, -0.03), (-0.35, 0.93, 0.05), (-0.75, -0.25, 0.6)),
+                      _fist_l((-0.20, 0.34, -0.20))),
+        "slash_c": _p(_fist_r((-0.14, 0.58, -0.10), (-0.6, 0.78, 0.0), (-0.6, -0.4, 0.7)),
+                      _fist_l((-0.20, 0.36, -0.20))),
+        # RMB: straight left jab
+        "stab_a": _p(_fist_r((0.21, 0.36, -0.17)), _fist_l((-0.19, 0.30, -0.15), (0.05, 0.9, 0.42))),
+        "stab_b": _p(_fist_r((0.22, 0.34, -0.18)), _fist_l((-0.03, 0.78, -0.045), (0.1, 0.99, 0.05), (0.8, -0.1, 0.6))),
+        "block": _p(_fist_r((0.105, 0.36, -0.035), (-0.12, 0.25, 0.96), (-0.9, 0.35, 0.1)),
+                    _fist_l((-0.105, 0.38, -0.035), (0.12, 0.25, 0.96), (0.9, 0.35, 0.1))),
+    },
+    "knife": {
+        "idle": _p(hand(R, (0.200, 0.46, -0.172), (-0.22, 0.68, 0.70), (-0.28, 0.64, -0.71)), REST_L),
+        "sprint": _p(hand(R, (0.25, 0.37, -0.24), (-0.5, 0.82, 0.25), (0.2, 0.35, -0.9)), REST_L),
+        "slash_a": _p(hand(R, (0.30, 0.38, -0.05), (0.55, 0.15, 0.82), (-0.35, 0.90, 0.25)), REST_L),
+        "slash_b": _p(hand(R, (0.04, 0.62, -0.10), (-0.50, 0.80, 0.33), (-0.80, -0.40, -0.40)), REST_L),
+        "slash_c": _p(hand(R, (-0.17, 0.50, -0.17), (-0.95, 0.28, 0.10), (-0.20, -0.75, -0.60)), REST_L),
+        "stab_a": _p(hand(R, (0.25, 0.24, -0.15), (-0.05, 0.99, 0.12), (0.10, 0.10, -0.99)), REST_L),
+        "stab_b": _p(hand(R, (0.06, 0.74, -0.075), (-0.06, 0.995, 0.06), (0.25, 0.05, -0.97)), REST_L),
+        "block": _p(hand(R, (0.13, 0.46, -0.04), (-0.93, 0.10, 0.36), (-0.05, 0.99, 0.10)),
+                    hand(L, (-0.17, 0.40, -0.13), (0.4, 0.3, 0.86), (0.2, 0.9, 0.3), 0.35, 0.2)),
+    },
+    "axe": {
+        "idle": _p(hand(R, (0.225, 0.47, -0.185), (-0.20, 0.50, 0.84), (-0.34, 0.77, -0.54)), REST_L),
+        "sprint": _p(hand(R, (0.26, 0.38, -0.25), (-0.45, 0.80, 0.40), (0.2, 0.45, -0.87)), REST_L),
+        "slash_a": _p(hand(R, (0.31, 0.24, 0.07), (0.25, -0.50, 0.83), (0.0, 0.86, 0.51)), REST_L),
+        "slash_b": _p(hand(R, (0.10, 0.56, -0.12), (-0.28, 0.84, 0.46), (-0.20, 0.42, -0.885)), REST_L),
+        "slash_c": _p(hand(R, (-0.04, 0.58, -0.27), (-0.42, 0.85, -0.32), (-0.25, -0.45, -0.86)), REST_L),
+        "stab_a": _p(hand(R, (0.25, 0.20, -0.20), (-0.04, 0.99, 0.14), (0.0, 0.14, -0.99)), REST_L),
+        "stab_b": _p(hand(R, (0.13, 0.58, -0.15), (-0.08, 0.99, 0.10), (0.0, 0.10, -0.99)), REST_L),
+        # the guard: the axe held across in the right hand, the free hand stays low
+        "block": _p(hand(R, (0.16, 0.46, -0.07), (-0.985, 0.05, 0.16), (0.0, 0.97, 0.24)), REST_L),
+        # the back-hand slash, from left to right
+        "slash2_a": _p(hand(R, (-0.10, 0.34, 0.06), (-0.45, -0.40, 0.80), (0.25, 0.86, 0.45)), REST_L),
+        "slash2_b": _p(hand(R, (0.10, 0.58, -0.10), (0.10, 0.86, 0.50), (0.45, 0.35, -0.82)), REST_L),
+        "slash2_c": _p(hand(R, (0.33, 0.48, -0.25), (0.30, 0.88, -0.36), (0.60, -0.40, -0.69)), REST_L),
+        # drawn back for the heavy blow
+        "charge": _p(hand(R, (0.29, 0.33, 0.03), (0.34, -0.38, 0.86), (0.0, 0.90, 0.44)), REST_L),
+    },
+    "bow": {
+        # carried low on the right and canted; drawn, it comes to the middle and stands upright
+        "idle": _p(REST_R, hand(L, (0.13, 0.52, -0.20), (0.74, 0.10, 0.66), (0.06, 0.98, 0.12))),
+        "sprint": _p(REST_R, hand(L, (0.06, 0.44, -0.26), (0.86, 0.15, 0.48), (0.04, 0.96, 0.28))),
+        "draw": _p(REST_R, hand(L, (0.035, 0.66, -0.100), (0.05, 0.03, 0.998), (-0.106, 0.993, 0.045))),
+        "block": _p(REST_R, hand(L, (0.13, 0.52, -0.20), (0.74, 0.10, 0.66), (0.06, 0.98, 0.12))),
+    },
+}
+
+POSES["flare"] = POSES["axe"]          # the flare is held and swung like the axe
+# flint and steel: the flint in the left hand, the steel struck down along it with the right
+_FLINT = hand(L, (-0.07, 0.44, -0.165), (0.45, 0.35, 0.82), (0.25, 0.92, 0.30), 0.9, 0.9)
+_STEEL_UP = hand(R, (0.10, 0.43, -0.07), (-0.55, 0.30, 0.78), (-0.25, 0.92, -0.30))
+_STEEL_DOWN = hand(R, (0.02, 0.45, -0.20), (-0.60, 0.55, 0.58), (-0.20, 0.60, -0.77))
+_STEEL_REST = hand(R, (0.09, 0.44, -0.13), (-0.55, 0.35, 0.76), (-0.25, 0.90, -0.36))
+POSES["striker"] = {
+    "idle": _p(_STEEL_REST, _FLINT), "sprint": _p(REST_R, REST_L), "block": _p(_STEEL_REST, _FLINT),
+    "slash_a": _p(_STEEL_UP, _FLINT), "slash_b": _p(_STEEL_DOWN, _FLINT), "slash_c": _p(_STEEL_DOWN, _FLINT),
+}
+
+# the fishing rod: carried pointing forward and up; the cast swings it back over the shoulder and
+# flicks it out ("slash"); while the line is out it is held a little lower ("block")
+POSES["rod"] = {
+    "idle": _p(hand(R, (0.20, 0.44, -0.21), (-0.10, 0.85, 0.52), (-0.25, 0.50, -0.83)), REST_L),
+    "sprint": _p(hand(R, (0.25, 0.37, -0.25), (-0.30, 0.90, 0.30), (0.10, 0.30, -0.95)), REST_L),
+    "slash_a": _p(hand(R, (0.27, 0.30, -0.02), (0.05, -0.30, 0.95), (-0.20, 0.93, 0.30)), REST_L),
+    "slash_b": _p(hand(R, (0.17, 0.56, -0.15), (-0.08, 0.96, 0.26), (-0.20, 0.25, -0.94)), REST_L),
+    "slash_c": _p(hand(R, (0.17, 0.58, -0.19), (-0.08, 0.99, 0.10), (-0.20, 0.10, -0.97)), REST_L),
+    "block": _p(hand(R, (0.19, 0.50, -0.20), (-0.07, 0.93, 0.36), (-0.25, 0.36, -0.90)), REST_L),
+}
+
+def pipe_hand(bowl, up, stem):
+    """The right hand with the pipe in it: where the bowl is (in the arms' space), which way it opens,
+    and where its stem points."""
+    u = LVector3f(*up)
+    u.normalize()
+    s = LVector3f(*stem)
+    s = s - u * s.dot(u)
+    s.normalize()
+    hx, hy = u * -1.0, s * -1.0
+    hz = hx.cross(hy)
+    w = LVector3f(*bowl) - (hx * PIPE_AT[0] + hy * PIPE_AT[1] + hz * PIPE_AT[2])
+    return hand(R, (w[0], w[1], w[2]), (u[0], u[1], u[2]), (hy[0], hy[1], hy[2]), PIPE_CURL, 0.05)
+
+
+# the pipe: carried low in the right hand; a draw brings it to the mouth (under the eyes) and tips
+# the bowl towards the eye, so that the leaf is seen to glow; then it sinks again while the smoke is
+# blown out. (PIPE_BOWL: where the bowl is in each of these, for whoever wants to know.)
+PIPE_BOWL = {"low": (0.105, 0.500, -0.135), "up": (0.010, 0.330, -0.105), "look": (0.010, 0.315, -0.118)}
+_PIPE_LOW = pipe_hand(PIPE_BOWL["low"], (-0.10, 0.05, 0.99), (0.50, -0.85, -0.12))
+_PIPE_UP = pipe_hand(PIPE_BOWL["up"], (-0.05, 0.06, 0.99), (0.04, -0.99, 0.10))
+_PIPE_LOOK = pipe_hand(PIPE_BOWL["look"], (-0.03, -0.66, 0.75), (0.04, -0.75, -0.66))
+POSES["pipe"] = {
+    "idle": _p(_PIPE_LOW, REST_L), "sprint": _p(REST_R, REST_L), "block": _p(_PIPE_LOW, REST_L),
+    "slash_a": _p(_PIPE_UP, REST_L), "slash_b": _p(_PIPE_LOOK, REST_L), "slash_c": _p(_PIPE_LOW, REST_L),
+}
+
+# the rabbit stick: held and swung like the axe; for a throw the arm is drawn back to the right ("aim")
+# and sweeps across, letting go as it passes the middle
+POSES["stick"] = dict(POSES["axe"])
+POSES["stick"]["aim"] = POSES["axe"]["slash_a"]
+POSES["stick"]["idle"] = POSES["knife"]["idle"]       # (carried forward, not raised like the axe)
+POSES["stick"]["sprint"] = POSES["knife"]["sprint"]
+
+# attack animations: (time 0..1, pose name, easing into this key)
+ANIMS = {
+    "slash": [(0.0, "idle", None), (0.36, "slash_a", ease_out), (0.56, "slash_b", ease_in), (0.72, "slash_c", ease_out),
+              (1.0, "idle", ease_in_out)],
+    "stab": [(0.0, "idle", None), (0.34, "stab_a", ease_out), (0.52, "stab_b", ease_in), (0.66, "stab_b", None),
+             (1.0, "idle", ease_in_out)],
+    # the second of two quick slashes comes back the other way (weapons without it use "slash")
+    "slash2": [(0.0, "idle", None), (0.36, "slash2_a", ease_out), (0.56, "slash2_b", ease_in),
+               (0.72, "slash2_c", ease_out), (1.0, "idle", ease_in_out)],
+    # the heavy blow starts from the drawn-back axe and takes long to recover from
+    "heavy": [(0.0, "charge", None), (0.30, "slash_b", ease_in), (0.44, "slash_c", ease_out), (0.62, "slash_c", None),
+              (1.0, "idle", ease_in_out)],
+    # a throw of the rabbit stick, from the drawn-back arm (it lets go at 0.28, see STICK["release"])
+    "throw": [(0.0, "aim", None), (0.28, "slash_b", ease_in), (0.48, "slash_c", ease_out), (1.0, "idle", ease_in_out)],
+    # a draw at the pipe: up to the mouth, the bowl tipped to the eye while he draws, and down again
+    "puff": [(0.0, "idle", None), (0.28, "slash_a", ease_out), (0.40, "slash_b", ease_in_out), (0.60, "slash_b", None),
+             (0.76, "slash_c", ease_in_out), (1.0, "idle", ease_in_out)],
+}
+PUFF_GLOW = (0.30, 0.42, 0.57, 0.66)    # the leaf glows: from, full from, full until, gone (of the draw)
+
+
+class ViewModel:
+    """The player's arms as seen through their own eyes."""
+
+    def __init__(self, gfx):
+        self.gfx = gfx
+        self.root = gfx.vm_root.attachNewNode("arms")
+        self.right = ViewArm(gfx, self.root, R)
+        self.left = ViewArm(gfx, self.root, L)
+        self.models = {"knife": make_item(gfx, "knife", self.root), "axe": make_item(gfx, "axe", self.root),
+                       "flare": make_item(gfx, "flare", self.root),
+                       "steel": make_item(gfx, "steel", self.root), "flint": make_item(gfx, "flint", self.root),
+                       "burnt_stick": make_item(gfx, "burnt_stick", self.root),
+                       "rod": make_item(gfx, "rod", self.root), "pipe": make_item(gfx, "pipe", self.root),
+                       "rabbit_stick": make_item(gfx, "rabbit_stick", self.root),
+                       "hide_stick": make_item(gfx, "hide_stick", self.root)}
+        self.stick_key = "rabbit_stick"     # which rabbit stick is in the hand: bound with hide or not
+        self.stick_out = False              # it has left the hand (thrown) and the next is not there yet
+        # the fishing line: a thread from the tip of the rod to the float
+        self.line = self.root.attachNewNode(tube([(0, 0, 0), (0, 1, 0)], [0.0011, 0.0011], segs=4,
+                                                 color=(0.86, 0.85, 0.78, 1.0)).to_node("fishing_line"))
+        self.line.setShader(gfx.shaders.get("object"))
+        self.line.setTexture(gfx.tex.white)
+        self.line.node().setBounds(OmniBoundingVolume())
+        self.line.node().setFinal(True)
+        self.line.hide()
+        self.line_to = None             # where the line ends, in the arms' own space (None: no line out)
+        # the flame on the head of the flare
+        flames = Mesh()
+        for i in range(3):
+            c = card(0.15, 0.22, (i / 3.0 + 0.13, 0.0, 0.0, 1.0))
+            c.transform(mat_chain(mat_translate(0.0, 0.37, 0.0), mat_rot_x(-90.0), mat_rot_z(i * 60.0 + 10.0)))
+            flames.add_mesh(c)
+        # the leaf in the pipe glows at a draw: a red glow that lies on it, and a paler one over the bowl
+        glow = Mesh()
+        for size, z, col in ((0.030, 0.0, (1.0, 0.36, 0.06, 1.0)), (0.017, 0.001, (1.0, 0.78, 0.36, 1.0)),
+                             (0.062, 0.0085, (1.0, 0.42, 0.10, 0.30))):
+            c = card(size, size, col, pivot_bottom=False)
+            c.transform(mat_chain(mat_translate(0.0, 0.0, z), mat_rot_x(-90.0)))
+            glow.add_mesh(c)
+        self.ember = self.models["pipe"].attachNewNode(glow.to_node("pipe_glow"))
+        self.ember.setPos(0.0, 0.0, 0.0235)
+        self.ember.setShader(gfx.shaders.get("sprite_glow"))
+        self.ember.setTexture(gfx.tex.dot, 1)
+        self.ember.setTwoSided(True)
+        self.ember.setTransparency(TransparencyAttrib.MAlpha)
+        self.ember.setAttrib(ColorBlendAttrib.make(ColorBlendAttrib.MAdd, ColorBlendAttrib.OIncomingAlpha,
+                                                   ColorBlendAttrib.OOne))
+        self.ember.setDepthWrite(False)
+        self.ember.setBin("fixed", 20)
+        self.ember.hide()
+        self.pipe_glow = 0.0            # 0 .. 1: how hard the ranger draws at his pipe
+        self.flame = self.models["flare"].attachNewNode(flames.to_node("flare_flame"))
+        self.flame.setShader(gfx.shaders.get("flame"))
+        self.flame.setTwoSided(True)
+        self.flame.setTransparency(TransparencyAttrib.MAlpha)
+        self.flame.setAttrib(ColorBlendAttrib.make(ColorBlendAttrib.MAdd, ColorBlendAttrib.OIncomingAlpha,
+                                                   ColorBlendAttrib.OOne))
+        self.flame.setDepthWrite(False)
+        self.flame.setBin("fixed", 20)
+        self.flame.hide(BitMask32(cfg.MASK_SHADOW))
+        self.flame.hide()
+        self.flare_key = "flare"        # which stick is in the hand: "flare" or "burnt_stick"
+        self.flare_lit = False
+        self.bow = BowModel(gfx, self.root)
+        self.arrows = {"arrow": make_item(gfx, "arrow", self.bow.node), "fire_arrow": make_item(gfx, "fire_arrow", self.bow.node),
+                       "blunt_arrow": make_item(gfx, "blunt_arrow", self.bow.node)}
+        self.arrow = self.arrows["arrow"]
+        self.arrow_kind = "arrow"       # the kind of arrow on the string
+        self.arrow_lit = False          # a fire arrow burns once the bow is drawn
+        for a in self.arrows.values():
+            a.setPos(ARROW_REST_X, bow_nock_y(0.0), 0.0)
+            a.hide()
+        # the flame on the head of a fire arrow
+        fl = Mesh()
+        for i in range(3):
+            c = card(0.085, 0.15, (i / 3.0 + 0.37, 0.0, 0.0, 1.0))
+            c.transform(mat_chain(mat_translate(0.0, ARROW_LENGTH - 0.075, 0.0), mat_rot_y(i * 60.0 + 10.0)))
+            fl.add_mesh(c)
+        self.arrow_flame = self.arrows["fire_arrow"].attachNewNode(fl.to_node("arrow_flame"))
+        self.arrow_flame.setShader(gfx.shaders.get("flame"))
+        self.arrow_flame.setTwoSided(True)
+        self.arrow_flame.setTransparency(TransparencyAttrib.MAlpha)
+        self.arrow_flame.setAttrib(ColorBlendAttrib.make(ColorBlendAttrib.MAdd, ColorBlendAttrib.OIncomingAlpha,
+                                                         ColorBlendAttrib.OOne))
+        self.arrow_flame.setDepthWrite(False)
+        self.arrow_flame.setBin("fixed", 20)
+        self.arrow_flame.hide()
+        for n in list(self.models.values()) + [self.bow.node]:
+            n.node().setBounds(OmniBoundingVolume())
+            n.node().setFinal(True)
+            n.hide()
+        self.weapon = "fist"
+        self.shown = "fist"
+        self.raise_t = 1.0            # 0 lowered out of view .. 1 ready
+        self.cur_r = POSES["fist"]["idle"]["r"].copy()
+        self.cur_l = POSES["fist"]["idle"]["l"].copy()
+        self._tr = self.cur_r.copy()
+        self._tl = self.cur_l.copy()
+        self.sway_x = 0.0
+        self.sway_z = 0.0
+        self.kick = 0.0
+        self.time = 0.0
+        self.sprint_w = 0.0
+        self.visible = True
+        self._first = True
+
+    def set_visible(self, flag):
+        if flag != self.visible:
+            self.visible = flag
+            if flag:
+                self.root.show()
+            else:
+                self.root.hide()
+
+    def _show_weapon(self, weapon):
+        self.shown = weapon
+        key = self.flare_key if weapon == "flare" else (self.stick_key if weapon == "stick" else weapon)
+        for k, n in self.models.items():
+            if k == key or (weapon == "striker" and k in ("steel", "flint")):
+                n.show()
+            else:
+                n.hide()
+        if weapon == "bow":
+            self.bow.node.show()
+        else:
+            self.bow.node.hide()
+
+    def _eval(self, weapon, state, t, draw):
+        """Target hand poses for a weapon state."""
+        table = POSES[weapon]
+        tr, tl = self._tr, self._tl
+        if state == "slash2" and "slash2_a" not in table:
+            state = "slash"
+        if weapon == "pipe" and state == "slash":
+            state = "puff"
+        if state in ("charge", "aim"):
+            a = table.get(state, table["idle"])
+            mix_hand(a["r"], a["r"], 0.0, tr)
+            mix_hand(a["l"], a["l"], 0.0, tl)
+            return tr, tl
+        if state in ANIMS:
+            keys = ANIMS[state]
+            prev = keys[0]
+            for key in keys[1:]:
+                if t <= key[0]:
+                    k = (t - prev[0]) / max(key[0] - prev[0], 1e-5)
+                    if key[2] is not None:
+                        k = key[2](k)
+                    a = table[prev[1]]
+                    b = table[key[1]]
+                    mix_hand(a["r"], b["r"], k, tr)
+                    mix_hand(a["l"], b["l"], k, tl)
+                    return tr, tl
+                prev = key
+            a = table["idle"]
+        elif state == "block":
+            a = table["block"]
+        elif weapon == "bow" and draw > 0.001:
+            d = ease_out(clamp(draw / 0.55, 0.0, 1.0))
+            mix_hand(table["idle"]["l"], table["draw"]["l"], d, tl)
+            tr.pos = LVector3f(table["idle"]["r"].pos)
+            tr.quat = LQuaternionf(table["idle"]["r"].quat)
+            tr.curl = table["idle"]["r"].curl
+            tr.thumb = table["idle"]["r"].thumb
+            return tr, tl
+        else:
+            a = table["idle"]
+        mix_hand(a["r"], a["r"], 0.0, tr)
+        mix_hand(a["l"], a["l"], 0.0, tl)
+        return tr, tl
+
+    def update(self, dt, weapon, state="idle", t=0.0, draw=0.0, has_arrow=True, move=0.0, phase=0.0,
+               sprint=False, look_dx=0.0, look_dy=0.0, airborne=0.0, loose=0.0):
+        """Pose and draw the arms.
+        weapon: fist / knife / axe / bow. state: idle, slash, stab, block. t: progress of an attack.
+        draw: bow draw 0..1. loose: > 0 right after an arrow left the string."""
+        self.time += dt
+        # ---- changing weapons: lower, swap, raise
+        if weapon != self.weapon:
+            self.weapon = weapon
+        if self.shown != self.weapon:
+            self.raise_t = max(0.0, self.raise_t - dt / 0.16)
+            if self.raise_t <= 0.0:
+                self._show_weapon(self.weapon)
+        else:
+            self.raise_t = min(1.0, self.raise_t + dt / 0.22)
+        wpn = self.shown
+        tr, tl = self._eval(wpn, state, t, draw)
+        tr = tr.copy()
+        tl = tl.copy()
+
+        # ---- sprinting lowers the hands
+        self.sprint_w = damp(self.sprint_w, 1.0 if (sprint and state == "idle" and draw <= 0.0) else 0.0, 9.0, dt)
+        if self.sprint_w > 0.01:
+            sp = POSES[wpn]["sprint"]
+            mix_hand(tr, sp["r"], self.sprint_w, tr)
+            mix_hand(tl, sp["l"], self.sprint_w, tl)
+
+        # ---- the bow: the string hand and the arrow
+        bow_draw = draw if wpn == "bow" else 0.0
+        if wpn == "bow":
+            self.bow.set_draw(bow_draw)
+            for kind, node in self.arrows.items():
+                if kind == self.arrow_kind and has_arrow and loose <= 0.0:
+                    node.show()
+                    node.setPos(ARROW_REST_X, bow_nock_y(bow_draw), 0.0)
+                else:
+                    node.hide()
+            if self.arrow_lit and self.arrow_kind == "fire_arrow":
+                self.arrow_flame.show()
+            else:
+                self.arrow_flame.hide()
+
+        # ---- follow the targets quickly but without snapping
+        k = 1.0 if self._first else 1.0 - math.exp(-dt * (34.0 if state in ("slash", "stab") else 20.0))
+        self._first = False
+        mix_hand(self.cur_r, tr, k, self.cur_r)
+        mix_hand(self.cur_l, tl, k, self.cur_l)
+
+        # ---- procedural motion: breathing, steps, mouse lag, jumps
+        self.sway_x = damp(self.sway_x, clamp(look_dx * 0.0016, -0.045, 0.045), 9.0, dt)
+        self.sway_z = damp(self.sway_z, clamp(look_dy * 0.0016, -0.035, 0.035), 9.0, dt)
+        self.kick = max(0.0, self.kick - dt * 5.0)
+        calm = 1.0 - 0.75 * clamp(draw, 0.0, 1.0)
+        bob_x = math.cos(phase) * 0.0075 * move * calm
+        bob_z = -abs(math.sin(phase)) * 0.011 * move * calm
+        breath = math.sin(self.time * 1.7) * 0.0028
+        lower = (1.0 - ease_in_out(self.raise_t)) * 0.42
+        off = LVector3f(bob_x - self.sway_x, -self.kick * 0.035, bob_z + breath + self.sway_z - lower
+                        - 0.035 * airborne)
+        pr = self.cur_r.copy()
+        pl = self.cur_l.copy()
+        pr.pos += off
+        pl.pos += off
+
+        # ---- solve the arms
+        self.left.solve(pl)
+        if wpn == "bow":
+            self.bow.node.setMat(GRIP_L_BOW * self.left.hand_mat())
+            if bow_draw > 0.02 or loose > 0.0:
+                # the string hand rides on the nocking point
+                m = self.bow.node.getMat()
+                nock = m.xformPoint(LPoint3f(ARROW_REST_X * 0.3, bow_nock_y(bow_draw) - 0.012, 0.012))
+                fwd = m.xformVec(LVector3f(0, 1, 0))
+                up = m.xformVec(LVector3f(0, 0, 1))
+                side = m.xformVec(LVector3f(1, 0, 0))
+                grab = hand(R, nock + side * 0.058 + fwd * 0.012, up * 1.0 + fwd * -0.25, side * -1.0 + fwd * 0.25,
+                            0.62, 0.35)
+                w = smoothstep(0.02, 0.22, bow_draw) if loose <= 0.0 else 0.0
+                if loose > 0.0:
+                    # the fingers fly open and the hand recoils
+                    grab = hand(R, nock + side * 0.09 - fwd * 0.05, up * 1.0 + fwd * -0.2,
+                                side * -1.0 + fwd * 0.3, 0.12, 0.1)
+                    w = clamp(loose, 0.0, 1.0)
+                mix_hand(pr, grab, w, pr)
+        self.right.solve(pr)
+        if wpn == "flare":
+            for k in ("flare", "burnt_stick"):          # a flare that burns out turns into its stump
+                if k == self.flare_key:
+                    self.models[k].show()
+                else:
+                    self.models[k].hide()
+            if self.flare_lit and self.flare_key == "flare":
+                self.flame.show()
+            else:
+                self.flame.hide()
+        if wpn == "striker":
+            self.models["flint"].setMat(LMatrix4f.translateMat(0.0, 0.070, -0.030) * self.left.hand_mat())
+        if wpn == "stick":
+            for k in ("rabbit_stick", "hide_stick"):            # the one in the hand; none while it flies
+                if k == self.stick_key and not self.stick_out:
+                    self.models[k].show()
+                else:
+                    self.models[k].hide()
+        node = self.models.get({"flare": self.flare_key, "striker": "steel", "stick": self.stick_key}.get(wpn, wpn))
+        if node is not None:
+            node.setMat((GRIP_PIPE if wpn == "pipe" else GRIP_R) * self.right.hand_mat())
+        if wpn == "pipe" and self.pipe_glow > 0.03:
+            self.ember.show()
+            flick = 0.92 + 0.08 * math.sin(self.time * 31.0)
+            self.ember.setScale((0.25 + 0.75 * self.pipe_glow) * flick)
+        else:
+            self.ember.hide()
+        if wpn == "rod" and self.line_to is not None:
+            tip = node.getMat().xformPoint(LPoint3f(0.0, ROD_LENGTH, 0.0))
+            end = LPoint3f(*self.line_to)
+            self.line.setPos(tip)
+            self.line.lookAt(end)
+            self.line.setScale(1.0, max((end - tip).length(), 0.01), 1.0)
+            self.line.show()
+        else:
+            self.line.hide()
+
+    def punch(self, amount=1.0):
+        """A short recoil of the arms (bow release, parry impact)."""
+        self.kick = max(self.kick, amount)

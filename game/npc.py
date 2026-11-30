@@ -1,0 +1,1861 @@
+"""People of the valley: bandits who hold the tower, and the folk who trade and talk."""
+import math
+import random
+
+
+from . import tower as tw
+from .creature import Creature
+from .humanoid import Humanoid, skin_table
+from .items import BowModel, make_item
+from panda3d.core import LPoint3f, LVector3f
+
+from .mathutil import angle_diff, clamp, damp, heading_to, heading_vec, turn_towards, wrap_angle
+from .stats import FIGHT, FOOTWORK, GARRICK, HELMETS, MIRA, ORC, SNEAK, STRANGER, WEAPONS
+
+
+class Person(Creature):
+    kind = "person"
+    radius = 0.33
+    height = 1.8
+    size = 1.0                      # how tall, against a man
+    look = "bandit"
+    corpse_time = 900.0
+
+    def __init__(self, game, cid, x, y, yaw=0.0, look=None):
+        super().__init__(game, cid, x, y, yaw)
+        self.rng = random.Random(self.seed)
+        self.helmet = (look or self.look) in HELMETS
+        self.body = Humanoid(game.gfx, game.creature_root, look or self.look, scale=self.size, whole=True)
+        self.node = self.body.root
+        self.weapon = None
+        self.bow = None
+        self.state = "guard"
+        self.timer = 0.0
+        self.beat = 0                   # counts the footfalls
+        self.draw_z = self.z            # where the body is drawn: it glides over the steps of a stair
+        self.place()
+
+    def place(self, dt=None):
+        if dt is None or abs(self.draw_z - self.z) > 0.6:
+            self.draw_z = self.z
+        else:
+            self.draw_z += (self.z - self.draw_z) * min(1.0, dt * 18.0)
+        self.node.setPos(self.x, self.y, self.draw_z)
+        self.node.setH(self.yaw)
+
+    def give_weapon(self, kind):
+        self.weapon = kind
+        if kind == "bow":
+            self.bow = BowModel(self.game.gfx)
+            self.body.hold("l", self.bow.node, hpr=(0, -90, 0))
+            self.body.stance = "bow"
+        elif kind:
+            self.body.hold("r", make_item(self.game.gfx, kind), hpr=(0, 0, 0))
+            self.body.stance = "armed"
+
+    def hit_shapes(self):
+        z = self.z
+        if not self.alive or self.body.death > 0.5:         # (lying: dead, or senseless)
+            fx, fy = heading_vec(self.yaw)
+            return [("body", (self.x, self.y, z + 0.2), (self.x - fx * 1.3, self.y - fy * 1.3, z + 0.2), 0.24)]
+        drop = 0.36 * self.body.crouch
+        k = self.size
+        return [("body", (self.x, self.y, z + 0.30 * k), (self.x, self.y, z + (1.30 - drop) * k), 0.26 * k),
+                ("head", (self.x, self.y, z + (1.64 - drop) * k), None, 0.145 * k)]
+
+    def eye(self):
+        return self.x, self.y, self.z + 1.62 * self.size
+
+    def joint_world(self):
+        return self.body.world
+
+    def skin(self):
+        return skin_table(self.body.look), self.body.root, self.body.bones
+
+    def on_death(self, attacker):
+        self.state = "dead"
+        self.speed = 0.0
+        self.body.action = None
+        self.body.block = 0.0
+        self.body.draw = 0.0
+        self.game.sound.play("body_fall", 1.0, (self.x, self.y, self.z + 0.3), delay=0.55)
+
+    def update_body(self, dt):
+        b = self.body
+        b.speed = self.speed
+        # (the feet go the way he goes, which need not be the way he faces)
+        b.move_dir = -angle_diff(self.move_h, self.yaw) if self.speed > 0.05 else 0.0
+        ear = self.game.sound.ear
+        near = abs(self.x - ear[0]) < 30.0 and abs(self.y - ear[1]) < 30.0
+        b.ground_fn = self.game.world.physics.ground if near else None    # feet on the steps of the stair
+        b.update(dt)
+        if self.bow is not None:
+            self.bow.set_draw(b.draw)
+        beat = int(b.phase / math.pi + 0.5)
+        if beat != self.beat:
+            self.beat = beat
+            snd = self.game.sound
+            if self.speed > 0.6 and abs(self.x - snd.ear[0]) < 46.0 and abs(self.y - snd.ear[1]) < 46.0:
+                snd.step(snd.surface(self.x, self.y, self.z), 0.6 + 0.08 * self.speed,
+                         (self.x, self.y, self.z + 0.1), 0.92)
+
+    def update(self, dt):
+        if not self.alive:
+            if self.body.death < 1.0:
+                self.body.death = min(1.0, self.body.death + dt / 0.9)
+                self.settle(dt)
+                self.place(dt)
+                self.body.speed = 0.0
+                self.body.update(dt)
+                self.carry_arrows()
+            self.update_dead(dt)
+            return
+        self.bleed(dt)
+        if not self.alive:
+            return
+        self.think(dt)
+        self.place(dt)
+        self.update_body(dt)
+        self.carry_arrows()
+
+    def think(self, dt):
+        pass
+
+    def from_save(self, d):
+        super().from_save(d)
+        self.state = d.get("state", "guard") if self.alive else "dead"
+        self.body.death = 0.0 if self.alive else 1.0
+        self.place()
+        self.body.update(0.0)
+
+    def to_save(self):
+        d = super().to_save()
+        d["state"] = self.state if self.state in ("guard", "idle") else ("guard" if self.alive else "dead")
+        return d
+
+    def destroy(self):
+        self.body.destroy()
+        self.node = None
+
+
+# ====================================================================== bandits
+class Bandit(Person):
+    hostile = True
+    name = "Bandit"
+    band = "tower"                  # whom he belongs to: the bandits of the tower, or the orcs of the pass
+    foe = "bandit"                  # the entry of FOES in stats.py: what his blows do besides their damage
+    max_health = 70.0
+    damage = 15.0
+    run_speed = 5.3
+    windup = 0.52
+    recover = 0.50
+    sight = 26.0
+    attack_range = 1.75
+    strike_range = 2.35
+
+    footwork = True                 # he fights on his feet: round the ranger, in and out (archers do not)
+
+    def __init__(self, game, cid, x, y, yaw=0.0, look="bandit", weapon="axe", patrol=None, post=False):
+        super().__init__(game, cid, x, y, yaw, look)
+        self.give_weapon(weapon)
+        self.circle = 1.0 if self.rng.random() < 0.5 else -1.0     # which way he goes round the ranger
+        self.circle_t = 0.0
+        self.wait_t = 0.0               # until he steps in to strike
+        self.parry_t = 0.0              # his guard is up against the ranger's blow
+        self.dodge_t = 0.0              # he springs away
+        self.dodge_h = 0.0
+        self.blow_seen = -1             # the ranger's last blow he has judged
+        self.out_t = 0.0                # knocked senseless: seconds until he comes to
+        self.weave = 1.0
+        self.weave_t = 0.0
+        self.post_yaw = yaw
+        self.patrol = patrol or []
+        self.patrol_i = 0
+        self.post = post
+        self.aware = 0.0               # 0 unaware .. 1 has seen the ranger
+        self.sense_timer = self.rng.uniform(0.0, 0.12)
+        self.visible = False
+        self.dist = 999.0
+        self.last_seen = None
+        self.lost = 0.0
+        self.attack_cd = 0.0
+        self.attack_kind = "slash"
+        self.strike_done = False
+        self.swish = True               # the rush of air of the blow under way has been played
+        self.stagger_t = 0.0
+        self.loot = [("coin", self.rng.randint(4, 12))]
+        if self.rng.random() < 0.5:
+            self.loot.append(("bread", 1))
+        if self.rng.random() < 0.35:
+            self.loot.append(("apple", 1))
+        if self.rng.random() < 0.6:
+            self.loot.append(("cloth", 1))
+
+    def loot_verb(self):
+        return "Search the bandit"
+
+    def hunting(self):
+        return self.state in ("alert", "chase", "engage", "attack", "stagger")
+
+    # ------------------------------------------------------------------ senses
+    def perceive(self, dt):
+        self.sense_timer -= dt
+        if self.sense_timer > 0.0:
+            return
+        step = 0.12
+        self.sense_timer = step
+        p = self.game.player
+        px, py, pz = p.feet()
+        dx = px - self.x
+        dy = py - self.y
+        dist = math.hypot(dx, dy)
+        self.dist = dist
+        if not p.alive:
+            self.visible = False
+            self.aware = max(0.0, self.aware - step)
+            return
+        # a ducking ranger is seen and heard much later (the numbers are in stats.py); a burning flare
+        # gives him away at night as if it were day
+        light = 1.0 if p.flare_lit else (0.55 + 0.45 * self.game.world.sky.daylight)
+        k = 0 if p.ducked else 1
+        inv = p.inventory                       # a cloak hides him, soft boots make him quiet
+        sight = self.sight * (SNEAK["sight"] if p.ducked else 1.0) * light * inv.factor("hide")
+        hear = (SNEAK["hear_base"][k] + p.speed * SNEAK["hear_speed"][k]) * inv.factor("quiet")
+        facing = abs(angle_diff(heading_to(dx, dy), self.yaw)) < 80.0
+        vis = False
+        if dist < sight and (facing or self.aware >= 1.0) and abs(pz - self.z) < 14.0:
+            vis = self.game.world.physics.line_of_sight(self.eye(), p.chest())
+        self.visible = vis
+        if vis:
+            self.aware += step * (0.55 + 2.8 * (1.0 - dist / sight))
+        elif dist < hear:
+            self.aware += step * 1.1
+        elif self.state in ("guard", "return"):
+            self.aware -= step * 0.22
+        self.aware = clamp(self.aware, 0.0, 1.0)
+        if vis or dist < 5.0:
+            self.last_seen = (px, py, pz)
+            self.lost = 0.0
+        else:
+            self.lost += step
+
+    def spot(self, shout=True):
+        """The ranger has been found out."""
+        if self.state in ("guard", "return", "search"):
+            self.state = "alert"
+            self.timer = 0.55
+            self.aware = 1.0
+            p = self.game.player
+            self.last_seen = p.feet()
+            if shout:
+                self.game.creatures.alert_hostiles(self.x, self.y, 24.0, self)
+            self.game.on_spotted(self)
+
+    def on_hurt(self, amount, attacker, origin, kind):
+        self.body.flinch = 1.0
+        self.aware = 1.0
+        if self.state == "out":
+            self.out_t = min(self.out_t, 0.6)       # a blow brings him round
+        if self.state in ("guard", "return", "search"):
+            self.spot()
+        elif self.state == "attack" and not self.strike_done and amount >= 14.0:
+            self.stagger(0.45)
+
+    def investigate(self, x, y, z):
+        """A noise: go and look what it was (unless busy with the ranger already)."""
+        if self.state in ("guard", "return", "search") and not self.post:
+            self.last_seen = (x, y, z)
+            self.lost = 0.0
+            self.state = "search"
+            self.timer = 9.0
+            self.aware = max(self.aware, 0.45)
+        elif self.state == "guard":
+            self.aware = max(self.aware, 0.45)      # a man at his post only pricks up his ears
+
+    def stagger(self, seconds):
+        self.state = "stagger"
+        self.stagger_t = seconds
+        self.parry_t = self.dodge_t = 0.0
+        self.body.action = None
+        self.body.flinch = 1.0
+
+    def knock_out(self, seconds, damage):
+        """A blunt blow from behind: he drops and lies senseless for a while. Returns True if it killed him."""
+        if not self.alive:
+            return False
+        self.health -= damage
+        if self.health <= 0.0:
+            self.health = 0.0
+            self.alive = False
+            self.dead_time = 0.0
+            self.on_death(self.game.player)
+            return True
+        self.state = "out"
+        self.out_t = seconds
+        self.aware = 0.0
+        self.parry_t = self.dodge_t = 0.0
+        b = self.body
+        b.action = None
+        b.block = 0.0
+        b.draw = 0.0
+        b.flinch = 1.0
+        self.game.sound.play("body_fall", 0.9, (self.x, self.y, self.z + 0.3), delay=0.45)
+        return False
+
+    def _out(self, dt):
+        """Senseless on the ground; then he comes to, gets up and looks about for whoever did it."""
+        b = self.body
+        self.settle(dt)
+        self.speed = 0.0
+        self.out_t -= dt
+        if self.out_t > 1.4:
+            b.death = min(1.0, b.death + dt / 0.7)
+        else:
+            b.death = max(0.0, b.death - dt / 1.3)
+        if self.out_t <= 0.0:
+            b.death = 0.0
+            self.state = "search"
+            self.timer = 10.0
+            self.aware = max(self.aware, 0.6)
+            self.last_seen = (self.x, self.y, self.z)
+
+    def parries(self):
+        """Is his guard up against the ranger's blow right now?"""
+        return self.alive and self.parry_t > 0.0 and self.state == "engage"
+
+    def warded(self):
+        """He has caught the ranger's blow: the guard comes down, and he strikes back at once."""
+        self.parry_t = 0.0
+        self.wait_t = 0.0
+        self.attack_cd = 0.0
+        self.body.block = 0.0
+
+    # ------------------------------------------------------------------ thinking
+    def think(self, dt):
+        b = self.body
+        if self.state == "out":
+            self._out(dt)
+            return
+        self.perceive(dt)
+        p = self.game.player
+        px, py, pz = p.feet()
+        st = self.state
+        self.attack_cd = max(0.0, self.attack_cd - dt)
+        b.look_h = 0.0
+        fighting = st in ("alert", "chase", "engage", "attack", "stagger")
+        # a fighter's stance: the knees bent; and a spear is held in both hands, its point to him
+        b.crouch = damp(b.crouch, 0.2 if (fighting and self.footwork and st != "alert") else 0.0, 6.0, dt)
+        if self.weapon == "spear":
+            b.stance = "spear" if fighting else "armed"
+        if st != "engage":
+            self.parry_t = self.dodge_t = 0.0
+            b.block = max(0.0, b.block - dt * 6.0)
+        if st == "guard":
+            if self.aware >= 1.0:
+                self.spot()
+            elif self.aware > 0.3:
+                # something moved ... look that way
+                self.face(px, py, dt, 70.0)
+                self.settle(dt)
+            elif self.patrol:
+                self.walk_patrol(dt)
+            else:
+                self.yaw = turn_towards(self.yaw, self.post_yaw, 60.0 * dt)
+                b.look_h = 28.0 * math.sin(self.game.clock * 0.45 + self.seed % 6)
+                self.settle(dt)
+        elif st == "alert":
+            self.face(px, py, dt, 300.0)
+            self.settle(dt)
+            self.timer -= dt
+            if self.timer <= 0.0:
+                self.state = "chase"
+        elif st == "chase":
+            self.chase(dt)
+        elif st == "engage":
+            self.engage(dt)
+        elif st == "attack":
+            self.attack(dt)
+        elif st == "stagger":
+            self.settle(dt)
+            self.stagger_t -= dt
+            if self.stagger_t <= 0.0:
+                self.state = "chase"
+        elif st == "search":
+            tx, ty, tz = self.last_seen or (self.home[0], self.home[1], self.z)
+            if self.aware >= 1.0 and self.visible:
+                self.state = "chase"
+            elif math.hypot(tx - self.x, ty - self.y) > 1.5 and self.timer > 4.0:
+                self.go_to(dt, tx, ty, tz, 2.6)
+                self.timer -= dt
+            else:
+                self.settle(dt)
+                self.yaw = wrap_angle(self.yaw + 50.0 * dt * math.sin(self.game.clock * 0.9))
+                self.timer = min(self.timer, 4.0) - dt
+                if self.timer <= 0.0:
+                    self.state = "return"
+        elif st == "return":
+            hx, hy = self.home
+            if self.aware >= 1.0 and (self.visible or self.dist < 5.0):
+                self.spot(False)
+            elif math.hypot(hx - self.x, hy - self.y) > 0.8:
+                self.go_to(dt, hx, hy, self.game.world.terrain.height(hx, hy), 2.6)
+            else:
+                self.state = "guard"
+                self.aware = 0.0
+                self.health = min(self.max_health, self.health + 20.0)
+
+    def go_to(self, dt, tx, ty, tz, speed, weave=0.0):
+        wx, wy = self.game.world.tower.route(self.x, self.y, self.z, tx, ty, tz)
+        h = heading_to(wx - self.x, wy - self.y)
+        if weave and abs(wx - tx) < 1e-6 and abs(wy - ty) < 1e-6:
+            h = wrap_angle(h + weave)               # (only on open ground, not on the way round the tower)
+        # people do not wade into deep water: they follow the shore instead
+        ter = self.game.world.terrain
+        fx, fy = heading_vec(h)
+        look = 1.4
+        if ter.height(self.x + fx * look, self.y + fy * look) < -0.8:
+            for off in (35.0, -35.0, 70.0, -70.0, 110.0, -110.0):
+                fx, fy = heading_vec(h + off)
+                if ter.height(self.x + fx * look, self.y + fy * look) >= -0.8:
+                    h = wrap_angle(h + off)
+                    break
+            else:
+                self.settle(dt)
+                return
+        self.yaw = turn_towards(self.yaw, h, 420.0 * dt)
+        self.walk(dt, self.yaw, speed)
+
+    def walk_patrol(self, dt):
+        self.timer -= dt
+        if self.timer > 0.0:
+            self.settle(dt)
+            return
+        tx, ty = self.patrol[self.patrol_i]
+        if math.hypot(tx - self.x, ty - self.y) < 0.8:
+            self.patrol_i = (self.patrol_i + 1) % len(self.patrol)
+            self.timer = self.rng.uniform(2.0, 6.0)
+            self.settle(dt)
+            return
+        h = heading_to(tx - self.x, ty - self.y)
+        self.yaw = turn_towards(self.yaw, h, 160.0 * dt)
+        self.walk(dt, self.yaw, 1.25)
+
+    def chase(self, dt):
+        p = self.game.player
+        px, py, pz = p.feet()
+        if not p.alive:
+            self.state = "return"
+            return
+        hx, hy = self.home
+        if self.lost > 9.0 or math.hypot(self.x - hx, self.y - hy) > 75.0:
+            self.state = "search"
+            self.timer = 12.0
+            return
+        d = self.dist
+        dz = abs(pz - self.z)
+        if (self.footwork and not self.post and d < self.attack_range + FOOTWORK["engage"] and dz < 1.3
+                and self.open_ground()):
+            # face to face: now it is footwork (see engage)
+            self.state = "engage"
+            self.wait_t = self.rng.uniform(*FOOTWORK["attack_wait"]) * 0.5
+            self.circle_t = self.rng.uniform(*FOOTWORK["circle"])
+            self.engage(dt)
+            return
+        if d < self.attack_range and dz < 1.3:
+            self.face(px, py, dt, 400.0)
+            self.settle(dt)
+            if self.attack_cd <= 0.0 and abs(angle_diff(heading_to(px - self.x, py - self.y), self.yaw)) < 28.0:
+                self.begin_attack()
+            return
+        if self.post:
+            self.face(px, py, dt, 200.0)
+            self.settle(dt)
+            return
+        tx, ty, tz = (px, py, pz) if (self.visible or d < 8.0) else (self.last_seen or (px, py, pz))
+        # he does not come straight on while the ranger aims his bow at him
+        weave = 0.0
+        if self.footwork and p.weapon == "bow" and p.draw > 0.25 and d > 6.0 \
+                and abs(angle_diff(heading_to(self.x - p.x, self.y - p.y), p.yaw)) < 14.0:
+            self.weave_t -= dt
+            if self.weave_t <= 0.0:
+                self.weave_t = FOOTWORK["weave_time"] * self.rng.uniform(0.7, 1.3)
+                self.weave = -self.weave
+            weave = FOOTWORK["weave"] * self.weave
+        self.go_to(dt, tx, ty, tz, self.run_speed if d > 2.6 else 2.4, weave)
+
+    def begin_attack(self):
+        self.state = "attack"
+        self.timer = 0.0
+        self.strike_done = False
+        self.swish = False
+        self.parry_t = self.dodge_t = 0.0
+        self.attack_kind = "stab" if (self.weapon == "spear" or (self.weapon == "knife" and self.rng.random() < 0.6)) \
+            else "slash"
+        self.body.action = "spear" if self.weapon == "spear" else self.attack_kind     # (a spear is thrust in both hands)
+        self.body.action_t = 0.0
+        self.body.block = 0.0
+
+    def open_ground(self):
+        """Room for footwork? Not on the tower's stair or its upper floor, nor with the ranger there."""
+        tower = self.game.world.tower
+        p = self.game.player
+        for x, y, z in ((self.x, self.y, self.z), (p.x, p.y, p.z)):
+            if math.hypot(x - tower.cx, y - tower.cy) < tw.RO + 0.5 and z > tower.base + 0.35:
+                return False
+        return True
+
+    def engage(self, dt):
+        """Face to face with the ranger: he keeps just out of his reach and goes round him, steps in to
+        strike now and then and back again, and wards off or springs away from the ranger's blows."""
+        p = self.game.player
+        px, py, pz = p.feet()
+        b = self.body
+        fw = FOOTWORK
+        if not p.alive:
+            self.state = "return"
+            return
+        d = self.dist
+        hx, hy = self.home
+        if (d > self.attack_range + fw["engage"] + 1.2 or abs(pz - self.z) > 1.3 or self.lost > 9.0
+                or math.hypot(self.x - hx, self.y - hy) > 75.0 or not self.open_ground()):
+            self.state = "chase"
+            return
+        to_p = heading_to(px - self.x, py - self.y)
+        self.yaw = turn_towards(self.yaw, to_p, 420.0 * dt)
+        self._react(d)
+        if self.parry_t > 0.0:                      # his guard is up
+            self.parry_t -= dt
+            b.block = min(1.0, b.block + dt * 9.0)
+            self.settle(dt)
+            return
+        b.block = max(0.0, b.block - dt * 6.0)
+        if self.dodge_t > 0.0:                      # he springs away
+            self.dodge_t -= dt
+            self.walk(dt, self.dodge_h, fw["dodge_speed"])
+            return
+        self.wait_t -= dt
+        if self.attack_cd <= 0.0 and self.wait_t <= 0.0:
+            if d < self.attack_range:
+                if abs(angle_diff(to_p, self.yaw)) < 28.0:
+                    self.begin_attack()
+                else:
+                    self.settle(dt)
+                return
+            self.walk(dt, to_p, fw["in_speed"] * 1.6)       # he steps in
+            return
+        # round him, and in or out to the distance he wants
+        self.circle_t -= dt
+        if self.circle_t <= 0.0:
+            self.circle_t = self.rng.uniform(*fw["circle"])
+            if self.rng.random() < 0.6:
+                self.circle = -self.circle
+        want = self.attack_range + fw["keep"]
+        sx, sy = heading_vec(wrap_angle(to_p + 90.0 * self.circle))
+        ix, iy = heading_vec(to_p)
+        radial = clamp((d - want) * 1.4, -1.0, 1.0)             # > 0: in, < 0: out
+        vx = sx * fw["side_speed"] + ix * radial * fw["in_speed"]
+        vy = sy * fw["side_speed"] + iy * radial * fw["in_speed"]
+        sp = math.hypot(vx, vy)
+        if sp > 0.05:
+            x0, y0 = self.x, self.y
+            self.walk(dt, heading_to(vx, vy), sp)
+            if dt > 0.0 and math.hypot(self.x - x0, self.y - y0) < 0.25 * sp * dt:
+                self.circle = -self.circle          # something stands in the way: the other way round
+        else:
+            self.settle(dt)
+
+    def _react(self, d):
+        """The ranger strikes: does he ward the blow off, or spring away from it? (Each blow is judged once,
+        and only one that comes from in front of him and can reach him.)"""
+        p = self.game.player
+        if p.wstate not in ("slash", "stab", "heavy") or p.blow_n == self.blow_seen:
+            return
+        self.blow_seen = p.blow_n
+        reach = WEAPONS.get(p.weapon, {}).get("reach", 0.0)
+        if reach <= 0.0 or d > reach + 0.35 or self.dodge_t > 0.0 or self.parry_t > 0.0:
+            return
+        if abs(angle_diff(heading_to(p.x - self.x, p.y - self.y), self.yaw)) > 50.0:
+            return
+        parry, dodge = FIGHT.get(self.foe, (0.0, 0.0))
+        r = self.rng.random()
+        if r < parry and p.wstate != "heavy":       # (a heavy blow of the axe cannot be caught)
+            self.parry_t = FOOTWORK["parry_time"]
+        elif r < parry + dodge:
+            self.dodge_t = FOOTWORK["dodge_time"]
+            self.dodge_h = wrap_angle(heading_to(self.x - p.x, self.y - p.y) + self.rng.uniform(-50.0, 50.0))
+
+    def attack(self, dt):
+        p = self.game.player
+        px, py, pz = p.feet()
+        self.timer += dt
+        t = self.timer
+        b = self.body
+        total = self.windup + self.recover
+        hit_frac = 0.60 if self.attack_kind == "slash" else 0.52
+        heavy = self.weapon == "axe"
+        if not self.swish and t >= self.windup - (0.20 if heavy else 0.12):
+            self.swish = True
+            self.game.sound.play("swing_heavy" if heavy else "swing_light", 1.0, (self.x, self.y, self.z + 1.3), 0.95)
+        if t < self.windup:
+            b.action_t = hit_frac * (t / self.windup)
+            self.face(px, py, dt, 150.0)
+            if self.dist > max(1.3, self.attack_range * 0.75):     # (a spear is not thrust from close up)
+                self.walk(dt, self.yaw, 1.2)
+            else:
+                self.settle(dt)
+        else:
+            b.action_t = hit_frac + (1.0 - hit_frac) * min(1.0, (t - self.windup) / self.recover)
+            self.settle(dt)
+            if not self.strike_done:
+                self.strike_done = True
+                dx = px - self.x
+                dy = py - self.y
+                d = math.hypot(dx, dy)
+                ang = abs(angle_diff(heading_to(dx, dy), self.yaw))
+                if p.alive and d < self.strike_range and ang < 55.0 and abs(pz - self.z) < 1.4:
+                    result = p.take_hit(self.damage, self, foe=self.foe)
+                    if result == "parried":
+                        self.stagger(1.25)
+                        return
+        if t >= total:
+            b.action = None
+            self.attack_cd = self.rng.uniform(0.25, 0.75)
+            if self.footwork and not self.post and self.open_ground():
+                # back to footwork; and often a step back after the blow
+                self.state = "engage"
+                self.wait_t = self.rng.uniform(*FOOTWORK["attack_wait"])
+                if self.rng.random() < 0.5:
+                    self.dodge_t = 0.22
+                    self.dodge_h = wrap_angle(heading_to(self.x - px, self.y - py) + self.rng.uniform(-40.0, 40.0))
+            else:
+                self.state = "chase"
+
+    def to_save(self):
+        d = super().to_save()
+        d["aware"] = 0.0
+        return d
+
+
+class Brute(Bandit):
+    name = "Bandit brute"
+    foe = "brute"
+    max_health = 115.0
+    damage = 26.0
+    run_speed = 4.6
+    windup = 0.74
+    recover = 0.62
+
+    def __init__(self, game, cid, x, y, yaw=0.0, **kw):
+        super().__init__(game, cid, x, y, yaw, look="bandit_brute", weapon="axe", **kw)
+        self.loot = [("coin", self.rng.randint(14, 22)), ("roast_meat", 1), ("cloth", 2)]
+
+
+class Cutpurse(Bandit):
+    name = "Bandit cut-throat"
+    foe = "cutthroat"
+    max_health = 55.0
+    damage = 10.0
+    run_speed = 5.9
+    windup = 0.36
+    recover = 0.38
+
+    def __init__(self, game, cid, x, y, yaw=0.0, **kw):
+        super().__init__(game, cid, x, y, yaw, look="bandit", weapon="knife", **kw)
+
+
+class Archer(Bandit):
+    name = "Bandit archer"
+    foe = "archer"
+    footwork = False                # (an archer keeps his distance, see chase)
+    max_health = 50.0
+    damage = 9.0
+    sight = 38.0
+    arrow_speed = 44.0
+    arrow_damage = 14.0
+    draw_time = 1.25
+
+    def __init__(self, game, cid, x, y, yaw=0.0, **kw):
+        super().__init__(game, cid, x, y, yaw, look="bandit_archer", weapon="bow", **kw)
+        self.loot = [("coin", self.rng.randint(5, 11)), ("arrow", self.rng.randint(5, 9))]
+        self.shot_cd = 0.0
+        self.hold = 0.0
+        self.loose_t = 0.0
+
+    def chase(self, dt):
+        p = self.game.player
+        px, py, pz = p.feet()
+        b = self.body
+        if not p.alive:
+            b.draw = 0.0
+            self.state = "return"
+            return
+        if self.lost > 10.0:
+            b.draw = 0.0
+            self.state = "guard" if self.post else "search"
+            self.timer = 10.0
+            self.aware = 0.4
+            return
+        d = self.dist
+        self.face(px, py, dt, 240.0)
+        self.settle(dt)
+        self.shot_cd = max(0.0, self.shot_cd - dt)
+        if self.loose_t > 0.0:
+            self.loose_t -= dt
+            b.action = "bow_loose"
+            b.action_t = 1.0 - self.loose_t / 0.45
+            if self.loose_t <= 0.0:
+                b.action = None
+                b.draw = 0.0
+            return
+        if d < 2.2 and abs(pz - self.z) < 1.3:
+            # too close for the bow: shove and stab
+            b.draw = 0.0
+            if self.attack_cd <= 0.0:
+                self.state = "attack"
+                self.timer = 0.0
+                self.strike_done = False
+                self.swish = False
+                self.attack_kind = "stab"
+                b.action = "stab"
+                b.action_t = 0.0
+            return
+        if not self.post and d < 9.0:
+            # give ground
+            b.draw = max(0.0, b.draw - dt * 3.0)
+            away = heading_to(self.x - px, self.y - py)
+            self.walk(dt, away, 3.6)
+            self.yaw = heading_to(px - self.x, py - self.y)
+            return
+        if self.visible and self.shot_cd <= 0.0:
+            b.draw = min(1.0, b.draw + dt / self.draw_time)
+            if b.draw >= 1.0:
+                self.hold += dt
+                if self.hold > 0.25:
+                    self.loose()
+        else:
+            b.draw = max(0.0, b.draw - dt * 2.0)
+            self.hold = 0.0
+
+    def loose(self):
+        p = self.game.player
+        self.hold = 0.0
+        self.shot_cd = self.rng.uniform(1.3, 2.2)
+        self.loose_t = 0.45
+        self.body.draw = 0.0
+        fx, fy = heading_vec(self.yaw)
+        ox = self.x + fx * 0.7
+        oy = self.y + fy * 0.7
+        oz = self.z + 1.56
+        tx, ty, tz = p.chest()
+        d = math.sqrt((tx - ox) ** 2 + (ty - oy) ** 2 + (tz - oz) ** 2)
+        t = d / self.arrow_speed
+        # lead a moving target a little and aim above it for the drop
+        tx += p.vx * t * 0.75
+        ty += p.vy * t * 0.75
+        tz += 0.5 * 9.81 * t * t
+        dx = tx - ox
+        dy = ty - oy
+        dz = tz - oz
+        ln = math.sqrt(dx * dx + dy * dy + dz * dz)
+        spread = math.radians(1.15)
+        direction = (dx / ln + self.rng.gauss(0.0, spread), dy / ln + self.rng.gauss(0.0, spread),
+                     dz / ln + self.rng.gauss(0.0, spread * 0.7))
+        self.game.projectiles.shoot((ox, oy, oz), direction, self.arrow_speed, self.arrow_damage, self)
+        self.game.sound.play("bow_shot", 0.9, (ox, oy, oz))
+
+
+# ====================================================================== friends
+class Orc(Bandit):
+    """One of the three that hold the trail beyond the glacier: bigger than a man, strong, in iron.
+    His spear reaches far."""
+    name = "Orc"
+    band = "orcs"
+    foe = "orc"
+    free = True                     # he lives in the heights, outside the valley's ring
+    size = ORC["size"]
+    max_health = ORC["health"]
+    damage = ORC["damage"]
+    run_speed = ORC["run"]
+    windup = ORC["windup"]
+    recover = ORC["recover"]
+    sight = ORC["sight"]
+    attack_range = ORC["reach"] - 0.65
+    strike_range = ORC["reach"]
+    armor = ORC["armor"]
+
+    def __init__(self, game, cid, x, y, yaw=0.0, leader=None, stops=None, **kw):
+        super().__init__(game, cid, x, y, yaw, look="orc", weapon="spear", **kw)
+        self.loot = [("coin", self.rng.randint(16, 28)), ("roast_meat", 1), ("wire", 1)]
+        self.leader = leader                # the one he walks behind on patrol
+        self.stops = stops or {}            # where on the round he stops: "fire" (a rest) or "turn"
+        if self.patrol:
+            self.timer = self.rng.uniform(*ORC["rest"]) * 0.5       # (a new game finds them at their fire)
+
+    def loot_verb(self):
+        return "Search the orc"
+
+    def walk_patrol(self, dt):
+        """The round they keep on the trail (see Creatures.spawn_all for the way)."""
+        b = self.body
+        lead = self.leader
+        if lead is not None and lead.alive and not lead.removed and lead.state == "guard":
+            # the second man keeps a few steps behind the first
+            d = math.hypot(lead.x - self.x, lead.y - self.y)
+            if d > ORC["file"]:
+                self.yaw = turn_towards(self.yaw, heading_to(lead.x - self.x, lead.y - self.y), 160.0 * dt)
+                self.walk(dt, self.yaw, min(ORC["patrol_speed"] * 1.3, 0.5 + (d - ORC["file"]) * 0.9))
+            else:
+                self.settle(dt)
+                if lead.speed < 0.1:
+                    self.yaw = turn_towards(self.yaw, wrap_angle(lead.yaw + 55.0), 50.0 * dt)
+                    b.look_h = 24.0 * math.sin(self.game.clock * 0.38 + self.seed % 6)
+            return
+        self.timer -= dt
+        if self.timer > 0.0:
+            self.settle(dt)
+            b.look_h = 26.0 * math.sin(self.game.clock * 0.42 + self.seed % 6)
+            return
+        tx, ty = self.patrol[self.patrol_i]
+        if math.hypot(tx - self.x, ty - self.y) < 0.9:
+            stop = self.stops.get(self.patrol_i)
+            if stop == "fire":
+                h = self.game.world.sky.hour
+                if h >= ORC["night"][0] or h < ORC["night"][1]:
+                    self.timer = 10.0                   # by night they stay at their fire
+                    self.settle(dt)
+                    return
+                self.timer = self.rng.uniform(*ORC["rest"])
+            elif stop:
+                self.timer = self.rng.uniform(3.0, 6.0)
+            self.patrol_i = (self.patrol_i + 1) % len(self.patrol)
+            self.settle(dt)
+            return
+        self.yaw = turn_towards(self.yaw, heading_to(tx - self.x, ty - self.y), 160.0 * dt)
+        self.walk(dt, self.yaw, ORC["patrol_speed"])
+
+    def take_damage(self, amount, attacker=None, origin=None, kind="melee", zone="body"):
+        # his iron takes part of every blow and arrow
+        return super().take_damage(amount * (1.0 - self.armor), attacker, origin, kind, zone)
+
+
+class OrcArcher(Archer):
+    name = "Orc archer"
+    band = "orcs"
+    foe = "orc_archer"
+    free = True
+    size = ORC["size"] * 0.96
+    max_health = ORC["archer_health"]
+    sight = ORC["archer_sight"]
+    arrow_speed = ORC["arrow_speed"]
+    arrow_damage = ORC["arrow_damage"]
+    armor = ORC["armor"]
+
+    def __init__(self, game, cid, x, y, yaw=0.0, **kw):
+        Bandit.__init__(self, game, cid, x, y, yaw, look="orc_archer", weapon="bow", **kw)
+        self.loot = [("coin", self.rng.randint(12, 22)), ("arrow", self.rng.randint(8, 14)), ("feather", 2)]
+        self.shot_cd = 0.0
+        self.hold = 0.0
+        self.loose_t = 0.0
+
+    def loot_verb(self):
+        return "Search the orc"
+
+    def take_damage(self, amount, attacker=None, origin=None, kind="melee", zone="body"):
+        return super().take_damage(amount * (1.0 - self.armor), attacker, origin, kind, zone)
+
+
+class Friend(Person):
+    friendly = True
+    walk_speed = 1.15
+
+    def __init__(self, game, cid, x, y, yaw=0.0, look="hunter", name="Stranger", roam=3.5):
+        super().__init__(game, cid, x, y, yaw, look)
+        self.name = name
+        self.roam = roam
+        self.state = "idle"
+        self.timer = self.rng.uniform(3.0, 8.0)
+        self.target = None
+        self.talking = False
+        self.talk_t = 0.0
+
+    def ray_hit(self, p0, d, length, pad=0.0):
+        return None                    # friends are never struck
+
+    def prompt(self, game):
+        return "Talk to " + self.name
+
+    def focus(self):
+        return self.x, self.y, self.z + 1.35
+
+    def interact(self, game):
+        game.start_dialogue(self)
+
+    def think(self, dt):
+        p = self.game.player
+        px, py, pz = p.feet()
+        b = self.body
+        if self.talking:
+            self.face(px, py, dt, 220.0)
+            self.settle(dt)
+            self.talk_t += dt
+            b.action = "talk"
+            b.action_t = (self.talk_t * 0.45) % 1.0
+            return
+        b.action = None
+        b.look_h = 0.0                          # (people look at the ranger when he talks to them, not before)
+        self.timer -= dt
+        if self.state == "wander":
+            tx, ty = self.target
+            if math.hypot(tx - self.x, ty - self.y) < 0.5 or self.timer <= 0.0:
+                self.state = "idle"
+                self.timer = self.rng.uniform(4.0, 11.0)
+                self.settle(dt)
+            else:
+                h = heading_to(tx - self.x, ty - self.y)
+                self.yaw = turn_towards(self.yaw, h, 140.0 * dt)
+                self.walk(dt, self.yaw, self.walk_speed)
+        else:
+            self.settle(dt)
+            if self.timer <= 0.0 and self.roam > 0.0:
+                a = self.rng.uniform(0.0, math.tau)
+                r = self.rng.uniform(1.0, self.roam)
+                tx = self.home[0] + math.cos(a) * r
+                ty = self.home[1] + math.sin(a) * r
+                if self.game.world.terrain.height(tx, ty) > 0.4:
+                    self.target = (tx, ty)
+                    self.state = "wander"
+                    self.timer = 9.0
+                else:
+                    self.timer = 2.0
+
+    # ------------------------------------------------------------------ talk
+    def dialogue(self, game):
+        """Returns (text, [(label, action)]); action() returns the next (text, options) or None."""
+        return "...", [("Farewell.", None)]
+
+
+class Hunter(Friend):
+    def __init__(self, game, cid, x, y, yaw=0.0):
+        super().__init__(game, cid, x, y, yaw, look="hunter", name="Garrick", roam=3.0)
+        self.tips = [
+            "Go low and slow. A crouching ranger is heard late and seen later.",
+            "Hold the bow drawn for a hard, true shot. A snapped arrow flies weak and wide.",
+            "Catch a blow on your blade in the last moment and the man behind it stumbles.",
+            "Roast your meat on my fire. Raw, it does you little good.",
+            "Deer bolt long before you reach them. Keep the wind in your face and your knees bent.",
+            "Arrows that miss are not lost. Look where they struck and pull them out.",
+            "Sleep by a fire. A night in the cold gives you back half of what a warm one does.",
+            "Dry branches lie all over the forest floor. Three make a fire; flint and steel light it.",
+            "A wound that bleeds wants a bandage, and a cut-throat's knife is seldom clean. Ask Mira.",
+            "Wolves growl before they bite: back away when they do, or have fire with you. The bear gives no "
+            "warning: it tires, though, if you run.",
+            "A blade wants a whetstone now and then. I sell one. A dull knife gives half the meat and seldom a hide.",
+            "There are trout in the lake. A rod and a worm, and patience.",
+            "Make yourself a rabbit stick: a straight branch, cut flat with a light bend, and hardened in the fire. "
+            "Thrown low, it takes a rabbit's legs from under it. A man it hits in the back of the head sleeps a while, "
+            "unless he wears a helmet.",
+            "Ducks keep to the far end of the lake, and they are up and away before you are in bowshot: go low, "
+            "or lay a trap by the water with bread in it. A fox you will see at dusk, if at all. Its pelt sells.",
+        ]
+        self.tip_i = 0
+        # his evening: the pot, then the log beside Mira (the hours are in stats.py, GARRICK)
+        camp = game.world.camp
+        self.cook_spot = camp.cook_spot
+        self.seat = camp.log_seat2
+        self.ladle = make_item(game.gfx, "ladle")
+        self.bowl = make_item(game.gfx, "bowl")
+        self.spoon = make_item(game.gfx, "spoon")
+        self.in_hands = None
+        self.doing = "day"                  # day, cook, eat, rest: what he is doing now (or walking to)
+        self.work_t = 0.0
+        self._snap = True
+
+    def due(self):
+        """What he should be doing at this hour."""
+        h = self.game.world.sky.hour
+        if GARRICK["cook"] <= h < GARRICK["eat"]:
+            return "cook"
+        if GARRICK["eat"] <= h < GARRICK["rest"]:
+            return "eat"
+        if GARRICK["rest"] <= h < GARRICK["up"]:
+            return "rest"
+        return "day"
+
+    def _things(self, what):
+        """What he has in his hands: the long spoon (cook), a bowl and a spoon (eat), or nothing."""
+        if what == self.in_hands:
+            return
+        self.in_hands = what
+        b = self.body
+        b.hold("r", None)
+        b.hold("l", None)
+        if what == "cook":
+            b.hold("r", self.ladle, hpr=(0, 0, 0))
+        elif what == "eat":
+            b.hold("l", self.bowl, hpr=(0.0, 0.0, 90.0), pos=(0.022, 0.0, 0.0))
+            b.hold("r", self.spoon, hpr=(0, 0, 0))
+
+    def _pot(self, flag):
+        """The camp's own pot over the fire (the ranger cannot take it down, but he may cook in it)."""
+        fire = self.game.world.fires[0]
+        if flag and fire.pot is None and fire.lit:
+            fire.hang_pot("camp")
+        elif not flag and fire.pot == "camp":
+            fire.take_pot()
+
+    def snap(self):
+        """Put him where he should be right now (a new game, a loaded one, after the ranger has slept)."""
+        self._snap = False
+        want = self.due()
+        self.doing = want
+        b = self.body
+        if want == "cook":
+            self.x, self.y, self.z, self.yaw = self.cook_spot
+        elif want in ("eat", "rest"):
+            self.x, self.y, self.z, self.yaw = self.seat
+        b.sit = 1.0 if want in ("eat", "rest") else 0.0
+        self._things(want if want in ("cook", "eat") else None)
+        self._pot(want != "day")
+        self.speed = 0.0
+        self.state = "idle"
+        self.place()
+
+    def think(self, dt):
+        if self._snap:
+            self.snap()
+        want = self.due()
+        b = self.body
+        if want == "day":
+            if self.doing != "day":
+                self.doing = "day"
+                self._things(None)
+                self._pot(False)
+                self.state = "idle"
+                self.timer = 2.0
+            b.sit = damp(b.sit, 0.0, 6.0, dt)
+            super().think(dt)
+            return
+        self.doing = want
+        spot = self.cook_spot if want == "cook" else self.seat
+        seated = want in ("eat", "rest")
+        p = self.game.player
+        px, py, _pz = p.feet()
+        far = math.hypot(spot[0] - self.x, spot[1] - self.y)
+        if far > 0.22 and not (seated and b.sit > 0.5 and far < 0.6):
+            # on his way there, round the fire
+            b.sit = damp(b.sit, 0.0, 8.0, dt)
+            b.action = None
+            b.look_h = 0.0
+            self._things(None)
+            if self.talking:
+                self.face(px, py, dt, 220.0)
+                self.settle(dt)
+                return
+            fx, fy, _fz = self.game.world.fires[0].pos
+            tx, ty = spot[0], spot[1]
+            # (a straight line that would lead through the fire goes round it instead)
+            ax, ay = tx - self.x, ty - self.y
+            u = clamp(((fx - self.x) * ax + (fy - self.y) * ay) / max(ax * ax + ay * ay, 1e-6), 0.0, 1.0)
+            cx, cy = self.x + ax * u, self.y + ay * u
+            off = math.hypot(cx - fx, cy - fy)
+            if off < 1.25 and 0.02 < u < 0.98:
+                k = 1.45 / max(off, 0.05)
+                tx, ty = fx + (cx - fx) * k, fy + (cy - fy) * k
+            self.yaw = turn_towards(self.yaw, heading_to(tx - self.x, ty - self.y), 200.0 * dt)
+            self.walk(dt, self.yaw, self.walk_speed if far > 0.5 else 0.6)
+            return
+        # there
+        self.x, self.y = spot[0], spot[1]
+        self.settle(dt)
+        self.z = spot[2]
+        self.yaw = turn_towards(self.yaw, spot[3], 200.0 * dt)
+        b.sit = damp(b.sit, 1.0 if seated else 0.0, 6.0, dt)
+        self._pot(True)
+        turn = angle_diff(heading_to(px - self.x, py - self.y), self.yaw)
+        b.look_h = damp(b.look_h, clamp(turn, -70.0, 70.0) if self.talking else 0.0, 5.0, dt)
+        if self.talking:
+            self.talk_t += dt
+            b.action = "talk"
+            b.action_t = (self.talk_t * 0.45) % 1.0
+            return
+        self.work_t += dt
+        if want == "cook":
+            self._things("cook")
+            b.action = "cook"
+            b.action_t = (self.work_t * 0.42) % 1.0
+        elif want == "eat":
+            self._things("eat")
+            b.action = "eat"
+            b.action_t = (self.work_t / 5.5) % 1.0
+        else:
+            self._things(None)
+            b.action = None
+
+    def from_save(self, d):
+        super().from_save(d)
+        self._snap = True
+
+    def dialogue(self, game):
+        f = game.flags
+        if not f.get("hunter_met"):
+            f["hunter_met"] = True
+
+            def gift():
+                game.give("arrow", 12)
+                return self.menu(game, "Bring me pelts and hides and I'll pay in silver, or fletch you more arrows. "
+                                       "And roast your kills on my fire whenever you like.")
+            return ("Well met, ranger. Garrick's the name. These woods were quiet once. Now cut-throats sit in the "
+                    "old watchtower north of the lake, and honest folk keep to the south shore.",
+                    [("Go on.", lambda: ("Take these arrows. You'll want them more than I do.",
+                                         [("My thanks.", gift)]))])
+        if game.creatures.hostiles_left() == 0 and not f.get("tower_reward"):
+            f["tower_reward"] = True
+
+            def reward():
+                game.give("coin", 40)
+                game.give("arrow", 15)
+                return self.menu(game, "Now then. What else do you need?")
+            return ("The tower is quiet? You did that alone? Hah! The valley owes you, ranger. Here, it's little "
+                    "enough.", [("It was nothing.", reward)])
+        return self.menu(game, "Back again, ranger. What do you need?")
+
+    def menu(self, game, text):
+        def trade():
+            game.pending_trade = "garrick"
+            return None
+
+        def tip():
+            t = self.tips[self.tip_i % len(self.tips)]
+            self.tip_i += 1
+            return self.menu(game, t)
+
+        def cook():
+            game.learn("stew", "porridge")
+            return self.menu(game, "A ranger who cannot cook is half a ranger. You need a pot over a fire; I have one "
+                                   "to sell. Meat with wild garlic and potatoes: a drop of water, two pieces of meat, "
+                                   "one of wild garlic, two potatoes. It puts strength into your arm. And porridge: two "
+                                   "berries, a measure of oats, a drop of water. That keeps you on your feet all day.")
+
+        def way_up():
+            game.flags["pass_told"] = True
+            return self.menu(game, "There is an old trail. Follow the meadow path to its end and keep on east, to the "
+                                   "cliff: a cairn marks where it climbs. It leads along the mountain to a shelf of "
+                                   "rock high in the south-east. Some nights, down by the lake, I see a fire burning "
+                                   "up there. I never went to ask whose it is. You cross the river on the way, "
+                                   "under the fall, and once more up on the climb. And mind the cliff north-east "
+                                   "of the lake: a bear has its cave in it.")
+        opts = [("Show me what you have to trade.", trade)]
+        if not {"stew", "porridge"} <= game.recipes:
+            opts.append(("Can you teach me to cook?", cook))
+        if not game.flags.get("pass_told"):
+            opts.append(("Is there a way up into the mountains?", way_up))
+        return text, opts + [("Any advice?", tip), ("Farewell.", None)]
+
+
+class Herbalist(Friend):
+    """Mira. By day she gathers what grows at the lake. When the sun starts to set she walks to the
+    camp, sits by the fire with her father and sleeps in their tent; in the morning she goes back
+    to the lake (the hours are in stats.py, MIRA)."""
+
+    def __init__(self, game, cid, x, y, yaw=0.0):
+        super().__init__(game, cid, x, y, yaw, look="herbalist", name="Mira", roam=5.0)
+        camp = game.world.camp
+        self.lake = (x, y, yaw)
+        self.seat = camp.log_seat           # (x, y, z, the way she faces)
+        self.tent = camp.tent2_pos
+        # the way along the foot paths, from the lake to the fire
+        self.route = [(22.5, -39.5), (8.0, -44.6), (-8.5, -40.6), (-13.0, -49.0), (-17.0, -56.0),
+                      (self.seat[0] + 1.0, self.seat[1] + 2.2)]
+        self.where = "lake"                 # lake, to_camp, camp, tent, to_lake
+        self.leg = 0
+        self.stuck_t = 0.0
+        self.away = False                   # asleep in the tent: neither seen nor spoken to
+        self.flute = make_item(game.gfx, "flute")
+        self.has_flute = False
+        self.flute_t = 4.0                  # seconds until she plays the next few bars
+        self.flute_on = 0.0                 # seconds of the bars she is playing
+        self.sway = 0.0
+        pts = [(x, y)] + self.route
+        self.way = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts[:-1], pts[1:]))
+        self._snap = True                   # at the first step she is put where the hour says
+
+    def lead(self):
+        """The hours her way between the lake and the camp takes (so that she is back when she should be)."""
+        per_hour = self.game.gfx.settings["day_length"] * 60.0 / 24.0       # seconds an hour of the day lasts
+        if per_hour <= 0.0:
+            return 0.0                          # (the clock stands still)
+        return min(2.0, self.way / MIRA["walk"] / per_hour * 1.08)
+
+    def due(self):
+        """Where she should be at this hour."""
+        h = self.game.world.sky.hour
+        back = MIRA["to_camp"] - self.lead()
+        if MIRA["to_lake"] <= h < back:
+            return "lake"
+        if MIRA["wake"] <= h < MIRA["to_lake"] or back <= h < MIRA["sleep"]:
+            return "camp"
+        return "tent"
+
+    def snap(self):
+        """Put her where she should be right now (a new game, a loaded one, after the ranger has slept)."""
+        self._snap = False
+        want = self.due()
+        b = self.body
+        self.away = want == "tent"
+        if self.away:
+            self.node.hide()
+            self.x, self.y = self.tent[0], self.tent[1]
+        else:
+            self.node.show()
+        self.where = want
+        self.leg = 0
+        self.stuck_t = 0.0
+        if want == "lake":
+            self.x, self.y, self.yaw = self.lake
+            self.z = self.game.world.physics.ground(self.x, self.y, self.game.world.terrain.height(self.x, self.y) + 0.3)
+            self.home = (self.x, self.y)
+            self.state = "idle"
+            b.sit = 0.0
+        elif want == "camp":
+            self._sit_down()
+            b.sit = 1.0
+        self.speed = 0.0
+        self.place()
+
+    def _sit_down(self):
+        self.x, self.y, self.z = self.seat[0], self.seat[1], self.seat[2]
+        self.speed = 0.0
+
+    def _flute(self, flag):
+        """Take the flute in the hands, or put it away."""
+        if flag == self.has_flute:
+            return
+        self.has_flute = flag
+        if flag:
+            self.body.hold("r", self.flute, hpr=(180.0, 0.0, 0.0), pos=(0.000, 0.235, 0.000))
+        else:
+            self.body.hold("r", None)
+
+    def _travel(self, dt, pts):
+        """A step along the way. True when its end is reached."""
+        if self.leg >= len(pts):
+            return True
+        tx, ty = pts[self.leg]
+        if math.hypot(tx - self.x, ty - self.y) < 1.1:
+            self.leg += 1
+            return self.leg >= len(pts)
+        b = self.body
+        b.look_h = 0.0
+        b.action = None
+        self.yaw = turn_towards(self.yaw, heading_to(tx - self.x, ty - self.y), 200.0 * dt)
+        x0, y0 = self.x, self.y
+        self.walk(dt, self.yaw, MIRA["walk"])
+        moved = math.hypot(self.x - x0, self.y - y0)
+        self.stuck_t = self.stuck_t + dt if moved < 0.3 * MIRA["walk"] * dt else max(0.0, self.stuck_t - dt * 0.5)
+        if self.stuck_t > 2.0:
+            # something stands in the way: a step to the side; and if that does not help, on to the next mark
+            side = 1.0 if int(self.game.clock * 0.5) % 2 else -1.0
+            self.walk(dt, wrap_angle(self.yaw + 80.0 * side), MIRA["walk"])
+            if self.stuck_t > 5.0:
+                self.leg += 1
+                self.stuck_t = 0.0
+        return False
+
+    def think(self, dt):
+        if self._snap:
+            self.snap()
+        game = self.game
+        p = game.player
+        b = self.body
+        want = self.due()
+        w = self.where
+        px, py, _pz = p.feet()
+        if w == "tent":
+            if want != "tent":
+                self.away = False
+                self.node.show()
+                self.where = "camp"
+                self._sit_down()
+            return
+        if w == "camp":
+            b.sit = damp(b.sit, 1.0, 6.0, dt)
+            self._sit_down()
+            self.yaw = turn_towards(self.yaw, self.seat[3], 160.0 * dt)
+            turn = angle_diff(heading_to(px - self.x, py - self.y), self.yaw)
+            b.look_h = damp(b.look_h, clamp(turn, -70.0, 70.0) if self.talking else 0.0, 5.0, dt)
+            if self.talking:
+                self._flute(False)
+                self.talk_t += dt
+                b.action = "talk"
+                b.action_t = (self.talk_t * 0.45) % 1.0
+                return
+            b.action = None
+            if want == "camp" and game.world.sky.hour >= 12.0:
+                # the evening by the fire: she plays her flute, a few bars at a time
+                self._flute(True)
+                self.flute_t -= dt
+                if self.flute_t <= 0.0:
+                    self.flute_t = self.rng.uniform(11.0, 16.0)
+                    self.flute_on = 7.5
+                    self.game.sound.play("flute", 1.0, (self.x, self.y, self.z + 1.0), vary=0.0)
+                    self.game.flags["flute_heard"] = True
+                self.flute_on -= dt
+                b.action = "flute"
+                self.sway += dt * (0.5 if self.flute_on > 0.0 else 0.12)
+                b.action_t = self.sway % 1.0
+            else:
+                self._flute(False)
+            if want == "tent":
+                self.where = "tent"
+                self.away = True
+                self.node.hide()
+                b.sit = 0.0
+            elif want == "lake":
+                self.where = "to_lake"
+                self.leg = 0
+                self.stuck_t = 0.0
+            return
+        b.sit = damp(b.sit, 0.0, 6.0, dt)
+        if self.talking:
+            super().think(dt)
+            return
+        if w == "lake":
+            if want == "lake":
+                super().think(dt)
+                return
+            self.where = w = "to_camp"
+            self.leg = 0
+            self.stuck_t = 0.0
+            self.state = "idle"
+        if w == "to_camp":
+            if want == "lake":                          # (the hour was turned back)
+                self.where = "to_lake"
+                self.leg = 0
+            elif self._travel(dt, self.route):
+                self.where = "camp"
+                self._sit_down()
+            return
+        if w == "to_lake":
+            back = self.route[-2::-1] + [(self.lake[0], self.lake[1])]
+            if self._travel(dt, back):
+                self.where = "lake"
+                self.home = (self.lake[0], self.lake[1])
+                self.state = "idle"
+                self.timer = 3.0
+
+    def from_save(self, d):
+        super().from_save(d)
+        self._snap = True
+
+    def dialogue(self, game):
+        f = game.flags
+        if not f.get("mira_met"):
+            f["mira_met"] = True
+
+            def gift():
+                game.give("herb", 2)
+                return self.menu(game, "If you find brown-capped mushrooms, bring them. I brew them into something "
+                                       "stronger than any leaf.")
+            return ("Oh! A ranger. I am Mira. I gather what grows by the water. The white starflower closes "
+                    "wounds. Here, take a few.", [("Thank you.", gift)])
+        if self.where == "camp":
+            return self.menu(game, "The fire is good after a day by the water. What can I do for you?")
+        return self.menu(game, "The lake is kind today. What can I do for you?")
+
+    def menu(self, game, text):
+        inv = game.player.inventory
+        f = game.flags
+        opts = []
+        if not f.get("mira_caps") and inv.count("mushroom") >= 4:
+            def brew():
+                inv.remove("mushroom", 4)
+                f["mira_caps"] = True
+                game.give("potion", 1)
+                game.learn("potion")
+                return self.menu(game, "There. Bitter, but it will put you back on your feet. And now you have seen "
+                                       "how it is done: four caps and a drop of water, simmered in a pot. Bring more "
+                                       "whenever you like: I pay for them.")
+            opts.append(("Here are four brown caps for you.", brew))
+
+        def trade():
+            game.pending_trade = "mira"
+            return None
+
+        def lore():
+            f["purse_told"] = True
+            return self.menu(game, "Starflowers grow where the ground is damp, yarrow and blowballs in the open grass, "
+                                   "thistles by the paths, wild garlic under the old trees, wild carrots in the "
+                                   "meadow; worms where the earth is wet by the shore. Acorns lie under the oaks. "
+                                   "And they say a drowned pedlar's purse lies on the bed of the lake, where it is "
+                                   "deepest. I never dived for it.")
+
+        def remedies():
+            game.learn("bandage", "antidote", "acorn_brew")
+            return self.menu(game, "Gladly. A bandage: a strip of linen, yarrow, and the down of a blowball. It stops "
+                                   "the bleeding and heals. Against poison: linen, a drop of water, a thistle, yarrow "
+                                   "and a blowball, boiled in a pot and strained. And oak brew: three handfuls of "
+                                   "acorns boiled in water until it is black. It closes a wound, and for a while no "
+                                   "blow opens a new one. I sell linen, if you have none.")
+        if not {"bandage", "antidote", "acorn_brew"} <= game.recipes:
+            opts.append(("Can you teach me a remedy?", remedies))
+        elif "rose_tea" not in game.recipes:
+            def tea():
+                game.learn("rose_tea")
+                return self.menu(game, "Wild rose tea. Two handfuls of rose hips in a pot of hot water, and a piece "
+                                       "of honeycomb. It warms you at once and puts the breath back into you. The "
+                                       "roses grow by the paths and the water; you know them by their pink "
+                                       "flowers. Honey I can sell you: or ask the wild bees in the old oaks, but "
+                                       "light your pipe first. Smoke makes them gentle.")
+            opts.append(("Is there something for a tired man?", tea))
+        if f.get("mira_caps") and "potion" not in game.recipes:
+            # (for a game saved before she showed how the draught is brewed)
+            def draught():
+                game.learn("potion")
+                return self.menu(game, "Four brown caps and a drop of water, simmered in a pot. That is all.")
+            opts.append(("How do you brew the healing draught?", draught))
+        opts += [("Show me what you have to trade.", trade), ("What grows here?", lore), ("Farewell.", None)]
+        return text, opts
+
+
+class Elder(Friend):
+    """Oswin, Mira's father: an old ranger, still tough. He sits on the stump by the camp fire and carves."""
+
+    def __init__(self, game, cid, x, y, yaw=0.0):
+        super().__init__(game, cid, x, y, yaw, look="elder", name="Oswin", roam=0.0)
+        self.seat = game.world.camp.stump_seat
+        self.x, self.y, self.z = self.seat[0], self.seat[1], self.seat[2]
+        self.yaw = self.seat[3]
+        self.body.sit = 1.0
+        self.knife = make_item(game.gfx, "knife")
+        self.pipe = make_item(game.gfx, "pipe")
+        self.in_hand = "knife"
+        self.body.hold("r", self.knife, hpr=(0, 0, 0))
+        self.body.hold("l", make_item(game.gfx, "carving"), hpr=(0, -90, 0), pos=(0.0, 0.03, 0.0))
+        self.carve_t = 0.0
+        self.wisp_t = 0.0
+        self.tales = [
+            "Wolves growl before they bite. Back away and they let you go. Stand your ground and you had better "
+            "have fire with you: a burning flare, a camp fire at your back. They will not come near that.",
+            "An edge wears. Every blow takes a little of it, wood and stone most of all. A dull knife tears the "
+            "meat and ruins the hide. Garrick sells whetstones; a ranger carries one.",
+            "The river comes down from the high snow, east of the meadow. Follow the trail to the cliff: there is "
+            "a fall, and a pond under it, and stones to cross by. The trail up the mountain fords it above the fall.",
+            "Nights are dark in this valley. You see as far as a stone's throw. But a light shows from far away: "
+            "a fire on the mountain, a fire in the tower. Remember that yours shows too.",
+            "The bear in the cliff north-east of the lake was there before the bandits, and before me. Leave it "
+            "be, or go with a keen axe, a full quiver and a place to run to.",
+            "In my day the lookout on the mountain was where we watched for smoke. Somebody keeps a fire up "
+            "there again. He was there when we came. He watches the eagles, they say.",
+            "Behind the watchtower an old cart track runs to a hole in the cliff: a silver mine, older than "
+            "the tower. I went in once, with a torch. It ends in black water. I did not like it.",
+            "The road over the mountains? It goes on behind the lookout, through a cleft, up to the ice where "
+            "the river is born. We did not go further in my day: orcs. Big ones, in iron, with spears. If you "
+            "must, take fire arrows and a keen axe, and do not let them come at you from two sides.",
+            "Goats live up there, white ones. They see you long before a deer would. Good meat, and the horns "
+            "sell.",
+            "A cloak hides you, good boots make you quiet. Garrick has both. What you wear, you wear: look into "
+            "your pack and put it on.",
+            "Breath comes back when you stand, and slowly when you walk. Not when you run, not with a blade "
+            "in the air. A man with no breath left cannot strike at all: do not let it come to that.",
+            "A pipe in the evening is the best of the day. Yours hangs on your belt. And the bees like the smoke: "
+            "with a pipe lit they let you take their honey.",
+        ]
+        self.tale_i = 0
+        self.place()
+
+    def think(self, dt):
+        p = self.game.player
+        px, py, _pz = p.feet()
+        b = self.body
+        self.x, self.y, self.z = self.seat[0], self.seat[1], self.seat[2]
+        self.speed = 0.0
+        b.sit = 1.0
+        turn = angle_diff(heading_to(px - self.x, py - self.y), self.yaw)
+        b.look_h = damp(b.look_h, clamp(turn, -70.0, 70.0) if self.talking else 0.0, 5.0, dt)
+        if self.talking:
+            self.talk_t += dt
+            b.action = "talk"
+            b.action_t = (self.talk_t * 0.45) % 1.0
+        elif self.smoking():
+            # the evening pipe: the work rests on his knee, the pipe goes to his mouth now and then
+            self._hold("pipe")
+            self.carve_t += dt
+            cycle = (self.carve_t % 7.0) / 7.0
+            b.action = "smoke"
+            b.action_t = cycle
+            fx_ = self.game.effects
+            m = b.hand_world("r")
+            to_world = self.node.getMat(self.game.gfx.render)
+            if cycle < 0.56 <= cycle + dt / 7.0:    # the draw is done: he blows the smoke out
+                head = to_world.xformPoint(LPoint3f(0.0, 0.16, 1.10))
+                fwd = to_world.xformVec(LVector3f(0.0, 1.0, 0.0))
+                fx_.pipe_smoke((head[0], head[1], head[2]), (fwd[0] * 0.4, fwd[1] * 0.4, 0.0), 6, 0.06)
+            self.wisp_t -= dt
+            if self.wisp_t <= 0.0:                  # and a thread of it rises from the bowl all the while
+                self.wisp_t = 0.5
+                bowl = to_world.xformPoint(LPoint3f(m.getCell(3, 0), m.getCell(3, 1), m.getCell(3, 2) + 0.03))
+                fx_.pipe_smoke((bowl[0], bowl[1], bowl[2]), (0.0, 0.0, 0.0), 1, 0.035)
+        else:
+            self._hold("knife")
+            self.carve_t += dt
+            b.action = "carve"
+            b.action_t = (self.carve_t * 0.75) % 1.0
+
+    def smoking(self):
+        """From the evening on he smokes his pipe, until the night is old."""
+        h = self.game.world.sky.hour
+        return h >= MIRA["to_camp"] or h < 1.0
+
+    def _hold(self, what):
+        if self.in_hand == what:
+            return
+        self.in_hand = what
+        if what == "pipe":                  # by the bowl, the stem to the mouth, the bowl upright
+            self.body.hold("r", self.pipe, hpr=(0.0, 180.0, 0.0), pos=(0.0, 0.015, 0.02))
+        else:
+            self.body.hold("r", self.knife, hpr=(0, 0, 0))
+        (self.knife if what == "pipe" else self.pipe).detachNode()
+
+    def from_save(self, d):
+        super().from_save(d)
+        self.x, self.y, self.z = self.seat[0], self.seat[1], self.seat[2]
+        self.yaw = self.seat[3]
+        self.place()
+
+    def dialogue(self, game):
+        f = game.flags
+        if not f.get("oswin_met"):
+            f["oswin_met"] = True
+            return ("Sit, if you like. Oswin. I ranged these woods for forty years, before my knees said no. Now "
+                    "I carve, and I watch my girl go to the lake in the morning and come back when the sun gets "
+                    "low. Mira: you will have met her.",
+                    [("You were a ranger?", lambda: self.menu(game, "I was. And I can still split a log with one "
+                                                                    "blow, so mind your tongue. The hands "
+                                                                    "remember a few things. Ask."))])
+        return self.menu(game, "Still on your feet, ranger? Good. What is it?")
+
+    def menu(self, game, text):
+        def stew():
+            game.learn("ranger_stew")
+            return self.menu(game, "What we always ate. Meat, wild carrots, wild garlic, in the pot over the fire: "
+                                   "two pieces of meat, two carrots, a handful of garlic leaves and a cup of "
+                                   "water. With that in your belly a blow hurts less. Carrots grow in the "
+                                   "meadow; you know them by their white heads.")
+
+        def fletch():
+            game.flags["fletch_told"] = True
+            return self.menu(game, "You have a knife, so you can make them wherever you are: take the knife out "
+                                   "of your pack and set to work. A straight dry branch, a goose feather split "
+                                   "down the quill, and pine resin to hold it all: that makes three arrows. The "
+                                   "resin sits on the trunks of the pines, now here, now there. And the other "
+                                   "kind, a fire arrow: five lumps of resin, two strips of linen, a length of wire, "
+                                   "a branch and a feather. It burns as it flies and gives light where it lands. "
+                                   "Only what is in your quiver can be shot: fill it from your pack while "
+                                   "nobody is after you. The key %s puts the other kind on the string." % game.key_label("arrows"))
+
+        def trap():
+            game.flags["trap_told"] = True
+            return self.menu(game, "The way the Paiute do it: a flat stone leaning on three sticks, a cord for a "
+                                   "trigger. Two lengths of rope and three branches, and your knife. Rope you cut "
+                                   "from a hide: one from a rabbit, two or three from a deer, eight from a bear. "
+                                   "Bait it: a carrot for a rabbit, bread for a duck (down by the water, mind), a "
+                                   "scrap of meat for a fox. Then go away, well away, or nothing comes. Not near "
+                                   "the camp either. It falls four times before the cord gives out.")
+
+        def bow():
+            game.flags["bow_told"] = True
+            return self.menu(game, "Two things an old bowyer showed me. Lay a hide on its back: boil three hides "
+                                   "with two lumps of resin and three cups of water in the pot, and you have glue. "
+                                   "With that, two deer hides and two lumps of tallow your bow shoots a fifth "
+                                   "harder. And twist it a better string: four hides cut fine, a fur to serve it, "
+                                   "tallow to keep the wet out. Then it draws quicker. All knife work, but for the "
+                                   "glue. Tallow you find in a deer now and then, in a bear always.")
+
+        def tale():
+            t = self.tales[self.tale_i % len(self.tales)]
+            self.tale_i += 1
+            if "silver mine" in t:
+                game.flags["mine_told"] = True
+            if "orcs" in t:
+                game.flags["orcs_told"] = True
+            return self.menu(game, t)
+
+        def carving():
+            return self.menu(game, "An eagle. For the girl. There were three of them over the valley, once; I "
+                                   "count two these days. It is never quite done: the wings are the hard part.")
+        opts = []
+        if "ranger_stew" not in game.recipes:
+            opts.append(("What did rangers eat?", stew))
+        if not game.flags.get("fletch_told"):
+            opts.append(("Can you show me how arrows are made?", fletch))
+        elif not game.flags.get("trap_told"):
+            opts.append(("How do I catch small game?", trap))
+        elif not game.flags.get("bow_told"):
+            opts.append(("Can a bow be made better?", bow))
+        return text, opts + [("Tell me something I should know.", tale), ("What are you carving?", carving),
+                             ("Farewell.", None)]
+
+
+class Stranger(Friend):
+    """The one who waits on the lookout. He watches the eagles; what he asks of the ranger, and what
+    becomes of him, is the quest of the third eagle (see also wildlife.py and Game._places)."""
+
+    free = True                     # (the lookout lies outside the valley's ring)
+
+    def __init__(self, game, cid, x, y, yaw=0.0):
+        super().__init__(game, cid, x, y, yaw, look="stranger", name="Stranger", roam=0.0)
+        self.view_yaw = yaw
+        # his day: at the wall, looking out; the evening on the log by his fire, with his pipe and a
+        # song now and then; the night on his bed beside the fire (the hours are in stats.py, STRANGER)
+        lm = game.world.landmarks
+        self.stand = (self.x, self.y, self.z, yaw)
+        self.seat = lm.stranger_seat
+        self.bed = lm.stranger_bed
+        fx, fy = heading_vec(self.bed[3])
+        self.bed_spot = (self.bed[0] + fx * 0.45, self.bed[1] + fy * 0.45, self.bed[2], self.bed[3])
+        self.pipe = make_item(game.gfx, "pipe")
+        self.has_pipe = False
+        self.doing = "day"                  # day, fire, doze, sleep: what he is doing now (or walking to)
+        self.asleep = False                 # on his bed, or nodding on the log: he is not spoken to
+        self.song_t = 6.0                   # seconds until he sings the next few bars
+        self.sing = 0.0                     # seconds of the bars he is singing
+        self.smoke_t = 0.0
+        self.wisp_t = 0.0
+        self.sway = 0.0
+        self._snap = True
+
+    def due(self):
+        """What he should be doing at this hour."""
+        h = self.game.world.sky.hour
+        if h >= STRANGER["sleep"] or h < STRANGER["wake"]:
+            return "sleep"
+        return "fire" if h >= STRANGER["fire"] else "day"
+
+    def _due_now(self):
+        """The same, but he does not lie down on a bed the ranger is lying on, nor in the middle of a talk."""
+        want = self.due()
+        if want == "sleep" and self.doing != "sleep":
+            p = self.game.player
+            if self.talking:
+                return "fire"
+            if math.hypot(p.x - self.bed[0], p.y - self.bed[1]) < 1.4:
+                return "doze"
+        return want
+
+    def in_bed(self):
+        return self.doing == "sleep" and self.body.lie > 0.2 and not self.removed
+
+    def prompt(self, game):
+        return None if self.asleep else super().prompt(game)
+
+    def _pipe(self, flag):
+        """Take the pipe in the hand, or put it away."""
+        if flag == self.has_pipe:
+            return
+        self.has_pipe = flag
+        if flag:
+            self.body.hold("r", self.pipe, hpr=(0.0, 180.0, 0.0), pos=(0.0, 0.015, 0.02))
+        else:
+            self.body.hold("r", None)
+            self.pipe.detachNode()
+
+    def snap(self):
+        """Put him where he should be right now (a new game, a loaded one, after the ranger has slept)."""
+        self._snap = False
+        if self.removed:
+            return
+        want = self._due_now()
+        self.doing = want
+        b = self.body
+        spot = self.stand if want == "day" else (self.bed_spot if want == "sleep" else self.seat)
+        self.x, self.y, self.z, self.yaw = spot
+        b.sit = 1.0 if want in ("fire", "doze") else 0.0
+        b.lie = 1.0 if want == "sleep" else 0.0
+        b.action = None
+        b.look_p = 0.0
+        self._pipe(want == "fire")
+        self.asleep = want in ("sleep", "doze")
+        self.sing = 0.0
+        self.speed = 0.0
+        self.state = "idle"
+        self.place()
+
+    def think(self, dt):
+        if self._snap:
+            self.snap()
+        game = self.game
+        b = self.body
+        p = game.player
+        px, py, _pz = p.feet()
+        want = self._due_now()
+        if want == "day":
+            if self.doing != "day":
+                self.doing = "day"
+                self._pipe(False)
+                self.asleep = False
+                self.state = "idle"
+            b.lie = damp(b.lie, 0.0, 3.0, dt)
+            b.sit = damp(b.sit, 0.0, 6.0, dt)
+            b.look_p = damp(b.look_p, 0.0, 4.0, dt)
+            if b.lie > 0.05:
+                self.settle(dt)                         # he gets up
+                return
+            sx, sy = self.stand[0], self.stand[1]
+            far = math.hypot(sx - self.x, sy - self.y)
+            if far > 0.3 and not self.talking:
+                b.action = None
+                self.yaw = turn_towards(self.yaw, heading_to(sx - self.x, sy - self.y), 200.0 * dt)
+                self.walk(dt, self.yaw, self.walk_speed if far > 0.6 else 0.6)
+                return
+            super().think(dt)
+            if not self.talking and math.hypot(p.x - self.x, p.y - self.y) >= 5.5:
+                self.yaw = turn_towards(self.yaw, self.view_yaw, 40.0 * dt)       # he looks out over the valley
+            return
+        self.doing = want
+        lying = want == "sleep"
+        spot = self.bed_spot if lying else self.seat
+        far = math.hypot(spot[0] - self.x, spot[1] - self.y)
+        there = far <= 0.22 or (lying and b.lie > 0.5) or (not lying and b.sit > 0.5 and far < 0.6)
+        if not there:
+            # on his way: up from the log or the bed first
+            b.sit = damp(b.sit, 0.0, 8.0, dt)
+            b.lie = damp(b.lie, 0.0, 4.0, dt)
+            b.action = None
+            b.look_h = 0.0
+            b.look_p = damp(b.look_p, 0.0, 4.0, dt)
+            self._pipe(False)
+            self.asleep = False
+            if self.talking:
+                self.face(px, py, dt, 220.0)
+                self.settle(dt)
+                return
+            if b.lie > 0.05:
+                self.settle(dt)
+                return
+            self.yaw = turn_towards(self.yaw, heading_to(spot[0] - self.x, spot[1] - self.y), 200.0 * dt)
+            self.walk(dt, self.yaw, self.walk_speed if far > 0.5 else 0.6)
+            return
+        self.x, self.y = spot[0], spot[1]
+        self.settle(dt)
+        self.z = spot[2]
+        self.yaw = turn_towards(self.yaw, spot[3], 200.0 * dt)
+        if lying:
+            self._pipe(False)
+            b.action = None
+            b.look_h = 0.0
+            b.sit = damp(b.sit, 0.0, 6.0, dt)
+            if abs(angle_diff(spot[3], self.yaw)) < 8.0:
+                b.lie = damp(b.lie, 1.0, 2.2, dt)
+            self.asleep = b.lie > 0.5
+            return
+        b.lie = damp(b.lie, 0.0, 4.0, dt)
+        b.sit = damp(b.sit, 1.0, 6.0, dt)
+        turn = angle_diff(heading_to(px - self.x, py - self.y), self.yaw)
+        b.look_h = damp(b.look_h, clamp(turn, -70.0, 70.0) if self.talking else 0.0, 5.0, dt)
+        if want == "doze":                              # the ranger has his bed: he nods off where he sits
+            self._pipe(False)
+            b.action = None
+            b.look_p = damp(b.look_p, -34.0, 1.5, dt)
+            self.asleep = True
+            return
+        self.asleep = False
+        b.look_p = damp(b.look_p, 0.0, 4.0, dt)
+        if self.talking:
+            self.talk_t += dt
+            b.action = "talk"
+            b.action_t = (self.talk_t * 0.45) % 1.0
+            return
+        # the evening by the fire: his pipe, and now and then a few bars of a song without words
+        self._pipe(True)
+        b.action = "smoke"
+        self.song_t -= dt
+        if self.song_t <= 0.0:
+            self.song_t = self.rng.uniform(*STRANGER["song"]) + 9.5
+            self.sing = 9.5
+            game.sound.play("song", 1.0, (self.x, self.y, self.z + 1.0), vary=0.0)
+            game.flags["song_heard"] = True
+        fx_ = game.effects
+        m = b.hand_world("r")
+        to_world = self.node.getMat(game.gfx.render)
+        if self.sing > 0.0:
+            self.sing -= dt
+            b.action_t = 0.9                            # (the pipe rests on his knee while he sings)
+            self.sway += dt * 0.4
+            b.look_h = 7.0 * math.sin(self.sway * math.tau)
+            self.smoke_t = 0.6
+        else:
+            cycle = (self.smoke_t % 7.0) / 7.0
+            b.action_t = cycle
+            if cycle < 0.56 <= cycle + dt / 7.0:        # the draw is done: he blows the smoke out
+                head = to_world.xformPoint(LPoint3f(0.0, 0.16, 1.10))
+                fwd = to_world.xformVec(LVector3f(0.0, 1.0, 0.0))
+                fx_.pipe_smoke((head[0], head[1], head[2]), (fwd[0] * 0.4, fwd[1] * 0.4, 0.0), 6, 0.06)
+            self.smoke_t += dt
+        self.wisp_t -= dt
+        if self.wisp_t <= 0.0:                          # a thread of smoke rises from the bowl all the while
+            self.wisp_t = 0.5
+            bowl = to_world.xformPoint(LPoint3f(m.getCell(3, 0), m.getCell(3, 1), m.getCell(3, 2) + 0.03))
+            fx_.pipe_smoke((bowl[0], bowl[1], bowl[2]), (0.0, 0.0, 0.0), 1, 0.035)
+
+    def from_save(self, d):
+        super().from_save(d)
+        self._snap = True
+        if self.game.flags.get("stranger_gone"):
+            self.leave()
+
+    def leave(self):
+        """He is gone from the lookout, for good."""
+        self.removed = True
+        self.away = True
+        self.asleep = False
+        self._pipe(False)
+        self.node.hide()
+
+    def dialogue(self, game):
+        f = game.flags
+        if f.get("eagle_freed"):
+            return ("I saw it rise. Three, again. Then there is nothing more to keep me here. Go down and look at "
+                    "your valley, ranger. It is in good hands.", [("Farewell.", None)])
+        if not f.get("stranger_met"):
+            f["stranger_met"] = True
+            return ("So you found the way up. Few do. Warm yourself at the fire, if you are cold. I am only "
+                    "watching.", self.answers(game))
+        if game.creatures.hostiles_left() == 0 and not f.get("stranger_tower"):
+            f["stranger_tower"] = True
+            return ("The tower is quiet. I saw the crows leave it. That was your doing, I think.",
+                    self.answers(game))
+        if f.get("bear_dead") and not f.get("stranger_bear"):
+            f["stranger_bear"] = True
+            return ("The cave in the cliff is empty now. The old one lived there long before either of us "
+                    "came. Well. It is done.", self.answers(game))
+        if f.get("eagle_bound") and not f.get("eagle_fed"):
+            return ("You bound its wing? Good. But it has not eaten for days. Bring it a fish from the lake, or it "
+                    "will never leave the ground.", self.answers(game))
+        return "Still here. And so are you. Good.", self.answers(game)
+
+    def answers(self, game):
+        f = game.flags
+
+        def who():
+            return ("A man who waits. Names are for those who mean to be remembered.", self.answers(game))
+
+        def what():
+            return ("The valley. The tower, the smoke of the hunter's fire, the water, the eagles going home. "
+                    "And lately, you.", self.answers(game))
+
+        def why():
+            return ("For something to change. It usually does. Ask me what you can do, if you are the kind who "
+                    "asks.", self.answers(game))
+
+        def task():
+            f["eagle_asked"] = True
+            return ("There is one thing. Three eagles rode the wind over this valley. One has not flown for days. "
+                    "A bandit's arrow, I think: I saw it come down by the spring, where the river starts, high "
+                    "above the fall. I am too old for that slope. It lets nobody near with empty hands. Bind its "
+                    "wing with a healing bandage, and bring it a fish, so that it finds the strength to rise. "
+                    "From the ford on the trail, climb the mountainside along the water: keep to its northern bank "
+                    "where the rocks are too steep.", self.answers(game))
+        opts = [("Who are you?", who), ("What are you watching?", what), ("What are you waiting for?", why)]
+        if not f.get("eagle_asked"):
+            opts.append(("Is there something I can do for you?", task))
+        return opts + [("Farewell.", None)]
