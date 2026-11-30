@@ -682,7 +682,7 @@ class Game(ShowBase):
         if not c.alive:
             return False
         if c.hostile:
-            return c.state == "out" or (c.state in ("guard", "return", "search") and c.aware < 1.0)
+            return c.state == "out" or (c.state in ("guard", "return", "search", "lamps") and c.aware < 1.0)
         return getattr(c, "state", "") not in getattr(c, "wary", ("flee", "watch")) and not c.friendly
 
     def blood(self, x, y, z, n=1, spread=0.3, size=0.07):

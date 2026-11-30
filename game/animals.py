@@ -499,8 +499,9 @@ class Deer(Animal):
         self.tallow = ANIMALS["stag" if buck else "doe"].get("tallow")
         self.graze = 1.0
         self.watch = 0.0
-        self.look_t = self.rng.uniform(*STALK["every"])     # until it raises its head again
-        self.stare_t = 0.0                                  # how long it has been staring
+        self.look_t = 0.0                   # until it raises its head again
+        self.near_t = False                 # is the ranger near enough for that?
+        self.stare_t = 0.0                  # how long it has been staring
         self.ear = 0.0
         self.death_side = 1.0
         self.animate(0.0)
@@ -578,14 +579,18 @@ class Deer(Animal):
             self.flee_from(px, py)
             self.game.creatures.alarm_animals(self.x, self.y, 20.0, px, py, self)
             return
-        self.look_t -= dt
+        if d < look:
+            if not self.near_t:                     # he has come near: it soon raises its head
+                self.look_t = self.rng.uniform(*STALK["first"])
+            self.near_t = True
+            self.look_t -= dt
+        else:
+            self.near_t = False
         if st != "watch" and d < look and (not stalk or self.look_t <= 0.0):
             self.state = "watch"
             self.timer = self.rng.uniform(*STALK["stare"])
             self.stare_t = 0.0
             st = "watch"
-        if self.look_t <= 0.0 and st != "watch":
-            self.look_t = self.rng.uniform(*STALK["every"])
         if st == "watch":
             self.stare_t += dt
             if stalk and d < look and self.stare_t > STALK["grace"] and p.speed > STALK["still"]:

@@ -2,7 +2,9 @@
 one on the upper floor) and in the old mine. A flare can
 be stuck into an empty one, burning or not; a flare that stands in one can be lit with a burning flare
 (or with flint and steel), and taken out again. A burning flare gives its light where it stands, until
-it has burnt down."""
+it has burnt down; in the camp's and the mine's holders it burns without end. The tower's flares are
+the bandits': at nightfall one of them goes round and lights them, and in the morning they go out
+(see HOLDER in stats.py)."""
 import math
 
 from panda3d.core import BitMask32, ColorBlendAttrib, LVecBase3f, LVecBase4f, TransparencyAttrib

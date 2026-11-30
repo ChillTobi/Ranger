@@ -426,12 +426,13 @@ DUCK = dict(swim=0.45, fly=10.5, climb=3.2,
             draught=0.12,                   # the water must be this deep to swim in
             wade=0.35, drift=0.45)          # a dead duck drifts (m/s) until the water is no deeper than this
 # Stalking deer (and goats). Within `look` times the distance at which a deer runs it raises its head
-# now and then (every `every` seconds) and stares at the ranger for `stare` seconds. A ducking ranger
+# soon (after `first` seconds) and then again and again (every `every` seconds after a stare), and
+# stares at the ranger for `stare` seconds. A ducking ranger
 # who keeps still then (slower than `still` m/s, after the `grace` seconds it takes to raise the
 # head) is not made out, and it grazes on; one who moves while it stares is seen, and it runs. While
 # it grazes, it runs from a ducking ranger only at `duck` of the usual distance (which ducking has
 # already shortened, see SNEAK): about 6 m from one who creeps, 3.6 m from one who keeps still.
-STALK = dict(look=1.6, every=(3.0, 8.0), stare=(2.5, 5.0), grace=0.7, still=0.35, duck=0.7)
+STALK = dict(look=1.6, first=(0.3, 1.2), every=(1.5, 4.0), stare=(2.5, 5.0), grace=0.7, still=0.35, duck=0.7)
 # mountain goats see further than deer: they notice the ranger at so many times a deer's distance
 GOAT = dict(sight=1.6, flee_speed=9.2)
 # a hit on a deer counts  base + the larger of  head * closeness to the head,  heart * closeness to the heart

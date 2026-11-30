@@ -130,7 +130,8 @@ class Person(Creature):
 
     def to_save(self):
         d = super().to_save()
-        d["state"] = self.state if self.state in ("guard", "idle") else ("guard" if self.alive else "dead")
+        d["state"] = (self.state if self.state in ("guard", "idle") else "return" if self.state == "lamps"
+                      else ("guard" if self.alive else "dead"))
         return d
 
     def destroy(self):
@@ -217,6 +218,8 @@ class Bandit(Person):
         # a ducking ranger is seen and heard much later (the numbers are in stats.py); a burning flare
         # gives him away at night as if it were day
         light = 1.0 if p.flare_lit else (0.55 + 0.45 * self.game.world.sky.daylight)
+        if light < 1.0 and self.game.holders.lights_up(px, py, pz):
+            light = 1.0                         # (so does the light of a flare in a holder)
         k = 0 if p.ducked else 1
         inv = p.inventory                       # a cloak hides him, soft boots make him quiet
         sight = self.sight * (SNEAK["sight"] if p.ducked else 1.0) * light * inv.factor("hide")
@@ -230,7 +233,7 @@ class Bandit(Person):
             self.aware += step * (0.55 + 2.8 * (1.0 - dist / sight))
         elif dist < hear:
             self.aware += step * 1.1
-        elif self.state in ("guard", "return"):
+        elif self.state in ("guard", "return", "lamps"):
             self.aware -= step * 0.22
         self.aware = clamp(self.aware, 0.0, 1.0)
         if vis or dist < 5.0:
@@ -241,7 +244,7 @@ class Bandit(Person):
 
     def spot(self, shout=True):
         """The ranger has been found out."""
-        if self.state in ("guard", "return", "search"):
+        if self.state in ("guard", "return", "search", "lamps"):
             self.state = "alert"
             self.timer = 0.55
             self.aware = 1.0
@@ -256,14 +259,14 @@ class Bandit(Person):
         self.aware = 1.0
         if self.state == "out":
             self.out_t = min(self.out_t, 0.6)       # a blow brings him round
-        if self.state in ("guard", "return", "search"):
+        if self.state in ("guard", "return", "search", "lamps"):
             self.spot()
         elif self.state == "attack" and not self.strike_done and amount >= 14.0:
             self.stagger(0.45)
 
     def investigate(self, x, y, z):
         """A noise: go and look what it was (unless busy with the ranger already)."""
-        if self.state in ("guard", "return", "search") and not self.post:
+        if self.state in ("guard", "return", "search", "lamps") and not self.post:
             self.last_seen = (x, y, z)
             self.lost = 0.0
             self.state = "search"
@@ -393,6 +396,8 @@ class Bandit(Person):
                 self.timer = min(self.timer, 4.0) - dt
                 if self.timer <= 0.0:
                     self.state = "return"
+        elif st == "lamps":
+            self.lamps(dt)
         elif st == "return":
             hx, hy = self.home
             if self.aware >= 1.0 and (self.visible or self.dist < 5.0):
@@ -403,6 +408,65 @@ class Bandit(Person):
                 self.state = "guard"
                 self.aware = 0.0
                 self.health = min(self.max_health, self.health + 20.0)
+
+    # ------------------------------------------------------------------ the flares at nightfall
+    def light_round(self, holders):
+        """Go round these flare holders and light the flares in them (see HOLDER in stats.py)."""
+        self.lamp_list = list(holders)
+        self.lamp_t = 0.0
+        self.lamp_wait = 0.0
+        self.state = "lamps"
+
+    def lamps(self, dt):
+        if self.aware >= 1.0:
+            self.spot()
+            return
+        if self.aware > 0.3:
+            self.state = "guard"                    # something moved: the flares can wait
+            return
+        todo = self.lamp_list
+        while todo and not (todo[0].what == "flare" and not todo[0].lit):
+            todo.pop(0)                             # (taken away or lit meanwhile)
+        if not todo:
+            self.state = "return"
+            return
+        h = todo[0]
+        self.lamp_t += dt
+        if self.lamp_t > 45.0:                      # he cannot get there: the next one
+            todo.pop(0)
+            self.lamp_t = self.lamp_wait = 0.0
+            return
+        if math.hypot(h.x - self.x, h.y - self.y) > 1.0 or abs(h.z - self.z) > 1.2:
+            tx, ty = self.round_tower(h.x, h.y, h.z)
+            self.go_to(dt, tx, ty, h.z, 1.4)
+            self.lamp_wait = 0.0
+            return
+        self.face(h.x, h.y, dt, 200.0)
+        self.settle(dt)
+        self.lamp_wait += dt
+        if self.lamp_wait > 1.4:
+            h.light(by="bandits")
+            todo.pop(0)
+            self.lamp_t = self.lamp_wait = 0.0
+
+    def round_tower(self, tx, ty, tz):
+        """From outside the tower to a place outside it that the straight way would cut through the
+        wall: round it instead, a little way off the wall."""
+        tower = self.game.world.tower
+        if tower.zone(self.x, self.y, self.z) != "out" or tower.zone(tx, ty, tz) != "out":
+            return tx, ty
+        a0, a1 = tower.angle_of(self.x, self.y), tower.angle_of(tx, ty)
+        da = ((a1 - a0 + 180.0) % 360.0) - 180.0
+        if abs(da) < 15.0:
+            return tx, ty                           # (it is just along the wall)
+        cx, cy = tower.cx, tower.cy
+        ax, ay = self.x - cx, self.y - cy
+        bx, by = tx - ax - cx, ty - ay - cy
+        t = clamp(-(ax * bx + ay * by) / max(bx * bx + by * by, 1e-6), 0.0, 1.0)
+        if math.hypot(ax + bx * t, ay + by * t) > tw.RO + 0.6:
+            return tx, ty                           # the straight way is clear of the wall
+        wx, wy, _ = tower.point(a0 + clamp(da, -25.0, 25.0), tw.RO + 2.0)
+        return wx, wy
 
     def go_to(self, dt, tx, ty, tz, speed, weave=0.0):
         wx, wy = self.game.world.tower.route(self.x, self.y, self.z, tx, ty, tz)
