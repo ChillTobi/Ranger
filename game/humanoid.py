@@ -8,7 +8,7 @@ from panda3d.core import BitMask32, BoundingSphere, GeomNode, LMatrix4f, LPoint3
 
 from . import config as cfg
 from .mathutil import (clamp, damp, ease_in, ease_in_out, ease_out, lerp, mat_chain, mat_rot_x, mat_rot_y,
-                       mat_translate, smoothstep, stride)
+                       mat_rot_z, mat_translate, smoothstep, stride)
 from .meshgen import Mesh, box, cylinder, ellipsoid, lathe, tube
 from .skeleton import Skeleton
 
@@ -119,6 +119,14 @@ LOOKS = {
                        sleeves=(0.30, 0.31, 0.34), trousers=(0.21, 0.19, 0.16), boots=(0.12, 0.10, 0.09),
                        belt=(0.14, 0.11, 0.09), mask=None, bracers=(0.33, 0.34, 0.37), helmet=True, tusks=True,
                        quiver=True, build=1.14),
+    # Rayna, the scout: black boots, brown trousers, a dark blue tunic under dark brown leather armour with
+    # guards on the shoulders, brown gloves, fair hair to below the shoulders, blue eyes, a scar on the left
+    # cheek; a bedroll slung over her shoulder, a pouch and a knife on her belt
+    "scout": dict(skin=(0.88, 0.70, 0.58), hair=(0.86, 0.72, 0.44), tunic=(0.13, 0.17, 0.32),
+                  sleeves=(0.13, 0.17, 0.32), trousers=(0.36, 0.25, 0.15), boots=(0.07, 0.07, 0.07),
+                  belt=(0.20, 0.13, 0.08), long_hair=True, build=0.92, eyes=(0.22, 0.42, 0.78),
+                  gloves=(0.36, 0.24, 0.14), armor=(0.25, 0.16, 0.10), scar=True, bedroll=(0.45, 0.40, 0.33),
+                  knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10)),
     "bandit": dict(skin=(0.78, 0.60, 0.48), hair=(0.12, 0.10, 0.09), tunic=(0.22, 0.20, 0.19),
                    sleeves=(0.30, 0.24, 0.20), trousers=(0.20, 0.18, 0.16), boots=(0.12, 0.10, 0.09),
                    belt=(0.32, 0.12, 0.10), hood=(0.17, 0.15, 0.15), mask=(0.34, 0.10, 0.09),
@@ -247,6 +255,50 @@ def build_humanoid(look):
     pouch = box(0.085, 0.05, 0.10, (0.135, 0.085, 0.975), _c(belt, 1.25))
     pouch.set_skin(PELVIS)
     body.add_mesh(pouch)
+    if look.get("knife"):
+        # a knife in its sheath on the right hip, behind the pouch
+        kx, ky = 0.150, -0.075
+        kn = box(0.024, 0.040, 0.15, (kx, ky, 0.955), _c(belt, 0.8))
+        kn.add_mesh(tube([(kx, ky, 1.03), (kx, ky, 1.12)], [0.012, 0.011], segs=6, color=(0.32, 0.22, 0.14, 1.0)))
+        kn.add_mesh(box(0.012, 0.05, 0.012, (kx, ky, 1.034), (0.40, 0.40, 0.42, 1.0)))
+        kn.set_skin(PELVIS)
+        body.add_mesh(kn)
+    if look.get("scabbard"):
+        # the sword's scabbard on the left hip, hanging down and a little back (the sword sits in it
+        # while it is not drawn: see Scout in npc.py)
+        sb = tube([(-0.215, 0.008, 0.995), (-0.215, -0.083, 0.19)], [(0.011, 0.030), (0.009, 0.022)], segs=6,
+                  cap_end=True, color=_c(belt, 0.85), frame_x=(1.0, 0.0, 0.0))
+        sb.add_mesh(tube([(-0.215, 0.008, 1.00), (-0.215, -0.001, 0.92)], [(0.014, 0.034)] * 2, segs=6,
+                         color=(0.40, 0.36, 0.30, 1.0), frame_x=(1.0, 0.0, 0.0)))        # the throat, in iron
+        sb.set_skin(PELVIS)
+        body.add_mesh(sb)
+    armor = look.get("armor")
+    if armor:
+        # a cuirass of boiled leather over the tunic, with a darker edge
+        arings = [(1.02, 0.176, 0.128), (1.12, 0.162, 0.118), (1.24, 0.182, 0.130), (1.36, 0.202, 0.140),
+                  (1.44, 0.200, 0.128), (1.475, 0.150, 0.104)]
+        acol = [_c(armor, 0.8)] + [_c(armor)] * (len(arings) - 2) + [_c(armor, 0.8)]
+        cu = tube([(0.0, 0.004 if z > 1.2 else 0.0, z) for z, rx, ry in arings], [(rx, ry) for z, rx, ry in arings],
+                  segs=12, ring_colors=acol, frame_x=(1.0, 0.0, 0.0))
+        _weight_split(cu, PELVIS, CHEST, 1.13, 0.10)
+        body.add_mesh(cu)
+        for k in range(3):                          # laced up the front
+            lace = box(0.05, 0.008, 0.008, (0.0, 0.148, 1.16 + k * 0.08), (0.12, 0.08, 0.05, 1.0))
+            lace.set_skin(CHEST)
+            body.add_mesh(lace)
+    roll = look.get("bedroll")
+    if roll:
+        # a rolled blanket slung across the back from the right shoulder to the left hip, on a strap
+        br = tube([(0.17, -0.15, 1.44), (0.0, -0.18, 1.25), (-0.17, -0.165, 1.06)], [0.064, 0.068, 0.064], segs=10,
+                  cap_start=True, cap_end=True, color=_c(roll))
+        for t in (0.18, 0.82):                      # two ties round the roll
+            x, y, z = 0.17 - 0.34 * t, -0.15 - 0.03 * math.sin(t * math.pi) - 0.015 * t, 1.44 - 0.38 * t
+            br.add_mesh(tube([(x + 0.02, y, z + 0.02), (x - 0.02, y, z - 0.02)], [0.070, 0.070], segs=10,
+                             color=_c(belt, 0.9)))
+        br.add_mesh(tube([(0.17, -0.12, 1.47), (0.12, 0.10, 1.40), (0.0, 0.150, 1.25), (-0.12, 0.13, 1.10),
+                          (-0.17, -0.10, 1.04)], [0.014] * 5, segs=4, color=_c(belt, 0.9)))
+        _weight_split(br, PELVIS, CHEST, 1.13, 0.10)
+        body.add_mesh(br)
 
     # ---------------- neck
     neck = tube([(0, 0.004, 1.49), (0, 0.006, 1.60)], [0.056, 0.052], segs=8, color=_c(skin, 0.94))
@@ -300,10 +352,16 @@ def build_humanoid(look):
     head.add_mesh(ellipsoid(0.015, 0.024, 0.030, 6, 5, _c(skin, 0.95), (0.0, 0.122, cz - 0.016)))      # nose
     for s in (-1.0, 1.0):
         head.add_mesh(ellipsoid(0.015, 0.008, 0.011, 6, 4, (0.94, 0.93, 0.90, 1.0), (s * 0.036, 0.101, cz + 0.022)))
-        head.add_mesh(ellipsoid(0.008, 0.006, 0.009, 5, 4, (0.10, 0.08, 0.07, 1.0), (s * 0.036, 0.107, cz + 0.022)))
+        head.add_mesh(ellipsoid(0.008, 0.006, 0.009, 5, 4, _c(look.get("eyes", (0.10, 0.08, 0.07))),
+                                (s * 0.036, 0.107, cz + 0.022)))
         head.add_mesh(box(0.038, 0.012, 0.008, (s * 0.036, 0.105, cz + 0.044), _c(hair, 0.8)))            # brow
         head.add_mesh(ellipsoid(0.012, 0.022, 0.03, 5, 4, _c(skin, 0.92), (s * 0.090, 0.004, cz)))        # ear
     head.add_mesh(box(0.042, 0.008, 0.007, (0.0, 0.108, cz - 0.058), _c(skin, 0.55)))                     # mouth
+    if look.get("scar"):
+        # an old scar down the left cheek, from below the eye towards the jaw
+        sc = box(0.0035, 0.008, 0.066, (0.0, 0.0, 0.0), (0.80, 0.52, 0.48, 1.0))
+        sc.transform(mat_chain(mat_translate(-0.050, 0.0975, cz - 0.022), mat_rot_z(-34.0), mat_rot_y(-16.0)))
+        head.add_mesh(sc)
 
     def shell(rx, ry, rz, center, color, keep):
         m = ellipsoid(rx, ry, rz, 12, 9, color, center)
@@ -376,7 +434,8 @@ def build_humanoid(look):
             br = _limb([(1.10, 0.050, 0.053, 0.0), (1.02, 0.047, 0.050, 0.0), (0.94, 0.039, 0.042, 0.0),
                         (0.925, 0.037, 0.040, 0.0)], xf, [_c(bracers)] * 4, segs=8, cap_top=False)
             arm.add_mesh(br)
-        wrist = _limb([(0.945, 0.032, 0.035, 0.0), (0.90, 0.030, 0.034, 0.0)], xf, [_c(skin)] * 2, segs=7,
+        hand_col = look.get("gloves", skin)
+        wrist = _limb([(0.945, 0.032, 0.035, 0.0), (0.90, 0.030, 0.034, 0.0)], xf, [_c(hand_col)] * 2, segs=7,
                       cap_top=False)
         arm.add_mesh(wrist)
         z = arm.pos[:, 2]
@@ -393,9 +452,23 @@ def build_humanoid(look):
         arm.skin[sh, 1] = CHEST
         arm.skin[sh, 2] = 0.6
         arms.add_mesh(arm)
+        if armor:
+            # a guard of hardened leather over the shoulder, in two overlapping plates
+            for k, (z, r) in enumerate(((1.462, 0.094), (1.395, 0.084))):
+                pl = lathe([(r, 0.0), (r * 0.97, r * 0.18), (r * 0.80, r * 0.40), (r * 0.45, r * 0.56), (0.0, r * 0.60)],
+                           12, _c(armor, 1.0 - 0.14 * k))
+                pl.add_mesh(lathe([(r * 1.01, -0.004), (r * 1.01, 0.006)], 12, _c(armor, 0.62)))       # the edge
+                pl.transform(mat_chain(mat_translate(s * (0.212 + 0.016 * k), 0.0, z), mat_rot_y(s * 28.0)))
+                inner = pl.copy().flip()
+                inner.tint((0.5, 0.5, 0.5))
+                pl.add_mesh(inner)
+                pl.skin[:, 0] = ua
+                pl.skin[:, 1] = CHEST
+                pl.skin[:, 2] = 0.55
+                arms.add_mesh(pl)
         hx = s * 0.236
-        hand = ellipsoid(0.027, 0.044, 0.060, 8, 6, _c(skin), (hx, 0.006, 0.842))
-        thumb = ellipsoid(0.014, 0.022, 0.032, 6, 4, _c(skin), (hx - s * 0.006, 0.048, 0.868))
+        hand = ellipsoid(0.027, 0.044, 0.060, 8, 6, _c(hand_col), (hx, 0.006, 0.842))
+        thumb = ellipsoid(0.014, 0.022, 0.032, 6, 4, _c(hand_col), (hx - s * 0.006, 0.048, 0.868))
         hand.add_mesh(thumb)
         hand.set_skin(ha)
         arms.add_mesh(hand)
@@ -478,7 +551,7 @@ class Humanoid:
         self.world = [LMatrix4f() for _ in range(SKEL.count)]
         self.bones = SKEL.new_bones()
         self.root_shift = LVecBase3f(0, 0, 0)
-        self.held = {}                    # "r"/"l" -> (NodePath, LMatrix4f grip)
+        self.held = {}                    # "r"/"l"/a place -> (NodePath, LMatrix4f grip, joint)
 
         # ---- animation inputs
         self.speed = 0.0                  # horizontal speed in m/s
@@ -509,8 +582,9 @@ class Humanoid:
         self.update(0.0)
 
     # ------------------------------------------------------------------ items in the hands
-    def hold(self, side, node, hpr=(0, 0, 0), pos=(0, 0, 0)):
-        """Attach a NodePath to a hand ('r' or 'l'); None removes it."""
+    def hold(self, side, node, hpr=(0, 0, 0), pos=(0, 0, 0), joint=None):
+        """Attach a NodePath to a hand ('r' or 'l'); None removes it. With `joint`, `side` is only a name
+        for the place, and the thing follows that joint (a spear carried on the back: CHEST)."""
         old = self.held.pop(side, None)
         if old is not None:
             old[0].detachNode()
@@ -520,9 +594,12 @@ class Humanoid:
         if self.whole:
             node.hide(BitMask32(cfg.MASK_REFLECT))      # (too small a thing for the lake's mirror image)
         grip = LMatrix4f()
+        off = GRIP_OFFSET if joint is None else (0.0, 0.0, 0.0)
         composeMatrix(grip, LVecBase3f(1, 1, 1), LVecBase3f(0, 0, 0), LVecBase3f(*hpr),
-                      LVecBase3f(GRIP_OFFSET[0] + pos[0], GRIP_OFFSET[1] + pos[1], GRIP_OFFSET[2] + pos[2]))
-        self.held[side] = (node, grip)
+                      LVecBase3f(off[0] + pos[0], off[1] + pos[1], off[2] + pos[2]))
+        if joint is None:
+            joint = HAND_R if side == "r" else HAND_L
+        self.held[side] = (node, grip, joint)
 
     def hand_world(self, side):
         return self.world[HAND_R if side == "r" else HAND_L]
@@ -856,8 +933,8 @@ class Humanoid:
             self._lift[0] = self._lift[1] = self._drop = 0.0
         SKEL.skin(self.world, self.bones)
         self.root.setShaderInput("bones", self.bones)
-        for side, (node, grip) in self.held.items():
-            node.setMat(grip * self.world[HAND_R if side == "r" else HAND_L])
+        for node, grip, joint in self.held.values():
+            node.setMat(grip * self.world[joint])
 
     def _plant_feet(self, dt):
         """Stand on what is really under each foot. On a stair or a slope one foot is higher than

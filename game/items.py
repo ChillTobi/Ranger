@@ -1423,6 +1423,48 @@ def build_walnut():
     return m
 
 
+def build_sword():
+    """Rayna's sword: a straight double-edged blade, a crossguard, a leather-wrapped grip and a round
+    pommel. Held like the axe: the grip at the origin, the blade along +Y."""
+    m = Mesh()
+    m.add_mesh(tube([(0, -0.10, 0), (0, 0.0, 0), (0, 0.06, 0)], [0.015, 0.016, 0.015], segs=7, color=LEATHER))
+    m.add_mesh(ellipsoid(0.022, 0.02, 0.022, 8, 5, STEEL_DARK, (0.0, -0.115, 0.0)))
+    m.add_mesh(box(0.024, 0.022, 0.18, (0.0, 0.075, 0.0), STEEL_DARK))                   # the crossguard
+    blade = Mesh()
+    L = 0.76
+    for s in (-1.0, 1.0):                         # two faces, a ridge down the middle
+        p = [(0.0, 0.09, s * 0.024), (s * 0.006, 0.09, 0.0), (s * 0.006, 0.09 + L * 0.85, 0.0),
+             (0.0, 0.09 + L * 0.85, s * 0.018), (0.0, 0.09 + L, 0.0)]
+        blade.add_mesh(quad(p[0], p[1], p[2], p[3], STEEL))
+        blade.add_mesh(quad((0.0, 0.09, s * 0.024), (0.0, 0.09 + L * 0.85, s * 0.018), (-s * 0.006, 0.09 + L * 0.85, 0.0),
+                            (-s * 0.006, 0.09, 0.0), STEEL))
+        tip = Mesh()
+        tip.add([p[2], p[3], p[4]], (1, 0, 0), None, [(0, 1, 2)], STEEL)
+        tip.double_sided()
+        blade.add_mesh(tip)
+        tip2 = Mesh()
+        tip2.add([(-s * 0.006, 0.09 + L * 0.85, 0.0), (0.0, 0.09 + L * 0.85, s * 0.018), p[4]], (1, 0, 0), None,
+                 [(0, 1, 2)], STEEL)
+        tip2.double_sided()
+        blade.add_mesh(tip2)
+    blade.double_sided()
+    m.add_mesh(blade)
+    return m
+
+
+def build_javelin():
+    """A short throwing spear. Laid out like an arrow (its head at ARROW_LENGTH along +Y), so that it
+    flies and sticks like one; the shaft runs on back past the origin."""
+    m = Mesh()
+    L = ARROW_LENGTH
+    m.add_mesh(tube([(0, -0.48, 0), (0, L - 0.10, 0)], [0.0105, 0.0115], segs=7, cap_start=True,
+                    color=(0.62, 0.50, 0.34, 1.0)))
+    m.add_mesh(tube([(0, -0.02, 0), (0, 0.10, 0)], [0.0135, 0.0135], segs=7, color=LEATHER))        # the grip
+    m.add_mesh(tube([(0, L - 0.12, 0), (0, L - 0.09, 0), (0, L - 0.07, 0), (0, L, 0)],
+                    [0.012, 0.012, 0.020, 0.0008], segs=6, color=STEEL_DARK))
+    return m
+
+
 def build_acorn_brew():
     m = lathe([(0.0, 0.0), (0.026, 0.0), (0.031, 0.014), (0.031, 0.060), (0.020, 0.082), (0.011, 0.092),
                (0.011, 0.110), (0.014, 0.112), (0.014, 0.112), (0.0, 0.112)], 10, (0.20, 0.13, 0.08, 1.0))
@@ -1505,6 +1547,7 @@ BUILDERS = {
     "eagle_feather": build_eagle_feather, "herb_bag": build_herb_bag, "resin": build_resin,
     "resin_bark": build_resin_bark, "feather": build_feather, "wire": build_wire, "fire_arrow": build_fire_arrow,
     "carrot": build_carrot, "carrot_plant": build_carrot_plant, "acorn": build_acorn, "walnut": build_walnut,
+    "sword": build_sword, "javelin": build_javelin,
     "roast_acorn": lambda: build_acorn((0.30, 0.19, 0.10, 1.0), (0.20, 0.14, 0.08, 1.0)),
     "acorn_brew": build_acorn_brew, "ranger_stew": build_ranger_stew, "carving": build_carving,
     "wood": build_wood, "pot": build_pot, "potato": build_potato, "oat": build_oat, "cloth": build_cloth,
@@ -1550,6 +1593,7 @@ GROUND_POSE = {
     "watcher_cloak": ((15, 0, 0), 0.0), "eagle_feather": ((40, 0, 0), 0.0), "herb_bag": ((0, 0, 0), 0.0),
     "resin": ((0, 0, 0), 0.0), "feather": ((40, 0, 0), 0.0), "wire": ((0, 0, 0), 0.0),
     "fire_arrow": ((15, 0, 0), 0.02), "carrot": ((30, 0, 0), 0.0), "acorn": ((0, 0, 0), 0.0), "walnut": ((0, 0, 0), 0.0),
+    "sword": ((0, 0, 0), 0.02), "javelin": ((0, 0, 0), 0.012),
     "roast_acorn": ((0, 0, 0), 0.0), "acorn_brew": ((0, 0, 0), 0.0), "ranger_stew": ((0, 0, 0), 0.0),
     "wood": ((35, 0, 0), 0.0), "pot": ((0, 0, 0), 0.0), "potato": ((0, 0, 0), 0.0), "oat": ((0, 0, 0), 0.0),
     "cloth": ((20, 0, 0), 0.0), "stew": ((0, 0, 0), 0.0), "porridge": ((0, 0, 0), 0.0), "bandage": ((30, 0, 0), 0.0),
@@ -1590,6 +1634,7 @@ ICON_POSE = {
     "watcher_cloak": ((0, 44, 0), 0, 0.88), "eagle_feather": ((0, 86, 0), -38, 0.92), "herb_bag": ((0, 12, 0), 0, 0.80),
     "resin": ((0, 40, 0), 0, 0.62), "feather": ((0, 86, 0), -40, 0.92), "wire": ((0, 50, 0), 0, 0.74),
     "fire_arrow": ((-90, 0, 0), -42, 0.92), "carrot": ((0, 80, 0), -36, 0.88), "acorn": ((0, 50, 0), 0, 0.66), "walnut": ((0, 40, 0), 0, 0.66),
+    "javelin": ((-90, 0, 0), -42, 0.92), "sword": ((-90, 0, 0), -42, 0.92),
     "roast_acorn": ((0, 50, 0), 0, 0.66), "acorn_brew": ((0, 10, 0), 0, 0.74), "ranger_stew": ((0, 36, 0), 0, 0.80),
     "wood": ((20, 30, 0), -18, 0.90), "pot": ((0, 14, 0), 0, 0.84), "potato": ((0, 40, 0), 0, 0.72),
     "oat": ((0, 14, 0), 0, 0.74), "cloth": ((20, 42, 0), 0, 0.82), "stew": ((0, 36, 0), 0, 0.80),

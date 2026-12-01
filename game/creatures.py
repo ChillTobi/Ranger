@@ -9,7 +9,7 @@ from .animals import Goat, Animal, Deer, Rabbit
 from .beasts import Bear, Fox, Wolf
 from .ducks import Duck, Flock
 from .mathutil import heading_to
-from .npc import Orc, OrcArcher, Elder, Archer, Bandit, Brute, Cutpurse, Herbalist, Hunter, Stranger
+from .npc import Orc, OrcArcher, Elder, Archer, Bandit, Brute, Cutpurse, Herbalist, Hunter, Scout, Stranger
 from .stats import ORC
 
 
@@ -75,6 +75,13 @@ class Creatures:
         self.add(Herbalist(game, "mira", x, y, 20.0))
         seat = world.camp.stump_seat                    # her father sits on the stump by the fire
         self.add(Elder(game, "oswin", seat[0], seat[1], seat[3]))
+        # Rayna the scout: on the road where it runs through the middle of the meadow, looking back along
+        # it towards the camp (the way the ranger comes)
+        (ax, ay), (bx, by) = cfg.PASS_TRAIL[0], cfg.PASS_TRAIL[1]
+        mx, my = cfg.MEADOW_POS
+        t = ((mx - ax) * (bx - ax) + (my - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)
+        x, y = self._land(ax + (bx - ax) * t, ay + (by - ay) * t)
+        self.add(Scout(game, "rayna", x, y, heading_to(ax - bx, ay - by)))
 
         # ---- the bandits at the tower
         d_out, d_in = tower.door_points()

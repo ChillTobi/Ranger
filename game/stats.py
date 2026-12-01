@@ -136,6 +136,9 @@ ITEMS = {
                       buff=("tough", 0.6, 600.0),
                       desc="Chanterelles and honey, boiled with blue moonshine. For ten minutes blows hurt far "
                            "less, and it puts the breath back into you."),
+    "javelin": dict(name="Throwing spear", plural="Throwing spears", kind="loot", stack=5, value=12,
+                    desc="A short spear of ash with a narrow iron head, balanced to be thrown. Rayna's. Not a "
+                         "weapon you were taught, but it is good iron."),
     # ---- fishing
     "rod": dict(name="Fishing rod", plural="Fishing rods", kind="tool", stack=1, value=15,
                 desc="A hazel rod with a line, a float and a hook. It wants bait: worms are best, bread "
@@ -688,7 +691,7 @@ FIRE_ARROW = dict(
 FOOTWORK = dict(engage=1.9, keep=0.55, side_speed=1.15, in_speed=1.5, circle=(0.9, 2.4), attack_wait=(0.5, 1.6),
                 parry_time=0.55, dodge_time=0.32, dodge_speed=4.2, weave=30.0, weave_time=0.7)
 # how often they ward off a blow, and how often they spring away from one: (parry, dodge), by who they are
-FIGHT = dict(bandit=(0.25, 0.10), cutthroat=(0.22, 0.20), brute=(0.15, 0.05), orc=(0.30, 0.08))
+FIGHT = dict(bandit=(0.25, 0.10), cutthroat=(0.22, 0.20), brute=(0.15, 0.05), orc=(0.30, 0.08), scout=(0.42, 0.24))
 # a blunt blow from behind (a thrown rabbit stick, a blunt arrow): how long a man lies senseless, and how
 # long one who is after the ranger, or who wears a helmet (see HELMETS), is held up instead
 KNOCK = dict(out=30.0, slow=0.8)
@@ -706,7 +709,16 @@ FOES = dict(
     wolf=dict(crit=(0.10, 1.5), bleed=(0.35, 1.5, 6.0)),            # a bite
     orc=dict(crit=(0.12, 1.6), bleed=(0.45, 2.0, 8.0)),             # a spear
     orc_archer=dict(crit=(0.14, 1.6), bleed=(0.30, 1.5, 6.0)),
+    scout=dict(crit=(0.16, 1.7), bleed=(0.40, 2.0, 8.0)),          # Rayna's sword
 )
+
+# ====================================================================== Rayna, the scout on the meadow road
+# She is friendly until the ranger strikes her, or insults her a second time after she warned him; then
+# she fights, and well: a sword she knows how to use (quick, and she wards off or springs away from many
+# blows), and a short spear she throws once from `throw` metres away. If the ranger gets away she goes
+# back to her place on the road and calms down, but does not forget.
+SCOUT = dict(health=125.0, damage=19.0, windup=0.40, recover=0.42, run_speed=5.4, attack_range=1.85,
+             strike_range=2.45, throw=(7.0, 19.0), spear_damage=30.0, spear_speed=21.0)
 
 # ====================================================================== the orcs on the pass
 # Three of them hold the trail beyond the glacier: two with spears, one with a bow. They are bigger

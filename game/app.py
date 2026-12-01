@@ -750,7 +750,7 @@ class Game(ShowBase):
             if c.kind == "person":
                 self.message("%s falls." % c.name)
                 left = self.creatures.hostiles_left()
-                if c.hostile and left == 0:
+                if c.hostile and getattr(c, "band", "tower") == "tower" and left == 0:
                     self.hud.banner("The watchtower is free", 5.0)
                     self.sound.play("lute_win", delay=0.9)
                     self.message("No bandit is left alive. Garrick will want to hear of it.")

@@ -290,6 +290,45 @@ class Projectiles:
             z = game.world.physics.ground(x, y, pos[2] + 0.4)
         game.pickups.add(a.item, 1, (x, y, z), hpr=(game.rng.uniform(0.0, 360.0), 0.0, 0.0))
 
+    def _javelin_hit(self, a, what, pos, d):
+        """Rayna's throwing spear has struck. It wounds the ranger and falls beside him; in the ground or a
+        tree it sticks and can be pulled out; in the water it is gone."""
+        game = self.game
+        fx = game.effects
+        kind, target, zone = what
+        back = (-d[0], -d[1], -d[2])
+        if kind == "player":
+            a.node.removeNode()
+            game.player.take_hit(a.damage, a.owner, kind="arrow", foe=getattr(a.owner, "foe", None))
+            game.pickups.drop("javelin", 1, game.player.feet())
+            return
+        if kind == "creature":
+            c = target
+            if c.alive:
+                c.take_damage(a.damage, a.owner, a.origin, "arrow", zone)
+                fx.burst("blood", pos, back, 1.0)
+                game.sound.play("arrow_flesh", 1.0, pos)
+            a.node.removeNode()
+            game.pickups.drop("javelin", 1, (c.x, c.y, c.z))
+            return
+        if kind == "target":
+            a.node.removeNode()
+            game.pickups.drop("javelin", 1, pos)
+            return
+        if target == "water":
+            fx.burst("splash", pos)
+            game.sound.play("splash", 0.8, pos, 1.1)
+            a.node.removeNode()
+            return
+        game.sound.play({"stone": "arrow_stone", "rock": "arrow_stone", "tree": "arrow_wood"}.get(target, "arrow_ground"),
+                        1.1, pos, 0.8)
+        fx.burst("spark" if target in ("stone", "rock") else ("wood" if target == "tree" else "dust"), pos, back)
+        depth = 0.06 if target in ("stone", "rock") else 0.22
+        a.x, a.y, a.z = pos[0] + d[0] * depth, pos[1] + d[1] * depth, pos[2] + d[2] * depth
+        self._orient(a)
+        grab = (pos[0] + back[0] * 0.4, pos[1] + back[1] * 0.4, pos[2] + back[2] * 0.4)
+        game.pickups.add_stuck_arrow(a.node, grab, item="javelin")
+
     def _blunt_hit(self, a, what, pos, d):
         """A blunt arrow has struck: it does not stick; it falls where it struck (it may break, but on stone
         less often than an arrow)."""
@@ -348,6 +387,9 @@ class Projectiles:
             return
         if a.kind == "blunt_arrow":
             self._blunt_hit(a, what, pos, d)
+            return
+        if a.kind == "javelin":
+            self._javelin_hit(a, what, pos, d)
             return
         kind, target, zone = what
         by_player = a.owner is game.player

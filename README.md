@@ -498,6 +498,16 @@ number, and the two things in the belt pouch.
   the trade costs or brings. Nothing changes hands until you press Accept; Cancel or `Esc` leaves
   everything as it was. What hangs on your belt is not for sale. They pay full value for pelts,
   hides, antlers, horns, nuggets and trinkets and half for anything else.
+- **Rayna the scout.** A scout from the free towns beyond the pass stands on the road in the middle of
+  the meadow: black boots, brown trousers, a dark blue tunic under dark brown leather armour with
+  guards on the shoulders, brown gloves, fair hair to below the shoulders, blue eyes and an old scar
+  on her left cheek. She carries a sword at her hip and a short throwing spear on her back, a
+  pouch and a knife on her belt, and a bedroll slung over her shoulder. Talk to her for news of the
+  roads (and, if you have not yet found it, a hint about something that shines in the mountains
+  at night). Mind your words: insult her and she warns you once; do it again and she draws. Strike
+  her and she fights back at once. She knows how to use that sword: she is quick, wards off or
+  springs away from many blows, and throws her spear once from 7 to 19 m. If you get away she goes
+  back to her place on the road and calms down, but she remembers, until you say you are sorry.
 - **Mira's day.** At 8:00 Mira leaves the camp for the south shore of the lake, where she spends
   the day. She sets out from there early enough to be back at the camp at 18:00, sits by the fire
   with her father and plays her flute, a few bars at a time. From 22:30 to 5:30 she sleeps in
