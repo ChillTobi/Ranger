@@ -148,9 +148,14 @@ number, and the two things in the belt pouch.
   left button thrusts with it (24, and it reaches 2.45 m, further than the axe); the middle button
   parries with it. Hold the right button and the arm is drawn back over the shoulder while the aim
   grows steadier (in 0.8 seconds); let go and it flies at 17 to 26 m/s and strikes for 22 to 42, more
-  the longer you aimed. A left click while aiming lowers it again without a throw. It sticks where it
-  lands (in shallow water it lies on the bottom; in deep water it is lost) or falls by what it struck:
-  pick it up again with `E`. The row at the bottom shows how many you carry.
+  the longer you aimed. A left click while aiming lowers it again without a throw. It sticks in the
+  ground, in trees and in the straw of the practice target (scored like an arrow); from stone it
+  glances off and falls; by a beast or a man it falls beside them; in shallow water it lies on the
+  bottom, in deep water it is lost. Pick it up again with `E`. The row at the bottom shows how many
+  you carry. Its point wears: keen, worn (85 % of the damage), blunt (65 %). Stone blunts it about
+  half the time; wood, the ground, a body or a thrust only now and then. It is stout ash: only stone
+  ever breaks it, and seldom (a keen one never). The whetstone makes every spear keen again; the
+  keenest one you carry is the one that comes to hand.
 - **The rabbit stick** is a short club of fire-hardened wood with a light bend, made to be thrown
   (see *Crafting*; key `G`). The left button strikes with it like a club (11). The right button
   throws it: hold the button and the arm stays drawn back while the aim grows steadier (in 0.7
