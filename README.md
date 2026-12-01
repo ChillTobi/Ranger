@@ -524,7 +524,7 @@ number, and the two things in the belt pouch.
   back to her place on the road and calms down, but she remembers, until you say you are sorry.
 - **Nareen** rides with Rayna and stands beside her on the meadow road, watching the other way
   along it: dressed and armed like her (sword, throwing spear, leather armour, blue scarf, bedroll),
-  with black hair, a light brown face and dark brown eyes. A tracker who says little: ask her what
+  with black hair, a light brown face and dark brown eyes, a little smaller than Rayna. A tracker who says little: ask her what
   she has seen on the trails, about Rayna, or how a spear is thrown. Mind your words with her too;
   she warns once, and less kindly. The two fight together: strike or provoke one and both draw,
   and Nareen is every bit as good with a sword as Rayna. Each keeps her own grudge until you

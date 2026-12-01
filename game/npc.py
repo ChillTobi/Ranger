@@ -1162,6 +1162,7 @@ class Nareen(Scout):
     name = "Nareen"
     look = "scout2"
     partner = "rayna"
+    size = 0.95                     # a little smaller than Rayna
 
     def __init__(self, game, cid, x, y, yaw=0.0):
         super().__init__(game, cid, x, y, yaw)
