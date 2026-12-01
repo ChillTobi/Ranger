@@ -16,7 +16,7 @@ from . import savegame
 from .gfx import Gfx
 from .items import item_name
 from .mathutil import clamp, damp, heading_vec
-from .stats import CHEST, FIRE, FIRE_ARROW, NIGHT, RECIPES, SLEEP, TRADERS, WATER
+from .stats import FIRE, FIRE_ARROW, NIGHT, RECIPES, SLEEP, TRADERS, WATER
 from .sky import START_HOUR, clock_text, time_name
 from .ui import GOLD, PARCH_DIM, Theme
 
@@ -370,9 +370,16 @@ class Game(ShowBase):
         self.creature_root = gfx.render.attachNewNode("creatures")
         self.pickups = Pickups(self)
         self.projectiles = Projectiles(self)
-        self.chest = Chest(gfx, world.root, world.tower)
-        world.physics.add(Collider(self.chest.collider_xy[0], self.chest.collider_xy[1], 0.46,
-                                   self.chest.bottom, self.chest.top, "prop"))
+        self.chest = Chest.in_tower(gfx, world.root, world.tower)
+        # the ranger's own chest at the camp, by the crate and the barrel, its front to the fire: empty at the
+        # start, for whatever he wants to leave there
+        cx, cy = cfg.CAMP_POS
+        bx, by = cx - 5.6, cy - 1.1
+        self.camp_chest = Chest(gfx, world.root, bx, by, world.camp.pos[2],
+                                math.degrees(math.atan2(cy - by, cx - bx)) - 90.0, (), "Your chest at the camp")
+        self.chests = [self.chest, self.camp_chest]
+        for c in self.chests:
+            world.physics.add(Collider(c.collider_xy[0], c.collider_xy[1], 0.46, c.bottom, c.top, "prop"))
         self.fires = [CampFire(f) for f in world.fires]
         self.bed = Bedroll(world.camp)
         self.stranger_bed = StrangerBed(self)
@@ -779,7 +786,8 @@ class Game(ShowBase):
         self.flags = {}
         self.marks = []
         self.stock = {who: [[i, c] for i, c, _price in t["stock"]] for who, t in TRADERS.items()}
-        self.chest.items = [[i, c] for i, c in CHEST]
+        for c in self.chests:
+            c.items = [[i, n] for i, n in c.start]
         for b in self.bushes:
             b.set_wait(0.0)
         self.quests.reset()
@@ -820,7 +828,8 @@ class Game(ShowBase):
         self.effects.clear()
         self.pickups.clear()
         self.creatures.clear()
-        self.chest.set_open(False, instant=True)
+        for c in self.chests:
+            c.set_open(False, instant=True)
         self.hud.clear_messages()
         self.hud.set_target(None)
         self.hud.target_t = 0.0
@@ -1236,7 +1245,7 @@ class Game(ShowBase):
     def open_chest(self, chest):
         if self.state != "play":
             return
-        self._open_exchange("take", "In the chest", chest.items, chest.closed)
+        self._open_exchange("take", chest.title, chest.items, chest.closed)
 
     def _open_exchange(self, mode, title, theirs, done, prices=None):
         self.state = "trade"
@@ -1251,8 +1260,9 @@ class Game(ShowBase):
         if self.state != "trade":
             return
         self.exchange.close()
-        if self.chest.opened:
-            self.chest.set_open(False)
+        for c in self.chests:
+            if c.opened:
+                c.set_open(False)
         self.state = "play"
         self.inp.release_all()
         self.capture_mouse(True)
@@ -1521,7 +1531,8 @@ class Game(ShowBase):
             self.map_ui.update(dt)
             self.hud.update(0.0)
         elif st == "trade":
-            self.chest.update(dt)
+            for c in self.chests:
+                c.update(dt)
             self.hud.update(0.0)
         elif st in ("quests", "craft"):
             self.hud.update(0.0)
@@ -1586,7 +1597,8 @@ class Game(ShowBase):
         self.world.river.update(dt, self.effects, (player.x, player.y, player.z))
         self._torches(dt)
         self._places(dt)
-        self.chest.update(dt)
+        for c in self.chests:
+            c.update(dt)
         for b in self.bushes:
             b.update(dt)
         self.quests.update(dt)
@@ -1744,7 +1756,8 @@ class Game(ShowBase):
         for c in self.creatures.interactables():
             if abs(c.x - ex) < 4.0 and abs(c.y - ey) < 4.0:
                 consider(c)
-        consider(self.chest)
+        for c in self.chests:
+            consider(c)
         consider(self.bed)
         consider(self.stranger_bed)
         for t in self.traps.all:

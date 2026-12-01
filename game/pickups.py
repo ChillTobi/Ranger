@@ -1,4 +1,5 @@
-"""Things lying in the world that can be picked up with E, and the chest in the tower."""
+"""Things lying in the world that can be picked up with E, and the chests (in the tower, and the ranger's
+own at the camp)."""
 import math
 
 import numpy as np
@@ -443,15 +444,24 @@ def _arch(width, depth, rise, color, segs=8, lift=0.0, x0=None, x1=None):
 
 
 class Chest:
+    """A chest of planks with iron bands. What is in it is taken out and put in through the window of
+    the exchange (it holds as many kinds of things as that shows: tradeui.THEIR_SLOTS, twenty)."""
     reach = 2.4
 
-    def __init__(self, gfx, parent, tower):
-        self.opened = False
-        self.items = [[i, c] for i, c in CHEST]
+    @classmethod
+    def in_tower(cls, gfx, parent, tower):
+        """The bandits' chest on the tower's upper floor, with what they keep in it."""
         ang = tw.LEDGE_A0 + 6.5 * tw.COL_DEG
         x, y, z = tower.point(ang, tw.RI - 0.62, tw.FLOOR_H)
-        self.pos = (x, y, z + 0.35)
         face = math.degrees(math.atan2(tower.cy - y, tower.cx - x)) - 90.0
+        return cls(gfx, parent, x, y, z, face, CHEST, "In the chest")
+
+    def __init__(self, gfx, parent, x, y, z, face, items=(), title="In the chest"):
+        self.opened = False
+        self.start = [[i, c] for i, c in items]        # what is in it at the start of a game
+        self.items = [[i, c] for i, c in items]
+        self.title = title
+        self.pos = (x, y, z + 0.35)
         self.root = parent.attachNewNode("chest")
         self.root.setPos(x, y, z)
         self.root.setH(face)
