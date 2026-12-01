@@ -119,7 +119,7 @@ ITEMS = {
                      desc="Oats boiled with berries. Keeps a man going for a long time."),
     "bandage": dict(name="Healing bandage", plural="Healing bandages", kind="remedy", stack=10, value=10, heal=40,
                     time=12, cures=("bleeding",),
-                    desc="Linen with yarrow and dandelion. Stops a bleeding wound and heals."),
+                    desc="Linen scalded over a fire, with yarrow and acorn. Stops a bleeding wound and heals."),
     "antidote": dict(name="Anti-poison", plural="Anti-poison", kind="remedy", stack=10, value=14,
                      cures=("poison",),
                      desc="A bitter draught strained through linen. Drives poison out of the blood."),
@@ -558,7 +558,8 @@ RECIPES = dict(
               gives=("stew", 1), where="pot", teacher="garrick"),
     porridge=dict(name="Porridge with berries", needs=dict(berries=2, oat=1, water=1), gives=("porridge", 1),
                   where="pot", teacher="garrick"),
-    bandage=dict(name="Healing bandage", needs=dict(cloth=1, yarrow=1, dandelion=1), gives=("bandage", 1),
+    # ("fire": a burning fire close by, to scald the linen and warm the acorns)
+    bandage=dict(name="Healing bandage", needs=dict(cloth=1, acorn=1, yarrow=2, fire=1), gives=("bandage", 1),
                  where="craft", teacher="mira"),
     antidote=dict(name="Anti-poison", needs=dict(cloth=1, water=1, thistle=1, yarrow=1, dandelion=1),
                   gives=("antidote", 1), where="pot", teacher="mira"),

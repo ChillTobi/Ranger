@@ -352,7 +352,7 @@ number, and the two things in the belt pouch.
   | Rabbit stick | 1 firewood, and a burning fire close by to harden it | 1 rabbit stick (four throws) |
   | Rabbit stick bound with hide | 1 rabbit stick (a worn one is whole again), 1 hide | 1 bound rabbit stick (ten throws) |
   | Fox fur hat | 1 fox pelt | 1 fur hat |
-  | Healing bandage (Mira) | 1 linen, 1 yarrow, 1 dandelion | stops bleeding, 40 health over 12 s |
+  | Healing bandage (Mira) | 1 linen, 1 acorn, 2 yarrow, and a burning fire close by | stops bleeding, 40 health over 12 s |
 
   Where a recipe asks for "a hide", a deer's or a goat's will do (the goat's is used first; a
   bear's is too good for it and is never taken); "a fur" is a rabbit's, a fox's or a wolf's pelt.
