@@ -6,9 +6,9 @@ from direct.gui import DirectGuiGlobals as DGG
 from direct.gui.DirectGui import DirectButton, DirectFrame
 from panda3d.core import TransparencyAttrib
 
-from .craftui import done, effect_text, have, make, need_name, upgrade_text
+from .craftui import done, effect_text, have, make, need_name, tool_of, upgrade_text
 from .items import ITEMS, item_name
-from .stats import BOW_UPGRADES, QUIVER, RECIPES
+from .stats import QUIVER, RECIPES, UPGRADES
 from .ui import GOLD, GREY, PARCH, PARCH_DIM, RED, SLOT, SLOT_HI
 
 ROWS = 18
@@ -55,8 +55,12 @@ class WorkScreen:
         self.info = th.label(self.root, "", (RIGHT, -0.545), 0.040, PARCH)
         self.hint = th.label(self.root, "", (LEFT, -0.665), 0.034, PARCH_DIM)
         self.b_close = th.button(self.root, "Done", (0.86, -0.645), self.close_clicked, width=0.34, scale=0.044)
-        self.shown = []
-        self.selected = 0
+        x = LEFT + LIST_W - 0.01
+        self.more_up = th.label(self.root, "", (x, TOP + ROW_H * 0.62), 0.030, PARCH_DIM, "right")
+        self.more_down = th.label(self.root, "", (x, TOP - ROWS * ROW_H + ROW_H * 0.30), 0.030, PARCH_DIM, "right")
+        self.shown = []                 # every recipe of the list (more than there are rows: it scrolls)
+        self.selected = 0               # which of them is chosen
+        self.first = 0                  # which of them is in the top row
         self.spin = 0.0
         self.is_open = False
         self.dim.hide()
@@ -75,12 +79,12 @@ class WorkScreen:
 
     def times(self, key):
         """How many times over the ranger could make a thing with what he carries. (What is done to
-        the bow is done once, and he must have the bow.)"""
+        the bow or the axe is done once, and he must have that tool.)"""
         if not self.knows(key):
             return 0
         n = min(have(self.game, what) // n for what, n in RECIPES[key]["needs"].items())
         if RECIPES[key].get("upgrade"):
-            return min(n, 1) if (self.game.player.inventory.has("bow") and not done(self.game, key)) else 0
+            return min(n, 1) if (self.game.player.inventory.has(tool_of(key)) and not done(self.game, key)) else 0
         if self.full(key):
             return 0
         item, count = RECIPES[key]["gives"]
@@ -99,15 +103,29 @@ class WorkScreen:
     # ------------------------------------------------------------------ open / close
     def open(self):
         g = self.game
-        self.hint.setText("Click a thing to see what it takes      %s or Esc: close" % g.key_label("craft"))
+        self.hint.setText("Click a thing to see what it takes (the wheel scrolls)      %s or Esc: close" % g.key_label("craft"))
         self.info.setText("")
         self.is_open = True
         self.dim.show()
         self.root.show()
-        self.shown = self.listed()[:ROWS]
+        self.shown = self.listed()
         ready = [i for i, k in enumerate(self.shown) if self.times(k) > 0]
         if self.selected >= len(self.shown) or (ready and self.times(self.shown[self.selected]) == 0):
             self.selected = ready[0] if ready else 0
+        self._keep_in_view()
+        self.refresh()
+
+    def _keep_in_view(self):
+        """Scroll the list so that the chosen thing is in it."""
+        if self.selected < self.first:
+            self.first = self.selected
+        elif self.selected >= self.first + ROWS:
+            self.first = self.selected - ROWS + 1
+        self.first = max(0, min(self.first, len(self.shown) - ROWS))
+
+    def scroll(self, step):
+        """The mouse wheel over the list: move it by a few rows."""
+        self.first = max(0, min(self.first + step, len(self.shown) - ROWS))
         self.refresh()
 
     def close(self):
@@ -125,18 +143,24 @@ class WorkScreen:
     def refresh(self):
         g = self.game
         th = g.theme
-        self.shown = self.listed()[:ROWS]
+        self.shown = self.listed()
+        self.selected = min(self.selected, max(0, len(self.shown) - 1))
+        self.first = max(0, min(self.first, len(self.shown) - ROWS))
         for i, (b, name) in enumerate(self.rows):
-            if i >= len(self.shown):
+            k = self.first + i
+            if k >= len(self.shown):
                 b.hide()
                 name.setText("")
                 continue
-            key = self.shown[i]
+            key = self.shown[k]
             n = self.times(key)
             b.show()
-            b["frameColor"] = ((0.26, 0.20, 0.13, 0.96) if i == self.selected else SLOT, SLOT_HI, SLOT_HI, SLOT)
+            b["frameColor"] = ((0.26, 0.20, 0.13, 0.96) if k == self.selected else SLOT, SLOT_HI, SLOT_HI, SLOT)
             name.setText(RECIPES[key]["name"] + ("   x %d" % n if n > 1 else "") + ("   (done)" if done(g, key) else ""))
-            name["fg"] = (GOLD if i == self.selected else PARCH) if n > 0 else GREY
+            name["fg"] = (GOLD if k == self.selected else PARCH) if n > 0 else GREY
+        self.more_up.setText("%d more above" % self.first if self.first > 0 else "")
+        below = len(self.shown) - self.first - ROWS
+        self.more_down.setText("%d more below" % below if below > 0 else "")
         if self.icon is not None:
             self.icon.removeNode()
             self.icon = None
@@ -145,11 +169,12 @@ class WorkScreen:
         key = self.shown[self.selected]
         r = RECIPES[key]
         up = r.get("upgrade")
-        item, count = ("bow", 1) if up else r["gives"]
+        tool = tool_of(key)
+        item, count = (tool, 1) if up else r["gives"]
         self.d_name.setText(r["name"])
         if up:
-            does = upgrade_text(up)
-            self.d_gives.setText("Your bow gets %s:\n%s" % (BOW_UPGRADES[up]["name"], does[0].upper() + does[1:]))
+            does = upgrade_text(up, tool)
+            self.d_gives.setText("Your %s gets %s:\n%s" % (tool, UPGRADES[tool][up]["name"], does[0].upper() + does[1:]))
         else:
             if isinstance(count, tuple):
                 many = "%d to %d %s" % (count[0], count[1], item_name(item, 2).lower())
@@ -171,7 +196,8 @@ class WorkScreen:
             label.setText("")
         if up:
             self.d_text.setText("It is done already." if done(g, key) else (
-                "This is done to the bow you carry, once." if g.player.inventory.has("bow") else "You carry no bow."))
+                "This is done to the %s you carry, once." % tool if g.player.inventory.has(tool) else
+                "You carry no %s." % tool))
         elif knows and self.full(key):
             self.d_text.setText("You cannot carry more arrows: the quiver takes %d, the pack %d more." % (
                 QUIVER["holds"], QUIVER["pack"]))
@@ -189,8 +215,8 @@ class WorkScreen:
 
     # ------------------------------------------------------------------ doing
     def choose(self, index):
-        if index < len(self.shown):
-            self.selected = index
+        if self.first + index < len(self.shown):
+            self.selected = self.first + index
             self.info.setText("")
             self.game.sound.play("ui_click")
             self.refresh()
@@ -202,11 +228,12 @@ class WorkScreen:
         key = self.shown[self.selected]
         times = min(times, self.times(key))
         up = RECIPES[key].get("upgrade")
+        tool = tool_of(key)
         if times <= 0:
             if up and done(g, key):
                 self.info.setText("That is done already.")
-            elif up and not g.player.inventory.has("bow"):
-                self.info.setText("You carry no bow.")
+            elif up and not g.player.inventory.has(tool):
+                self.info.setText("You carry no %s." % tool)
             elif self.full(key):
                 self.info.setText("You cannot carry more arrows.")
             else:
@@ -214,8 +241,8 @@ class WorkScreen:
             return
         item, made = make(g, key, times)
         if up:
-            self.info.setText("Done: your bow has %s now." % BOW_UPGRADES[up]["name"])
-            g.message("Your bow has %s now." % BOW_UPGRADES[up]["name"])
+            self.info.setText("Done: your %s has %s now." % (tool, UPGRADES[tool][up]["name"]))
+            g.message("Your %s has %s now." % (tool, UPGRADES[tool][up]["name"]))
         else:
             self.info.setText("You make: %s%s." % (item_name(item, made), " (%d)" % made if made > 1 else ""))
         g.sound.play("pickup", 0.9, pitch=0.9)
@@ -232,6 +259,7 @@ class WorkScreen:
         step = {"up": -1, "down": 1}.get(name)
         if step is not None and self.shown:
             self.selected = (self.selected + step) % len(self.shown)
+            self._keep_in_view()
             self.info.setText("")
             self.refresh()
         elif name in ("use", "enter"):

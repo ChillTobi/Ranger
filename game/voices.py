@@ -73,12 +73,18 @@ LINES = {
         "trade_3": "The draughts are bitter, but they work. Have a look.",
         "brew": "There. Bitter, but it will put you back on your feet. And now you have seen how it is done: four "
                 "caps and a drop of water, simmered in a pot. Bring more whenever you like: I pay for them.",
-        "lore": "Starflowers grow where the ground is damp, yarrow and blowballs in the open grass, thistles by the "
-                "paths, wild garlic under the old trees, wild carrots in the meadow; worms where the earth is wet "
-                "by the shore. Acorns lie under the oaks. And they say a drowned pedlar's purse lies on the bed of "
-                "the lake, where it is deepest. I never dived for it.",
-        "remedies": "Gladly. A bandage: a strip of linen, yarrow, and the down of a blowball. It stops the "
-                    "bleeding and heals. Against poison: linen, a drop of water, a thistle, yarrow and a blowball, "
+        "lore": "Starflowers grow where the ground is damp, yarrow and dandelions in the open grass, thistles by "
+                "the paths, wild garlic under the old trees, wild carrots in the meadow, hemp at the edges of the "
+                "wood; worms where the earth is wet by the shore, and duckweed on the still water. Acorns lie under "
+                "the oaks, porcini and chanterelles under the trees, and the old apple trees by the camp and in the "
+                "meadow still bear. Leave the red caps with the white flecks alone: the fly amanita makes you sick. "
+                "High up by the mountain paths, they say, a blue flower grows that shines under the moon. I have "
+                "seldom seen it. Beyond the pass, on the great meadow, adders lie in the warm grass: half their "
+                "bites carry venom. If you kill one, bring me its skin; for two I give you anti-poison and silver. "
+                "And they say a drowned pedlar's purse lies on the bed of the lake, where it is deepest. I never "
+                "dived for it.",
+        "remedies": "Gladly. A bandage: a strip of linen scalded over a fire, an acorn and two yarrow. It stops the "
+                    "bleeding and heals. Against poison: linen, a drop of water, a thistle, yarrow and a dandelion, "
                     "boiled in a pot and strained. And oak brew: three handfuls of acorns boiled in water until it "
                     "is black. It closes a wound, and for a while no blow opens a new one. I sell linen, if you "
                     "have none.",

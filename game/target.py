@@ -102,8 +102,13 @@ class Target:
         if keep is not None:
             keep(a.node)
         else:
-            game.pickups.add_stuck_arrow(a.node, (pos[0] - d[0] * 0.3, pos[1] - d[1] * 0.3, pos[2] - d[2] * 0.3),
-                                         "blunt_arrow" if a.kind == "blunt_arrow" else "arrow")
+            if a.kind == "javelin":             # a throwing spear goes deeper into the straw, and stays as it was
+                item = getattr(a, "item", None) or "javelin"
+                a.x, a.y, a.z = pos[0] + d[0] * 0.18, pos[1] + d[1] * 0.18, pos[2] + d[2] * 0.18
+                game.projectiles._orient(a)
+            else:
+                item = "blunt_arrow" if a.kind == "blunt_arrow" else "arrow"
+            game.pickups.add_stuck_arrow(a.node, (pos[0] - d[0] * 0.3, pos[1] - d[1] * 0.3, pos[2] - d[2] * 0.3), item)
         points, name = 0, "The white"
         for k, ring in enumerate(TARGET["rings"]):
             if r <= ring:

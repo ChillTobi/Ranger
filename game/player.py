@@ -8,8 +8,8 @@ from . import config as cfg
 from .collision import MAX_SLOPE, segment_capsule
 from .humanoid import Humanoid
 from .inventory import Inventory
-from .items import BOW_DRAW_BODY, BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, make_item
-from .stats import (BLUNT, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
+from .items import BOW_DRAW_BODY, BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
+from .stats import (BLUNT, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
                     START_PACK, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
@@ -39,7 +39,7 @@ class Player:
         self.body.set_first_person(True)
         hide = BitMask32(cfg.MASK_MAIN)
         self.body_items = {"knife": make_item(gfx, "knife"), "axe": make_item(gfx, "axe"),
-                           "stick": make_item(gfx, "rabbit_stick")}
+                           "stick": make_item(gfx, "rabbit_stick"), "spear": make_item(gfx, "javelin")}
         self.body_bow = BowModel(gfx, length=BOW_DRAW_BODY)
         for n in list(self.body_items.values()) + [self.body_bow.node]:
             n.hide(hide)
@@ -114,6 +114,10 @@ class Player:
         self.arrow_kind = "arrow"       # what goes on the string: "arrow" or "fire_arrow"
         self.arrow_lit = False          # a fire arrow on the string burns once the bow is drawn
         self.bow_ups = set()            # what was done to his bow: "backing", "string" (see BOW_UPGRADES)
+        self.axe_ups = set()            # and to his axe: "shafting" (see AXE_UPGRADES)
+        for n in getattr(self, "_axe_extra", ()):
+            n.removeNode()
+        self._axe_extra = []            # the nodes that show what was done to the axe
         self.view.bow.set_upgrades(self.bow_ups)
         self.body_bow.set_upgrades(self.bow_ups)
         self.strike_flare = False       # flint and steel struck with the other button: for the flare he carries
@@ -173,6 +177,30 @@ class Player:
             k *= BOW_UPGRADES[name].get(what, 1.0)
         return k
 
+    def upgrades(self, tool):
+        """What was done to a tool ("bow" or "axe")."""
+        return self.axe_ups if tool == "axe" else self.bow_ups
+
+    def axe_factor(self, what):
+        """What the things done to the axe make of one of its numbers (damage, wear)."""
+        k = 1.0
+        for name in self.axe_ups:
+            k *= AXE_UPGRADES[name].get(what, 1.0)
+        return k
+
+    def axe_changed(self):
+        """Something was done to the axe (or a game was loaded): the binding shows on the axe in his
+        hand, seen from his eyes and on his body."""
+        for n in self._axe_extra:
+            n.removeNode()
+        self._axe_extra = []
+        if "shafting" in self.axe_ups:
+            for holder in (self.view.models["axe"], self.body_items["axe"]):
+                self._axe_extra.append(holder.attachNewNode(item_node("axe_shafting")))
+        hud = getattr(self.game, "hud", None)
+        if hud is not None:
+            hud.weapon_changed()
+
     def bow_changed(self):
         """Something was done to the bow (or a game was loaded): it shows on the bow he holds."""
         self.view.bow.set_upgrades(self.bow_ups)
@@ -227,6 +255,9 @@ class Player:
     def edge_factor(self, weapon=None):
         """What the blade in the hand still does of its damage."""
         w = weapon or self.weapon
+        if w == "spear":
+            item = self.spear_item()
+            return SPEAR["edge"][SPEARS.index(item)] if item else 1.0
         if w not in self.edge:
             return 1.0
         return EDGE["dull_damage"] + (1.0 - EDGE["dull_damage"]) * self.edge[w]
@@ -238,10 +269,14 @@ class Player:
     def wear_edge(self, how, weapon=None):
         """A blow has landed (how: hit, hard), or an animal was skinned (skin): the blade loses of its edge."""
         w = weapon or self.weapon
+        if w == "spear":
+            self._wear_spear("thrust" if how == "hit" else "hard")
+            return
         if w not in self.edge:
             return
         before = self.edge_word(w)
-        self.edge[w] = max(0.0, self.edge[w] - EDGE[w].get(how, 0.0))
+        wear = EDGE[w].get(how, 0.0) * (self.axe_factor("wear") if w == "axe" else 1.0)
+        self.edge[w] = max(0.0, self.edge[w] - wear)
         after = self.edge_word(w)
         if after != before:
             name = WEAPON_NAMES[w].lower()
@@ -250,22 +285,44 @@ class Player:
             self.game.hud.weapon_changed()
 
     def sharpen(self):
-        """Draw the whetstone along the knife and the axe."""
+        """Draw the whetstone along the knife and the axe, and the points of the throwing spears."""
         game = self.game
-        mine = [w for w in self.edge if self.inventory.has(w)]
-        if not mine:
+        inv = self.inventory
+        mine = [w for w in self.edge if inv.has(w)]
+        dull_spears = sum(inv.count(item) for item in SPEARS[1:])
+        if not mine and not inv.has(SPEARS[0]) and not dull_spears:
             game.message("You have no blade to sharpen.")
             return False
-        if all(self.edge[w] >= 0.999 for w in mine):
+        if all(self.edge[w] >= 0.999 for w in mine) and not dull_spears:
             game.message("Your blades are as keen as they get.")
             return False
         for w in mine:
             self.edge[w] = 1.0
+        for item in SPEARS[1:]:                 # the points of the throwing spears too
+            n = inv.count(item)
+            if n:
+                inv.remove(item, n)
+                inv.add(SPEARS[0], n)
+        names = ["the " + w for w in mine] + (["the spears"] if dull_spears else [])
         game.sound.play("whet")
-        game.message("You draw the stone along the edge: %s keen again." % (
-            "the knife and the axe are" if len(mine) == 2 else "the %s is" % mine[0]))
+        game.message("You draw the stone along the edge: %s %s keen again." % (
+            " and ".join(names) if len(names) < 3 else ", ".join(names[:-1]) + " and " + names[-1],
+            "is" if len(names) == 1 and names[0] != "the spears" else "are"))
         game.hud.weapon_changed()
         return True
+
+    def _wear_spear(self, how):
+        """A thrust has landed (or met a guard or iron): now and then the point of the spear in the hand
+        gets duller (see SPEAR["wear"])."""
+        item = self.spear_item()
+        if item is None or item == SPEARS[-1] or self.rng.random() >= SPEAR["wear"][how]:
+            return
+        nxt = SPEARS[SPEARS.index(item) + 1]
+        self.inventory.remove(item, 1)
+        self.inventory.add(nxt, 1)
+        self.game.message("The point of your spear is %s." % ("worn" if nxt == "javelin_worn" else "blunt now. A whetstone "
+                                                                                                  "would set it right"))
+        self.game.hud.weapon_changed()
 
     def has_weapon(self, w):
         if w == "flare":
@@ -276,7 +333,16 @@ class Player:
             return self.inventory.has("pipe")
         if w == "stick":
             return self.stick_item() is not None
+        if w == "spear":
+            return self.spear_item() is not None
         return w == "fist" or self.inventory.has(w)
+
+    def spear_item(self):
+        """The throwing spear taken in the hand: the keenest he carries (None: he has none)."""
+        for item in SPEARS:
+            if self.inventory.has(item):
+                return item
+        return None
 
     def stick_item(self):
         """The rabbit stick that is taken in the hand: the most worn one he carries (None: he has none)."""
@@ -486,6 +552,7 @@ class Player:
         helps = (room >= 0.5 and (heal or now)) or (stam and self.stamina < cfg.MAX_STAMINA)
         helps = helps or (buff and buff[0] not in self.buffs)
         helps = helps or ("bleeding" in cures and self.bleeding) or ("poison" in cures and self.poison)
+        helps = helps or d.get("poisons")                   # (nothing stops him eating what is bad for him)
         if not helps:
             game.message("You are not poisoned." if cures == ("poison",) else "You do not need that right now.")
             return False
@@ -518,8 +585,13 @@ class Player:
             said.append({"attack": "harder blows", "stamina": "stamina comes back faster",
                          "tough": "blows hurt less", "clot": "no new bleeding wounds"}.get(what, what) +
                         " for %d minutes" % round(lasts / 60.0))
+        if d.get("poisons"):
+            game.message("%s: it tastes bitter, and your stomach turns." % d["name"])
+            self.poisoned(*d["poisons"])
+            game.sound.play("eat")
+            return True
         game.message("%s: %s" % (d["name"], ", ".join(said) if said else "done"))
-        game.sound.play("drink" if item in ("potion", "antidote", "acorn_brew", "rose_tea") else
+        game.sound.play("drink" if item in ("potion", "antidote", "acorn_brew", "rose_tea", "moon_draught", "moon_ward") else
                         ("pickup" if item == "bandage" else "eat"))
         return True
 
@@ -972,6 +1044,8 @@ class Player:
             return
         if w == "stick" and self._stick(dt, inp, ready):
             return
+        if w == "spear" and self._spear(dt, inp, ready):
+            return
         spec = WEAPONS[w]
         if st == "charge":
             # the axe is held drawn back for as long as the button is down; that costs nothing
@@ -999,8 +1073,8 @@ class Player:
                 self.hit_done = True
                 self._melee_hit(st, a, spec["reach"])
             if inp.lmb:
-                self.queued = "slash"
-            elif inp.rmb and "stab" in spec:
+                self.queued = "stab" if w == "spear" else "slash"
+            elif inp.rmb and "stab" in spec and w != "spear":
                 self.queued = "stab"
             if frac >= 1.0:
                 self.wstate = "idle"
@@ -1022,11 +1096,11 @@ class Player:
             self.block_time = 0.0
         elif inp.lmb:
             self.strike_flare = False
-            self._start_attack("slash", spec)
+            self._start_attack("stab" if w == "spear" else "slash", spec)
         elif w == "striker" and inp.rmb:
             self.strike_flare = True            # the other button: the sparks are for the flare he carries
             self._start_attack("slash", spec)
-        elif "stab" in spec:
+        elif "stab" in spec and w != "spear":
             if inp.rmb:
                 self._start_attack("stab", spec)
         elif inp.rmb_held and "heavy" in spec and self.stamina >= 1.0 and not self.exhausted:
@@ -1077,6 +1151,86 @@ class Player:
             return True
         return False
 
+    def _spear(self, dt, inp, ready):
+        """The throwing spear's right button: held, the arm is drawn back over the shoulder and the aim grows
+        steadier; let go, the spear is thrown. A left click while aiming (or the parry) lowers it again.
+        (The left button alone is a thrust.) Returns True if this took care of the frame."""
+        st = self.wstate
+        game = self.game
+        if not inp.rmb_held:
+            self.draw_off = False
+        if st == "aim":
+            if inp.lmb or inp.mmb_held or self.swimming:
+                self.wstate = "idle"            # called off: the spear comes down again
+                self.draw_off = True
+                return True
+            if inp.rmb_held:
+                self.aim = min(1.0, self.aim + dt / SPEAR["aim_time"])
+                return True
+            self.wstate = "throw"
+            self.wt = 0.0
+            self.thrown = False
+            game.sound.play("swing_heavy", 0.9, pitch=0.9)
+            return True
+        if st == "throw":
+            self.wt += dt
+            if not self.thrown and self.wt >= SPEAR["throw_time"] * SPEAR["release"]:
+                self.thrown = True
+                self._throw_spear(self.aim)
+            if self.wt >= SPEAR["throw_time"]:
+                self.wstate = "idle"
+                self.view.spear_out = False
+                self.body_items["spear"].show()
+                if self.has_weapon("spear"):
+                    self.view.raise_t = min(self.view.raise_t, 0.3)     # the next one comes to hand
+                else:
+                    self.check_weapon()
+                game.hud.weapon_changed()
+            return True
+        if st == "idle" and ready and inp.rmb_held and not self.draw_off and not inp.mmb_held:
+            if self.spent():
+                return True
+            self.wstate = "aim"
+            self.aim = 0.0
+            return True
+        return False
+
+    def _throw_spear(self, aim):
+        """The spear leaves the hand, on to the point under the crosshair."""
+        game = self.game
+        item = self.spear_item()
+        if item is None:
+            return
+        self.inventory.remove(item, 1)
+        self.use_stamina(SPEAR["stam"])
+        spread = math.radians(self.throw_spread(aim, "spear"))
+        ex, ey, ez = self.eye_pos()
+        fx, fy, fz = self.forward()
+        hx, hy = heading_vec(self.yaw)
+        rx, ry = hy, -hx
+        far = SPEAR["aim_at"]
+        tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
+        ox, oy, oz = ex + fx * 0.5 + rx * 0.20, ey + fy * 0.5 + ry * 0.20, ez + 0.05
+        dx, dy, dz = tx - ox, ty - oy, tz - oz
+        ln = math.sqrt(dx * dx + dy * dy + dz * dz)
+        dx, dy, dz = dx / ln, dy / ln, dz / ln
+        a = self.rng.uniform(0.0, math.tau)
+        r = spread * math.sqrt(self.rng.random())
+        dx += rx * math.cos(a) * r
+        dy += ry * math.cos(a) * r
+        dz += math.sin(a) * r
+        speed = SPEAR["speed"][0] + (SPEAR["speed"][1] - SPEAR["speed"][0]) * aim
+        dz += 0.5 * 9.81 * far / (speed * speed)        # (what it falls on its way there, made up for)
+        damage = SPEAR["damage"][0] + (SPEAR["damage"][1] - SPEAR["damage"][0]) * aim
+        damage *= SPEAR["edge"][SPEARS.index(item)] * self.attack_factor()
+        a = game.projectiles.shoot((ox, oy, oz), (dx, dy, dz), speed, damage, self, kind="javelin")
+        a.item = item                           # (it lands as what it was: keen, worn or blunt)
+        self.view.spear_out = True
+        self.body_items["spear"].hide()
+        self.view.punch(0.4)
+        self.stamina_delay = max(self.stamina_delay, 0.4)
+        game.hud.weapon_changed()
+
     def _throw_stick(self, aim):
         """The stick leaves the hand: one throw less in it (the last one breaks it where it lands)."""
         game = self.game
@@ -1086,9 +1240,7 @@ class Player:
         self.inventory.remove(item, 1)
         bound, left = stick_left(item)
         self.use_stamina(STICK["stam"])
-        spread = STICK["spread"][0] + (STICK["spread"][1] - STICK["spread"][0]) * aim
-        spread += min(self.speed, 7.0) * 0.25 + (2.0 if not self.on_ground else 0.0)
-        spread = math.radians(spread)
+        spread = math.radians(self.throw_spread(aim, "stick"))
         ex, ey, ez = self.eye_pos()
         fx, fy, fz = self.forward()
         hx, hy = heading_vec(self.yaw)
@@ -1251,6 +1403,8 @@ class Player:
                 if h is not None and (c not in hits or h[0] < hits[c][0]):
                     hits[c] = (h[0], h[1], d)
         dmg = a["dmg"] * (0.6 if self.tired else 1.0) * self.attack_factor() * self.edge_factor()
+        if self.weapon == "axe":
+            dmg *= self.axe_factor("damage")
         if hits:
             self.wear_edge("hit")
             order = sorted(hits.items(), key=lambda kv: kv[1][0])
@@ -1493,6 +1647,14 @@ class Player:
             self.game.message(text)
         self.game.hud.weapon_changed()
 
+    def throw_spread(self, aim=None, weapon=None):
+        """Half angle (degrees) a thrown spear or rabbit stick may stray: less the longer it was aimed,
+        more on the run or in the air."""
+        w = weapon or self.weapon
+        lo, hi = (SPEAR if w == "spear" else STICK)["spread"]
+        a = self.aim if aim is None else aim
+        return lo + (hi - lo) * a + min(self.speed, 7.0) * 0.25 + (2.0 if not self.on_ground else 0.0)
+
     def aim_spread(self, power=None, extra=0.0):
         """Half angle (degrees) the next arrow may stray."""
         p = self.draw if power is None else power
@@ -1591,7 +1753,7 @@ class Player:
             vstate = st
         elif st == "throw":
             vstate = "throw"
-            t = clamp(self.wt / STICK["throw_time"], 0.0, 1.0)
+            t = clamp(self.wt / (SPEAR if self.weapon == "spear" else STICK)["throw_time"], 0.0, 1.0)
         elif st == "cast":
             vstate = "slash"
             t = clamp(self.wt / 0.75, 0.0, 1.0)
@@ -1691,7 +1853,7 @@ class Player:
             b.action_t = 0.36                   # the arm stays drawn back
         elif st == "throw":
             b.action = "slash"
-            b.action_t = 0.36 + 0.64 * clamp(self.wt / STICK["throw_time"], 0.0, 1.0)
+            b.action_t = 0.36 + 0.64 * clamp(self.wt / (SPEAR if self.weapon == "spear" else STICK)["throw_time"], 0.0, 1.0)
         else:
             b.action = None
         b.block = approach(b.block, 1.0 if st == "block" else 0.0, dt * 8.0)
@@ -1737,7 +1899,7 @@ class Player:
                 "buffs": {k: [v[0], round(v[1], 1)] for k, v in self.buffs.items()},
                 "breath": round(self.breath, 3),
                 "edge": {k: round(v, 3) for k, v in self.edge.items()}, "arrow_kind": self.arrow_kind,
-                "bow_ups": sorted(self.bow_ups), "inventory": self.inventory.to_save()}
+                "bow_ups": sorted(self.bow_ups), "axe_ups": sorted(self.axe_ups), "inventory": self.inventory.to_save()}
 
     def from_save(self, d):
         self.reset(float(d["x"]), float(d["y"]), float(d.get("yaw", 0.0)))
@@ -1762,6 +1924,8 @@ class Player:
         self.arrow_kind = d["arrow_kind"] if d.get("arrow_kind") in ("arrow", "fire_arrow", "blunt_arrow") else "arrow"
         self.bow_ups = set(k for k in d.get("bow_ups", []) if k in BOW_UPGRADES)
         self.bow_changed()
+        self.axe_ups = set(k for k in d.get("axe_ups", []) if k in AXE_UPGRADES)
+        self.axe_changed()
         self.breath = clamp(float(d.get("breath", 1.0)), 0.0, 1.0)
         w = d.get("weapon", "fist")
         self.weapon = w if (w in WEAPON_ORDER and self.has_weapon(w)) else "fist"

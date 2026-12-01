@@ -37,8 +37,8 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Jump; swimming: up | `Space` |
 | Duck (hold); swimming: dive (hold) | `Ctrl` |
 | Sprint (hold) | `Shift` |
-| Slash | left mouse button |
-| Stab (knife, fists, flare); with the axe: hold to draw it back, release to strike; with the rabbit stick: hold to aim, release to throw | right mouse button |
+| Slash; with the throwing spear: thrust (and while aiming it: lower it again) | left mouse button |
+| Stab (knife, fists, flare); with the axe: hold to draw it back, release to strike; with the rabbit stick or the throwing spear: hold to aim, release to throw | right mouse button |
 | Parry and block with a melee weapon or the fists (hold) | middle mouse button |
 | Bow: draw and shoot | hold the right mouse button (the *Stab* key), release to shoot |
 | Bow: fast, weak, less accurate shot | left mouse button (the *Slash* key) |
@@ -50,13 +50,19 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Quest book | `Q` |
 | Cook (next to a burning fire); craft (anywhere else) | `C` |
 | Use what is in the belt pouch (two places) | `9`, `0` |
-| Choose a weapon | `1` fists, `2` knife, `3` axe, `4` bow, `5` flare, `6` flint and steel, `7` fishing rod, `8` pipe, `G` rabbit stick |
+| Choose a weapon | `1` fists, `2` knife, `3` axe, `4` bow, `5` flare, `6` flint and steel, `7` fishing rod, `8` pipe, `G` rabbit stick, `H` throwing spear |
 | Fishing rod: cast the line; pull when the float goes under | left mouse button |
 | Fishing rod: reel the line in | right mouse button |
 | Pipe: draw at it | left mouse button |
 | Flint and steel: light wood, or a flare that stands in a holder | left mouse button |
 | Flint and steel: light the flare you carry | right mouse button |
 | Quick save / quick load | `F5` / `F9` |
+
+The pack, crafting, cooking, the quest book and the map share a row of tabs at the top of the screen:
+click a tab to go straight from one to another. Their keys do the same while one of them is open
+(`I`, `C`, `Q`, `M`), and the key of the one that is open closes it. The Cooking tab cooks at the
+burning fire you stand by; away from a fire it shows what you know how to cook. The crafting list
+scrolls with the mouse wheel or the arrow keys.
 
 These keys are fixed:
 
@@ -104,13 +110,17 @@ number, and the two things in the belt pouch.
   after you: then there is no time for it, and arrows you come by go into the pack. Only an arrow
   you pull out of the ground or a body goes straight back into the quiver. `F` puts the next kind
   in the quiver on the string.
-- **The herb bag.** A herb bag (Mira sells one) adds 6 places for herbs, yarrow, blowballs,
-  thistles, wild garlic, mushrooms, berries and rose hips; these go into the bag first. Resin and
+- **The herb bag.** A herb bag (Mira sells one) adds 6 places for herbs, yarrow, dandelions,
+  thistles, wild garlic, hemp, duckweed, mushrooms (porcini, chanterelles and fly amanitas too),
+  berries, rose hips and blue moonshine; these go into the bag first. Resin and
   linen do not belong in it.
 - **Food** gives health back over time, each kind its own amount: an apple 10 over 8 seconds,
   a mushroom 7 over 6, raw meat 5 over 8, bread 22 over 16, a healing herb 30 over 12, roast meat
   38 over 24, a healing draught 75 over 10, a raw fish 4 over 8, a roast fish 26 over 16, a wild
-  carrot 5 over 6, roasted acorns 8 over 8, honey 8 over 6, rose hips 2 over 3. The pale part of
+  carrot 5 over 6, roasted acorns 8 over 8, honey 8 over 6, rose hips 2 over 3, porcini 16 over
+  10, chanterelles 8 over 6 (and 12 stamina), duckweed 4 over 6 (and a little water), a dandelion
+  3 over 4. A fly amanita poisons you instead (1.2 health a second for 20 seconds; anti-poison
+  cures it). The pale part of
   the health bar is what is still to come. What you eat together is used up one after the other.
 - **Meals.** Four things are cooked in the pot (see *Cooking*). Hunter's stew gives 40
   health in 5 seconds and makes your blows and arrows 25 % harder for 2 minutes. Porridge gives 30
@@ -136,6 +146,19 @@ number, and the two things in the belt pouch.
   cannot stab. Holding the right button draws it back, which costs no stamina; letting go strikes
   with up to 68 damage instead of 40, but it takes long to recover. Slashes clicked in quick
   succession go from right to left, then from left to right.
+- **The throwing spear** (key `H`): two lie at the camp beside the arrows, and Rayna carries one. The
+  left button thrusts with it (24, and it reaches 2.45 m, further than the axe); the middle button
+  parries with it. Hold the right button and the arm is drawn back over the shoulder while the aim
+  grows steadier (in 0.8 seconds: the four marks round the crosshair close in as it does, as they do for
+  the bow and the rabbit stick); let go and it flies at 17 to 26 m/s and strikes for 22 to 42, more
+  the longer you aimed. A left click while aiming lowers it again without a throw. It sticks in the
+  ground, in trees and in the straw of the practice target (scored like an arrow); from stone it
+  glances off and falls; by a beast or a man it falls beside them; in shallow water it lies on the
+  bottom, in deep water it is lost. Pick it up again with `E`. The row at the bottom shows how many
+  you carry. Its point wears: keen, worn (85 % of the damage), blunt (65 %). Stone blunts it about
+  half the time; wood, the ground, a body or a thrust only now and then. It is stout ash: only stone
+  ever breaks it, and seldom (a keen one never). The whetstone makes every spear keen again; the
+  keenest one you carry is the one that comes to hand.
 - **The rabbit stick** is a short club of fire-hardened wood with a light bend, made to be thrown
   (see *Crafting*; key `G`). The left button strikes with it like a club (11). The right button
   throws it: hold the button and the arm stays drawn back while the aim grows steadier (in 0.7
@@ -238,6 +261,19 @@ number, and the two things in the belt pouch.
   than a doe. Skin a dead animal with `E`; that needs the knife. A rabbit gives 1 piece of meat and a pelt, a doe 4 and
   a hide, a stag 6, a hide and antlers. Raw meat does little; roast it at a fire. One deer in two
   also has 1 or 2 lumps of tallow; the bear always has 4. None is left in an animal that burnt.
+- **Squirrels.** Red squirrels live at the walnut trees and at a few old oaks, each keeping to its
+  own tree. They forage in the grass near it, sit up to nibble and flick their bushy tails. One
+  notices you at 7 m (more when you move): it bounds to its tree and runs up the trunk, 2.4 to
+  4.2 m high, and waits there until you have gone well away before it comes down. Up the tree it
+  can still be shot, and falls. A blunt arrow or a thrown rabbit stick kills one outright. A
+  squirrel gives 1 piece of meat and a squirrel pelt (3 silver).
+- **Adders** live on the great meadow beyond the pass (the far meadow), in its warm grass: seven of
+  them, and none before it; it is there you first meet them. One lies coiled in the sun or slides about near its place. Come within
+  about 3 m and it raises its head and hisses; come within 1.35 m and it strikes: 6 damage, and
+  half its bites carry venom (1.2 health a second for 25 seconds; anti-poison cures it). You can
+  parry a strike. Struck from out of its reach it slides away. It has 10 health. Skinned, an adder
+  gives 1 piece of meat and an adder skin (6 silver). Mira wants two adder skins and pays for them
+  with two anti-poisons and 20 silver (the quest *Adders in the grass*).
 - **Mountain goats** live in the high country behind the lookout. They notice you 1.6 times as
   far off as a deer does, so they are harder to stalk. A goat gives 3 pieces of meat, a hide and
   2 horns (9 silver each).
@@ -334,14 +370,14 @@ number, and the two things in the belt pouch.
   | Meat with wild garlic and potatoes (Garrick) | 1 water, 2 raw meat, 1 wild garlic, 2 potatoes | pot | 40 health in 5 s, blows 25 % harder for 2 minutes |
   | Porridge with berries (Garrick) | 2 berries, 1 oats, 1 water | pot | 30 health, stamina back 60 % faster for 10 minutes |
   | Ranger's stew (Oswin) | 1 water, 2 raw meat, 2 wild carrots, 1 wild garlic | pot | 35 health in 6 s, blows hurt 20 % less for 4 minutes |
-  | Anti-poison (Mira) | 1 linen, 1 water, 1 thistle, 1 yarrow, 1 blowball | pot | cures poison |
+  | Anti-poison (Mira) | 1 linen, 1 water, 1 thistle, 1 yarrow, 1 dandelion | pot | cures poison |
   | Hide glue | 3 water, 3 hides, 2 pine resin | pot | 1 hide glue, for the bow |
   | Oak brew (Mira) | 3 acorns, 1 water | pot | stops bleeding; no new bleeding wound for 5 minutes |
   | Healing draught (Mira, once you brought her four brown caps) | 4 forest mushrooms, 1 water | pot | 75 health over 10 s |
   | Wild rose tea (Mira, after the remedies) | 1 water, 2 rose hips, 1 honey | pot | 10 health at once, 10 over 10 s, stamina back 50 % faster for 2 minutes |
 
-- **Crafting** is knife work and needs no fire. Choose the knife in the pack and press *Craft*
-  (away from a fire, `C` opens it too). On the left is what can be made, on the right what the
+- **Crafting** is knife work and needs no fire. Choose the knife in the pack and press *Craft*,
+  click the Crafting tab, or (away from a fire) press `C`. On the left is what can be made, on the right what the
   chosen thing takes, how much of that you carry, and what comes of it. All of it is known from
   the start but the bandage, which Mira teaches.
 
@@ -355,15 +391,17 @@ number, and the two things in the belt pouch.
   | Rope | 1 goat hide | 2 ropes |
   | Rope | 1 wolf pelt | 3 ropes |
   | Rope | 1 bear hide | 8 ropes |
+  | Rope | 3 hemp | 1 rope |
   | Paiute trap | 2 ropes, 3 firewood | 1 trap |
   | Meat bait | 1 raw meat | 2 baits (half a piece each) |
   | Bow: a backing of hide | 1 hide glue, 2 deer hides, 2 tallow | arrows strike 20 % harder and fly 10 % faster |
   | Bow: a reinforced string | 4 hides, 1 tallow, 1 fur | the bow is drawn in 25 % less time, the next arrow is on the string 30 % sooner |
+  | Axe: a bound shaft | 2 leather (deer or goat hides), 2 ropes | the axe strikes 10 % harder and its edge wears down half as fast; the cord binding under the head and the leather grip show on the axe |
   | Blunt arrows | 1 firewood, 1 feather, 1 pine resin, 1 antler | 2 blunt arrows |
   | Rabbit stick | 1 firewood, and a burning fire close by to harden it | 1 rabbit stick (four throws) |
   | Rabbit stick bound with hide | 1 rabbit stick (a worn one is whole again), 1 hide | 1 bound rabbit stick (ten throws) |
-  | Fox fur hat | 1 fox pelt | 1 fur hat |
-  | Healing bandage (Mira) | 1 linen, 1 yarrow, 1 blowball | stops bleeding, 40 health over 12 s |
+  | Fox fur hat | 1 fox pelt, 1 rope | 1 fur hat |
+  | Healing bandage (Mira) | 1 linen, 1 acorn, 2 yarrow, and a burning fire close by | stops bleeding, 40 health over 12 s |
 
   Where a recipe asks for "a hide", a deer's or a goat's will do (the goat's is used first; a
   bear's is too good for it and is never taken); "a fur" is a rabbit's, a fox's or a wolf's pelt.
@@ -395,13 +433,35 @@ number, and the two things in the belt pouch.
   each bear 10, all added up. Garrick pays 5 silver a piece. The pit's prompt says how many hours
   are left. What lies in it is kept in a saved game.
 
-- **Plants and berries.** Yarrow and blowballs grow in the open grass, thistles beside the paths,
+- **Plants and berries.** Yarrow and dandelions grow in the open grass, thistles beside the paths,
   wild garlic under the trees, each in patches of three to five plants with no grass around them,
   so they can be seen from a distance; one patch of each grows close to where you set out. Wild
-  carrots grow in the meadow and near the camp. Pick them with `E`. Yarrow heals 12, wild garlic
-  6. Ten bushes bear berries: `E` picks a handful, and the bush bears again after five minutes.
+  carrots grow in the meadow and near the camp. Hemp stands in clumps of three at the edges of the
+  wood and around the meadow; three stalks twist into a rope. Duckweed floats in green mats on
+  the shallow water at the edge of the lake. Pick them with `E`. Yarrow heals 12, wild garlic
+  6.
+- **Mushrooms.** Besides the forest mushrooms, porcini grow under oaks and pines, chanterelles in
+  the moss under pines, birches and oaks, and fly amanitas (red with white flecks) under birches
+  and pines, each a metre or two from the foot of a tree. Do not eat the fly amanita: it poisons.
+  Traders still pay 2 silver for one.
+- **Blue moonshine.** A rare blue flower like a star, that grows only high in the mountains: seven
+  single flowers a few metres off the mountain trails (the climb to the lookout, the high trail to
+  the pass and the trail along the glacier). When the moon is up it glows, seen from 45 m away, so
+  the night is the time to look for it. Show one to Mira and she teaches two potions brewed with it:
+  | Potion | Takes (in the pot) | Does |
+  |---|---|---|
+  | Moonlight draught | 1 blue moonshine, 1 healing draught, 1 water | 50 health at once and 50 over 10 s, stops bleeding, cures poison |
+  | Starlight ward | 1 blue moonshine, 2 chanterelles, 1 honey, 1 water | blows hurt 40 % less for 10 minutes, 40 stamina |
+- **Walnut trees.** Five tall walnut trees with wide light-green crowns: two not far from the camp,
+  the others in and around the meadow. Green nuts hang high in them; the ripe ones lie in the grass
+  beneath, a few handfuls under each tree. `E` gathers a handful (2 to 4 walnuts). Eaten, walnuts
+  give 6 health over 6 seconds and 10 stamina. They grow again like the plants do.
+- **Apple trees.** Seven old apple trees stand in an orchard gone wild beside the camp and in
+  the meadow. A few apples hang low enough to pick with `E` and one or two lie in the grass
+  below; they grow again like the plants do. Ten bushes bear berries: `E` picks a handful, and the bush bears again after five minutes.
   Ten wild rose bushes bear rose hips, 2 to 4 at a time, and again after six minutes. Plants,
-  mushrooms, firewood, worms, acorns, feathers and honey that you took come back after 8 minutes,
+  mushrooms, the apples of the apple trees, walnuts, firewood, worms, acorns, feathers and honey that you
+  took come back after 8 minutes,
   once you are 35 m away.
 - **Acorns, feathers, resin and honey.** Acorns lie under the oaks: too bitter to eat raw, but
   they can be roasted, or brewed into a remedy. Feathers lie by the water and on the lookout.
@@ -473,7 +533,7 @@ number, and the two things in the belt pouch.
   when you come within about 9 m (less when you duck), and now and then fly to another place of
   their own accord. Fish swim in the great river near the bridge, and you can fish there from the
   banks. Stones lie in its water and on its banks. There is dry wood, mushrooms and herbs in the
-  forest, yarrow and blowballs on the meadow, thistles by the trail, wild garlic under the trees,
+  forest, yarrow and dandelions on the meadow, thistles by the trail, wild garlic under the trees,
   wild carrots by the fields, acorns under the oaks, resin on the pines, worms and feathers on the
   river's banks, and berry bushes and wild roses along the meadows' edges.
 - **The glacier** is the origin of the river. Its tongue, with the hole the river comes out of,
@@ -529,6 +589,24 @@ number, and the two things in the belt pouch.
   the trade costs or brings. Nothing changes hands until you press Accept; Cancel or `Esc` leaves
   everything as it was. What hangs on your belt is not for sale. They pay full value for pelts,
   hides, antlers, horns, nuggets and trinkets and half for anything else.
+- **Rayna the scout.** A scout from the free towns beyond the pass stands on the road in the middle of
+  the meadow: black boots, brown trousers, a dark blue tunic under dark brown leather armour with
+  guards on the shoulders, brown gloves, a blue scarf round the neck, fair hair to below the shoulders,
+  blue eyes and an old scar
+  on her left cheek. She carries a sword at her hip and a short throwing spear on her back, a
+  pouch and a knife on her belt, and a bedroll slung over her shoulder. Talk to her for news of the
+  roads (and, if you have not yet found it, a hint about something that shines in the mountains
+  at night). Mind your words: insult her and she warns you once; do it again and she draws. Strike
+  her and she fights back at once. She knows how to use that sword: she is quick, wards off or
+  springs away from many blows, and throws her spear once from 7 to 19 m. If you get away she goes
+  back to her place on the road and calms down, but she remembers, until you say you are sorry.
+- **Nareen** rides with Rayna and stands beside her on the meadow road, watching the other way
+  along it: dressed and armed like her (sword, throwing spear, leather armour, blue scarf, bedroll),
+  with black hair, a light brown face and dark brown eyes, a little smaller than Rayna. A tracker who says little: ask her what
+  she has seen on the trails, about Rayna, or how a spear is thrown. Mind your words with her too;
+  she warns once, and less kindly. The two fight together: strike or provoke one and both draw,
+  and Nareen is every bit as good with a sword as Rayna. Each keeps her own grudge until you
+  apologise to her.
 - **Mira's day.** At 8:00 Mira leaves the camp for the south shore of the lake, where she spends
   the day. She sets out from there early enough to be back at the camp at 18:00, sits by the fire
   with her father and plays her flute, a few bars at a time. At 20:00 she gets up and goes into
@@ -557,7 +635,7 @@ number, and the two things in the belt pouch.
   | Boots | Nailed boots (on the glacier) | your feet find hold on ice, a fall hurts 30 % less |
   | Cloak | Wool cloak (Garrick, 28 silver) | a sleep without a fire gives 25 health more, bandits and orcs see you at 90 % of the distance |
   | Cloak | Watcher's cloak (from the stranger) | a sleep without a fire gives 40 health more, they see you at 72 % of the distance |
-  | Hat | Fox fur hat (made from a fox pelt) | a sleep without a fire gives 20 health more |
+  | Hat | Fox fur hat (made from a fox pelt and a rope) | a sleep without a fire gives 20 health more |
 
 - **Quest book.** `Q` shows what you have been asked to do or have set your mind on, and what is
   done: the titles on the left, and on the right what the book says about the one you click. The
@@ -567,6 +645,10 @@ number, and the two things in the belt pouch.
   is left of an upper floor with a chest. Under the stair lies a blanket somebody sleeps on: roll
   it up and it is yours. Opening the chest shows what is in it next to your pack: click what you
   want to take, or put things in to keep them there.
+- **Your chest at the camp** stands by the crate and the barrel, empty at the start: a place to keep
+  what you do not want to carry. `E` opens it next to your pack, like the tower's chest; a click moves
+  a thing across. It holds 30 kinds of things (as many of each as you like), and it is saved with
+  the game.
 - **The lake** can be swum across and dived in; you cannot use weapons while swimming. Sixteen
   fish live in it.
 - **Sound.** Sounds come from where they happen: you can hear on which side a bandit runs up or
@@ -659,7 +741,7 @@ The modules in `game/`:
 | `creature.py`, `creatures.py`, `npc.py`, `lilly.py` | animals and people: senses, behaviour, dialogue; Lilly |
 | `contest.py`, `tanning.py` | the shooting contest at the practice target, the tanning pit |
 | `items.py`, `inventory.py`, `pickups.py`, `plants06.py`, `projectiles.py`, `traps.py`, `target.py`, `holders.py` | items, the pack with belt, pouch and quiver, things on the ground, where the plants of version 0.6 grow, arrows, the Paiute trap, the practice target, the flare holders |
-| `hud.py`, `icons.py`, `invui.py`, `mapui.py`, `tradeui.py`, `craftui.py`, `workui.py`, `quests.py`, `menu.py`, `ui.py` | HUD with compass and the row of things, their small pictures, pack screen, map, trade and chest window, cooking, crafting, quest book, menus and conversations |
+| `hud.py`, `icons.py`, `invui.py`, `mapui.py`, `tradeui.py`, `craftui.py`, `workui.py`, `quests.py`, `tabs.py`, `menu.py`, `ui.py` | HUD with compass and the row of things, their small pictures, pack screen, map, trade and chest window, cooking, crafting, quest book, the tabs over them, menus and conversations |
 | `savegame.py`, `config.py`, `stats.py` | saving and loading, constants and settings, the numbers of the rules |
 
 Games saved with an older version (0.6 and later) can be loaded: knife, flint and steel, the

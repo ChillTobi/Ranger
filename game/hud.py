@@ -10,7 +10,7 @@ from . import config as cfg
 from .icons import icon_look, icon_pose
 from .inventory import QUICK
 from .items import ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_name
-from .stats import STICKS, stick_left
+from .stats import SPEARS, STICKS, stick_left
 from .mathutil import clamp, damp
 from .sky import clock_text, time_name
 from .texgen import make_texture
@@ -27,7 +27,7 @@ HOT_SIZE = 0.098
 HOT_Y = 0.078
 HOT_GAP = 0.035             # between the three groups
 HOT_ITEM = {"knife": "knife", "axe": "axe", "bow": "bow", "flare": "flare", "striker": "firestriker", "rod": "rod",
-            "pipe": "pipe"}
+            "pipe": "pipe", "spear": "javelin"}
 
 
 def _disc_image(size=128):
@@ -389,7 +389,11 @@ class Hud:
             item = p.flare_key() if w == "flare" else HOT_ITEM.get(w)
             have = p.has_weapon(w)
             count = more = ""
-            if w == "flare" and have and item == "flare" and inv.count("flare") > 1:
+            if w == "spear" and have:           # the spear in the hand (keen, worn or blunt), and how many he carries
+                item = p.spear_item()
+                n = sum(inv.count(s_) for s_ in SPEARS)
+                count = str(n) if n > 1 else ""
+            elif w == "flare" and have and item == "flare" and inv.count("flare") > 1:
                 count = str(inv.count("flare"))     # (flares stack: how many)
             if w == "stick":                    # the rabbit stick in the hand: the throws left in it, and the others
                 item = p.stick_item() or "rabbit_stick"
@@ -517,14 +521,18 @@ class Hud:
                 self.weapon_note.setText(txt)
                 self.weapon_note["fg"] = RED if n == 0 else PARCH_DIM
 
-        # crosshair: opens with the arrow's spread
+        # crosshair: opens with the arrow's spread; and while a spear or a rabbit stick is drawn back to be
+        # thrown, with how far that may stray (it closes as the aim grows steadier)
+        throwing = p.weapon in ("spear", "stick") and p.wstate == "aim"
         if p.weapon == "bow":
             spread = p.aim_spread(max(p.draw, 0.45 if p.wstate != "draw" else p.draw))
             gap = 0.012 + spread * 0.012
+        elif throwing:
+            gap = 0.012 + p.throw_spread() * 0.012
         else:
             gap = 0.0
         self.gap = damp(self.gap, gap, 14.0, dt)
-        show_ticks = p.weapon == "bow"
+        show_ticks = p.weapon == "bow" or throwing
         for f, dx, dz in self.ticks:
             if show_ticks:
                 f.show()

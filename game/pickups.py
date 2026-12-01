@@ -1,4 +1,5 @@
-"""Things lying in the world that can be picked up with E, and the chest in the tower."""
+"""Things lying in the world that can be picked up with E, and the chests (in the tower, and the ranger's
+own at the camp)."""
 import math
 
 import numpy as np
@@ -9,7 +10,7 @@ from . import tower as tw
 from .items import GROUND_POSE, HELD_AS, ITEMS, item_name, make_item
 from .mathutil import heading_vec, mat_chain, mat_rot_x, mat_rot_z, mat_translate
 from .meshgen import Mesh, blob, box, ellipsoid, quad
-from .stats import BEES, BERRIES, CHEST, REGROW, RESIN, ROSES
+from .stats import APPLE_TREES, BEES, MOONSHINE, SHOWCASE, WALNUT_TREES, BERRIES, CHEST, REGROW, RESIN, ROSES
 
 # Things that lie in the world from the start are many and small: each is one more thing to draw in
 # every frame, so they are drawn only this near (metres from the eye). Dropped things are always drawn.
@@ -17,14 +18,16 @@ DRAW_NEAR = 45.0
 CELL = 40.0             # metres: the things of the world hang in cells of the map of this size (see Pickups._cell)
 
 # plants are grown larger than their models, so that they stand clear of the grass
-PLANT_SIZE = {"yarrow": 1.75, "blowball": 1.7, "thistle": 1.55, "wild_garlic": 1.9, "herb": 1.25, "carrot": 1.6}
-PLANTS = ("yarrow", "blowball", "thistle", "wild_garlic")
+PLANT_SIZE = {"yarrow": 1.75, "dandelion": 1.7, "thistle": 1.55, "wild_garlic": 1.9, "herb": 1.25, "carrot": 1.6,
+              "porcini": 1.35, "chanterelle": 1.4, "fly_amanita": 1.3, "hemp": 1.0, "duckweed": 1.0, "moonshine": 1.7,
+              "walnut": 1.5}
+PLANTS = ("yarrow", "dandelion", "thistle", "wild_garlic")
 FOREST_WOOD = 60          # more dry branches in the forest (see Pickups._forest_wood)
 
 
 def plant_patches(ter):
     """Where the plants to gather grow: [(kind, [(x, y), ...])], each a patch of a few plants close
-    together. Yarrow and blowballs in the open grass, thistles beside the paths, wild garlic under
+    together. Yarrow and dandelions in the open grass, thistles beside the paths, wild garlic under
     the trees; the first four lie near where the ranger sets out. They stand where they stood in
     version 0.6 (see plants06.py); wild carrots, which came later, have patches of their own in the
     meadow. A plant whose place the land has since been changed under (the river) is left out by
@@ -70,6 +73,273 @@ def plant_patches(ter):
     return out
 
 
+# what grows under which trees: (item, how many places, the trees it keeps to, how many to a place)
+MUSHROOMS = (("porcini", 14, ("oak", "pine"), 1), ("chanterelle", 14, ("pine", "birch", "oak"), 2),
+             ("fly_amanita", 12, ("birch", "pine"), 1))
+
+
+def mushroom_spots(ter, veg):
+    """Where the porcini, the chanterelles and the fly amanitas grow: [(item, count, x, y)], each a
+    metre or two from the foot of a tree of the kind it keeps to, in the play area."""
+    if getattr(ter, "_mushroom_spots", None) is not None:
+        return ter._mushroom_spots
+    rng = np.random.default_rng(cfg.WORLD_SEED + 217)
+    trees = veg.tree_positions
+    solid = {}
+    for c in veg.colliders:                         # (a coarse grid of what stands in the way)
+        solid.setdefault((int(c.x // 4.0), int(c.y // 4.0)), []).append(c)
+
+    def free(x, y):
+        for i in range(int(x // 4.0) - 1, int(x // 4.0) + 2):
+            for j in range(int(y // 4.0) - 1, int(y // 4.0) + 2):
+                if any(math.hypot(c.x - x, c.y - y) < c.r + 0.35 for c in solid.get((i, j), ())):
+                    return False
+        return True
+
+    cx, cy = cfg.CAMP_POS
+    tx, ty = cfg.TOWER_POS
+    out = []
+    for item, want, kinds, count in MUSHROOMS:
+        hosts = [(x, y) for x, y, kind in trees if kind in kinds and math.hypot(x, y) < 112.0]
+        got = 0
+        for i in rng.permutation(len(hosts)):
+            if got >= want:
+                break
+            hx, hy = hosts[int(i)]
+            a = rng.uniform(0.0, math.tau)
+            r = rng.uniform(1.0, 2.2)
+            x, y = hx + math.cos(a) * r, hy + math.sin(a) * r
+            if ter.height(x, y) < 0.8 or ter.altered_at(x, y, 1.0) or ter.in_river(x, y):
+                continue
+            if ter.mask_at(ter.path_dist, x, y) < 2.0 or math.hypot(x - tx, y - ty) < 16.0:
+                continue
+            if math.hypot(x - cx, y - cy) < 12.0 or not free(x, y):
+                continue
+            if any(math.hypot(x - q[2], y - q[3]) < 10.0 for q in out):
+                continue
+            out.append((item, count, float(x), float(y)))
+            got += 1
+    ter._mushroom_spots = out
+    return out
+
+
+def hemp_spots(ter):
+    """Stands of hemp in the open grass, by the meadow and along the edges of the wood: [[(x, y), ...]]."""
+    if getattr(ter, "_hemp_spots", None) is not None:
+        return ter._hemp_spots
+    rng = np.random.default_rng(cfg.WORLD_SEED + 219)
+    mx, my = cfg.MEADOW_POS
+    others = [q for _k, pts in plant_patches(ter) for q in pts]
+    centres = []
+    tries = 0
+    while len(centres) < 7 and tries < 4000:
+        tries += 1
+        if len(centres) < 4:
+            a = rng.uniform(0.0, math.tau)
+            r = rng.uniform(18.0, 38.0)
+            x, y = mx + math.cos(a) * r, my + math.sin(a) * r
+        else:
+            x, y = (float(v) for v in rng.uniform(-100.0, 100.0, 2))
+        if math.hypot(x, y) > 110.0 or ter.height(x, y) < 0.9 or ter.altered_at(x, y, 2.5) or ter.in_river(x, y):
+            continue
+        dens = float(ter.forest_density(np.array([x]), np.array([y]))[0])
+        if ter.mask_at(ter.path_dist, x, y) < 3.0 or not 0.05 < dens < 0.40:
+            continue
+        if any(math.hypot(x - sx, y - sy) < 14.0 for sx, sy in centres):
+            continue
+        if any(math.hypot(x - q[0], y - q[1]) < 5.0 for q in others):
+            continue
+        centres.append((float(x), float(y)))
+    out = []
+    for x, y in centres:
+        pts = []
+        guard = 0
+        while len(pts) < 3 and guard < 60:
+            guard += 1
+            a = rng.uniform(0.0, math.tau)
+            r = 1.1 * math.sqrt(rng.random())
+            px, py = x + math.cos(a) * r, y + math.sin(a) * r
+            if all(math.hypot(px - qx, py - qy) > 0.55 for qx, qy in pts) and ter.height(px, py) > 0.8:
+                pts.append((float(px), float(py)))
+        out.append(pts)
+    ter._hemp_spots = out
+    return out
+
+
+def duckweed_spots(ter):
+    """Mats of duckweed on still, shallow water at the edge of the lake: [(x, y)], in a few bays
+    (never where the river runs in)."""
+    if getattr(ter, "_duckweed_spots", None) is not None:
+        return ter._duckweed_spots
+    rng = np.random.default_rng(cfg.WORLD_SEED + 223)
+    lx, ly = cfg.LAKE_CENTER
+    rx, ry = ter.river["mouth"]
+    wl = cfg.WATER_LEVEL
+    out = []
+    for k in range(6):
+        a = (k + rng.uniform(-0.25, 0.25)) * math.tau / 6 + 0.3
+        ca, sa = math.cos(a), math.sin(a)
+        d = 6.0
+        while d < 90.0 and wl - ter.height(lx + ca * d * 1.25, ly + sa * d) > 0.35:
+            d += 0.5                                # out to where the water is shallow
+        cx, cy = lx + ca * d * 1.25, ly + sa * d
+        if d >= 90.0 or math.hypot(cx - rx, cy - ry) < 12.0:
+            continue
+        n = 0
+        for _ in range(40):
+            if n >= 3:
+                break
+            x = cx + rng.normal(0.0, 1.4)
+            y = cy + rng.normal(0.0, 1.4)
+            depth = wl - ter.height(x, y)
+            if not 0.06 < depth < 0.5 or ter.in_river(x, y) or ter.altered_at(x, y):
+                continue
+            if any(math.hypot(x - qx, y - qy) < 0.75 for qx, qy in out):
+                continue
+            out.append((float(x), float(y)))
+            n += 1
+    ter._duckweed_spots = out
+    return out
+
+
+SHOWCASE_ITEMS = ("dandelion", "dandelion", "hemp", "hemp", "porcini", "porcini", "chanterelle", "chanterelle",
+                  "fly_amanita", "fly_amanita", "duckweed", "moonshine")
+
+
+def showcase_spots(ter, veg):
+    """stats.SHOWCASE: [(item, x, y, z or None)]: a few of every new plant on free ground a few metres
+    from the camp (blue moonshine too, though it really grows only in the mountains), and a mat of
+    duckweed on the shallow water nearest to it."""
+    if not SHOWCASE:
+        return []
+    if getattr(ter, "_showcase", None) is not None:
+        return ter._showcase
+    cx, cy = cfg.CAMP_POS
+    out = []
+    a = math.radians(250.0)                         # on the side towards where the ranger sets out
+    k = 0
+    for step in range(600):
+        if k >= len(SHOWCASE_ITEMS):
+            break
+        r = 11.5 + 1.2 * (step // 60)               # round the camp, from this side outwards both ways
+        j = step % 60
+        b = a + 0.06 * ((j + 1) // 2) * (1 if j % 2 else -1)
+        x, y = cx + math.cos(b) * r, cy + math.sin(b) * r
+        if ter.height(x, y) < 0.8 or ter.altered_at(x, y, 0.5) or ter.in_river(x, y):
+            continue
+        if any(math.hypot(c.x - x, c.y - y) < c.r + 0.8 for c in veg.colliders):
+            continue
+        if any(math.hypot(x - q[1], y - q[2]) < 1.1 for q in out):
+            continue
+        out.append((SHOWCASE_ITEMS[k], float(x), float(y), None))
+        k += 1
+    best = None                                     # the nearest shallow water
+    for r in range(5, 90):
+        for j in range(72):
+            b = j * math.tau / 72
+            x, y = cx + math.cos(b) * r, cy + math.sin(b) * r
+            if 0.08 < ter.waters(x, y) - ter.height(x, y) < 0.5 and not ter.in_river(x, y):
+                best = (x, y)
+                break
+        if best:
+            break
+    if best:
+        out.append(("duckweed", float(best[0]), float(best[1]), cfg.WATER_LEVEL + 0.012))
+    ter._showcase = out
+    return out
+
+
+def moonshine_spots(ter):
+    """Where blue moonshine grows: [(x, y)], single flowers a few metres off the mountain trails (the climb
+    to the lookout, the high trail to the pass, the trail along the glacier short of the orcs), high up,
+    on ground about as high as the trail beside it, so that it can be reached."""
+    if getattr(ter, "_moonshine", None) is not None:
+        return ter._moonshine
+    rng = np.random.default_rng(cfg.WORLD_SEED + 229)
+    legs = []
+    for trail in (cfg.PASS_CLIMB, cfg.HIGH_TRAIL, cfg.GLACIER_TRAIL[:-1]):
+        legs.extend(zip(trail[:-1], trail[1:]))
+    ox, oy = cfg.ORC_POST
+    out = []
+    tries = 0
+    while len(out) < MOONSHINE["count"] and tries < 4000:
+        tries += 1
+        (ax, ay), (bx, by) = legs[int(rng.integers(len(legs)))]
+        t = rng.random()
+        px, py = ax + (bx - ax) * t, ay + (by - ay) * t
+        ln = math.hypot(bx - ax, by - ay) or 1.0
+        nx, ny = -(by - ay) / ln, (bx - ax) / ln
+        off = rng.uniform(2.6, 6.0) * rng.choice((-1.0, 1.0))
+        x, y = px + nx * off, py + ny * off
+        h = ter.height(x, y)
+        if h < MOONSHINE["above"] or abs(h - ter.height(px, py)) > 1.6 or ter.in_river(x, y):
+            continue
+        if ter.ice_at(x, y) > 0.1:
+            continue
+        if math.hypot(x - ox, y - oy) < cfg.ORC_POST_RADIUS + 12.0:
+            continue
+        if any(math.hypot(x - qx, y - qy) < MOONSHINE["spacing"] for qx, qy in out):
+            continue
+        out.append((float(x), float(y)))
+    ter._moonshine = out
+    return out
+
+
+def walnut_spots(veg):
+    """The walnuts in the grass under the walnut trees: [(x, y, how many)], a few handfuls under each,
+    within its crown. (The same every time: the grass leaves room for them before they are laid out.)"""
+    if getattr(veg, "_walnut_spots", None) is not None:
+        return veg._walnut_spots
+    rng = np.random.default_rng(cfg.WORLD_SEED + 237)
+    solid = [c for c in veg.colliders]
+    out = []
+    lo, hi = WALNUT_TREES["piles"]
+    nlo, nhi = WALNUT_TREES["nuts"]
+    for t in veg.walnut_trees:
+        want = int(rng.integers(lo, hi + 1))
+        got = 0
+        for _ in range(60):
+            if got >= want:
+                break
+            a = rng.uniform(0.0, math.tau)
+            r = rng.uniform(1.4, 4.2) * t["scale"]
+            x, y = t["x"] + math.cos(a) * r, t["y"] + math.sin(a) * r
+            if any(math.hypot(x - qx, y - qy) < 1.2 for qx, qy, _n in out):
+                continue
+            if any(abs(c.x - x) < 2.0 and abs(c.y - y) < 2.0 and math.hypot(c.x - x, c.y - y) < c.r + 0.25
+                   for c in solid):
+                continue
+            out.append((float(x), float(y), int(rng.integers(nlo, nhi + 1))))
+            got += 1
+    veg._walnut_spots = out
+    return out
+
+
+def apple_spots(veg):
+    """The apples of the apple trees: [(x, y, z, hanging)], those that hang within reach under the
+    crown and those that have fallen into the grass below."""
+    rng = np.random.default_rng(cfg.WORLD_SEED + 227)
+    out = []
+    for t in veg.apple_trees:
+        x0, y0, z0 = t["x"], t["y"], t["z"]
+        limbs = sorted(t["limbs"], key=lambda q: q[2])
+        lo, hi = APPLE_TREES["hang"]
+        n = int(rng.integers(lo, hi + 1))
+        for k in range(n):
+            ex, ey, _ez = limbs[k % len(limbs)]
+            dx, dy = ex - x0, ey - y0
+            dn = math.hypot(dx, dy) or 1.0
+            r = min(dn * 0.85, 2.0) + rng.uniform(-0.2, 0.2)
+            a = math.atan2(dy, dx) + rng.uniform(-0.3, 0.3)
+            out.append((x0 + math.cos(a) * r, y0 + math.sin(a) * r, z0 + rng.uniform(1.95, 2.25), True))
+        lo, hi = APPLE_TREES["fallen"]
+        for k in range(int(rng.integers(lo, hi + 1))):
+            a = rng.uniform(0.0, math.tau)
+            r = rng.uniform(0.8, 2.2) * t["scale"]
+            out.append((x0 + math.cos(a) * r, y0 + math.sin(a) * r, None, False))
+    return out
+
+
 def worm_spots(ter):
     """Damp earth by the lake where worms can be dug out: [(x, y)]."""
     if getattr(ter, "_worm_spots", None) is not None:
@@ -91,14 +361,14 @@ def worm_spots(ter):
 
 
 def beyond_patches(ter):
-    """Plants to gather beyond the far meadow, in patches like those of the valley: yarrow and blowballs
+    """Plants to gather beyond the far meadow, in patches like those of the valley: yarrow and dandelions
     in the open meadow, thistles beside the trail, wild garlic under the trees, wild carrots in the
     meadow by the fields. [(kind, [(x, y), ...])]"""
     if getattr(ter, "_beyond_patches", None) is not None:
         return ter._beyond_patches
     rng = np.random.default_rng(cfg.WORLD_SEED + 173)
     bx0, bx1, by0, by1 = cfg.BEYOND_EAST
-    want = (("yarrow", 3), ("blowball", 3), ("thistle", 2), ("wild_garlic", 3), ("carrot", 2))
+    want = (("yarrow", 3), ("dandelion", 3), ("thistle", 2), ("wild_garlic", 3), ("carrot", 2))
     out = []
     centres = []
     for kind, n in want:
@@ -115,7 +385,7 @@ def beyond_patches(ter):
             pd = ter.mask_at(ter.path_dist, x, y)
             opn = float(ter.beyond_open(x, y))
             forest = float(ter.forest_density(np.array([x]), np.array([y]))[0])
-            if kind in ("yarrow", "blowball") and not (opn > 0.7 and pd > 4.0 and x < 500.0):
+            if kind in ("yarrow", "dandelion") and not (opn > 0.7 and pd > 4.0 and x < 500.0):
                 continue
             if kind == "thistle" and not 2.4 < pd < 4.5:
                 continue
@@ -195,7 +465,8 @@ class Pickup:
         if self.verb:
             return self.verb
         if self.stuck:
-            return "Pull out the arrow"
+            return "Pull out the arrow" if self.item in ("arrow", "blunt_arrow") else \
+                "Pull out the %s" % item_name(self.item).lower()
         if self.count > 1:
             return "Pick up %s (%d)" % (item_name(self.item, self.count), self.count)
         return "Pick up %s" % item_name(self.item)
@@ -256,15 +527,26 @@ def _arch(width, depth, rise, color, segs=8, lift=0.0, x0=None, x1=None):
 
 
 class Chest:
+    """A chest of planks with iron bands. What is in it is taken out and put in through the window of
+    the exchange: it holds `places` kinds of things (20 or 30, see tradeui.THEIR_GRIDS), as many of each as
+    are put in."""
     reach = 2.4
 
-    def __init__(self, gfx, parent, tower):
-        self.opened = False
-        self.items = [[i, c] for i, c in CHEST]
+    @classmethod
+    def in_tower(cls, gfx, parent, tower):
+        """The bandits' chest on the tower's upper floor, with what they keep in it."""
         ang = tw.LEDGE_A0 + 6.5 * tw.COL_DEG
         x, y, z = tower.point(ang, tw.RI - 0.62, tw.FLOOR_H)
-        self.pos = (x, y, z + 0.35)
         face = math.degrees(math.atan2(tower.cy - y, tower.cx - x)) - 90.0
+        return cls(gfx, parent, x, y, z, face, CHEST, "In the chest")
+
+    def __init__(self, gfx, parent, x, y, z, face, items=(), title="In the chest", places=20):
+        self.opened = False
+        self.places = places
+        self.start = [[i, c] for i, c in items]        # what is in it at the start of a game
+        self.items = [[i, c] for i, c in items]
+        self.title = title
+        self.pos = (x, y, z + 0.35)
         self.root = parent.attachNewNode("chest")
         self.root.setPos(x, y, z)
         self.root.setH(face)
@@ -833,6 +1115,44 @@ class Pickups:
                                         ("ice_flares", "flare", 2, "flares"), ("ice_arrows", "arrow", 10, "arrows"),
                                         ("ice_cloth", "cloth", 2, "cloth")):
             out.append((fid, item, count, finds[where]))
+        # ---- the mushrooms under the trees, hemp in the open grass, duckweed on the shallow water
+        for k, (item, count, x, y) in enumerate(mushroom_spots(ter, world.vegetation)):
+            at(item, count, x, y, fid="u%d" % k)
+        k = 0
+        for pts in hemp_spots(ter):
+            for x, y in pts:
+                at("hemp", 1, x, y, fid="e%d" % k)
+                self._extra["e%d" % k] = dict(verb="Cut hemp")
+                k += 1
+        for k, (x, y) in enumerate(duckweed_spots(ter)):
+            at("duckweed", 1, x, y, cfg.WATER_LEVEL + 0.012, fid="k%d" % k)
+            self._extra["k%d" % k] = dict(verb="Skim off duckweed")
+        # ---- blue moonshine, by the mountain trails
+        for k, (x, y) in enumerate(moonshine_spots(ter)):
+            at("moonshine", 1, x, y, fid="z%d" % k)
+        # ---- the walnut trees: handfuls of walnuts in the grass beneath them
+        for k, (x, y, n) in enumerate(walnut_spots(world.vegetation)):
+            at("walnut", n, x, y, fid="j%d" % k)
+            self._extra["j%d" % k] = dict(verb="Gather walnuts")
+        # ---- the apple trees: apples within reach under the crown, and some fallen into the grass
+        for k, (x, y, z, hanging) in enumerate(apple_spots(world.vegetation)):
+            fid = "t%d" % k
+            if hanging:
+                out.append((fid, "apple", 1, (x, y, z)))
+                self._extra[fid] = dict(verb="Pick an apple", hpr=(float(hash_of(fid) % 360), 0.0, 0.0))
+            else:
+                at("apple", 1, x, y, fid=fid)
+        # ---- two throwing spears at the camp, lying beside the arrows
+        for k, (dx, dy, turn) in enumerate(((-4.5, 1.2, 72.0), (-4.0, 0.75, 258.0))):
+            fid = "s%d" % k
+            at("javelin", 1, cx + dx, cy + dy, fid=fid)
+            self._extra[fid] = dict(hpr=(turn, 0.0, 0.0))
+        # ---- stats.SHOWCASE: the new plants close to the camp, to look at them
+        verbs = {"hemp": "Cut hemp", "duckweed": "Skim off duckweed"}
+        for k, (item, x, y, z) in enumerate(showcase_spots(ter, world.vegetation)):
+            at(item, 1 if item != "chanterelle" else 2, x, y, z, fid="y%d" % k)
+            if item in verbs:
+                self._extra["y%d" % k] = dict(verb=verbs[item])
         self._beyond_spawns(out, at, trunks)
         self._spawns = out
         self._by_id = {e[0]: e for e in out}
@@ -977,7 +1297,7 @@ class Pickups:
                 due = lo + (hi - lo) * ((hash_of("%s/%d" % (fid, int(when))) % 1000) / 1000.0)
                 if clock - when < due or (e[3][0] - eye[0]) ** 2 + (e[3][1] - eye[1]) ** 2 < RESIN["far"] ** 2:
                     continue
-            elif e[1] not in REGROW["items"] or clock - when < wait:
+            elif not (e[1] in REGROW["items"] or (REGROW["apples"] and fid.startswith("t"))) or clock - when < wait:
                 continue
             elif (e[3][0] - eye[0]) ** 2 + (e[3][1] - eye[1]) ** 2 < far2:
                 continue
@@ -995,6 +1315,24 @@ class Pickups:
             self.regrow(eye)
         fx = self.game.effects
         ex, ey, ez = eye
+        # blue moonshine glows in the moonlight
+        moon = getattr(getattr(self.game.gfx, "sky", None), "moonlight", 0.0)
+        if moon > 0.02:
+            far2 = MOONSHINE["glow_far"] ** 2
+            t = self.game.clock
+            life = max(dt, 0.001) * 0.9
+            for p in self.items:
+                if p.item != "moonshine" or (p.pos[0] - ex) ** 2 + (p.pos[1] - ey) ** 2 > far2:
+                    continue
+                k = (hash_of(str(p.fixed_id)) % 100) / 100.0
+                pulse = 0.82 + 0.18 * math.sin(t * 1.3 + k * 6.0)
+                head = (p.pos[0], p.pos[1], p.pos[2] - 0.22 + 0.13)   # (p.pos stands 0.22 above a plant)
+                fx.glow.spawn(head, (0, 0, 0), 0.30, (0.35, 0.58, 1.0, 0.55 * moon * pulse), life)
+                fx.glow.spawn(head, (0, 0, 0), 0.06, (0.75, 0.88, 1.0, 0.9 * moon * pulse), life)
+                rng = self.game.rng
+                if rng.random() < dt * 1.5:             # now and then a mote of light rises from it
+                    mote = (head[0] + rng.uniform(-0.06, 0.06), head[1] + rng.uniform(-0.06, 0.06), head[2])
+                    fx.glow.spawn(mote, (0, 0, 0.12), 0.018, (0.6, 0.8, 1.0, 0.8 * moon), 1.6)
         # bees about their nests (while there is honey in them and somebody is near enough to see them)
         near = self.near(eye)
         for p in near:
@@ -1036,7 +1374,8 @@ class Pickups:
         for d in data.get("loose", ()):
             pos = d["pos"]
             if d.get("stuck"):
-                item = "blunt_arrow" if d.get("item") == "blunt_arrow" else "arrow"
+                item = d.get("item") if d.get("item") in ("blunt_arrow", "javelin", "javelin_worn", "javelin_dull") \
+                    else "arrow"
                 node = make_item(self.gfx, item, self.root)
                 node.setPos(*pos)
                 node.setHpr(*d.get("hpr", (0, 0, 0)))

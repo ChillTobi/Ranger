@@ -24,6 +24,9 @@ THEIR_COLS, THEIR_ROWS = 5, 4
 MY_X, THEIR_X, TOP = -1.26, 0.37, 0.40
 BAG_Y = TOP - (SLOTS // COLUMNS) * CELL - 0.045 - BAG_SIZE * 0.5
 THEIR_SLOTS = THEIR_COLS * THEIR_ROWS
+# the other side's places, by how many there are: (columns, cell, size) in the same room (a trader and
+# the tower's chest: 20; the ranger's own chest at the camp: 30, in smaller cells)
+THEIR_GRIDS = {20: (THEIR_COLS, CELL, SIZE), 30: (6, CELL * 5 / 6, CELL * 5 / 6 - 0.008)}
 
 
 class Exchange:
@@ -39,10 +42,12 @@ class Exchange:
         self.words = th.label(self.root, "", (THEIR_X, 0.445), 0.030, PARCH_DIM)     # what the trader says
         self.bag_title = th.label(self.root, "Herb bag", (MY_X, BAG_Y + BAG_SIZE * 0.5 + 0.010), 0.028, PARCH_DIM)
         self.sides = {}
-        layout = (("mine", MY_X, TOP, COLUMNS, SLOTS, CELL, SIZE), ("bag", MY_X, BAG_Y + BAG_SIZE * 0.5, BAG_SLOTS,
-                                                                    BAG_SLOTS, BAG_CELL, BAG_SIZE),
-                  ("theirs", THEIR_X, TOP, THEIR_COLS, THEIR_SLOTS, CELL, SIZE))
-        for side, x0, top, cols, count, cell, size in layout:
+        layout = [("mine", MY_X, TOP, COLUMNS, SLOTS, CELL, SIZE), ("bag", MY_X, BAG_Y + BAG_SIZE * 0.5, BAG_SLOTS,
+                                                                    BAG_SLOTS, BAG_CELL, BAG_SIZE)]
+        for places, (cols, cell, size) in THEIR_GRIDS.items():
+            layout.append(("theirs%d" % places, THEIR_X, TOP, cols, places, cell, size))
+        for key, x0, top, cols, count, cell, size in layout:
+            side = "theirs" if key.startswith("theirs") else key
             cells = []
             for i in range(count):
                 cx = x0 + (i % cols) * cell + size * 0.5
@@ -58,7 +63,10 @@ class Exchange:
                 count_label = th.label(self.root, "", (cx + size * 0.5 - 0.010, cy - size * 0.5 + 0.012),
                                        0.036 if size == SIZE else 0.028, PARCH, "right")
                 cells.append([b, count_label, None, size])
-            self.sides[side] = cells
+            self.sides[key] = cells
+        self.grids = {n: self.sides.pop("theirs%d" % n) for n in THEIR_GRIDS}
+        self.places = THEIR_SLOTS
+        self.sides["theirs"] = self.grids[self.places]
         self.info = th.label(self.root, "", (THEIR_X + THEIR_COLS * CELL * 0.5, -0.36), 0.040, PARCH, "center", wrap=22)
         self.money = th.label(self.root, "", (THEIR_X, -0.50), 0.038, PARCH_DIM, wrap=24)
         self.b_ok = th.button(self.root, "Accept", (0.62, -0.70), self.accept, width=0.44, scale=0.048)
@@ -79,11 +87,22 @@ class Exchange:
         self.root.hide()
 
     # ------------------------------------------------------------------ open / close
-    def open(self, mode, title, theirs, on_done, prices=None):
+    def open(self, mode, title, theirs, on_done, prices=None, places=THEIR_SLOTS):
         """mode "trade": things cost silver and the whole is accepted or cancelled.
         mode "take": a chest; things change sides freely and the result stays.
-        mode "pit": the tanning pit; hides and acorns go in, and are laid in with Accept."""
+        mode "pit": the tanning pit; hides and acorns go in, and are laid in with Accept.
+        places: how many kinds of things the other side holds (see THEIR_GRIDS)."""
         g = self.game
+        self.places = places
+        self.sides["theirs"] = self.grids[places]
+        for n, cells in self.grids.items():
+            for b, label, _model, _size in cells:
+                if n == places:
+                    b.show()
+                    label.show()
+                else:
+                    b.hide()
+                    label.hide()
         inv = g.player.inventory
         self.mode = mode
         self.on_done = on_done
@@ -201,7 +220,7 @@ class Exchange:
                                                                                       TANNING["acorns"]))
                 return
         if not any(s[0] == item for s in dst):
-            full = len(dst) >= THEIR_SLOTS if own else not self._room_for(item)
+            full = len(dst) >= self.places if own else not self._room_for(item)
             if full:
                 self.info.setText("There is no room for that.")
                 return

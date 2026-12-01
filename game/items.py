@@ -9,18 +9,19 @@ import numpy as np
 from panda3d.core import LMatrix4f, LVecBase3f, NodePath
 
 from .mathutil import mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_scale, mat_translate
-from .meshgen import Mesh, blob, box, cylinder, ellipsoid, lathe, quad, tube
+from .meshgen import Mesh, blob, box, cylinder, disc, ellipsoid, lathe, quad, tube
 from .skeleton import Skeleton
 
 # ---------------------------------------------------------------------------- definitions
 from .stats import ITEMS, STICKS, stick_left
 
-WEAPON_ORDER = ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick")
+WEAPON_ORDER = ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick", "spear")
 WEAPON_NAMES = {"fist": "Fists", "knife": "Hunting knife", "axe": "Woodsman's axe", "bow": "Yew longbow",
                 "flare": "Flare", "striker": "Flint and steel", "rod": "Fishing rod", "pipe": "Pipe",
-                "stick": "Rabbit stick"}
+                "stick": "Rabbit stick", "spear": "Throwing spear"}
 # what lies in the pack for each thing that can be taken in the hands (where the names differ)
-HELD_AS = {"flare": "flare", "burnt_stick": "flare", "firestriker": "striker", "rod": "rod", "pipe": "pipe"}
+HELD_AS = {"flare": "flare", "burnt_stick": "flare", "firestriker": "striker", "rod": "rod", "pipe": "pipe",
+           "javelin": "spear", "javelin_worn": "spear", "javelin_dull": "spear"}
 ROD_LENGTH = 1.75
 
 STEEL = (0.74, 0.76, 0.80, 1.0)
@@ -102,6 +103,54 @@ def build_axe():
             m.add_mesh(quad(p[0], p[1], p[2], p[3], col))
         m.add_mesh(quad((-t0 * 0.5, b0, z0), (t0 * 0.5, b0, z0), (t1 * 0.5, b1, z1), (-t1 * 0.5, b1, z1), STEEL_DARK))
         m.add_mesh(quad((t0 * 0.5, a0, z0), (-t0 * 0.5, a0, z0), (-t1 * 0.5, a1, z1), (t1 * 0.5, a1, z1), STEEL_DARK))
+    return m
+
+
+def build_axe_shafting():
+    """What the bound shaft adds to the axe (laid over build_axe): a binding of hide cord wound
+    tight round the haft below the head, with two strips of rawhide running up under it to the
+    eye, and the whole grip wrapped in a spiral of leather."""
+    m = Mesh()
+    cord = (0.56, 0.44, 0.30, 1.0)
+    cord_dark = (0.44, 0.33, 0.21, 1.0)
+    strip = (0.66, 0.56, 0.40, 1.0)
+
+    def haft(y):                                    # the half widths of the haft there (x, z)
+        return float(np.interp(y, (-0.16, 0.0, 0.18, 0.36, 0.50), (0.0145, 0.013, 0.0125, 0.013, 0.014))), \
+            float(np.interp(y, (-0.16, 0.0, 0.18, 0.36, 0.50), (0.019, 0.017, 0.0165, 0.017, 0.0185)))
+
+    def loop(y0, y1, turns, lift, n=14):
+        """A cord wound round the haft from y0 to y1 (lift: how far it stands off the wood)."""
+        pts = []
+        steps = max(2, int(turns * n))
+        for i in range(steps + 1):
+            t = i / steps
+            a = t * turns * math.tau
+            y = y0 + (y1 - y0) * t
+            rx, rz = haft(y)
+            pts.append((math.cos(a) * (rx + lift), y, math.sin(a) * (rz + lift)))
+        return pts
+
+    # rawhide strips (langets) up both flat sides of the haft into the eye of the head
+    for sx in (-1.0, 1.0):
+        rx, _rz = haft(0.36)
+        m.add_mesh(box(0.003, 0.15, 0.016, (sx * (rx + 0.0012), 0.335, 0.0), strip))
+    # the binding: tight turns of cord over the strips, from the head down a hand's breadth
+    m.add_mesh(tube(loop(0.300, 0.404, 20, 0.0042), 0.0028, segs=4, color=cord))
+    for y in (0.300, 0.404):                        # a darker turn at each end, where the cord is tied off
+        m.add_mesh(tube(loop(y - 0.003, y + 0.003, 1.2, 0.0058), 0.0026, segs=4, color=cord_dark))
+    # the grip: a spiral of leather strap over the whole lower haft, with its edges standing proud
+    y0, y1 = -0.155, 0.10
+    sleeve = []
+    for i in range(9):
+        y = y0 + (y1 - y0) * i / 8
+        rx, rz = haft(y)
+        sleeve.append(((0, y, 0.0), (rx + 0.0032, rz + 0.0032)))
+    m.add_mesh(tube([q[0] for q in sleeve], [q[1] for q in sleeve], segs=10, cap_start=True,
+                    color=(0.33, 0.22, 0.14, 1.0), frame_x=(1, 0, 0)))
+    m.add_mesh(tube(loop(y0 + 0.004, y1 - 0.004, 9, 0.0046, 16), 0.0016, segs=4, color=(0.22, 0.14, 0.09, 1.0)))
+    for y in (y0 + 0.004, y1 - 0.003):              # a turn of cord holds each end of the strap
+        m.add_mesh(tube(loop(y - 0.003, y + 0.003, 2, 0.0052), 0.0022, segs=4, color=cord))
     return m
 
 
@@ -226,15 +275,13 @@ def bow_nock_y(draw, length=BOW_DRAW_LENGTH):
     return -BOW_BRACE - length * max(0.0, min(1.0, draw))
 
 
-def build_arrow():
-    """Origin at the nock, flying towards +Y."""
+def _arrow_body():
+    """Shaft, nock and fletching, without a head. Origin at the nock, flying towards +Y."""
     m = Mesh()
     L = ARROW_LENGTH
     m.add_mesh(tube([(0, 0.0, 0), (0, L - 0.045, 0)], [0.0042, 0.0042], segs=5, cap_start=True,
                     color=(0.80, 0.70, 0.50, 1.0)))
     m.add_mesh(tube([(0, 0.0, 0), (0, 0.018, 0)], [0.0052, 0.0052], segs=5, color=(0.25, 0.18, 0.12, 1.0)))
-    m.add_mesh(tube([(0, L - 0.060, 0), (0, L - 0.045, 0), (0, L - 0.040, 0), (0, L, 0)],
-                    [0.0048, 0.0052, 0.0105, 0.0006], segs=6, color=STEEL_DARK))
     for i in range(3):
         a = i * 120.0 + 90.0
         col = (0.72, 0.16, 0.12, 1.0) if i == 0 else (0.86, 0.85, 0.80, 1.0)
@@ -247,6 +294,15 @@ def build_arrow():
     return m
 
 
+def build_arrow():
+    """Origin at the nock, flying towards +Y."""
+    m = _arrow_body()
+    L = ARROW_LENGTH
+    m.add_mesh(tube([(0, L - 0.060, 0), (0, L - 0.045, 0), (0, L - 0.040, 0), (0, L, 0)],
+                    [0.0048, 0.0052, 0.0105, 0.0006], segs=6, color=STEEL_DARK))
+    return m
+
+
 # ---------------------------------------------------------------------------- other items
 def build_apple():
     m = lathe([(0.0, -0.036), (0.022, -0.038), (0.040, -0.022), (0.046, 0.0), (0.040, 0.024), (0.022, 0.036),
@@ -256,6 +312,144 @@ def build_apple():
     m.col[:, 1] = np.where(z > 0.0, 0.16, 0.42)
     m.col[:, 2] = np.where(z > 0.0, 0.12, 0.14)
     m.add_mesh(tube([(0, 0, 0.026), (0.004, 0, 0.05)], [0.003, 0.002], segs=4, color=WOOD_DARK))
+    return m
+
+
+def build_porcini():
+    """Two penny buns: a fat brown cap on a thick, pale, bulging stem."""
+    m = Mesh()
+    for (dx, dy, k, lean) in ((0.0, 0.0, 1.0, 0.0), (0.06, 0.035, 0.68, 9.0)):
+        b = lathe([(0.0, 0.0), (0.022, 0.0), (0.030, 0.022), (0.026, 0.050), (0.019, 0.068), (0.019, 0.068),
+                   (0.050, 0.064), (0.050, 0.064), (0.054, 0.074), (0.046, 0.090), (0.026, 0.100), (0.0, 0.104)],
+                  12, (0.88, 0.84, 0.72, 1.0))
+        z = b.pos[:, 2]
+        cap = z > 0.066
+        b.col[cap, :3] = (0.46, 0.28, 0.14)
+        b.col[(z > 0.062) & (z < 0.0665), :3] = (0.82, 0.80, 0.56)          # the pale yellow pores beneath
+        b.transform(mat_chain(mat_translate(dx, dy, 0.0), mat_rot_x(lean), mat_scale(k)))
+        m.add_mesh(b)
+    return m
+
+
+def build_chanterelle():
+    """A small cluster of golden funnels."""
+    m = Mesh()
+    gold = (0.96, 0.66, 0.16, 1.0)
+    for i, (dx, dy, k, lean) in enumerate(((0.0, 0.0, 1.0, 0.0), (0.035, 0.02, 0.8, 14.0), (-0.03, 0.028, 0.72, -12.0),
+                                           (0.01, -0.035, 0.62, 10.0))):
+        f = lathe([(0.0, 0.0), (0.008, 0.0), (0.009, 0.022), (0.016, 0.036), (0.030, 0.046), (0.032, 0.050),
+                   (0.026, 0.050), (0.0, 0.042)], 9, gold)
+        f.col[f.pos[:, 2] < 0.02, :3] = (0.92, 0.62, 0.20)
+        f.col[(f.pos[:, 2] > 0.045), :3] = (0.98, 0.72, 0.20)
+        f.transform(mat_chain(mat_translate(dx, dy, 0.0), mat_rot_z(70.0 * i), mat_rot_y(lean), mat_scale(k)))
+        m.add_mesh(f)
+    return m
+
+
+def build_fly_amanita():
+    """A fly amanita, red with white flecks, on a white stem with a ring and a bulb; a smaller one
+    still round beside it."""
+    m = Mesh()
+    white = (0.95, 0.94, 0.90, 1.0)
+    red = (0.82, 0.10, 0.06, 1.0)
+    for (dx, dy, k, open_) in ((0.0, 0.0, 1.0, True), (0.055, 0.03, 0.62, False)):
+        h = 0.14 if open_ else 0.08
+        b = lathe([(0.0, 0.0), (0.020, 0.0), (0.022, 0.012), (0.014, 0.026), (0.011, h * 0.6), (0.010, h)],
+                  10, white)
+        b.add_mesh(lathe([(0.011, h * 0.70), (0.022, h * 0.64), (0.012, h * 0.72)], 10, white))      # the ring
+        if open_:
+            cap = lathe([(0.012, h - 0.004), (0.060, h - 0.002), (0.060, h - 0.002), (0.062, h + 0.006),
+                         (0.050, h + 0.018), (0.028, h + 0.026), (0.0, h + 0.029)], 14, red)
+            cap.col[cap.pos[:, 2] < h, :3] = white[:3]
+            spots = [(math.cos(a) * r, math.sin(a) * r) for r, n in ((0.0, 1), (0.025, 6), (0.045, 9))
+                     for a in np.arange(n) * math.tau / n + r * 40.0]
+        else:
+            cap = ellipsoid(0.034, 0.034, 0.030, 10, 6, red, (0.0, 0.0, h + 0.012))
+            cap.pos[:, 2] = np.maximum(cap.pos[:, 2], h - 0.004)
+            spots = [(math.cos(a) * r, math.sin(a) * r) for r, n in ((0.0, 1), (0.020, 6)) for a in np.arange(n) * math.tau / n]
+        b.add_mesh(cap)
+        for sx, sy in spots:                        # the white flecks, set on the curve of the cap
+            rr = math.hypot(sx, sy)
+            if open_:
+                z = h + float(np.interp(rr, (0.0, 0.028, 0.050, 0.062), (0.029, 0.026, 0.018, 0.006))) + 0.001
+            else:
+                z = h + 0.012 + 0.030 * math.sqrt(max(0.0, 1.0 - (rr / 0.034) ** 2))
+            b.add_mesh(ellipsoid(0.0048, 0.0048, 0.0028, 5, 3, white, (sx, sy, z)))
+        b.transform(mat_chain(mat_translate(dx, dy, 0.0), mat_scale(k)))
+        m.add_mesh(b)
+    return m
+
+
+def build_moonshine():
+    """Blue moonshine: a low cushion of narrow grey-green leaves with three flowers like stars, five
+    pointed petals each, deep blue at the heart and pale at the tips."""
+    m = Mesh()
+    deep = (0.16, 0.30, 0.86, 1.0)
+    pale = (0.62, 0.80, 1.0, 1.0)
+    for k in range(9):
+        lf = _leaf(0.06, 0.010, (0.34, 0.44, 0.36, 1.0))
+        lf.transform(mat_chain(mat_rot_z(40.0 * k), mat_rot_x(16.0 + 9.0 * (k % 3))))
+        m.add_mesh(lf)
+    for i, (h, turn) in enumerate(((0.075, 0.0), (0.06, 130.0), (0.05, 250.0))):
+        s = _stem(h, (0.30, 0.42, 0.30, 1.0), 0.008)
+        top = (0.004, 0.0, h)
+        for p in range(5):                          # the star: five pointed petals
+            pts = [(0.0, 0.0, 0.0), (0.0085, 0.010, 0.002), (0.0, 0.030, 0.004), (-0.0085, 0.010, 0.002)]
+            pet = Mesh()
+            pet.add(pts, (0, 0, 1), None, [(0, 1, 2), (0, 2, 3)], deep)
+            pet.col[2, :3] = pale[:3]              # (the tip is pale)
+            pet.col[1, :3] = pet.col[3, :3] = [(a + b) * 0.5 for a, b in zip(deep[:3], pale[:3])]
+            pet.double_sided()
+            pet.transform(mat_chain(mat_translate(*top), mat_rot_z(p * 72.0), mat_rot_x(12.0)))
+            s.add_mesh(pet)
+        s.add_mesh(ellipsoid(0.0045, 0.0045, 0.003, 6, 3, (0.92, 0.96, 1.0, 1.0), (top[0], 0.0, h + 0.002)))
+        s.transform(mat_chain(mat_rot_z(turn), mat_translate(0.018 * (i > 0), 0.0, 0.0)))
+        m.add_mesh(s)
+    return m
+
+
+def build_hemp():
+    """A stalk of hemp: hand-shaped leaves of seven fingers in pairs up the stem, a green head of seed."""
+    m = Mesh()
+    green = (0.30, 0.48, 0.20, 1.0)
+    h = 1.25
+    m.add_mesh(tube([(0, 0, 0), (0.02, 0.0, h * 0.5), (0.0, 0.01, h)], [0.010, 0.008, 0.004], segs=5, color=green))
+
+    def hand(size, col):
+        f = Mesh()
+        for j, (a, ln) in enumerate(((0, 1.0), (-28, 0.86), (28, 0.86), (-56, 0.66), (56, 0.66), (-84, 0.40),
+                                     (84, 0.40))):
+            lf = _leaf(size * ln, size * ln * 0.22, col)
+            lf.transform(mat_rot_z(a))
+            f.add_mesh(lf)
+        return f
+
+    for k in range(6):
+        z = 0.20 + k * 0.17
+        size = 0.22 - 0.02 * k
+        for side in (0.0, 180.0):
+            leaf = hand(size, (0.22 + 0.02 * (k % 2), 0.46 + 0.03 * (k % 3), 0.16, 1.0))
+            leaf.transform(mat_chain(mat_translate(0.0, 0.0, z), mat_rot_z(side + 90.0 * k), mat_rot_x(18.0 + 6.0 * k)))
+            m.add_mesh(leaf)
+    for k in range(9):                              # the seed head
+        a = k * 2.4
+        z = h - 0.18 + 0.02 * k
+        r = 0.035 * (1.0 - k / 10.0)
+        m.add_mesh(ellipsoid(0.016, 0.016, 0.03, 5, 4, (0.38, 0.52, 0.22, 1.0), (math.cos(a) * r, math.sin(a) * r, z)))
+    return m
+
+
+def build_duckweed():
+    """A floating mat of tiny round leaves, lying flat on the water (z = 0 is the water's face)."""
+    m = Mesh()
+    rng = np.random.default_rng(77)
+    for k in range(150):
+        r = 0.28 * math.sqrt(rng.random())
+        a = rng.random() * math.tau
+        x, y = math.cos(a) * r, math.sin(a) * r * 0.8
+        g = rng.uniform(0.86, 1.12)
+        m.add_mesh(disc(rng.uniform(0.010, 0.017), 6, 0.002 + 0.001 * (k % 2),
+                        (0.26 * g, 0.46 * g, 0.12 * g, 1.0)).transformed(mat_translate(x, y, 0.0)))
     return m
 
 
@@ -345,6 +539,15 @@ def build_potion():
     return m
 
 
+def build_moon_potion(color, neck):
+    """A healing draught's bottle filled with something brewed with blue moonshine."""
+    m = build_potion()
+    body = m.pos[:, 2] <= 0.11
+    m.col[body, :3] = color
+    m.col[~body & (m.pos[:, 2] < 0.15), :3] = neck
+    return m
+
+
 def build_rope():
     """A coil of cord."""
     col = (0.63, 0.51, 0.34, 1.0)
@@ -428,6 +631,8 @@ def build_pelt(big=False, kind=None):
         s, c0, c1 = 0.26, (0.40, 0.40, 0.41, 1.0), (0.72, 0.71, 0.68, 1.0)
     elif kind == "fox":
         s, c0, c1 = 0.19, (0.74, 0.36, 0.13, 1.0), (0.92, 0.66, 0.40, 1.0)
+    elif kind == "squirrel":
+        s, c0, c1 = 0.10, (0.58, 0.28, 0.12, 1.0), (0.76, 0.44, 0.22, 1.0)
     m = Mesh()
     pos = [(0.0, 0.0, 0.012)] + pts
     col = [c0] + [c1] * n
@@ -485,20 +690,13 @@ def build_amulet():
 
 def build_blunt_arrow():
     """An arrow with a blunt knob of antler for a head. Origin at the nock, flying towards +Y."""
-    m = build_arrow()
+    m = _arrow_body()                                 # (the same shaft as an arrow, without the iron head)
     L = ARROW_LENGTH
-    keep = m.pos[:, 1] < L - 0.062                   # (the iron head goes)
-    m2 = Mesh()
-    tri = m.tri[np.all(keep[m.tri], axis=1)]
-    idx = np.nonzero(keep)[0]
-    remap = -np.ones(len(keep), dtype=np.int64)
-    remap[idx] = np.arange(len(idx))
-    m2.add(m.pos[idx], m.nrm[idx], m.uv[idx], remap[tri].astype(np.uint32), m.col[idx])
     antler = (0.86, 0.80, 0.66, 1.0)
-    m2.add_mesh(tube([(0, L - 0.070, 0), (0, L - 0.052, 0), (0, L - 0.020, 0), (0, L - 0.004, 0)],
-                     [0.0050, 0.0110, 0.0125, 0.0085], segs=8, cap_end=True, color=antler))
-    m2.add_mesh(tube([(0, L - 0.074, 0), (0, L - 0.060, 0)], [0.0052, 0.0060], segs=6, color=(0.30, 0.20, 0.13, 1.0)))
-    return m2
+    m.add_mesh(tube([(0, L - 0.070, 0), (0, L - 0.052, 0), (0, L - 0.020, 0), (0, L - 0.004, 0)],
+                    [0.0050, 0.0110, 0.0125, 0.0085], segs=8, cap_end=True, color=antler))
+    m.add_mesh(tube([(0, L - 0.074, 0), (0, L - 0.060, 0)], [0.0052, 0.0060], segs=6, color=(0.30, 0.20, 0.13, 1.0)))
+    return m
 
 
 def build_fur_hat():
@@ -632,17 +830,23 @@ def build_yarrow():
     return m
 
 
-def build_blowball():
+def build_dandelion():
+    """A rosette of leaves with three yellow flowers."""
     m = Mesh()
-    for i, h in enumerate((0.24, 0.19)):
-        s = _stem(h, (0.42, 0.55, 0.30, 1.0), 0.015)
-        s.add_mesh(ellipsoid(0.034, 0.034, 0.034, 8, 6, (0.93, 0.93, 0.90, 1.0), (0.008, 0, h + 0.02)))
-        s.add_mesh(ellipsoid(0.012, 0.012, 0.012, 5, 4, (0.55, 0.50, 0.36, 1.0), (0.008, 0, h + 0.02)))
-        s.transform(mat_chain(mat_rot_z(160.0 * i), mat_translate(0.035, 0.0, 0.0)))
+    for i, h in enumerate((0.22, 0.17, 0.25)):
+        s = _stem(h, (0.42, 0.56, 0.30, 1.0), 0.015)
+        top = (0.008, 0.0, h)
+        s.add_mesh(ellipsoid(0.010, 0.010, 0.010, 6, 4, (0.36, 0.50, 0.24, 1.0), (top[0], 0, h - 0.004)))
+        for k in range(16):                     # many narrow rays, a little cupped
+            pet = _leaf(0.034, 0.011, (0.98, 0.80, 0.10, 1.0) if k % 2 else (1.0, 0.86, 0.16, 1.0))
+            pet.transform(mat_chain(mat_translate(*top), mat_rot_z(k * 360.0 / 16), mat_rot_x(22.0)))
+            s.add_mesh(pet)
+        s.add_mesh(ellipsoid(0.011, 0.011, 0.006, 7, 3, (0.96, 0.70, 0.06, 1.0), (top[0], 0, h + 0.004)))
+        s.transform(mat_chain(mat_rot_z(130.0 * i), mat_translate(0.035, 0.0, 0.0)))
         m.add_mesh(s)
-    for k in range(6):
-        lf = _leaf(0.11, 0.028, (0.28, 0.50, 0.20, 1.0))
-        lf.transform(mat_chain(mat_rot_z(60.0 * k + 10.0), mat_rot_x(72.0)))
+    for k in range(7):
+        lf = _leaf(0.14, 0.034, (0.27 + 0.03 * (k % 2), 0.50, 0.20, 1.0))         # (the rosette lies low)
+        lf.transform(mat_chain(mat_rot_z(51.0 * k + 10.0), mat_rot_x(20.0 + 6.0 * (k % 3))))
         m.add_mesh(lf)
     return m
 
@@ -1198,6 +1402,93 @@ def build_acorn(color=(0.56, 0.40, 0.20, 1.0), cup=(0.36, 0.27, 0.16, 1.0)):
     return m
 
 
+def build_walnut():
+    """A few walnuts in their wrinkled brown shells, and one still in its split green husk."""
+    m = Mesh()
+    rng = np.random.default_rng(23)
+    shell = (0.74, 0.60, 0.42, 1.0)
+    for x, y, turn, tip in ((0.0, 0.0, 0.0, 10.0), (0.038, 0.012, 120.0, 70.0), (-0.016, 0.036, 230.0, 30.0),
+                            (0.026, -0.034, 40.0, 85.0)):
+        nut = ellipsoid(0.016, 0.015, 0.019, 9, 7, shell, (0.0, 0.0, 0.0))
+        z = nut.pos[:, 2] / 0.019
+        a = np.arctan2(nut.pos[:, 1], nut.pos[:, 0])
+        bumps = 1.0 + 0.07 * np.sin(a * 7.0 + z * 5.0) * np.sqrt(np.clip(1.0 - z * z, 0.0, 1.0))
+        nut.pos[:, 0] *= bumps
+        nut.pos[:, 1] *= bumps
+        dark = 0.86 + 0.14 * np.sin(a * 7.0 + z * 5.0)
+        nut.col[:, :3] *= dark[:, None]
+        nut.col[np.abs(nut.pos[:, 1]) < 0.0022, :3] = (0.42, 0.31, 0.19)       # the seam round the shell
+        nut.transform(mat_chain(mat_translate(x, y, 0.016), mat_rot_z(turn + rng.uniform(-20, 20)), mat_rot_x(tip)))
+        m.add_mesh(nut)
+    husk = ellipsoid(0.022, 0.021, 0.024, 9, 7, (0.34, 0.44, 0.18, 1.0), (0.0, 0.0, 0.0))
+    husk.col[husk.pos[:, 2] > 0.012, :3] = (0.26, 0.22, 0.12)                 # split and browning at the top
+    husk.transform(mat_translate(-0.040, -0.018, 0.020))
+    m.add_mesh(husk)
+    return m
+
+
+def build_sword():
+    """Rayna's sword: a straight double-edged blade, a crossguard, a leather-wrapped grip and a round
+    pommel. Held like the axe: the grip at the origin, the blade along +Y."""
+    m = Mesh()
+    m.add_mesh(tube([(0, -0.10, 0), (0, 0.0, 0), (0, 0.06, 0)], [0.015, 0.016, 0.015], segs=7, color=LEATHER))
+    m.add_mesh(ellipsoid(0.022, 0.02, 0.022, 8, 5, STEEL_DARK, (0.0, -0.115, 0.0)))
+    m.add_mesh(box(0.024, 0.022, 0.18, (0.0, 0.075, 0.0), STEEL_DARK))                   # the crossguard
+    blade = Mesh()
+    L = 0.76
+    for s in (-1.0, 1.0):                         # two faces, a ridge down the middle
+        p = [(0.0, 0.09, s * 0.024), (s * 0.006, 0.09, 0.0), (s * 0.006, 0.09 + L * 0.85, 0.0),
+             (0.0, 0.09 + L * 0.85, s * 0.018), (0.0, 0.09 + L, 0.0)]
+        blade.add_mesh(quad(p[0], p[1], p[2], p[3], STEEL))
+        blade.add_mesh(quad((0.0, 0.09, s * 0.024), (0.0, 0.09 + L * 0.85, s * 0.018), (-s * 0.006, 0.09 + L * 0.85, 0.0),
+                            (-s * 0.006, 0.09, 0.0), STEEL))
+        tip = Mesh()
+        tip.add([p[2], p[3], p[4]], (1, 0, 0), None, [(0, 1, 2)], STEEL)
+        tip.double_sided()
+        blade.add_mesh(tip)
+        tip2 = Mesh()
+        tip2.add([(-s * 0.006, 0.09 + L * 0.85, 0.0), (0.0, 0.09 + L * 0.85, s * 0.018), p[4]], (1, 0, 0), None,
+                 [(0, 1, 2)], STEEL)
+        tip2.double_sided()
+        blade.add_mesh(tip2)
+    blade.double_sided()
+    m.add_mesh(blade)
+    return m
+
+
+def build_javelin(head=STEEL_DARK):
+    """A short throwing spear. Laid out like an arrow (its head at ARROW_LENGTH along +Y), so that it
+    flies and sticks like one; the shaft runs on back past the origin. (A worn or blunt one: a duller head.)"""
+    m = Mesh()
+    L = ARROW_LENGTH
+    m.add_mesh(tube([(0, -0.48, 0), (0, L - 0.10, 0)], [0.0105, 0.0115], segs=7, cap_start=True,
+                    color=(0.62, 0.50, 0.34, 1.0)))
+    m.add_mesh(tube([(0, -0.02, 0), (0, 0.10, 0)], [0.0135, 0.0135], segs=7, color=LEATHER))        # the grip
+    m.add_mesh(tube([(0, L - 0.12, 0), (0, L - 0.09, 0), (0, L - 0.07, 0), (0, L, 0)],
+                    [0.012, 0.012, 0.020, 0.0008], segs=6, color=head))
+    return m
+
+
+def build_snake_hide():
+    """An adder's skin, flattened and dried, lying in a loose S; the dark zigzag down its middle."""
+    m = Mesh()
+    n = 24
+    pts, radii = [], []
+    for i in range(n):
+        t = i / (n - 1)
+        pts.append((0.06 * math.sin(t * math.pi * 2.0), -0.26 + 0.52 * t, 0.004))
+        w = 0.040 * math.sin(min(1.0, t * 1.2) * math.pi * 0.95) ** 0.6 + 0.004
+        radii.append((w, 0.003))
+    strip = tube(pts, radii, segs=8, cap_start=True, cap_end=True, color=(0.56, 0.52, 0.38, 1.0),
+                 frame_x=(1.0, 0.0, 0.0))
+    y = strip.pos[:, 1]
+    x = strip.pos[:, 0] - 0.06 * np.sin((y + 0.26) / 0.52 * math.pi * 2.0)
+    dark = np.abs(x - 0.018 * np.sin(y * 70.0)) < 0.010
+    strip.col[dark, :3] = (0.14, 0.12, 0.09)
+    m.add_mesh(strip)
+    return m
+
+
 def build_acorn_brew():
     m = lathe([(0.0, 0.0), (0.026, 0.0), (0.031, 0.014), (0.031, 0.060), (0.020, 0.082), (0.011, 0.092),
                (0.011, 0.110), (0.014, 0.112), (0.014, 0.112), (0.0, 0.112)], 10, (0.20, 0.13, 0.08, 1.0))
@@ -1279,7 +1570,10 @@ BUILDERS = {
     "blunt_arrow": build_blunt_arrow, "fur_hat": build_fur_hat,
     "eagle_feather": build_eagle_feather, "herb_bag": build_herb_bag, "resin": build_resin,
     "resin_bark": build_resin_bark, "feather": build_feather, "wire": build_wire, "fire_arrow": build_fire_arrow,
-    "carrot": build_carrot, "carrot_plant": build_carrot_plant, "acorn": build_acorn,
+    "carrot": build_carrot, "carrot_plant": build_carrot_plant, "acorn": build_acorn, "walnut": build_walnut,
+    "sword": build_sword, "javelin": build_javelin, "snake_hide": build_snake_hide,
+    "javelin_worn": lambda: build_javelin((0.36, 0.35, 0.34, 1.0)),
+    "javelin_dull": lambda: build_javelin((0.30, 0.27, 0.24, 1.0)),
     "roast_acorn": lambda: build_acorn((0.30, 0.19, 0.10, 1.0), (0.20, 0.14, 0.08, 1.0)),
     "acorn_brew": build_acorn_brew, "ranger_stew": build_ranger_stew, "carving": build_carving,
     "wood": build_wood, "pot": build_pot, "potato": build_potato, "oat": build_oat, "cloth": build_cloth,
@@ -1288,18 +1582,23 @@ BUILDERS = {
     "roast_fish": lambda: build_fish(True), "bear_hide": lambda: build_pelt(kind="bear"),
     "wolf_pelt": lambda: build_pelt(kind="wolf"), "blanket_flat": build_blanket_flat,
     "pot_plain": lambda: build_pot(False), "fish_swim": lambda: build_fish(skinned=True), "float": build_float,
-    "armor": build_armor, "blanket": build_blanket, "yarrow": build_yarrow, "blowball": build_blowball,
+    "armor": build_armor, "blanket": build_blanket, "yarrow": build_yarrow, "dandelion": build_dandelion,
     "thistle": build_thistle, "wild_garlic": build_wild_garlic, "berries": build_berries,
     "flare": lambda: _build_stick(False), "burnt_stick": lambda: _build_stick(True),
     "firestriker": build_firestriker, "steel": build_steel, "flint": build_flint, "bottle": build_bottle,
-    "knife": build_knife, "axe": build_axe, "bow": build_bow, "arrow": build_arrow,
+    "knife": build_knife, "axe": build_axe, "axe_shafting": build_axe_shafting, "bow": build_bow, "arrow": build_arrow,
     "apple": build_apple, "bread": build_bread, "herb": build_herb, "mushroom": build_mushroom,
+    "porcini": build_porcini, "chanterelle": build_chanterelle, "fly_amanita": build_fly_amanita, "hemp": build_hemp,
+    "duckweed": build_duckweed, "moonshine": build_moonshine,
+    "moon_draught": lambda: build_moon_potion((0.22, 0.42, 0.92), (0.66, 0.78, 0.96)),
+    "moon_ward": lambda: build_moon_potion((0.86, 0.62, 0.20), (0.62, 0.76, 0.98)),
     "raw_meat": lambda: build_meat(False), "roast_meat": lambda: build_meat(True), "potion": build_potion,
     "pelt": lambda: build_pelt(False), "hide": lambda: build_pelt(True), "antlers": build_antlers,
     "coin": build_coins, "amulet": build_amulet, "arrows": build_arrow_bundle, "pouch": build_pouch,
     "rope": build_rope, "trap": build_trap, "trap3": build_trap, "trap2": build_trap, "trap1": build_trap,
     "trap_fallen": lambda: build_trap(True), "meat_bait": build_meat_bait,
     "fox_pelt": lambda: build_pelt(kind="fox"), "flute": build_flute,
+    "squirrel_pelt": lambda: build_pelt(kind="squirrel"),
 }
 
 for _i in STICKS:
@@ -1310,7 +1609,7 @@ for _i in STICKS:
 GROUND_POSE = {
     "rope": ((0, 0, 0), 0.0), "trap": ((0, 0, 0), 0.0), "trap3": ((0, 0, 0), 0.0), "trap2": ((0, 0, 0), 0.0),
     "trap1": ((0, 0, 0), 0.0), "trap_fallen": ((0, 0, 0), 0.0), "meat_bait": ((0, 0, 0), 0.0),
-    "fox_pelt": ((25, 0, 0), 0.012), "flute": ((30, 0, 0), 0.012),
+    "fox_pelt": ((25, 0, 0), 0.012), "flute": ((30, 0, 0), 0.012), "squirrel_pelt": ((25, 0, 0), 0.01),
     "horn": ((20, 0, 0), 0.0), "goat_hide": ((25, 0, 0), 0.012), "silver_ore": ((0, 0, 0), 0.0),
     "gold_nugget": ((0, 0, 0), 0.0),
     "rose_hip": ((0, 0, 0), 0.0), "honey": ((20, 0, 0), 0.0), "rose_tea": ((0, 0, 0), 0.0),
@@ -1320,14 +1619,19 @@ GROUND_POSE = {
     "blunt_arrow": ((15, 0, 0), 0.012), "fur_hat": ((0, 0, 0), 0.0),
     "watcher_cloak": ((15, 0, 0), 0.0), "eagle_feather": ((40, 0, 0), 0.0), "herb_bag": ((0, 0, 0), 0.0),
     "resin": ((0, 0, 0), 0.0), "feather": ((40, 0, 0), 0.0), "wire": ((0, 0, 0), 0.0),
-    "fire_arrow": ((15, 0, 0), 0.02), "carrot": ((30, 0, 0), 0.0), "acorn": ((0, 0, 0), 0.0),
+    "fire_arrow": ((15, 0, 0), 0.02), "carrot": ((30, 0, 0), 0.0), "acorn": ((0, 0, 0), 0.0), "walnut": ((0, 0, 0), 0.0),
+    "sword": ((0, 0, 0), 0.02), "javelin": ((0, 0, 0), 0.012), "snake_hide": ((0, 0, 0), 0.0), "javelin_worn": ((0, 0, 0), 0.012),
+    "javelin_dull": ((0, 0, 0), 0.012),
     "roast_acorn": ((0, 0, 0), 0.0), "acorn_brew": ((0, 0, 0), 0.0), "ranger_stew": ((0, 0, 0), 0.0),
     "wood": ((35, 0, 0), 0.0), "pot": ((0, 0, 0), 0.0), "potato": ((0, 0, 0), 0.0), "oat": ((0, 0, 0), 0.0),
     "cloth": ((20, 0, 0), 0.0), "stew": ((0, 0, 0), 0.0), "porridge": ((0, 0, 0), 0.0), "bandage": ((30, 0, 0), 0.0),
     "antidote": ((0, 0, 0), 0.0), "rod": ((25, 0, 0), 0.016), "worm": ((0, 0, 0), 0.0), "crumbs": ((0, 0, 0), 0.0),
     "fish": ((40, 0, 0), 0.0), "roast_fish": ((40, 0, 0), 0.0), "bear_hide": ((25, 0, 0), 0.014),
     "wolf_pelt": ((25, 0, 0), 0.012), "blanket_flat": ((0, 0, 0), 0.0),
-    "armor": ((0, 0, 0), 0.0), "blanket": ((30, 0, 0), 0.0), "yarrow": ((0, 0, 0), 0.0), "blowball": ((0, 0, 0), 0.0),
+    "armor": ((0, 0, 0), 0.0), "blanket": ((30, 0, 0), 0.0), "yarrow": ((0, 0, 0), 0.0), "dandelion": ((0, 0, 0), 0.0),
+    "porcini": ((0, 0, 0), 0.0), "chanterelle": ((0, 0, 0), 0.0), "fly_amanita": ((0, 0, 0), 0.0),
+    "hemp": ((0, 0, 0), 0.0), "duckweed": ((0, 0, 0), 0.0), "moonshine": ((0, 0, 0), 0.0),
+    "moon_draught": ((0, 0, 0), 0.0), "moon_ward": ((0, 0, 0), 0.0),
     "thistle": ((0, 0, 0), 0.0), "wild_garlic": ((0, 0, 0), 0.0), "berries": ((0, 0, 0), 0.0),
     "flare": ((20, 0, 90), 0.014), "burnt_stick": ((20, 0, 90), 0.014), "firestriker": ((0, 90, 0), 0.008),
     "bottle": ((0, 0, 0), 0.0),
@@ -1351,13 +1655,15 @@ ICON_POSE = {
     "pipe": ((90, 0, 0), -16, 0.90),
     "rope": ((0, 58, 0), 0, 0.80), "trap": ((-60, 14, 0), 0, 0.92), "trap3": ((-60, 14, 0), 0, 0.92),
     "trap2": ((-60, 14, 0), 0, 0.92), "trap1": ((-60, 14, 0), 0, 0.92), "meat_bait": ((0, 48, 0), -12, 0.70),
-    "fox_pelt": ((0, 74, 0), 0, 0.84), "flute": ((-90, 0, 0), -42, 0.92),
+    "fox_pelt": ((0, 74, 0), 0, 0.84), "flute": ((-90, 0, 0), -42, 0.92), "squirrel_pelt": ((0, 74, 0), 0, 0.78),
     "whetstone": ((30, 40, 0), -14, 0.84), "boots": ((-150, 6, 0), 0, 0.82), "cloak": ((0, 44, 0), 0, 0.88),
     "nail_boots": ((-150, 6, 0), 0, 0.82), "letter": ((0, 62, 0), -14, 0.80),
     "blunt_arrow": ((-90, 0, 0), -42, 0.92), "fur_hat": ((0, 18, 0), 0, 0.84),
     "watcher_cloak": ((0, 44, 0), 0, 0.88), "eagle_feather": ((0, 86, 0), -38, 0.92), "herb_bag": ((0, 12, 0), 0, 0.80),
     "resin": ((0, 40, 0), 0, 0.62), "feather": ((0, 86, 0), -40, 0.92), "wire": ((0, 50, 0), 0, 0.74),
-    "fire_arrow": ((-90, 0, 0), -42, 0.92), "carrot": ((0, 80, 0), -36, 0.88), "acorn": ((0, 50, 0), 0, 0.66),
+    "fire_arrow": ((-90, 0, 0), -42, 0.92), "carrot": ((0, 80, 0), -36, 0.88), "acorn": ((0, 50, 0), 0, 0.66), "walnut": ((0, 40, 0), 0, 0.66),
+    "javelin": ((-90, 0, 0), -42, 0.92), "sword": ((-90, 0, 0), -42, 0.92), "snake_hide": ((0, 60, 0), 0, 0.90),
+    "javelin_worn": ((-90, 0, 0), -42, 0.92), "javelin_dull": ((-90, 0, 0), -42, 0.92),
     "roast_acorn": ((0, 50, 0), 0, 0.66), "acorn_brew": ((0, 10, 0), 0, 0.74), "ranger_stew": ((0, 36, 0), 0, 0.80),
     "wood": ((20, 30, 0), -18, 0.90), "pot": ((0, 14, 0), 0, 0.84), "potato": ((0, 40, 0), 0, 0.72),
     "oat": ((0, 14, 0), 0, 0.74), "cloth": ((20, 42, 0), 0, 0.82), "stew": ((0, 36, 0), 0, 0.80),
@@ -1366,7 +1672,10 @@ ICON_POSE = {
     "fish": ((0, 78, 0), -20, 0.90), "roast_fish": ((0, 78, 0), -20, 0.92), "bear_hide": ((0, 74, 0), 0, 0.90),
     "wolf_pelt": ((0, 74, 0), 0, 0.84),
     "armor": ((180, 4, 0), 0, 0.84), "blanket": ((0, 10, 0), -14, 0.86), "yarrow": ((0, 8, 0), 0, 0.84),
-    "blowball": ((0, 12, 0), 0, 0.80), "thistle": ((0, 6, 0), 0, 0.88), "wild_garlic": ((0, 26, 0), 0, 0.82),
+    "dandelion": ((0, 12, 0), 0, 0.80),
+    "porcini": ((30, 14, 0), 0, 0.72), "chanterelle": ((30, 18, 0), 0, 0.70), "fly_amanita": ((30, 12, 0), 0, 0.78),
+    "hemp": ((0, 8, 0), 0, 0.90), "duckweed": ((0, 60, 0), 0, 0.80), "moonshine": ((0, 40, 0), 0, 0.74),
+    "moon_draught": ((0, 10, 0), 0, 0.80), "moon_ward": ((0, 10, 0), 0, 0.80), "thistle": ((0, 6, 0), 0, 0.88), "wild_garlic": ((0, 26, 0), 0, 0.82),
     "berries": ((0, 40, 0), 0, 0.60),
     "flare": ((-90, 0, 0), -42, 0.92), "burnt_stick": ((-90, 0, 0), -42, 0.92), "firestriker": ((0, 0, 0), 0, 0.66),
     "bottle": ((0, 8, 0), 0, 0.80),

@@ -81,6 +81,7 @@ def save(game, slot):
         "holders": game.holders.to_save(),
         "bushes": [round(b.wait, 1) for b in game.bushes],
         "chest_items": [list(s) for s in game.chest.items],
+        "camp_chest_items": [list(s) for s in game.camp_chest.items],
         "stock": {who: [list(s) for s in stacks] for who, stacks in game.stock.items()},
         "clouds": list(game.world.sky.cloud_offset),
         "hour": game.world.sky.hour,
@@ -109,7 +110,19 @@ def read(slot):
         return None
     if not isinstance(data, dict) or "player" not in data:
         return None
-    return data
+    return _renamed(data)
+
+
+def _renamed(v):
+    """A saved game with the old names of renamed items (stats.RENAMED) in it, with the new ones."""
+    from .stats import RENAMED
+    if isinstance(v, dict):
+        return {RENAMED.get(k, k) if isinstance(k, str) else k: _renamed(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_renamed(x) for x in v]
+    if isinstance(v, str):
+        return RENAMED.get(v, v)
+    return v
 
 
 def info(slot):
@@ -169,7 +182,10 @@ def apply(game, data):
     game.player.inventory.spill = []
     for b, wait in zip(game.bushes, data.get("bushes", [])):
         b.set_wait(float(wait))
-    game.chest.set_open(False, instant=True)
+    for c in game.chests:
+        c.set_open(False, instant=True)
+    from .stats import ITEMS
+    game.camp_chest.items = [[str(i), int(c)] for i, c in data.get("camp_chest_items", []) if i in ITEMS and int(c) > 0]
     if "chest_items" in data:
         game.chest.items = [[str(i), int(c)] for i, c in data["chest_items"]]
     elif data.get("chest"):

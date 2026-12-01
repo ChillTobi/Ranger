@@ -260,6 +260,36 @@ void main() {
 #endif
     vec3 albedo = pow(tex.rgb * v_color.rgb, vec3(2.2));
 #ifdef SKINNED
+    if (v_color.a < 0.97) {
+        // a person drawn in detail (figure.py): the alpha of the colour says what this is made of, and
+        // each stuff gets a fine pattern of its own, laid on the body as it was built (it moves with it)
+        int m = int(v_color.a * 10.0 + 0.5);
+        vec3 b = v_bind;
+        float k = 1.0;
+        if (m == 9) {               // cloth: a fine weave (it fades out before it could shimmer), a little uneven
+            float ph = (b.x + b.y) * 1400.0;
+            float pv = b.z * 1400.0;
+            float fade = 1.0 - clamp(max(fwidth(ph), fwidth(pv)) * 0.35, 0.0, 1.0);
+            k = 0.95 + 0.07 * sin(ph) * sin(pv) * fade
+                + 0.12 * (texture(u_noise_tex, b.xz * 3.1 + b.yy * 2.3).r - 0.5);
+        } else if (m == 8) {        // leather: grain, and where it is worn paler
+            float g = texture(u_noise_tex, b.xz * 19.0 + b.yy * 13.0).g;
+            float w = texture(u_noise_tex, b.xz * 2.3 + b.yy * 1.7 + 0.5).b;
+            k = 0.88 + 0.16 * g + 0.20 * (w - 0.5);
+        } else if (m == 7) {        // hair: streaks along it
+            float st = texture(u_noise_tex, vec2((b.x + b.y * 0.7) * 26.0, b.z * 1.2)).r;
+            k = 0.76 + 0.44 * st;
+        } else if (m == 6) {        // iron and brass
+            k = 0.90 + 0.20 * texture(u_noise_tex, b.xz * 11.0 + b.yy * 7.0).r;
+        } else if (m == 5) {        // skin: without the grain that cloth and leather have (it showed as pores
+                                    // close up), faintly uneven in soft patches instead
+            albedo = pow(v_color.rgb * 0.92, vec3(2.2));            // (0.92: what the grain is on the whole)
+            k = 0.985 + 0.03 * (texture(u_noise_tex, b.xz * 1.6 + b.yy * 1.1).g - 0.5);
+        } else if (m == 4) {        // wool: coarse
+            k = 0.82 + 0.34 * texture(u_noise_tex, b.xz * 13.0 + b.yy * 9.0).r;
+        }
+        albedo *= k;
+    }
     if (u_wound[0].w > 0.0) {
         // a wound: a blot with a ragged rim, and what has run down from it
         float rag = texture(u_noise_tex, v_bind.xz * 1.7 + v_bind.yy * 1.3).r;

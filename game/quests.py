@@ -3,7 +3,7 @@ done. The titles stand on the left; a click on one shows on the right what the b
 from direct.gui.DirectGui import DirectFrame
 from panda3d.core import TransparencyAttrib
 
-from .stats import FIRE
+from .stats import FIRE, SNAKE_QUEST
 from .ui import GOLD, GREY, PARCH, PARCH_DIM
 
 # Each quest: an id, a title, and three functions of the game:
@@ -34,9 +34,9 @@ def _meal_text(g):
 
 
 def _remedy_text(g):
-    return ("Mira taught you two remedies. A healing bandage, made with your hands (%s): linen, yarrow and a "
-            "blowball. It stops bleeding and heals. Anti-poison, boiled in the pot over a fire: linen, a drop of "
-            "water, a thistle, yarrow and a blowball. Make one of them." % g.key_label("craft"))
+    return ("Mira taught you two remedies. A healing bandage, made with your hands (%s) by a burning fire: "
+            "linen, an acorn and two yarrow. It stops bleeding and heals. Anti-poison, boiled in the pot over a fire: linen, a drop of "
+            "water, a thistle, yarrow and a dandelion. Make one of them." % g.key_label("craft"))
 
 
 def _eagle_text(g):
@@ -179,6 +179,12 @@ QUESTS = (
          text=lambda g: "Mira says a drowned pedlar's purse lies on the bed of the lake, where it is deepest. "
                         "Swimming, look down and swim forward to dive (%s takes you down, %s up). Mind your "
                         "breath." % (g.key_label("duck"), g.key_label("jump"))),
+    dict(id="adders", title="Adders in the grass",
+         known=_f("snake_told", "snake_seen"), done=_f("mira_snakes"),
+         text=lambda g: "Adders lie in the warm grass of the great meadow beyond the pass. Come close and one "
+                        "raises its head and hisses; closer, and it strikes: half its bites carry venom. Mira the "
+                        "herb woman wants %d adder skins, for anti-poison and silver. You carry %d."
+                        % (SNAKE_QUEST["hides"], g.player.inventory.count("snake_hide"))),
     dict(id="fish", title="A fish for supper",
          known=_f("has_rod"), done=_f("fish_caught"),
          text=lambda g: "Take the rod in your hands (%s). Standing at the water, the left button casts the line; "

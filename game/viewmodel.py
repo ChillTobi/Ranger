@@ -466,6 +466,23 @@ POSES["stick"]["aim"] = POSES["axe"]["slash_a"]
 POSES["stick"]["idle"] = POSES["knife"]["idle"]       # (carried forward, not raised like the axe)
 POSES["stick"]["sprint"] = POSES["knife"]["sprint"]
 
+# the throwing spear: carried low at the right side, its point forward; the left button thrusts it straight
+# out; the guard holds it across. For a throw it is drawn back over the shoulder, the point forward and a
+# little up ("aim"), then the arm comes through ("slash_b") and follows on down ("slash_c")
+_SPEAR_IDLE = hand(R, (0.21, 0.40, -0.21), (-0.06, 0.97, 0.20), (0.25, 0.10, -0.96))
+POSES["spear"] = {
+    "idle": _p(_SPEAR_IDLE, REST_L),
+    "sprint": _p(hand(R, (0.25, 0.34, -0.26), (-0.04, 0.90, -0.42), (0.30, 0.35, -0.89)), REST_L),
+    "stab_a": _p(hand(R, (0.24, 0.24, -0.17), (-0.05, 0.99, 0.10), (0.25, 0.05, -0.97)), REST_L),
+    "stab_b": _p(hand(R, (0.09, 0.80, -0.10), (-0.07, 0.995, 0.06), (0.25, 0.05, -0.97)), REST_L),
+    "block": _p(hand(R, (0.16, 0.44, -0.08), (-0.985, 0.05, 0.16), (0.0, 0.97, 0.24)), REST_L),
+    "aim": _p(hand(R, (0.25, 0.17, -0.03), (-0.10, 0.985, 0.08), (0.35, 0.0, 0.94)),
+              hand(L, (-0.22, 0.42, -0.24), (0.5, 0.5, 0.7), (0.2, 0.85, 0.3), 0.55, 0.3)),
+    "slash_a": _p(hand(R, (0.25, 0.17, -0.03), (-0.10, 0.985, 0.08), (0.35, 0.0, 0.94)), REST_L),
+    "slash_b": _p(hand(R, (0.12, 0.66, 0.0), (-0.05, 0.99, -0.05), (0.30, 0.0, 0.95)), REST_L),
+    "slash_c": _p(hand(R, (0.05, 0.58, -0.22), (-0.10, 0.80, -0.59), (0.30, 0.50, 0.81)), REST_L),
+}
+
 # attack animations: (time 0..1, pose name, easing into this key)
 ANIMS = {
     "slash": [(0.0, "idle", None), (0.36, "slash_a", ease_out), (0.56, "slash_b", ease_in), (0.72, "slash_c", ease_out),
@@ -501,9 +518,11 @@ class ViewModel:
                        "burnt_stick": make_item(gfx, "burnt_stick", self.root),
                        "rod": make_item(gfx, "rod", self.root), "pipe": make_item(gfx, "pipe", self.root),
                        "rabbit_stick": make_item(gfx, "rabbit_stick", self.root),
-                       "hide_stick": make_item(gfx, "hide_stick", self.root)}
+                       "hide_stick": make_item(gfx, "hide_stick", self.root),
+                       "javelin": make_item(gfx, "javelin", self.root)}
         self.stick_key = "rabbit_stick"     # which rabbit stick is in the hand: bound with hide or not
         self.stick_out = False              # it has left the hand (thrown) and the next is not there yet
+        self.spear_out = False              # (the same for the throwing spear)
         # the fishing line: a thread from the tip of the rod to the float
         self.line = self.root.attachNewNode(tube([(0, 0, 0), (0, 1, 0)], [0.0011, 0.0011], segs=4,
                                                  color=(0.86, 0.85, 0.78, 1.0)).to_node("fishing_line"))
@@ -603,7 +622,8 @@ class ViewModel:
 
     def _show_weapon(self, weapon):
         self.shown = weapon
-        key = self.flare_key if weapon == "flare" else (self.stick_key if weapon == "stick" else weapon)
+        key = self.flare_key if weapon == "flare" else (self.stick_key if weapon == "stick" else
+                                                        ("javelin" if weapon == "spear" else weapon))
         for k, n in self.models.items():
             if k == key or (weapon == "striker" and k in ("steel", "flint")):
                 n.show()
@@ -761,7 +781,13 @@ class ViewModel:
                     self.models[k].show()
                 else:
                     self.models[k].hide()
-        node = self.models.get({"flare": self.flare_key, "striker": "steel", "stick": self.stick_key}.get(wpn, wpn))
+        if wpn == "spear":
+            if self.spear_out:
+                self.models["javelin"].hide()
+            else:
+                self.models["javelin"].show()
+        node = self.models.get({"flare": self.flare_key, "striker": "steel", "stick": self.stick_key,
+                                "spear": "javelin"}.get(wpn, wpn))
         if node is not None:
             node.setMat((GRIP_PIPE if wpn == "pipe" else GRIP_R) * self.right.hand_mat())
         if wpn == "pipe" and self.pipe_glow > 0.03:

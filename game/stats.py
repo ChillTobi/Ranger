@@ -18,6 +18,7 @@ Change a value here and start the game again. Saved games keep working."""
 #                     buff = (what, factor, seconds): "attack" makes blows and arrows harder by the
 #                            factor, "stamina" makes stamina come back faster by it
 #                     cures = what it ends: "bleeding", "poison"
+#                     poisons = (health lost per second, seconds): eating it poisons
 ITEMS = {
     "knife": dict(name="Hunting knife", kind="weapon", stack=1, value=12,
                   desc="A keen single-edged blade. Quick to slash, deadly when it finds a gap."),
@@ -37,12 +38,27 @@ ITEMS = {
                  desc="White starflower. Chewed, it closes wounds."),
     "mushroom": dict(name="Forest mushroom", plural="Forest mushrooms", kind="food", stack=20, value=1, heal=7,
                      time=6, desc="Edible, if not exciting. The herb woman prizes them."),
+    "porcini": dict(name="Porcini", plural="Porcini", kind="food", stack=20, value=4, heal=16, time=10,
+                    desc="A fat brown cap on a thick pale stem, found under oaks and pines. The best mushroom "
+                         "of the forest."),
+    "chanterelle": dict(name="Chanterelles", plural="Chanterelles", kind="food", stack=20, value=3, heal=8, time=6,
+                        stamina=12, desc="Golden funnels that smell of apricots. They grow in the moss under "
+                                     "the trees."),
+    "fly_amanita": dict(name="Fly amanita", plural="Fly amanitas", kind="food", stack=20, value=2,
+                        poisons=(1.2, 20.0),
+                        desc="A red cap with white flecks, under birches and pines. Pretty, and poisonous: "
+                             "do not eat it. The herb woman pays for them all the same."),
     "raw_meat": dict(name="Raw meat", plural="Raw meat", kind="food", stack=20, value=2, heal=5, time=8,
                      desc="Better roasted: use a camp fire."),
     "roast_meat": dict(name="Roast meat", plural="Roast meat", kind="food", stack=20, value=4, heal=38, time=24,
                        stamina=30, desc="Hot from the fire. Restores much health and stamina."),
     "potion": dict(name="Healing draught", plural="Healing draughts", kind="food", stack=10, value=15, heal=75,
                    time=10, desc="Bitter and green. Heals grievous wounds."),
+    "snake_hide": dict(name="Adder skin", plural="Adder skins", kind="loot", stack=20, value=6,
+                       desc="The skin of an adder, the dark zigzag still bright on it. The herb woman has a use "
+                            "for them; the traders pay a little."),
+    "squirrel_pelt": dict(name="Squirrel pelt", plural="Squirrel pelts", kind="loot", stack=20, value=3,
+                          desc="A small red pelt with its bushy tail. Soft, and worth a little silver."),
     "pelt": dict(name="Rabbit pelt", plural="Rabbit pelts", kind="loot", stack=20, value=4,
                  desc="Soft grey fur. The hunter pays for these."),
     "hide": dict(name="Deer hide", plural="Deer hides", kind="loot", stack=20, value=10,
@@ -76,12 +92,20 @@ ITEMS = {
     # plants: `water` is what eating them does against thirst
     "yarrow": dict(name="Yarrow", plural="Yarrow", kind="food", stack=20, value=2, heal=12, time=10,
                    desc="White umbels on a stiff stem. Staunches wounds."),
-    "blowball": dict(name="Blowball", plural="Blowballs", kind="food", stack=20, value=1, heal=3, time=4,
-                     desc="A dandelion gone to seed. The leaves can be eaten."),
+    "dandelion": dict(name="Dandelion", plural="Dandelions", kind="food", stack=20, value=1, heal=3, time=4,
+                      desc="Bright yellow flowers on hollow stems. The leaves can be eaten."),
     "thistle": dict(name="Thistle", plural="Thistles", kind="loot", stack=20, value=2,
                     desc="A prickly purple head. Mira may have a use for it."),
     "wild_garlic": dict(name="Wild garlic", plural="Wild garlic", kind="food", stack=20, value=2, heal=6, time=6,
                         stamina=10, desc="Broad leaves that smell from afar. Good for the blood."),
+    "moonshine": dict(name="Blue moonshine", plural="Blue moonshine", kind="stuff", stack=10, value=30,
+                      desc="A small blue flower like a star, found only high in the mountains. In the light of "
+                           "the moon it glows. Rare, and the herb woman knows potions that cannot be made "
+                           "without it."),
+    "hemp": dict(name="Hemp", plural="Hemp", kind="stuff", stack=20, value=2,
+                 desc="Tall stalks with hand-shaped leaves. The fibres of three of them twist into a rope."),
+    "duckweed": dict(name="Duckweed", plural="Duckweed", kind="food", stack=20, value=1, heal=4, time=6, water=3,
+                     desc="A green skin of tiny leaves on still, shallow water. Watery, but it can be eaten."),
     "berries": dict(name="Berries", plural="Berries", kind="food", stack=40, value=1, heal=2, time=3, water=4,
                     desc="A handful of red berries, sweet and a little sour."),
     # ---- round four: the fire, the pot and what goes into it
@@ -104,10 +128,29 @@ ITEMS = {
                      desc="Oats boiled with berries. Keeps a man going for a long time."),
     "bandage": dict(name="Healing bandage", plural="Healing bandages", kind="remedy", stack=10, value=10, heal=40,
                     time=12, cures=("bleeding",),
-                    desc="Linen with yarrow and the down of a blowball. Stops a bleeding wound and heals."),
+                    desc="Linen scalded over a fire, with yarrow and acorn. Stops a bleeding wound and heals."),
     "antidote": dict(name="Anti-poison", plural="Anti-poison", kind="remedy", stack=10, value=14,
                      cures=("poison",),
                      desc="A bitter draught strained through linen. Drives poison out of the blood."),
+    # ---- brewed with blue moonshine
+    "moon_draught": dict(name="Moonlight draught", plural="Moonlight draughts", kind="remedy", stack=10, value=60,
+                         heal_now=50, heal=50, time=10, cures=("bleeding", "poison"),
+                         desc="A healing draught with blue moonshine steeped in it: it shimmers in the bottle. "
+                              "Heals at once, closes every wound and drives out poison."),
+    "moon_ward": dict(name="Starlight ward", plural="Starlight wards", kind="food", stack=10, value=45, stamina=40,
+                      buff=("tough", 0.6, 600.0),
+                      desc="Chanterelles and honey, boiled with blue moonshine. For ten minutes blows hurt far "
+                           "less, and it puts the breath back into you."),
+    "javelin_worn": dict(name="Throwing spear (worn)", plural="Throwing spears (worn)", kind="weapon", stack=5,
+                         value=9, desc="A throwing spear whose point has seen stone and bone. It still strikes, "
+                                       "a little less hard. A whetstone makes it keen again."),
+    "javelin_dull": dict(name="Throwing spear (blunt)", plural="Throwing spears (blunt)", kind="weapon", stack=5,
+                         value=6, desc="A throwing spear with a blunted point: it strikes much less hard. A "
+                                       "whetstone makes it keen again."),
+    "javelin": dict(name="Throwing spear", plural="Throwing spears", kind="weapon", stack=5, value=12,
+                    desc="A short spear of ash with a narrow iron head, balanced to be thrown. The left button "
+                         "thrusts with it; hold the right one to aim, and let go to throw (a left click while "
+                         "aiming lowers it again). Pick it up again where it lands."),
     # ---- fishing
     "rod": dict(name="Fishing rod", plural="Fishing rods", kind="tool", stack=1, value=15,
                 desc="A hazel rod with a line, a float and a hook. It wants bait: worms are best, bread "
@@ -150,7 +193,8 @@ ITEMS = {
                                "more often."),
     # ---- tools and supplies
     "whetstone": dict(name="Whetstone", plural="Whetstones", kind="tool", stack=1, value=8,
-                      desc="A flat grey stone. Use it and the knife and the axe are keen again."),
+                      desc="A flat grey stone. Use it and the knife, the axe and the throwing spears are keen "
+                           "again."),
     "herb_bag": dict(name="Herb bag", plural="Herb bags", kind="bag", stack=1, value=20,
                      desc="A linen bag for the belt with six small pockets. It holds herbs, mushrooms and "
                           "berries, so that they do not fill the pack."),
@@ -201,6 +245,9 @@ ITEMS = {
                    desc="A pale, sweet root. Good raw, better in a stew."),
     "acorn": dict(name="Acorns", plural="Acorns", kind="stuff", stack=40, value=1,
                   desc="A handful of acorns. Too bitter to eat raw: roast them at a fire, or brew them."),
+    "walnut": dict(name="Walnuts", plural="Walnuts", kind="food", stack=40, value=2, heal=6, time=6, stamina=10,
+                   desc="A handful of walnuts from under the walnut trees, cracked open with the back of the knife. "
+                        "Rich and filling."),
     "roast_acorn": dict(name="Roasted acorns", plural="Roasted acorns", kind="food", stack=40, value=1, heal=8,
                         time=8, stamina=6, desc="Brown and nutty. Not much, but they fill the belly."),
     "acorn_brew": dict(name="Oak brew", plural="Oak brew", kind="remedy", stack=10, value=8,
@@ -261,6 +308,34 @@ STICK = dict(throws=4, bound=10, fire_reach=3.0, aim_time=0.7, speed=(17.0, 25.0
              aim_at=12.0)           # its arc passes through the point under the crosshair this far off
 
 
+# The throwing spear, thrown: the right button held draws the arm back (`aim_time` to the steadiest aim);
+# let go, it flies at `speed` (from a quick throw to a full one) and strikes for `damage`; `spread` in
+# degrees, from a quick throw to a full one. It sticks where it lands, or falls by what it struck, and
+# can be picked up again.
+SPEAR = dict(aim_time=0.8, speed=(17.0, 26.0), damage=(22.0, 42.0), spread=(5.0, 0.9), stam=12.0, throw_time=0.55,
+             release=0.30, aim_at=20.0,
+             # its point: keen, worn, blunt (SPEARS); what each still does of the damage
+             edge=(1.0, 0.85, 0.65),
+             # how likely a point gets one step duller: a thrust that lands, one that is warded off or meets
+             # iron, and a throw that strikes stone, wood, the ground or a body (straw and water do nothing)
+             wear=dict(thrust=0.04, hard=0.15, stone=0.45, tree=0.06, ground=0.03, creature=0.05),
+             # and how likely a throw that strikes stone breaks it, by the state of its point (a spear is
+             # stout ash: nothing else breaks it)
+             break_stone=(0.0, 0.02, 0.06))
+SPEARS = ("javelin", "javelin_worn", "javelin_dull")       # keen, worn, blunt
+
+
+def spear_after(item, what, rng):
+    """A throwing spear after it struck something (SPEAR["wear"]): the same, one step duller, or None if
+    it broke on stone."""
+    k = SPEARS.index(item) if item in SPEARS else 0
+    if what == "stone" and rng.random() < SPEAR["break_stone"][k]:
+        return None
+    if k < len(SPEARS) - 1 and rng.random() < SPEAR["wear"].get(what, 0.0):
+        k += 1
+    return SPEARS[k]
+
+
 def stick_id(bound, left):
     """The item of a rabbit stick with so many throws left in it."""
     base, full = ("hide_stick", STICK["bound"]) if bound else ("rabbit_stick", STICK["throws"])
@@ -293,13 +368,14 @@ for _item in STICKS:
                  ", its ends bound with strips of hide" if _bound else "", _left, "" if _left == 1 else "s"))
 
 # the herb bag: so many extra places, for these things only
-HERB_BAG = dict(places=6, holds=("herb", "yarrow", "blowball", "thistle", "wild_garlic", "mushroom", "berries",
-                                 "rose_hip"))
+HERB_BAG = dict(places=6, holds=("herb", "yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "berries",
+                                 "rose_hip", "porcini", "chanterelle", "fly_amanita", "duckweed", "hemp", "moonshine"))
 
 # Where a recipe says "a hide" or "a fur", any of these will do (the first is used up first, so that
 # deer hides are kept for what needs them; a bear's hide is too good for it and is never taken).
 ANY = dict(
     any_hide=dict(name="Hide", plural="Hides", items=("goat_hide", "hide")),
+    leather=dict(name="Leather (a hide)", plural="Leather (hides)", items=("goat_hide", "hide")),
     any_fur=dict(name="Fur", plural="Furs", items=("pelt", "fox_pelt", "wolf_pelt")),
     # (a worn stick is bound first: the binding makes it whole again)
     any_stick=dict(name="Rabbit stick", plural="Rabbit sticks", items=tuple(i for i in STICKS if not stick_left(i)[0])),
@@ -344,6 +420,10 @@ WEAPONS = {
     # the rabbit stick: the left button is a blow with it (the right one throws it, see STICK)
     "stick": dict(reach=1.90, block=0.40,
                   slash=dict(dur=0.50, hit=0.52, dmg=11.0, stam=7.0, arc=34.0)),
+    # the throwing spear in the hand: the left button thrusts with it (it reaches far); the right one
+    # throws it (see SPEAR)
+    "spear": dict(reach=2.45, block=0.45,
+                  stab=dict(dur=0.56, hit=0.50, dmg=24.0, stam=8.0, arc=6.0)),
     # the pipe: the "blow" is a draw at it
     "pipe": dict(reach=0.0, block=1.0, slash=dict(dur=3.2, hit=0.42, dmg=0.0, stam=0.0, arc=0.0)),
     # flint and steel: the "blow" is the strike that throws the sparks
@@ -362,10 +442,11 @@ CRIT = dict(
     axe=dict(chance=0.08, factor=1.6),
     flare=dict(chance=0.05, factor=1.5),
     stick=dict(chance=0.06, factor=1.5),
+    spear=dict(chance=0.15, factor=1.8),
     bow=dict(near=0.40, far=0.05, near_dist=8.0, far_dist=45.0, factor=1.8),
 )
 # a wound that goes on bleeding: every hit of the axe leaves one
-BLEED = dict(axe=dict(per_second=3.0, seconds=6.0))
+BLEED = dict(axe=dict(per_second=3.0, seconds=6.0), spear=dict(per_second=2.0, seconds=6.0))
 # an arrow to the head kills, unless the head wears a helmet: then it counts like any other hit. A
 # helmet also always keeps its wearer from being knocked senseless (a rabbit stick or a blunt arrow
 # from behind only holds him up for a moment). These kinds of people wear one:
@@ -388,6 +469,13 @@ BOW_UPGRADES = dict(
     backing=dict(name="a backing of hide", damage=1.20, speed=1.10),
     string=dict(name="a reinforced string", draw=0.75, nock=0.70),
 )
+# what can be done to the axe, once: damage = its blows strike so much harder, wear = its edge wears
+# down at this part of the pace
+AXE_UPGRADES = dict(
+    shafting=dict(name="a bound shaft", damage=1.10, wear=0.5),
+)
+# (which tool a recipe with an "upgrade" is done to: its "tool", the bow if it names none)
+UPGRADES = dict(bow=BOW_UPGRADES, axe=AXE_UPGRADES)
 # how likely an arrow can be pulled out and used again, by what it struck
 ARROW_KEEP = dict(wood=0.80, stone=0.10, creature=0.95, ground=0.50)
 
@@ -404,6 +492,8 @@ SNEAK = dict(
 # health, and what skinning gives
 ANIMALS = dict(
     rabbit=dict(health=8.0, loot=(("raw_meat", 1), ("pelt", 1))),
+    squirrel=dict(health=5.0, loot=(("raw_meat", 1), ("squirrel_pelt", 1))),
+    snake=dict(health=10.0, loot=(("raw_meat", 1), ("snake_hide", 1))),
     # (tallow: how often an animal has some, and how many lumps then)
     doe=dict(health=90.0, loot=(("raw_meat", 4), ("hide", 1)), tallow=(0.5, (1, 2))),
     stag=dict(health=115.0, loot=(("raw_meat", 6), ("hide", 1), ("antlers", 1)), tallow=(0.5, (1, 2))),
@@ -546,9 +636,10 @@ RECIPES = dict(
               gives=("stew", 1), where="pot", teacher="garrick"),
     porridge=dict(name="Porridge with berries", needs=dict(berries=2, oat=1, water=1), gives=("porridge", 1),
                   where="pot", teacher="garrick"),
-    bandage=dict(name="Healing bandage", needs=dict(cloth=1, yarrow=1, blowball=1), gives=("bandage", 1),
+    # ("fire": a burning fire close by, to scald the linen and warm the acorns)
+    bandage=dict(name="Healing bandage", needs=dict(cloth=1, acorn=1, yarrow=2, fire=1), gives=("bandage", 1),
                  where="craft", teacher="mira"),
-    antidote=dict(name="Anti-poison", needs=dict(cloth=1, water=1, thistle=1, yarrow=1, blowball=1),
+    antidote=dict(name="Anti-poison", needs=dict(cloth=1, water=1, thistle=1, yarrow=1, dandelion=1),
                   gives=("antidote", 1), where="pot", teacher="mira"),
     # (Mira teaches this one when she has been brought her four brown caps)
     potion=dict(name="Healing draught", needs=dict(mushroom=4, water=1), gives=("potion", 1), where="pot",
@@ -570,6 +661,8 @@ RECIPES = dict(
                      where="craft", known=True),
     bow_string=dict(name="Bow: a reinforced string", needs=dict(any_hide=4, tallow=1, any_fur=1), upgrade="string",
                     where="craft", known=True),
+    axe_shafting=dict(name="Axe: a bound shaft", needs=dict(leather=2, rope=2), upgrade="shafting", tool="axe",
+                      where="craft", known=True),
     # ---- round seven: rope from hides (the bigger the hide, the more), the trap, bait for the fox
     rope_pelt=dict(name="Rope from a rabbit pelt", needs=dict(pelt=1), gives=("rope", 1), where="craft", known=True),
     rope_fox=dict(name="Rope from a fox pelt", needs=dict(fox_pelt=1), gives=("rope", 1), where="craft", known=True),
@@ -579,18 +672,24 @@ RECIPES = dict(
                    known=True),
     rope_wolf=dict(name="Rope from a wolf pelt", needs=dict(wolf_pelt=1), gives=("rope", 3), where="craft",
                    known=True),
+    rope_hemp=dict(name="Rope from hemp", needs=dict(hemp=3), gives=("rope", 1), where="craft", known=True),
     rope_bear=dict(name="Rope from a bear hide", needs=dict(bear_hide=1), gives=("rope", 8), where="craft",
                    known=True),
     trap=dict(name="Paiute trap", needs=dict(rope=2, wood=3), gives=("trap", 1), where="craft", known=True),
     meat_bait=dict(name="Meat bait", needs=dict(raw_meat=1), gives=("meat_bait", 2), where="craft", known=True),
     blunt_arrow=dict(name="Blunt arrows", needs=dict(wood=1, feather=1, resin=1, antlers=1), gives=("blunt_arrow", 2),
                      where="craft", known=True),
-    fur_hat=dict(name="Fox fur hat", needs=dict(fox_pelt=1), gives=("fur_hat", 1), where="craft", known=True),
+    fur_hat=dict(name="Fox fur hat", needs=dict(fox_pelt=1, rope=1), gives=("fur_hat", 1), where="craft", known=True),
     # ("fire": a burning fire close by, to harden the wood)
     rabbit_stick=dict(name="Rabbit stick", needs=dict(wood=1, fire=1), gives=("rabbit_stick", 1), where="craft",
                       known=True),
     hide_stick=dict(name="Rabbit stick bound with hide", needs=dict(any_stick=1, any_hide=1), gives=("hide_stick", 1),
                     where="craft", known=True),
+    # (Mira teaches these two when she is shown a blue moonshine)
+    moon_draught=dict(name="Moonlight draught", needs=dict(moonshine=1, potion=1, water=1), gives=("moon_draught", 1),
+                      where="pot", teacher="mira"),
+    moon_ward=dict(name="Starlight ward", needs=dict(moonshine=1, chanterelle=2, honey=1, water=1),
+                   gives=("moon_ward", 1), where="pot", teacher="mira"),
     rose_tea=dict(name="Wild rose tea", needs=dict(water=1, rose_hip=2, honey=1), gives=("rose_tea", 1), where="pot",
                   teacher="mira"),
 )
@@ -643,7 +742,7 @@ FIRE_ARROW = dict(
 FOOTWORK = dict(engage=1.9, keep=0.55, side_speed=1.15, in_speed=1.5, circle=(0.9, 2.4), attack_wait=(0.5, 1.6),
                 parry_time=0.55, dodge_time=0.32, dodge_speed=4.2, weave=30.0, weave_time=0.7)
 # how often they ward off a blow, and how often they spring away from one: (parry, dodge), by who they are
-FIGHT = dict(bandit=(0.25, 0.10), cutthroat=(0.22, 0.20), brute=(0.15, 0.05), orc=(0.30, 0.08))
+FIGHT = dict(bandit=(0.25, 0.10), cutthroat=(0.22, 0.20), brute=(0.15, 0.05), orc=(0.30, 0.08), scout=(0.42, 0.24))
 # a blunt blow from behind (a thrown rabbit stick, a blunt arrow): how long a man lies senseless, and how
 # long one who is after the ranger, or who wears a helmet (see HELMETS), is held up instead
 KNOCK = dict(out=30.0, slow=0.8)
@@ -661,7 +760,25 @@ FOES = dict(
     wolf=dict(crit=(0.10, 1.5), bleed=(0.35, 1.5, 6.0)),            # a bite
     orc=dict(crit=(0.12, 1.6), bleed=(0.45, 2.0, 8.0)),             # a spear
     orc_archer=dict(crit=(0.14, 1.6), bleed=(0.30, 1.5, 6.0)),
+    scout=dict(crit=(0.16, 1.7), bleed=(0.40, 2.0, 8.0)),          # Rayna's sword
+    snake=dict(poison=(0.50, 1.2, 25.0)),                            # an adder's bite: half of them venomous
 )
+
+# ====================================================================== adders
+# On the great meadow beyond the pass (the far meadow), in the warm grass. Within `warn` metres an adder raises its head and hisses; within `strike`
+# it strikes: it draws back for `windup` seconds, bites for `damage` (and venom half the time, see
+# FOES["snake"]), takes `recover` seconds to draw back and waits `cooldown` before the next strike.
+ADDER = dict(count=7, warn=3.2, strike=1.35, windup=0.32, recover=0.35, cooldown=1.4, damage=6.0)
+# Mira pays for adders' hides: so many, for anti-poison and silver
+SNAKE_QUEST = dict(hides=2, antidotes=2, coins=20)
+
+# ====================================================================== Rayna, the scout on the meadow road
+# She is friendly until the ranger strikes her, or insults her a second time after she warned him; then
+# she fights, and well: a sword she knows how to use (quick, and she wards off or springs away from many
+# blows), and a short spear she throws once from `throw` metres away. If the ranger gets away she goes
+# back to her place on the road and calms down, but does not forget.
+SCOUT = dict(health=125.0, damage=19.0, windup=0.40, recover=0.42, run_speed=5.4, attack_range=1.85,
+             strike_range=2.45, throw=(7.0, 19.0), spear_damage=30.0, spear_speed=21.0)
 
 # ====================================================================== the orcs on the pass
 # Three of them hold the trail beyond the glacier: two with spears, one with a bow. They are bigger
@@ -746,8 +863,29 @@ FISHING = dict(
 # plants that were gathered, branches that were picked up and worms that were dug out come back
 # after this many seconds, once the ranger is at least `far` metres away
 REGROW = dict(seconds=480.0, far=35.0,
-              items=("yarrow", "blowball", "thistle", "wild_garlic", "mushroom", "herb", "wood", "worm", "carrot",
-                     "acorn", "feather", "honey"))
+              items=("yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "herb", "wood", "worm", "carrot",
+                     "acorn", "walnut", "feather", "honey", "porcini", "chanterelle", "fly_amanita", "hemp", "duckweed",
+                     "moonshine"),
+              apples=True)          # the apples of the apple trees grow again too (not the ones lying elsewhere)
+
+# ====================================================================== blue moonshine
+# a few single flowers beside the mountain trails, high up (at least `above` metres); they glow when the
+# moon is up, seen from as far as `glow_far` metres, and come back like the other plants
+MOONSHINE = dict(count=7, above=22.0, spacing=16.0, glow_far=45.0)
+
+# ====================================================================== walnut trees
+# tall old walnut trees: two by the camp, the others at the edges of the meadow and the wood; under each
+# lie `piles` handfuls of walnuts (each of `nuts` walnuts) to gather; green nuts hang high in the crown
+WALNUT_TREES = dict(count=5, piles=(2, 4), nuts=(2, 4))
+
+# ====================================================================== apple trees
+# a few old apple trees by the camp and in the meadow; each bears `hang` apples within reach and
+# has `fallen` lying in the grass under it
+APPLE_TREES = dict(count=7, hang=(3, 5), fallen=(1, 2))
+
+# For looking at the new plants: a row of each of them close to the camp (and a mat of duckweed on
+# the nearest shallow water, and one blue moonshine). Set to False to take them out again.
+SHOWCASE = True
 
 # ====================================================================== pine resin
 # Lumps of resin sit on the trunks of some pines. Each such pine bears one from time to time:
@@ -831,3 +969,6 @@ WATER = dict(
 # ====================================================================== what the ranger sets out with
 START_PACK = (("knife", 1), ("axe", 1), ("bow", 1), ("arrow", 14), ("apple", 2), ("bread", 1), ("bottle", 1),
               ("firestriker", 1), ("flare", 1), ("pipe", 1))
+
+# items that were renamed: a saved game that still knows them by the old name gets the new one
+RENAMED = {"blowball": "dandelion"}

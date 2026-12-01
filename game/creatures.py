@@ -1,15 +1,16 @@
 """Who lives in the valley, and the things they do to each other."""
 import math
+import random
 
 from panda3d.core import BitMask32
 
 from . import config as cfg
 from . import tower as tw
-from .animals import Goat, Animal, Deer, Rabbit
+from .animals import Goat, Animal, Deer, Rabbit, Snake, Squirrel
 from .beasts import Bear, Fox, Wolf
 from .ducks import Duck, Flock
 from .mathutil import heading_to
-from .npc import Orc, OrcArcher, Elder, Archer, Bandit, Brute, Cutpurse, Herbalist, Hunter, Stranger
+from .npc import Orc, OrcArcher, Elder, Archer, Bandit, Brute, Cutpurse, Herbalist, Hunter, Nareen, Scout, Stranger
 from .stats import ORC
 
 
@@ -62,6 +63,59 @@ class Creatures:
         self.by_id[c.id] = c
         return c
 
+    def _adder_places(self):
+        """Where the adders live: on the great meadow beyond the pass (the far meadow), in its warm grass,
+        and nowhere before it: it is there the ranger first meets them. Spread over the meadow, off the path,
+        clear of trees and rocks, and away from each other. [(x, y, yaw)]"""
+        from .stats import ADDER
+        world = self.game.world
+        ter = world.terrain
+        phys = world.physics
+        rng = random.Random(cfg.WORLD_SEED + 241)
+        mx, my = cfg.FAR_MEADOW
+        out = []
+        for _ in range(4000):
+            if len(out) >= ADDER["count"]:
+                break
+            a = rng.uniform(0.0, math.tau)
+            r = 50.0 * math.sqrt(rng.random())
+            x, y = mx + math.cos(a) * r, my + math.sin(a) * r
+            ix, iy = ter._cells(x, y)
+            if ter.far_meadow_mask[iy, ix] < 0.7 or ter.mask_at(ter.path_dist, x, y) < 3.0:
+                continue
+            if any(math.hypot(c.x - x, c.y - y) < c.r + 1.0 for c in phys.nearby(x, y, 2.5)):
+                continue
+            if any(math.hypot(x - qx, y - qy) < 14.0 for qx, qy, _a in out):
+                continue
+            out.append((x, y, rng.uniform(0.0, 360.0)))
+        return out
+
+    def _squirrel_trees(self):
+        """The trees the squirrels live at: (x, y, radius of the trunk). Every walnut tree, and three oaks far
+        from each other (and from the camp and the tower)."""
+        world = self.game.world
+        veg = world.vegetation
+        trunks = {(round(c.x, 2), round(c.y, 2)): c.r for c in veg.colliders if c.kind == "tree"}
+        out = []
+        for t in veg.walnut_trees:
+            r = trunks.get((round(t["x"], 2), round(t["y"], 2)), 0.4)
+            out.append((t["x"], t["y"], r))
+        cx, cy = cfg.CAMP_POS
+        tx, ty = cfg.TOWER_POS
+        oaks = sorted(((x, y) for x, y, k in veg.tree_positions if k == "oak" and math.hypot(x, y) < 105.0),
+                      key=lambda q: (round(q[0] * 7.3 + q[1] * 3.1) % 97))
+        for x, y in oaks:
+            if len(out) >= len(veg.walnut_trees) + 3:
+                break
+            if math.hypot(x - cx, y - cy) < 25.0 or math.hypot(x - tx, y - ty) < 25.0:
+                continue
+            if any(math.hypot(x - qx, y - qy) < 40.0 for qx, qy, _r in out):
+                continue
+            r = trunks.get((round(x, 2), round(y, 2)))
+            if r is not None:
+                out.append((x, y, r))
+        return out
+
     def spawn_all(self):
         game = self.game
         world = game.world
@@ -76,6 +130,17 @@ class Creatures:
         self.add(Herbalist(game, "mira", x, y, 20.0))
         seat = world.camp.stump_seat                    # her father sits on the stump by the fire
         self.add(Elder(game, "oswin", seat[0], seat[1], seat[3]))
+        # Rayna the scout: on the road where it runs through the middle of the meadow, looking back along
+        # it towards the camp (the way the ranger comes)
+        (ax, ay), (bx, by) = cfg.PASS_TRAIL[0], cfg.PASS_TRAIL[1]
+        mx, my = cfg.MEADOW_POS
+        t = ((mx - ax) * (bx - ax) + (my - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)
+        x, y = self._land(ax + (bx - ax) * t, ay + (by - ay) * t)
+        self.add(Scout(game, "rayna", x, y, heading_to(ax - bx, ay - by)))
+        # Nareen, her companion: a step off the road beside her, watching the other way along it
+        ln = math.hypot(bx - ax, by - ay)
+        nx, ny = self._land(x - (by - ay) / ln * 1.7, y + (bx - ax) / ln * 1.7)
+        self.add(Nareen(game, "nareen", nx, ny, heading_to(bx - ax, by - ay)))
 
         # ---- the bandits at the tower
         d_out, d_in = tower.door_points()
@@ -110,6 +175,14 @@ class Creatures:
                                       (-62.0, 38.0), (8.0, 78.0), (86.0, 22.0), (-6.0, -52.0), (30.0, -30.0))):
             x, y = self._land(px, py, 0.8)
             self.add(Rabbit(game, "rabbit_%d" % i, x, y, 36.0 * i))
+        # ---- adders: in the warm grass by the rocks
+        for i, (x, y, yaw) in enumerate(self._adder_places()):
+            self.add(Snake(game, "adder_%d" % i, x, y, yaw))
+        # ---- squirrels: one at each walnut tree, and a few at oaks across the valley, each keeping to its tree
+        for i, (tx, ty, tr) in enumerate(self._squirrel_trees()):
+            a = 1.3 + i * 2.1
+            x, y = self._land(tx + math.cos(a) * (tr + 1.4), ty + math.sin(a) * (tr + 1.4), 0.8)
+            self.add(Squirrel(game, "squirrel_%d" % i, x, y, 50.0 * i, tree=(tx, ty, tr)))
         # ---- two wolves in the north of the valley, far from the camp and the tower
         x, y = self._land(16.0, 100.0, 1.0)
         lead = self.add(Wolf(game, "wolf_0", x, y, 200.0))

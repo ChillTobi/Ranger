@@ -5,13 +5,13 @@ import random
 
 from . import tower as tw
 from .creature import Creature
-from .humanoid import Humanoid, skin_table
+from .humanoid import CHEST, PELVIS, Humanoid, skin_table
 from .items import BOW_DRAW_BODY, BowModel, make_item
 from panda3d.core import LPoint3f, LVector3f
 
 from .mathutil import angle_diff, clamp, damp, heading_to, heading_vec, turn_towards, wrap_angle
 from . import voices
-from .stats import FIGHT, FOOTWORK, GARRICK, HELMETS, MIRA, ORC, OSWIN, SNEAK, SNORE, STRANGER, WEAPONS
+from .stats import FIGHT, FOOTWORK, GARRICK, HELMETS, MIRA, ORC, OSWIN, SCOUT, SNAKE_QUEST, SNEAK, SNORE, STRANGER, WEAPONS
 
 
 class Person(Creature):
@@ -554,8 +554,8 @@ class Bandit(Person):
         self.strike_done = False
         self.swish = False
         self.parry_t = self.dodge_t = 0.0
-        self.attack_kind = "stab" if (self.weapon == "spear" or (self.weapon == "knife" and self.rng.random() < 0.6)) \
-            else "slash"
+        self.attack_kind = "stab" if (self.weapon == "spear" or (self.weapon == "knife" and self.rng.random() < 0.6)
+                                      or (self.weapon == "sword" and self.rng.random() < 0.3)) else "slash"
         self.body.action = "spear" if self.weapon == "spear" else self.attack_kind     # (a spear is thrust in both hands)
         self.body.action_t = 0.0
         self.body.block = 0.0
@@ -827,6 +827,407 @@ class Archer(Bandit):
                      dz / ln + self.rng.gauss(0.0, spread * 0.7))
         self.game.projectiles.shoot((ox, oy, oz), direction, self.arrow_speed, self.arrow_damage, self)
         self.game.sound.play("bow_shot", 0.9, (ox, oy, oz))
+
+
+# ====================================================================== Rayna and Nareen, the scouts
+class Scout(Bandit):
+    """Rayna, a scout from beyond the pass, who stands on the road in the middle of the meadow (and,
+    through Nareen below, any scout like her). She is friendly and can be talked to; but strike her (or
+    insult her again after she has warned you) and she fights, as a bandit would, only better: a sword
+    she knows how to use, and once a short spear, thrown. Her companion fights beside her. If the ranger
+    gets away she goes back to her place on the road and is calm again, but she remembers. Their numbers
+    are in stats.SCOUT."""
+    name = "Rayna"
+    look = "scout"
+    partner = "nareen"              # the id of the scout she rides with
+    band = "scout"                  # (not one of the tower's bandits: she does not count for freeing it)
+    foe = "scout"
+    max_health = SCOUT["health"]
+    damage = SCOUT["damage"]
+    windup = SCOUT["windup"]
+    recover = SCOUT["recover"]
+    run_speed = SCOUT["run_speed"]
+    attack_range = SCOUT["attack_range"]
+    strike_range = SCOUT["strike_range"]
+    sight = 30.0
+
+    def __init__(self, game, cid, x, y, yaw=0.0):
+        super().__init__(game, cid, x, y, yaw, look=self.look, weapon=None)
+        self.weapon = "sword"
+        self.angry = False              # she is fighting the ranger
+        self.grudge = False             # she has fought him (and not forgiven him yet)
+        self.warned = False             # she has told him to mind his words
+        self.has_spear = True           # her throwing spear is still on her back
+        self.throw_t = 0.0
+        self.talking = False            # (set by the conversation box)
+        self.talk_t = 0.0
+        gfx = game.gfx
+        self.sword = make_item(gfx, "sword")
+        self.spear = make_item(gfx, "javelin")
+        self._sheathe()
+        self._spear_on_back()
+        self.loot = [("coin", 22), ("roast_meat", 1), ("bandage", 1)]
+
+    # what she is: a friend until she is wronged, then a foe
+    @property
+    def hostile(self):
+        return self.angry
+
+    @property
+    def friendly(self):
+        return not self.angry
+
+    # ------------------------------------------------------------------ her weapons
+    def _sheathe(self):
+        """The sword hangs at her left hip in its scabbard, its point down and back. (Her body is drawn
+        0.92 as wide as a man's, see LOOKS["scout"]: the place of the scabbard is narrowed alike.)"""
+        self.body.hold("r", None)
+        self.body.hold("hip", self.sword, hpr=(0.0, -96.4, 0.0), pos=(-0.198, 0.012, 0.10), joint=PELVIS)
+        self.body.stance = "idle"
+
+    def _draw_sword(self):
+        self.body.hold("hip", None)
+        self.body.hold("r", self.sword)
+        self.body.stance = "armed"
+
+    def _spear_on_back(self):
+        if self.has_spear:
+            self.body.hold("back", self.spear, hpr=(8.0, 64.0, -42.0), pos=(-0.06, -0.235, 0.12), joint=CHEST)
+        else:
+            self.body.hold("back", None)
+
+    # ------------------------------------------------------------------ wronged
+    def companion(self):
+        """The scout she rides with, if that one is alive (and not far off)."""
+        c = self.game.creatures.by_id.get(self.partner)
+        if c is None or not c.alive or math.hypot(c.x - self.x, c.y - self.y) > 45.0:
+            return None
+        return c
+
+    def provoke(self, why):
+        """The ranger has struck or insulted her (or her companion: why "partner"): she draws and comes for
+        him, and so does her companion."""
+        if self.angry or not self.alive:
+            return
+        self.angry = True
+        self.grudge = True
+        self.talking = False
+        self.body.action = None
+        self._draw_sword()
+        self.state = "alert"
+        self.timer = 0.35
+        self.aware = 1.0
+        self.last_seen = self.game.player.feet()
+        self.game.flags[self.id + "_fought"] = True
+        n = self.name
+        self.game.message({"hit": "%s draws her sword!" % n, "words": "%s draws her sword. \"Then draw yours.\"" % n,
+                           "partner": "%s draws beside her!" % n}[why])
+        other = self.companion()
+        if other is not None:
+            other.provoke("partner")
+
+    def calm_down(self):
+        """Back at her place after the ranger got away: the sword goes back, the grudge stays."""
+        self.angry = False
+        self.state = "guard"
+        self.aware = 0.0
+        self.body.action = None
+        self.body.block = 0.0
+        self.body.crouch = 0.0
+        self._sheathe()
+        self.health = min(self.max_health, self.health + 40.0)
+
+    def on_hurt(self, amount, attacker, origin, kind):
+        if attacker is self.game.player and not self.angry:
+            self.provoke("hit")
+        super().on_hurt(amount, attacker, origin, kind)
+
+    def knock_out(self, seconds, damage):
+        self.provoke("hit")
+        return super().knock_out(seconds, damage)
+
+    def on_death(self, attacker):
+        super().on_death(attacker)
+        self.game.flags[self.id + "_dead"] = True
+        if self.has_spear:
+            self.loot.append(("javelin", 1))
+            self.has_spear = False
+            self.body.hold("back", None)
+
+    def loot_verb(self):
+        return "Search " + self.name
+
+    # ------------------------------------------------------------------ thinking
+    def think(self, dt):
+        if not self.angry:
+            self._calm(dt)
+            return
+        if self.state == "throw":
+            self._throw(dt)
+            return
+        super().think(dt)
+        if self.state == "guard":                   # she went back to her place: the ranger got away
+            self.calm_down()
+        elif (self.state == "chase" and self.has_spear and self.visible and self.attack_cd <= 0.0
+              and SCOUT["throw"][0] < self.dist < SCOUT["throw"][1]):
+            self._begin_throw()
+
+    def _calm(self, dt):
+        """On the road, watching it. She looks at the ranger when he comes near, and at him while they talk."""
+        p = self.game.player
+        px, py, pz = p.feet()
+        b = self.body
+        b.crouch = damp(b.crouch, 0.0, 6.0, dt)
+        b.block = 0.0
+        if self.talking:
+            self.face(px, py, dt, 220.0)
+            self.settle(dt)
+            self.talk_t += dt
+            b.action = "talk"
+            b.action_t = (self.talk_t * 0.45) % 1.0
+            b.look_h = 0.0
+            return
+        b.action = None
+        hx, hy = self.home
+        if math.hypot(hx - self.x, hy - self.y) > 0.8:          # (pushed aside, or after a knock)
+            self.go_to(dt, hx, hy, self.game.world.terrain.height(hx, hy), 1.3)
+            return
+        self.settle(dt)
+        d = math.hypot(px - self.x, py - self.y)
+        if d < 9.0 and p.alive:
+            # she keeps an eye on whoever comes near her: the head first, then she turns to him
+            to_p = heading_to(px - self.x, py - self.y)
+            off = angle_diff(to_p, self.yaw)
+            if abs(off) > 55.0:
+                self.yaw = turn_towards(self.yaw, to_p, 70.0 * dt)
+            b.look_h = damp(b.look_h, clamp(-off, -55.0, 55.0), 5.0, dt)
+        else:
+            self.yaw = turn_towards(self.yaw, self.post_yaw, 40.0 * dt)
+            b.look_h = damp(b.look_h, 30.0 * math.sin(self.game.clock * 0.35 + 1.3), 2.0, dt)
+
+    def _begin_throw(self):
+        """The spear from her back into her hand, the sword to her hip, and the arm back."""
+        self.state = "throw"
+        self.throw_t = 0.0
+        self.body.hold("back", None)
+        self.body.hold("r", None)
+        self.body.hold("hip", self.sword, hpr=(0.0, -96.4, 0.0), pos=(-0.198, 0.012, 0.10), joint=PELVIS)
+        self.body.hold("r", self.spear, pos=(0.0, -0.12, 0.0))
+        self.body.action = "slash"
+        self.body.action_t = 0.0
+
+    def _throw(self, dt):
+        p = self.game.player
+        px, py, pz = p.feet()
+        b = self.body
+        self.throw_t += dt
+        t = self.throw_t
+        self.face(px, py, dt, 260.0)
+        self.settle(dt)
+        b.action_t = min(1.0, t / 0.75)
+        if self.has_spear and t >= 0.42:
+            self.has_spear = False
+            self.body.hold("r", None)
+            fx, fy = heading_vec(self.yaw)
+            ox, oy, oz = self.x + fx * 0.6, self.y + fy * 0.6, self.z + 1.62
+            tx, ty, tz = p.chest()
+            speed = SCOUT["spear_speed"]
+            dist = math.sqrt((tx - ox) ** 2 + (ty - oy) ** 2 + (tz - oz) ** 2)
+            fly = dist / speed
+            tx += p.vx * fly * 0.7                  # she leads a running man a little, and aims above for the drop
+            ty += p.vy * fly * 0.7
+            tz += 0.5 * 9.81 * fly * fly
+            spread = math.radians(1.6)
+            dx, dy, dz = tx - ox, ty - oy, tz - oz
+            ln = math.sqrt(dx * dx + dy * dy + dz * dz) or 1.0
+            direction = (dx / ln + self.rng.gauss(0.0, spread), dy / ln + self.rng.gauss(0.0, spread),
+                         dz / ln + self.rng.gauss(0.0, spread * 0.7))
+            self.game.projectiles.shoot((ox, oy, oz), direction, speed, SCOUT["spear_damage"], self, kind="javelin")
+            self.game.sound.play("swing_heavy", 1.0, (ox, oy, oz), 0.8)
+        if t >= 0.75:
+            b.action = None
+            self._draw_sword()
+            self.state = "chase"
+            self.attack_cd = 0.6
+
+    # ------------------------------------------------------------------ talk
+    def prompt(self, game):
+        if self.alive:
+            return None if self.angry else "Talk to " + self.name
+        return super().prompt(game)
+
+    def focus(self):
+        if self.alive:
+            return self.x, self.y, self.z + 1.35
+        return super().focus()
+
+    def interact(self, game):
+        if self.alive:
+            if not self.angry:
+                game.start_dialogue(self)
+            return
+        super().interact(game)
+
+    def dialogue(self, game):
+        f = game.flags
+        if self.grudge:
+            return self.grudge_menu(game, "Her hand is on the hilt before you have said a word. \"Close enough, "
+                                          "ranger. Say what you want, from there.\"")
+        if not f.get("rayna_met"):
+            f["rayna_met"] = True
+            other = " That is Nareen; we ride together." if self.companion() is not None else ""
+            return self.menu(game, "A woman in scout's leathers stands in the road, one hand resting on the pommel "
+                                   "of her sword. Blue eyes take your measure and stop on your bow. \"A ranger. "
+                                   "Good: from the hill I took you for one of the tower's lot. I am Rayna. I scout "
+                                   "the roads for the free towns beyond the pass.\"" + other)
+        return self.menu(game, "Rayna nods to you. \"Ranger. The road is quiet, for now.\"")
+
+    def menu(self, game, text):
+        f = game.flags
+
+        def news():
+            more = ""
+            if not {"moon_draught", "moon_ward"} <= game.recipes:
+                more = (" One more thing. Up by the glacier trail I saw a blue light in the grass one night, "
+                        "under the moon. I did not stop to look; I had orcs behind me.")
+            return self.menu(game, "\"Orcs hold the trail beyond the glacier: three of them, in iron, and one "
+                                   "has a bow. Wolves hunt the high meadows when it gets dark. And the men in the "
+                                   "old tower watch the lake path by day and light their flares at night.\"" + more)
+
+        def scar():
+            f["rayna_scar"] = True
+            return self.menu(game, "She touches the scar on her left cheek, briefly. \"An orc's blade, two winters "
+                                   "ago, beyond the pass. He did not walk away from it.\" Her eyes do not leave "
+                                   "yours. \"Next question.\"")
+
+        def sword():
+            return self.menu(game, "\"You have an archer's hands. Keep them on your bow. A sword wants years, not "
+                                   "an afternoon on a meadow.\" A thin smile. \"But if you ever need one "
+                                   "beside you on that pass, ask.\"")
+
+        def insult():
+            if not self.warned:
+                self.warned = True
+                return self.menu(game, "Her hand closes on the hilt. \"Mind your words, ranger. I have buried men "
+                                       "who talked like that. I will not say it twice.\"")
+            self.provoke("words")
+            return None
+
+        def nareen():
+            return self.menu(game, "\"Nareen?\" Rayna almost smiles. \"She reads a trail the way a priest reads "
+                                   "a book, and throws a spear further than I can. Six years on the roads together. "
+                                   "Whatever she tells you about the time with the bear, she is lying.\"")
+
+        opts = [("What news from the roads?", news)]
+        if not f.get("rayna_scar"):
+            opts.append(("How did you come by that scar?", scar))
+        if self.companion() is not None:
+            opts.append(("Who is your companion?", nareen))
+        opts.append(("Could you teach me the sword?", sword))
+        opts.append(("Out of my way, girl. Go home to your mother." if not self.warned else
+                     "Or what? You will cry?", insult))
+        opts.append(("Farewell.", None))
+        return text, opts
+
+    def grudge_menu(self, game, text):
+        def sorry():
+            self.grudge = False
+            self.warned = True
+            return self.menu(game, "She looks at you for a long moment. \"Sorry does not close a cut. But you "
+                                   "came back and said it, and that is more than most.\" The hand leaves the hilt. "
+                                   "\"Mind your words. And your hands.\"")
+        return text, [("I am sorry for what happened.", sorry), ("Farewell.", None)]
+
+    # ------------------------------------------------------------------ saving
+    def to_save(self):
+        d = super().to_save()
+        d["scout"] = dict(grudge=self.grudge, warned=self.warned, spear=self.has_spear)
+        d["state"] = "guard" if self.alive else "dead"
+        return d
+
+    def from_save(self, d):
+        super().from_save(d)
+        sc = d.get("scout", {})
+        self.angry = False
+        self.grudge = bool(sc.get("grudge", False))
+        self.warned = bool(sc.get("warned", False))
+        self.has_spear = bool(sc.get("spear", True)) and self.alive
+        if self.alive:
+            self._sheathe()
+        self._spear_on_back()
+
+
+class Nareen(Scout):
+    """Nareen, Rayna's companion on the scout: dressed and armed like her, black-haired, a tracker who
+    says little and misses less. She fights as well as Rayna does, and beside her."""
+    name = "Nareen"
+    look = "scout2"
+    partner = "rayna"
+    size = 0.95                     # a little smaller than Rayna
+
+    def __init__(self, game, cid, x, y, yaw=0.0):
+        super().__init__(game, cid, x, y, yaw)
+        self.loot = [("coin", 18), ("raw_meat", 2), ("cloth", 1)]
+
+    def dialogue(self, game):
+        f = game.flags
+        if self.grudge:
+            return self.grudge_menu(game, "She does not reach for her sword. She does not have to: she has not "
+                                          "taken her eyes off your hands since you came over the rise.")
+        if not f.get("nareen_met"):
+            f["nareen_met"] = True
+            return self.menu(game, "The other scout stands a little off the road, watching the way you did not come "
+                                   "from. Black hair tied back from a face the colour of light bark; dark eyes that "
+                                   "go over you once, boots to bow, and seem to have learned all they need. "
+                                   "\"Nareen. Rayna does the talking. I do the watching.\"")
+        return self.menu(game, "Nareen gives you a short nod and goes on watching the road.")
+
+    def menu(self, game, text):
+        f = game.flags
+
+        def tracks():
+            return self.menu(game, "\"Three sets of iron-shod feet on the trail beyond the glacier, one of them "
+                                   "lighter: their archer. Bear sign by the cave in the north-west, fresh. And "
+                                   "somebody walks the shore of the lake every morning, alone, in soft shoes. A "
+                                   "woman, I think. Not my business.\"")
+
+        def rayna():
+            return self.menu(game, "\"Six years.\" A pause. \"She has pulled me out of trouble four times. I "
+                                   "have pulled her out five. She will tell you it is the other way round. She "
+                                   "will also tell you about the bear. Do not believe a word of it.\"")
+
+        def spear():
+            f["nareen_spear"] = True
+            return self.menu(game, "She weighs your question like a stone in her hand. \"Hold it at the balance, "
+                                   "not at the end. Draw back until your shoulder burns, let your hip throw it, "
+                                   "not your arm, and let go as your hand passes your ear. Aim at the chest. A "
+                                   "spear forgives nothing.\"")
+
+        def insult():
+            if not self.warned:
+                self.warned = True
+                return self.menu(game, "Nothing about her moves but her eyes. \"Mind your words. Rayna warns "
+                                       "people. I usually do not.\"")
+            self.provoke("words")
+            return None
+
+        opts = [("What have you seen on the trails?", tracks)]
+        if self.companion() is not None:
+            opts.append(("How long have you ridden with Rayna?", rayna))
+        if not f.get("nareen_spear"):
+            opts.append(("How do you throw a spear?", spear))
+        opts.append(("Stand aside, girl, and let a ranger pass." if not self.warned else
+                     "You do not scare me.", insult))
+        opts.append(("Farewell.", None))
+        return text, opts
+
+    def grudge_menu(self, game, text):
+        def sorry():
+            self.grudge = False
+            self.warned = True
+            return self.menu(game, "A long, flat look. \"Rayna forgives. I remember.\" Then, after a while: "
+                                   "\"But you came back to say it. Go on, ranger. Mind your words.\"")
+        return text, [("I am sorry for what happened.", sorry), ("Farewell.", None)]
 
 
 # ====================================================================== friends
@@ -1543,6 +1944,7 @@ class Herbalist(Friend):
 
         def lore():
             f["purse_told"] = True
+            f["snake_told"] = True
             return self.menu(game, voices.line("mira", "lore"))
 
         def remedies():
@@ -1555,6 +1957,35 @@ class Herbalist(Friend):
                 game.learn("rose_tea")
                 return self.menu(game, voices.line("mira", "tea"))
             opts.append(("Is there something for a tired man?", tea))
+        want = SNAKE_QUEST["hides"]
+        if inv.count("snake_hide") and not f.get("mira_snakes"):
+            def hides():
+                n = inv.count("snake_hide")
+                if n < want:
+                    f["snake_told"] = True
+                    return self.menu(game, "One adder skin. Good; bring me %s and I pay for them."
+                                     % ("another" if want - n == 1 else "%d more" % (want - n)))
+                inv.remove("snake_hide", want)
+                f["mira_snakes"] = True
+                game.give("antidote", SNAKE_QUEST["antidotes"])
+                game.give("coin", SNAKE_QUEST["coins"])
+                return self.menu(game, "She turns the skins over in her hands, pleased. \"Fine skins. The venom "
+                                       "glands I boil down for my anti-poison; the skins dry nicely for a belt. "
+                                       "Here: two flasks of anti-poison for you, you will want them, and %d "
+                                       "silver.\"" % SNAKE_QUEST["coins"])
+            opts.append(("I have adder skins for you.", hides))
+        if inv.count("moonshine") and not {"moon_draught", "moon_ward"} <= game.recipes:
+            def moon():
+                game.learn("moon_draught", "moon_ward")
+                return self.menu(game, "Blue moonshine! I have held it in my hands twice in my life. It grows only "
+                                       "high up by the mountain paths, and you find it at night, when the moon is "
+                                       "up and it shines like a star fallen into the grass. Two things I know to "
+                                       "make with it. A moonlight draught: steep the flower in a healing draught "
+                                       "with a drop of water over the fire; it heals at once, closes every wound "
+                                       "and drives out poison. And a starlight ward: the flower with two "
+                                       "chanterelles, a piece of honeycomb and water. For a while after it, blows "
+                                       "hardly hurt you. Keep the flowers dry, and do not waste them.")
+            opts.append(("I found a blue flower that shines in the night.", moon))
         if f.get("mira_caps") and "potion" not in game.recipes:
             # (for a game saved before she showed how the draught is brewed)
             def draught():
