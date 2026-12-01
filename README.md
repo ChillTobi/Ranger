@@ -513,7 +513,8 @@ number, and the two things in the belt pouch.
   hides, antlers, horns, nuggets and trinkets and half for anything else.
 - **Rayna the scout.** A scout from the free towns beyond the pass stands on the road in the middle of
   the meadow: black boots, brown trousers, a dark blue tunic under dark brown leather armour with
-  guards on the shoulders, brown gloves, fair hair to below the shoulders, blue eyes and an old scar
+  guards on the shoulders, brown gloves, a blue scarf round the neck, fair hair to below the shoulders,
+  blue eyes and an old scar
   on her left cheek. She carries a sword at her hip and a short throwing spear on her back, a
   pouch and a knife on her belt, and a bedroll slung over her shoulder. Talk to her for news of the
   roads (and, if you have not yet found it, a hint about something that shines in the mountains

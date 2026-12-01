@@ -249,6 +249,55 @@ def detailed_hair(look, cz, rng):
     return m
 
 
+# ====================================================================== the scarf
+def detailed_scarf(look):
+    """A scarf wound twice round the neck, knotted at the left of the throat, its two ends hanging down
+    over the chest. (It goes with the collar, which is not narrowed with the body: so where it lies on
+    the armour, it is put where the narrowed armour is.)"""
+    col = look["scarf"]
+    k = look.get("build", 1.0)
+    m = Mesh()
+    # two turns round the neck, a little loose and uneven
+    for i, (z, r, tilt) in enumerate(((1.500, 0.074, 4.0), (1.548, 0.068, -5.0))):
+        n = 28
+        pts = []
+        for j in range(n + 1):
+            a = j / n * math.tau + math.pi            # (it starts and ends at the back, where its seam is hidden)
+            rr = r * (1.0 + 0.04 * math.sin(a * 3.0 + i))
+            x, y = math.sin(a) * rr, math.cos(a) * rr * 0.96 + 0.004
+            pts.append((x, y, z + math.radians(tilt) * y + 0.004 * math.sin(a * 2.0 + i)))
+        w = 0.024 - 0.003 * i                         # (a band of cloth, wider than it is thick)
+        m.add_mesh(tube(pts, [(w, 0.010)] * len(pts), segs=12, color=_c(col, 1.0 - 0.08 * i, kind="cloth"),
+                        frame_x=(0.0, 0.0, 1.0)))
+    # the knot, at the left of the throat
+    kx, ky, kz = -0.034, 0.070, 1.490
+    m.add_mesh(ellipsoid(0.019, 0.016, 0.017, 12, 8, _c(col, 0.92, kind="cloth"), (kx, ky, kz)))
+    # the two ends, hanging down over the armour (its front, as narrowed with the body)
+    zs = (1.02, 1.12, 1.24, 1.36, 1.44, 1.475)
+    ry = (0.128, 0.118, 0.130, 0.140, 0.128, 0.104)
+
+    def front(x, z):
+        return (float(np.interp(z, zs, ry)) + (0.004 if z > 1.2 else 0.0)) * k + 0.010
+
+    for (dx, ln, w, kk) in ((-0.012, 0.20, 0.028, 1.0), (0.016, 0.15, 0.024, 0.9)):
+        pts = []
+        for t in np.linspace(0.0, 1.0, 7):
+            z = kz - 0.012 - ln * t
+            x = kx + dx * t + 0.006 * math.sin(t * 3.0)
+            y = max(front(x, z), ky - 0.004) if z < 1.47 else ky + 0.004 - 0.02 * t
+            pts.append((x, y, z))
+        end = tube(pts, [(w * (0.8 + 0.2 * t), 0.004) for t in np.linspace(0.0, 1.0, 7)], segs=8, cap_end=True,
+                   color=_c(col, kk, kind="cloth"), frame_x=(1.0, 0.0, 0.0))
+        m.add_mesh(end)
+        # a fringe at the end
+        x, y, z = pts[-1]
+        for f in range(5):
+            fx = x + (f - 2) * w * 0.32
+            m.add_mesh(tube([(fx, y, z), (fx, y + 0.001, z - 0.018)], 0.0018, segs=4,
+                            color=_c(col, kk * 0.9, kind="cloth")))
+    return m
+
+
 # ====================================================================== what they wear
 def detailed_gear(look, body, arms, joints):
     """The fine things of what a person drawn in detail wears, added to `body` and `arms` (skinned here):

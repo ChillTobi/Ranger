@@ -121,13 +121,14 @@ LOOKS = {
                        belt=(0.14, 0.11, 0.09), mask=None, bracers=(0.33, 0.34, 0.37), helmet=True, tusks=True,
                        quiver=True, build=1.14),
     # Rayna, the scout: black boots, brown trousers, a dark blue tunic under dark brown leather armour with
-    # guards on the shoulders, brown gloves, fair hair to below the shoulders, blue eyes, a scar on the left
-    # cheek; a bedroll slung over her shoulder, a pouch and a knife on her belt
+    # guards on the shoulders, brown gloves, a blue scarf round the neck, fair hair to below the shoulders,
+    # blue eyes, a scar on the left cheek; a bedroll slung over her shoulder, a pouch and a knife on her belt
     "scout": dict(skin=(0.88, 0.70, 0.58), hair=(0.86, 0.72, 0.44), tunic=(0.13, 0.17, 0.32),
                   sleeves=(0.13, 0.17, 0.32), trousers=(0.36, 0.25, 0.15), boots=(0.07, 0.07, 0.07),
                   belt=(0.20, 0.13, 0.08), long_hair=True, build=0.92, eyes=(0.22, 0.42, 0.78),
                   gloves=(0.36, 0.24, 0.14), armor=(0.25, 0.16, 0.10), scar=True, bedroll=(0.45, 0.40, 0.33),
-                  knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10), detail=True, seed=11),
+                  knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10), scarf=(0.20, 0.36, 0.64), detail=True,
+                  seed=11),
     "bandit": dict(skin=(0.78, 0.60, 0.48), hair=(0.12, 0.10, 0.09), tunic=(0.22, 0.20, 0.19),
                    sleeves=(0.30, 0.24, 0.20), trousers=(0.20, 0.18, 0.16), boots=(0.12, 0.10, 0.09),
                    belt=(0.32, 0.12, 0.10), hood=(0.17, 0.15, 0.15), mask=(0.34, 0.10, 0.09),
@@ -355,7 +356,11 @@ def build_humanoid(look):
         cowl.set_skin(CHEST)
         collar.add_mesh(cowl)
     scarf = look.get("scarf")
-    if scarf:
+    if scarf and detail:
+        sc = fig.detailed_scarf(look)
+        sc.set_skin(CHEST)
+        collar.add_mesh(sc)
+    elif scarf:
         sc = tube([(0, 0.0, 1.585), (0, 0.0, 1.53), (0, 0.0, 1.46)], [(0.075, 0.08), (0.10, 0.10), (0.16, 0.125)],
                   segs=10, color=_c(scarf), frame_x=(1.0, 0.0, 0.0))
         sc.set_skin(CHEST)
