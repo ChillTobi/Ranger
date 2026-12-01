@@ -1,0 +1,2195 @@
+{
+ "version": 1,
+ "stamp": "30 Nov 2026, 19:09",
+ "summary": {
+  "health": 100,
+  "place": "in the forest"
+ },
+ "clock": 23.266666666666627,
+ "flags": {
+  "target_hit": true,
+  "target_gold": true
+ },
+ "marks": [],
+ "fires": [
+  true,
+  true,
+  false,
+  false,
+  true,
+  true
+ ],
+ "fuel": [
+  0.0,
+  0.0,
+  360.0,
+  360.0,
+  0.0,
+  0.0
+ ],
+ "own_fires": [],
+ "pots": [
+  false,
+  false,
+  false,
+  false,
+  false,
+  false
+ ],
+ "recipes": [],
+ "traps": [],
+ "holders": {
+  "camp": [
+   "flare",
+   180.0,
+   false,
+   null
+  ],
+  "tower_door": [
+   "flare",
+   180.0,
+   false,
+   null
+  ],
+  "tower_left": [
+   "flare",
+   180.0,
+   false,
+   null
+  ],
+  "tower_top": [
+   "flare",
+   180.0,
+   false,
+   null
+  ],
+  "mine_gate": [
+   "flare",
+   180.0,
+   false,
+   null
+  ],
+  "mine_1": [
+   "flare",
+   180.0,
+   false,
+   null
+  ],
+  "mine_2": [
+   null,
+   0.0,
+   false,
+   null
+  ]
+ },
+ "bushes": [
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "chest_items": [
+  [
+   "arrow",
+   16
+  ],
+  [
+   "coin",
+   34
+  ],
+  [
+   "bread",
+   2
+  ],
+  [
+   "potion",
+   1
+  ],
+  [
+   "amulet",
+   1
+  ],
+  [
+   "wire",
+   2
+  ]
+ ],
+ "stock": {
+  "garrick": [
+   [
+    "arrow",
+    40
+   ],
+   [
+    "flare",
+    3
+   ],
+   [
+    "roast_meat",
+    5
+   ],
+   [
+    "armor",
+    1
+   ],
+   [
+    "blanket",
+    1
+   ],
+   [
+    "pot",
+    1
+   ],
+   [
+    "rod",
+    1
+   ],
+   [
+    "potato",
+    10
+   ],
+   [
+    "oat",
+    8
+   ],
+   [
+    "carrot",
+    8
+   ],
+   [
+    "whetstone",
+    1
+   ],
+   [
+    "boots",
+    1
+   ],
+   [
+    "cloak",
+    1
+   ],
+   [
+    "feather",
+    12
+   ],
+   [
+    "wire",
+    6
+   ]
+  ],
+  "mira": [
+   [
+    "potion",
+    3
+   ],
+   [
+    "herb",
+    6
+   ],
+   [
+    "yarrow",
+    4
+   ],
+   [
+    "cloth",
+    8
+   ],
+   [
+    "bandage",
+    1
+   ],
+   [
+    "antidote",
+    1
+   ],
+   [
+    "herb_bag",
+    1
+   ],
+   [
+    "honey",
+    3
+   ]
+  ]
+ },
+ "clouds": [
+  0.053725000000206316,
+  0.9138499999999445
+ ],
+ "hour": 12.0,
+ "day": 0,
+ "player": {
+  "x": 0.0,
+  "y": -100.0,
+  "z": 2.241306781768799,
+  "yaw": 350.0,
+  "pitch": 0.0,
+  "health": 100.0,
+  "stamina": 100.0,
+  "weapon": "bow",
+  "healing": [],
+  "water": 97.85,
+  "bottle": 6,
+  "flare_left": 180.0,
+  "bleeding": [],
+  "poison": null,
+  "buffs": {},
+  "breath": 1.0,
+  "edge": {
+   "knife": 1.0,
+   "axe": 1.0
+  },
+  "arrow_kind": "blunt_arrow",
+  "bow_ups": [],
+  "inventory": {
+   "slots": [
+    [
+     "axe",
+     1
+    ],
+    [
+     "bow",
+     1
+    ],
+    [
+     "apple",
+     2
+    ],
+    [
+     "bread",
+     1
+    ],
+    [
+     "flare",
+     1
+    ],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "bag": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "bag_owned": false,
+   "worn": {
+    "armor": null,
+    "amulet": null,
+    "boots": null,
+    "cloak": null,
+    "hat": null
+   },
+   "belt": [
+    "knife",
+    "firestriker",
+    "pipe",
+    "bottle"
+   ],
+   "coins": 0,
+   "quick": [
+    null,
+    null
+   ],
+   "quiver": [
+    [
+     "arrow",
+     14
+    ],
+    [
+     "blunt_arrow",
+     5
+    ],
+    null
+   ]
+  }
+ },
+ "pickups": {
+  "taken": {
+   "r1": -65.2,
+   "r11": -86.8,
+   "r14": -219.1,
+   "r23": -472.9,
+   "r32": -283.9,
+   "r34": -134.5,
+   "br3": -234.4
+  },
+  "loose": [
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -61.560001373291016,
+     38.0,
+     3.1965672969818115
+    ],
+    "hpr": [
+     186.90533447265625,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     36.828697204589844,
+     40.43611145019531,
+     -3.6067333221435547
+    ],
+    "hpr": [
+     264.21893310546875,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     73.77194213867188,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     193.24049377441406,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     269.4674072265625,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     22.944795608520508,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     68.34192657470703,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     225.26841735839844,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     248.94461059570312,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     54.90290069580078,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     156.94639587402344,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     120.21501922607422,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     112.53081512451172,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     119.99542236328125,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     126.96757507324219,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     331.10272216796875,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     211.87623596191406,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     188.3697052001953,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     6.571304798126221,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     8.17479419708252,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     326.70770263671875,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     192.29908752441406,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     213.75733947753906,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     180.45098876953125,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     189.4826202392578,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     346.52508544921875,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     239.25733947753906,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     272.20098876953125,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     250.03712463378906,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     21.912031173706055,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     171.1247100830078,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     86.16075134277344,
+     -66.44165802001953,
+     2.8993983268737793
+    ],
+    "hpr": [
+     286.9065856933594,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -85.6025390625,
+     7.017383575439453,
+     2.4927563667297363
+    ],
+    "hpr": [
+     19.298677444458008,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -29.72011375427246,
+     43.01129913330078,
+     7.484732151031494
+    ],
+    "hpr": [
+     39.60519027709961,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     295.0311279296875,
+     -81.02851104736328,
+     62.980010986328125
+    ],
+    "hpr": [
+     30.253488540649414,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     354.9679260253906,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     322.2710266113281,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     6.087982177734375,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     84.77250671386719,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     228.41015625,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     129.46487426757812,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     315.487060546875,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     226.3463134765625,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     156.89678955078125,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     179.4058074951172,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     307.42584228515625,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     270.7964782714844,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     34.41128158569336,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     71.41370391845703,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     29.08254623413086,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     114.2752685546875,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     74.59431457519531,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     67.04466247558594,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     297.5141906738281,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -14.576854705810547,
+     -102.11102294921875,
+     2.563887596130371
+    ],
+    "hpr": [
+     316.5419006347656,
+     0.0,
+     0.0
+    ],
+    "stuck": false,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "arrow",
+    "count": 1,
+    "pos": [
+     -14.14700698852539,
+     -102.11102294921875,
+     3.432070732116699
+    ],
+    "hpr": [
+     90.0,
+     -1.170827865600586,
+     -5.337199837640583e-08
+    ],
+    "stuck": true,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "arrow",
+    "count": 1,
+    "pos": [
+     -14.14700698852539,
+     -102.11102294921875,
+     3.432070732116699
+    ],
+    "hpr": [
+     90.0,
+     -1.170827865600586,
+     -5.337199837640583e-08
+    ],
+    "stuck": true,
+    "model": null,
+    "verb": null
+   },
+   {
+    "item": "blunt_arrow",
+    "count": 1,
+    "pos": [
+     -32.75630187988281,
+     -66.54058074951172,
+     4.186741828918457
+    ],
+    "hpr": [
+     50.000213623046875,
+     -3.3685381412506104,
+     0.0
+    ],
+    "stuck": true,
+    "model": null,
+    "verb": null
+   }
+  ]
+ },
+ "creatures": {
+  "garrick": {
+   "x": -17.604660386849396,
+   "y": -60.77354956533836,
+   "z": 2.690000057220459,
+   "yaw": 170.10280492426398,
+   "health": 50.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": [],
+   "state": "idle"
+  },
+  "mira": {
+   "x": 20.042346991359477,
+   "y": -25.20484591625962,
+   "z": 1.8870264629785616,
+   "yaw": -127.07398979880925,
+   "health": 50.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": [],
+   "state": "idle"
+  },
+  "oswin": {
+   "x": -24.1,
+   "y": -64.3,
+   "z": 2.69,
+   "yaw": -42.39743779750026,
+   "health": 50.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": [],
+   "state": "idle"
+  },
+  "bandit_guard": {
+   "x": -29.180491797197245,
+   "y": 42.68617102293503,
+   "z": 7.505380333332002,
+   "yaw": -121.06932232887026,
+   "health": 65.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": [],
+   "state": "guard",
+   "aware": 0.0
+  },
+  "bandit_prowler": {
+   "x": -41.131111811074625,
+   "y": 55.76428359292082,
+   "z": 7.346002766254772,
+   "yaw": 120.91244010190883,
+   "health": 55.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": [],
+   "state": "guard",
+   "aware": 0.0
+  },
+  "bandit_brute": {
+   "x": -38.50272425012787,
+   "y": 49.19886126317159,
+   "z": 7.42,
+   "yaw": -130.24045876346312,
+   "health": 115.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": [],
+   "state": "guard",
+   "aware": 0.0
+  },
+  "bandit_archer": {
+   "x": -38.840857339473494,
+   "y": 45.48694231370357,
+   "z": 12.379999999999999,
+   "yaw": 161.5,
+   "health": 50.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": [],
+   "state": "guard",
+   "aware": 0.0
+  },
+  "deer_meadow_0": {
+   "x": 62.52581434986847,
+   "y": -33.17446494754573,
+   "z": 3.184857047079306,
+   "yaw": 136.8864384934401,
+   "health": 90.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "deer_meadow_1": {
+   "x": 44.84881006664734,
+   "y": -22.68227247480892,
+   "z": 1.5299338365130961,
+   "yaw": -124.82462218853559,
+   "health": 90.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "deer_meadow_2": {
+   "x": 55.04202189241504,
+   "y": -24.822774587801142,
+   "z": 2.2644377772699724,
+   "yaw": 62.84850853448282,
+   "health": 115.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "deer_wood_0": {
+   "x": 58.53989532936475,
+   "y": 69.15113343529529,
+   "z": 2.9622303423574485,
+   "yaw": 33.81719018190867,
+   "health": 90.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "deer_wood_1": {
+   "x": 21.666285636821392,
+   "y": 68.27690033852836,
+   "z": 2.0949652234659513,
+   "yaw": 124.95733767597636,
+   "health": 115.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "deer_wood_2": {
+   "x": -83.56032907192396,
+   "y": 23.416594287097826,
+   "z": 3.073447964822621,
+   "yaw": -145.89967757712637,
+   "health": 87.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "deer_wood_3": {
+   "x": -59.80443003658952,
+   "y": -17.024915757405918,
+   "z": 2.2072591193397915,
+   "yaw": -36.87363400163571,
+   "health": 90.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "rabbit_0": {
+   "x": -12.021192958069081,
+   "y": -72.9106735847377,
+   "z": 2.7753400887974116,
+   "yaw": 6.918172129040499,
+   "health": 8.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "rabbit_1": {
+   "x": -47.13542259383036,
+   "y": -47.75016254348447,
+   "z": 2.3371870040335705,
+   "yaw": 64.53663451976718,
+   "health": 8.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "rabbit_2": {
+   "x": 48.01355662206455,
+   "y": -62.06432960121322,
+   "z": 3.0206004654708924,
+   "yaw": 101.25990825239893,
+   "health": 8.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "rabbit_3": {
+   "x": 68.50394206713581,
+   "y": -28.05114224685018,
+   "z": 3.533858800626141,
+   "yaw": 19.13121946218763,
+   "health": 8.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "rabbit_4": {
+   "x": -32.68161028940816,
+   "y": 5.102926482265528,
+   "z": 2.3417484344391077,
+   "yaw": 145.3383180608459,
+   "health": 8.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "rabbit_5": {
+   "x": -62.0,
+   "y": 38.0,
+   "z": 3.0601203441619873,
+   "yaw": 180.0,
+   "health": 0.0,
+   "alive": false,
+   "looted": false,
+   "removed": false,
+   "dead_time": 22.999999999999975,
+   "arrows": 0,
+   "wounds": []
+  },
+  "rabbit_6": {
+   "x": 5.954393289465074,
+   "y": 77.87447042597239,
+   "z": 2.043176954703544,
+   "yaw": 152.17134240300976,
+   "health": 8.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "rabbit_7": {
+   "x": 87.79895157252588,
+   "y": 20.285338404888176,
+   "z": 2.4671324224163405,
+   "yaw": 179.4899301773615,
+   "health": 8.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "rabbit_8": {
+   "x": -2.7026611901842394,
+   "y": -55.349049460308,
+   "z": 2.897900667821379,
+   "yaw": 173.83153266849018,
+   "health": 8.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "rabbit_9": {
+   "x": 27.040634734295065,
+   "y": -30.821817663658766,
+   "z": 2.0093412445389447,
+   "yaw": 18.855565309675285,
+   "health": 8.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "wolf_0": {
+   "x": 19.184961823766148,
+   "y": 61.53534760148342,
+   "z": 2.2862692274027565,
+   "yaw": -174.50658149581062,
+   "health": 60.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "wolf_1": {
+   "x": 12.947753225732253,
+   "y": 62.00793004872928,
+   "z": 2.2439741036680183,
+   "yaw": 162.2417344188326,
+   "health": 60.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "bear": {
+   "x": 116.61342951089922,
+   "y": 68.01961524227065,
+   "z": 2.597829818725586,
+   "yaw": 122.45403167452704,
+   "health": 520.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": [],
+   "drink_t": 141.7
+  },
+  "orc_0": {
+   "x": 230.83820588502573,
+   "y": -88.67496919538767,
+   "z": 63.16423203818921,
+   "yaw": 92.80870584659635,
+   "health": 165.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": [],
+   "state": "guard",
+   "aware": 0.0
+  },
+  "orc_1": {
+   "x": 231.7416549696796,
+   "y": -88.73400251775567,
+   "z": 63.16020965576172,
+   "yaw": 92.78321268836902,
+   "health": 161.75,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": [],
+   "state": "guard",
+   "aware": 0.0
+  },
+  "orc_archer": {
+   "x": 300.5,
+   "y": -75.5,
+   "z": 62.41801071166992,
+   "yaw": 111.80140948635182,
+   "health": 125.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": [],
+   "state": "guard",
+   "aware": 0.0
+  },
+  "goat_0": {
+   "x": 220.554798147008,
+   "y": -110.88082874022483,
+   "z": 61.04983964546101,
+   "yaw": -96.05299600732315,
+   "health": 48.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "goat_1": {
+   "x": 219.94756477982793,
+   "y": -115.31674138935827,
+   "z": 60.85829503180748,
+   "yaw": 77.87988045625372,
+   "health": 48.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "goat_2": {
+   "x": 271.62905690381996,
+   "y": -123.50282369820233,
+   "z": 60.872869209588345,
+   "yaw": -93.55859063631547,
+   "health": 48.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "goat_3": {
+   "x": 276.62250560537115,
+   "y": -105.34729832089683,
+   "z": 64.48432385885309,
+   "yaw": -81.5522780997633,
+   "health": 48.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "goat_4": {
+   "x": 337.6376750910229,
+   "y": -51.93589038577468,
+   "z": 58.62632896811185,
+   "yaw": -92.84566179745511,
+   "health": 48.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "goat_5": {
+   "x": 144.96617532820954,
+   "y": -103.13098999456147,
+   "z": 40.89229832163484,
+   "yaw": 137.29114685894922,
+   "health": 48.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "goat_6": {
+   "x": 143.30180636072848,
+   "y": -21.8918605327879,
+   "z": 14.664701829596773,
+   "yaw": -31.331144508683366,
+   "health": 48.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "goat_7": {
+   "x": 254.3458001483863,
+   "y": -132.4282180951296,
+   "z": 60.62171173095703,
+   "yaw": -103.0917255103347,
+   "health": 48.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "stranger": {
+   "x": 119.82133191956974,
+   "y": -121.87129975212785,
+   "z": 32.053253173828125,
+   "yaw": 34.10558160780974,
+   "health": 50.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": [],
+   "state": "idle"
+  },
+  "fox_0": {
+   "x": -90.0,
+   "y": -50.0,
+   "z": 1.8814009428024292,
+   "yaw": 0.0,
+   "health": 22.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "fox_1": {
+   "x": 84.70527025113492,
+   "y": -56.85227137866015,
+   "z": 3.7343915229801006,
+   "yaw": 164.91591727811277,
+   "health": 22.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "fox_2": {
+   "x": -92.0,
+   "y": 66.0,
+   "z": 3.3385281562805176,
+   "yaw": 220.0,
+   "health": 22.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "duck_0": {
+   "x": 38.93705878599489,
+   "y": 44.561323413756014,
+   "z": 0.0,
+   "yaw": 86.96876561633547,
+   "health": 6.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "duck_1": {
+   "x": 34.611436239663945,
+   "y": 46.017223069642064,
+   "z": 0.0,
+   "yaw": -79.49426360621382,
+   "health": 6.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "duck_2": {
+   "x": 40.411259629545135,
+   "y": 50.23158432945035,
+   "z": 0.0,
+   "yaw": -142.89999999997937,
+   "health": 0.0,
+   "alive": false,
+   "looted": false,
+   "removed": false,
+   "dead_time": 22.849999999999984,
+   "arrows": 0,
+   "wounds": []
+  },
+  "duck_3": {
+   "x": 35.75163606885605,
+   "y": 43.9286098907062,
+   "z": 0.0,
+   "yaw": 149.2846368218119,
+   "health": 6.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "duck_4": {
+   "x": 34.15318263120849,
+   "y": 43.27531346204032,
+   "z": 0.0,
+   "yaw": -96.92935542801578,
+   "health": 6.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "beyond_deer_0": {
+   "x": 444.0,
+   "y": -46.0,
+   "z": 44.277381896972656,
+   "yaw": 0.0,
+   "health": 90.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "beyond_deer_1": {
+   "x": 452.0,
+   "y": -40.0,
+   "z": 43.16978454589844,
+   "yaw": 50.0,
+   "health": 90.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "beyond_deer_2": {
+   "x": 440.0,
+   "y": -36.0,
+   "z": 44.28249740600586,
+   "yaw": 100.0,
+   "health": 115.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "beyond_deer_3": {
+   "x": 586.0,
+   "y": -62.0,
+   "z": 35.777565002441406,
+   "yaw": 150.0,
+   "health": 90.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "beyond_deer_4": {
+   "x": 592.0,
+   "y": -10.0,
+   "z": 36.37385559082031,
+   "yaw": 200.0,
+   "health": 115.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "beyond_rabbit_0": {
+   "x": 606.0,
+   "y": -16.0,
+   "z": 36.630859375,
+   "yaw": 0.0,
+   "health": 8.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "beyond_rabbit_1": {
+   "x": 636.0,
+   "y": -8.0,
+   "z": 37.863258361816406,
+   "yaw": 60.0,
+   "health": 8.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "beyond_rabbit_2": {
+   "x": 652.0,
+   "y": -30.0,
+   "z": 40.0274658203125,
+   "yaw": 120.0,
+   "health": 8.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "beyond_rabbit_3": {
+   "x": 604.0,
+   "y": -40.0,
+   "z": 37.13318634033203,
+   "yaw": 180.0,
+   "health": 8.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "beyond_rabbit_4": {
+   "x": 478.0,
+   "y": -58.0,
+   "z": 40.78739929199219,
+   "yaw": 240.0,
+   "health": 8.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "beyond_rabbit_5": {
+   "x": 466.0,
+   "y": -14.0,
+   "z": 42.1480712890625,
+   "yaw": 300.0,
+   "health": 8.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "pack_wolf_0": {
+   "x": 495.9952220437754,
+   "y": 12.000005707224563,
+   "z": 40.086381396434255,
+   "yaw": 120.0,
+   "health": 60.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "pack_wolf_1": {
+   "x": 500.0,
+   "y": 10.0,
+   "z": 38.55633544921875,
+   "yaw": 150.0,
+   "health": 60.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "pack_wolf_2": {
+   "x": 492.0,
+   "y": 8.0,
+   "z": 39.189476013183594,
+   "yaw": 180.0,
+   "health": 60.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "pack_wolf_3": {
+   "x": 502.9904440875509,
+   "y": 13.000011414449128,
+   "z": 39.35227983478338,
+   "yaw": 210.0,
+   "health": 60.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": []
+  },
+  "lilly": {
+   "x": -22.74504689337227,
+   "y": -57.65689267044158,
+   "z": 2.690000057220459,
+   "yaw": 9.734168372043996,
+   "health": 50.0,
+   "alive": true,
+   "looted": false,
+   "removed": false,
+   "dead_time": 0.0,
+   "arrows": 0,
+   "wounds": [],
+   "state": "idle"
+  }
+ }
+}

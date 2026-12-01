@@ -49,11 +49,11 @@ def cache_exists(seed=cfg.WORLD_SEED):
     return os.path.isfile(_cache_file(seed)[1])
 
 
-def _resize2(a, ny, nx):
-    """Bilinear resize of an array to ny x nx."""
+def _resize2(a, ny, nx, px=None):
+    """Bilinear resize of an array to ny x nx (px: the columns of a to sample, if not evenly across)."""
     my, mx = a.shape
     py = np.linspace(0.0, my - 1.0, ny)
-    px = np.linspace(0.0, mx - 1.0, nx)
+    px = np.linspace(0.0, mx - 1.0, nx) if px is None else px
     i0 = np.clip(np.floor(py).astype(int), 0, my - 2)
     j0 = np.clip(np.floor(px).astype(int), 0, mx - 2)
     ty = (py - i0).astype(np.float32)
@@ -130,6 +130,17 @@ def _fill_hollows(h, j0):
                     out[a, b] = z
                 heapq.heappush(heap, (v, a, b))
     h[:, j0:] = out
+
+
+def _box_blur(a, r):
+    """The mean of each cell's (2r + 1) square neighbourhood (at the edges: of what there is)."""
+    out = a.astype(np.float64)
+    for axis in (0, 1):
+        c = np.cumsum(np.pad(out, [(r + 1, r) if k == axis else (0, 0) for k in range(2)], mode="edge"), axis=axis)
+        hi = np.take(c, np.arange(2 * r + 1, c.shape[axis]), axis=axis)
+        lo = np.take(c, np.arange(0, c.shape[axis] - 2 * r - 1), axis=axis)
+        out = (hi - lo) / (2 * r + 1)
+    return out
 
 
 def _unit_normals(hmap, step):
@@ -478,6 +489,28 @@ class Terrain:
             h = h + over * m_
         self.ice_field = dict(level=ic["level"], tier=ic["tier"][0])
 
+        # ---- the glacier over the mountains north of the valley, joining the field of ice in the east
+        # (the user's wish after 0.12). It lies outside the valley's ring, beyond where anybody walks: an
+        # ice sheet rising northwards, with walls of ice where it ends; the highest peaks stand out of it.
+        cap = cfg.ICE_CAP
+        wob = 7.0 * nz.fbm(X / 37.0 + 51.0, Y / 37.0 - 13.0, 3)
+        r_ = np.hypot(X, Y)
+        m_cap = (np_smoothstep(cap["radius"], cap["radius"] + 9.0, r_ + wob) * np_smoothstep(cap["west"], cap["west"] + 30.0, X + wob)
+                 * np_smoothstep(cap["south"] - 4.0, cap["south"] + 6.0, Y + wob * 0.6)
+                 * np_smoothstep(cap["east"], cap["east"] - 14.0, X + wob))
+        z_cap = cap["level"] + cap["rise"] * (Y - 60.0) + 1.6 * nz.fbm(X / 29.0 - 7.0, Y / 29.0 + 3.0, 3)
+        z_cap = np.maximum(z_cap, _box_blur(h, 8) + 4.0)       # (it lies over the mountains: only sharp peaks stand out)
+        z_cap = z_cap + 0.3 * np.sin(Y * 0.37 + 1.4 * nz.fbm(X / 8.0, Y / 8.0, 2))           # (crevasses)
+        # (towards its edge it thins out and lies on the mountains: no wall where it ends)
+        ramp = (np_smoothstep(cap["radius"], cap["radius"] + 45.0, r_ + wob)
+                * np_smoothstep(cap["south"], cap["south"] + 40.0, Y + wob * 0.6)
+                * np_smoothstep(cap["west"], cap["west"] + 45.0, X + wob) * np_smoothstep(cap["east"], cap["east"] - 30.0, X + wob))
+        over = np.maximum(z_cap - h, 0.0)
+        add = np.minimum(over, 1.2 + over * ramp) * m_cap
+        self.ice_map = np.maximum(self.ice_map, (m_cap * np_smoothstep(0.1, 0.6, add)).astype(np.float32))
+        h = h + add
+        self.cap_mask = m_cap.astype(np.float32)
+
         # ---- the high trail: from the lookout through a small canyon up to the top of the pass,
         # along the glacier to the place the orcs hold, and down, slowly, to the far meadow
         # A level place keeps the height the land has there, and a trail that comes to it is up at
@@ -501,7 +534,14 @@ class Terrain:
         self._lay(X, Y, h, *b_, blend=4.5)
         c_ = self._bench(X, Y, h, sample, cfg.DESCENT, z0=zo, steep=0.30, blend=5.0, level_start=cfg.ORC_POST_RADIUS,
                          fall=True)                         # from there the way only goes down
-        _fill_hollows(h, self.n - 1)                        # (east of the core only: the core stays as it is)
+        z_descent = float(c_[2][-1])
+        # (east of the core only: the core stays as it is; and the high country as it was before the land
+        # beyond the far meadow came is filled on its own, so that it stays as it was too)
+        old_nx = self.n + int(cfg.OLD_EAST)
+        _fill_hollows(h[:, :old_nx], self.n - 1)
+        # ---- the land beyond the far meadow
+        self._beyond(X, Y, h)
+        _fill_hollows(h, old_nx - 1)
         # the one way up on to the ice: a gully in the canyon's northern wall. (It is cut after the
         # hollows are filled: the trail in the canyon lies in one, and is ten metres deeper before.)
         rp = cfg.ICE_RAMP
@@ -515,9 +555,32 @@ class Terrain:
         self.high_top = (tx_, ty_, float(sample(h, tx_, ty_)))
         self.orc_post = (ox_, oy_, float(sample(h, ox_, oy_)))
         self.far_meadow = (mx, my, float(sample(h, mx, my)))
+        # the trail goes on beyond it: through the forest, down to the great river and over it, and on
+        # to the fields (the river is cut after it: the bridge carries the trail over the gap)
+        e_ = self._bench(X, Y, h, sample, cfg.BEYOND_TRAIL, z0=z_descent, steep=0.30, blend=4.5)
+        self.beyond_samples = e_
+        # the path north from the far meadow into the mountains, to a level high place where it ends
+        npts = cfg.NORTH_PATH
+        k0 = int(np.argmin((e_[0] - npts[0][0]) ** 2 + (e_[1] - npts[0][1]) ** 2))
+        z_n0 = float(e_[2][k0])
+        z_n1 = float(self._bench(X, Y, h, sample, npts, z0=z_n0, steep=0.40, cut=False)[2][-1])
+        ex_, ey_ = npts[-1]
+        d = np.hypot(X - ex_, Y - ey_)
+        w = 1.0 - np_smoothstep(cfg.NORTH_END_RADIUS, cfg.NORTH_END_RADIUS + 6.0, d)
+        h[:] = h + (z_n1 - h) * w
+        self.north_samples = self._bench(X, Y, h, sample, npts, z0=z_n0, z1=z_n1, steep=0.40, blend=3.2,
+                                         level_end=cfg.NORTH_END_RADIUS)
+        self.north_end = (ex_, ey_, z_n1)
 
         # ---- the river (see river.py): it comes out from under the glacier's snout
         self.river = rv.carve(X, Y, h, sample, (px, py, pz), ford_i)
+        # ---- and the great river beyond the far meadow, with the bridge where the trail crosses it
+        g = rv.carve_great(X, Y, h, sample, e_)
+        for key in ("water", "bed", "bank"):
+            self.river[key] = np.maximum(self.river[key], g[key])
+        self.river["sections"].append(g["section"])
+        self.great = g
+        self.bridge = g["bridge"]
         self.water_map = self.river["water"]
 
         # ---- the tunnels. They are cut last; the land as it lies without them is the mountain over them.
@@ -563,6 +626,74 @@ class Terrain:
         self.mine["water"] = level
         self.mine["shore_r"] = float(al[wet].min()) if wet.any() else mback
         return h
+
+    def _beyond(self, X, Y, h):
+        """The land beyond the far meadow (in place): a valley that falls gently eastwards from the far
+        meadow to the great river and rises a little beyond it to the fields, between hills that close
+        it in the north and the south; the river comes down out of them in a valley of its own and goes
+        away into them. It joins the land as it was west of x = 398."""
+        nz = self.noise
+        j0 = int(np.searchsorted(self.xs, 380.0))
+        Xs, Ys = X[:, j0:], Y[:, j0:]
+        fx, fz = zip(*cfg.BEYOND_FLOOR)
+        hx, hw = zip(*cfg.BEYOND_HALF)
+        floor = np.interp(Xs, fx, fz) + 0.9 * nz.fbm(Xs / 37.0 + 21.0, Ys / 37.0 - 6.0, 3)
+        floor = floor + 0.22 * nz.fbm(Xs / 7.0 + 3.0, Ys / 7.0 + 9.0, 2)
+        half = np.interp(Xs, hx, hw)
+        wob = 9.0 * nz.fbm(Xs / 41.0 - 17.0, Ys / 41.0 + 23.0, 3)
+        dy = np.abs(Ys - cfg.BEYOND_AXIS) + wob
+        ridge = nz.fbm(Xs / 33.0 + 41.0, Ys / 33.0 - 12.0, 4, ridged=True)
+        rise = np_smoothstep(half, half + 46.0, dy)
+        far = np_smoothstep(half + 30.0, half + 120.0, dy)
+        hills = cfg.BEYOND_HILLS * rise * (0.65 + 0.7 * ridge) + 26.0 * far * ridge
+        # the great river's own valley: near it the floor comes down to a little over the water
+        line = rv.great_line()
+        dr = _segment_distance(Xs, Ys, line) + 5.0 * nz.fbm(Xs / 19.0 + 7.0, Ys / 19.0 + 31.0, 2)
+        valley = rv.great_level(Ys) + 3.3 + 0.35 * nz.fbm(Xs / 11.0 - 9.0, Ys / 11.0, 2)
+        gorge = 1.0 - np_smoothstep(14.0, 52.0, dr)
+        floor = floor + (np.minimum(floor, valley) - floor) * gorge
+        # The ranges north and south of the trail fall away eastwards and end at the river: a cliff
+        # over its western bank (the user's wish). East of the river the land is low and open, but for
+        # hills far off in the north and the south that close the view.
+        side = Xs - np.interp(Ys, [p[1] for p in line[::-1]], [p[0] for p in line[::-1]])     # east of the river: > 0
+        c = cfg.CLIFFS
+        fall = np.interp(side, [-200.0, -100.0, -c["foot"]], [1.0, 0.85, c["fall"]])
+        cliff = np_smoothstep(-c["foot"], -c["foot"] - c["width"], side + 1.5 * nz.fbm(Xs / 6.0 + 3.0, Ys / 6.0 - 8.0, 2))
+        east = 0.18 * np_smoothstep(8.0, 40.0, side) * hills + 16.0 * np_smoothstep(half + 70.0, half + 160.0, dy) * ridge
+        land = floor + np.where(side < 0.0, hills * fall * cliff, east)
+        w = np_smoothstep(398.0, 420.0, Xs)
+        h[:, j0:] = h[:, j0:] * (1.0 - w) + land * w
+        self.beyond_mask = np.zeros(h.shape, dtype=np.float32)       # how much of the land here is the new land
+        self.beyond_mask[:, j0:] = w
+        self.open_map = np.zeros(h.shape, dtype=np.float32)          # the open meadow and the fields
+        self.open_map[:, j0:] = self.beyond_open(Xs, Ys)
+        self.grain_map = np.zeros(h.shape, dtype=np.float32)         # the field of grain
+        self.grain_map[:, j0:] = self.grain_at(Xs, Ys)
+
+    def beyond_open(self, X, Y):
+        """How open the land beyond the far meadow is (0 .. 1): the wide meadow round the old far meadow
+        and east of it, and the fields where the trail ends. Works on arrays."""
+        nz = self.noise
+        X = np.asarray(X, dtype=np.float64)
+        Y = np.asarray(Y, dtype=np.float64)
+        wob = 5.0 * nz.fbm(X / 23.0 + 13.0, Y / 23.0 - 4.0, 2)
+        om = cfg.OPEN_MEADOW
+        x0, x1 = om["x"]
+        mid, hl = (x0 + x1) * 0.5, (x1 - x0) * 0.5
+        q = np.hypot(np.maximum(np.abs(X - mid) - (hl - om["half"]), 0.0), Y - cfg.BEYOND_AXIS)     # a long oval
+        meadow = np_smoothstep(om["half"] + 3.0, om["half"] - 3.0, q + wob)
+        (fx, fy), (rx, ry) = cfg.FIELDS["centre"], cfg.FIELDS["radius"]
+        fields = np_smoothstep(1.06, 0.94, np.hypot((X - fx) / rx, (Y - fy) / ry) + wob / 40.0)
+        return np.maximum(meadow, fields)
+
+    def grain_at(self, X, Y):
+        """How much a place is in the field of grain (0 .. 1). Works on arrays."""
+        g = cfg.GRAIN
+        X = np.asarray(X, dtype=np.float64)
+        Y = np.asarray(Y, dtype=np.float64)
+        wob = 0.8 * self.noise.fbm(X / 5.0 + 2.0, Y / 5.0 + 6.0, 2)
+        inside = np.minimum(np.minimum(X - g["x"][0], g["x"][1] - X), np.minimum(Y - g["y"][0], g["y"][1] - Y)) + wob
+        return np_smoothstep(-0.4, 0.6, inside)
 
     def _tunnel(self, X, Y, h, sample, name, angle, gate, back, headroom, half, wall, clear, floor=None):
         """Cut a tunnel into the cliff along a ray from the middle of the valley: level from `gate`
@@ -616,10 +747,16 @@ class Terrain:
 
         def wide(a):
             """A noise image of the core, carried on eastwards (it tiles without a seam)."""
-            return np.concatenate([a, a[:, :mw - m]], axis=1) if mw > m else a
+            return np.tile(a, (1, -(-mw // m)))[:, :mw] if mw > m else a
+
+        # The masks sample the grid's columns as they did before the land beyond the far meadow came,
+        # and go on eastwards at the same spacing: so the masks of the old land are what they were (the
+        # rocks and the grass are dealt by them: a hair's difference would deal other cards).
+        old_w = int(round(m * (self.n - 1 + cfg.OLD_EAST) / (self.n - 1)))
+        cols = np.minimum(np.arange(mw) * ((self.n - 1 + cfg.OLD_EAST) / (old_w - 1.0)), self.nx - 1.0)
 
         def fit(a):
-            return _resize2(a, m, mw)
+            return _resize2(a, m, mw, cols)
 
         h = fit(self.hmap)
         slope = fit(self.slope_map)
@@ -633,7 +770,8 @@ class Terrain:
             dist = np.minimum(dist, _segment_distance(X, Y, pts))
         self.path_dist0 = dist                              # the paths the forest was grown around
         dist_new = np.full((m, mw), 1e9, dtype=np.float32)
-        for pts in PATHS_NEW + (cfg.HIGH_TRAIL, cfg.GLACIER_TRAIL, cfg.DESCENT, self.mine_track()):
+        for pts in PATHS_NEW + (cfg.HIGH_TRAIL, cfg.GLACIER_TRAIL, cfg.DESCENT, self.mine_track(), cfg.BEYOND_TRAIL,
+                                cfg.NORTH_PATH):
             dist_new = np.minimum(dist_new, _segment_distance(X, Y, pts))
         dist = np.minimum(dist, dist_new)
         self.path_dist = dist
@@ -674,6 +812,8 @@ class Terrain:
         river_bed = np.clip(fit(self.river["bed"]) + n_fine * 0.10, 0.0, 1.0)
         river_bank = np.clip(fit(self.river["bank"]) + n_mid * 0.10, 0.0, 1.0)
         far_meadow = fit(self.far_meadow_mask)
+        beyond = fit(self.beyond_mask)
+        grain = fit(self.grain_map)
         ice = fit(self.ice_map)
         tunnels = np.zeros((m, mw), dtype=np.float32)
         for cave in self.caves:
@@ -681,8 +821,11 @@ class Terrain:
 
         def materials(height, steepness, tunnels):
             rock = np.maximum(rocks(height, steepness), bare)
-            # the far meadow is green although it lies high: grass, and rock only where it is steep
-            rock = np.where(far_meadow > 0.5, np_smoothstep(0.62, 1.0, steepness + n_mid * 0.12), rock)
+            # the far meadow is green although it lies high: grass, and rock only where it is steep; so
+            # is the land beyond it, but for the tops of its hills
+            steep_rock = np_smoothstep(0.62, 1.0, steepness + n_mid * 0.12)
+            rock = np.where(far_meadow > 0.5, steep_rock, rock)
+            rock = np.where(beyond > 0.5, np.maximum(steep_rock, np_smoothstep(62.0, 76.0, height + n_low * 6.0) * 0.9), rock)
             sand = np_smoothstep(0.95, 0.15, height + n_mid * 0.22 + n_fine * 0.1)
             dirt = np.maximum(path, np_smoothstep(0.50, 0.78, forest + n_mid * 0.14 + n_fine * 0.08) * 0.85)
             dirt = np.maximum(dirt, np_smoothstep(8.5, 3.0, rc + n_mid * 1.5) * 0.9)
@@ -692,6 +835,7 @@ class Terrain:
             rock = rock * (1.0 - floors) * (1.0 - path_new * 0.85)
             dirt = np.maximum(dirt, floors)
             dirt = np.maximum(dirt, look)
+            dirt = np.maximum(dirt, np.clip(grain * 1.2 + n_fine * 0.1, 0.0, 1.0) * 0.95)    # the earth of the field
             # the river: sand and pebbles in its bed, bare earth on its banks (rock where it is steep)
             sand = np.maximum(sand, river_bed * 0.85)
             dirt = np.maximum(dirt, river_bank * 0.6) * (1.0 - river_bed * 0.9)
@@ -737,6 +881,11 @@ class Terrain:
         f = f * np_smoothstep(9.0, 15.0, np.hypot(X - cx, Y - cy))
         tx, ty = cfg.TOWER_POS
         f = f * np_smoothstep(12.0, 19.0, np.hypot(X - tx, Y - ty))
+        # beyond the far meadow: a forest of its own, but for the open meadow and the fields
+        wb = np_smoothstep(398.0, 420.0, np.asarray(X, dtype=np.float64))
+        if np.any(wb > 0.0):
+            fb = (0.66 + 0.5 * nz.fbm(np.asarray(X) / 45.0 + 61.0, np.asarray(Y) / 45.0 - 19.0, 3)) * (1.0 - self.beyond_open(X, Y))
+            f = f * (1.0 - wb) + fb * wb
         return np.clip(f, 0.0, 1.0)
 
     # ------------------------------------------------------------------ queries
@@ -813,6 +962,11 @@ class Terrain:
         """True where the river or its pond runs (arrays)."""
         ix, iy = self._cells(xs, ys)
         return self.river["water"][iy, ix] > -1.0e8
+
+    def in_great_river(self, x, y):
+        """Is this the water of the great river beyond the far meadow?"""
+        ix, iy = self._cell(x, y)
+        return bool(self.great["water"][iy, ix] > -1.0e8)
 
     def in_river(self, x, y):
         """Does water of the river, its pond or the mine stand over the ground here?"""
@@ -960,6 +1114,9 @@ class Terrain:
         """Create the chunked terrain geometry under `parent`."""
         from panda3d.core import LVecBase4f
         root = parent.attachNewNode("terrain")
+        # (the pieces beyond the far meadow hang under a node of their own: see World.update)
+        self.beyond_node = root.attachNewNode("terrain_beyond")
+        old_end = self.n - 1 + int(cfg.OLD_EAST)
         per = (self.n - 1) // self.CHUNKS
         xs = self.xs.astype(np.float32)
         ys = self.ys.astype(np.float32)
@@ -989,7 +1146,7 @@ class Terrain:
                 tri = np.concatenate([np.stack([a, b, e], axis=1), np.stack([a, e, d], axis=1)])
                 mesh = Mesh()
                 mesh.add(pos, nrm, None, tri, col)
-                root.attachNewNode(mesh.to_node("terrain_%d_%d" % (cx, cy)))
+                (self.beyond_node if j0 >= old_end else root).attachNewNode(mesh.to_node("terrain_%d_%d" % (cx, cy)))
         self.splat_tex = make_texture("splat", self.splat, repeat=False, aniso=4)
         self.depth_tex = make_texture("water_depth", self.depth_img, repeat=False, mipmap=False)
         root.setShader(shader)

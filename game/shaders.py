@@ -592,7 +592,11 @@ in vec2 v_uv;
 out vec4 frag_color;
 
 void main() {
-    float run = (0.25 + v_color.g * 2.6) * u_time;
+    // (uv.y counts the time the water takes to get there, at 0.8 m/s for each second: so where it runs
+    // faster its ripples are drawn out, and they always run downstream. A speed of its own at each
+    // vertex, times the clock, made them run back up the stream where it sped up, more so the longer
+    // the game had run: river.py, FLOW_V)
+    float run = 0.8 * u_time;
     vec3 n1 = texture(u_water_normal, vec2(v_uv.x * 0.85, v_uv.y * 0.21 - run * 0.21)).xyz * 2.0 - 1.0;
     vec3 n2 = texture(u_water_normal, vec2(v_uv.x * 1.9 + 0.31, v_uv.y * 0.47 - run * 0.52)).xyz * 2.0 - 1.0;
     vec3 n = normalize(vec3((n1.xy + n2.xy) * 0.30, 1.0));

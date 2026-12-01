@@ -122,6 +122,22 @@ class Inventory:
     def has(self, item, count=1):
         return self.count(item) >= count
 
+    def fits(self, item):
+        """Would one more of this go into the pack (on to a stack that has room, into an empty place,
+        on to the belt, into the purse)? Nothing is moved."""
+        if item == "coin" or (item in self.belt and not self.belt[item]) or (item == "herb_bag" and not self.bag_owned):
+            return True
+        stack = ITEMS[item]["stack"]
+        places = [self.quick, self.slots]
+        if self.bag_owned and item in HERB_BAG["holds"]:
+            places.append(self.bag)
+        for rows in places:
+            for s in rows:
+                if s is not None and s[0] == item and s[1] < stack:
+                    return True
+        return any(s is None for s in self.slots) or (self.bag_owned and item in HERB_BAG["holds"]
+                                                        and any(s is None for s in self.bag))
+
     def free_slots(self):
         return sum(1 for s in self.slots if s is None)
 

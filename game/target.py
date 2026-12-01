@@ -98,21 +98,30 @@ class Target:
         game.effects.burst("dust", pos, (-d[0], -d[1], -d[2]), 0.6)
         a.x, a.y, a.z = pos[0] + d[0] * 0.10, pos[1] + d[1] * 0.10, pos[2] + d[2] * 0.10
         game.projectiles._orient(a)
-        if a.kind == "javelin":                 # a throwing spear goes deeper into the straw, and stays as it was
-            item = getattr(a, "item", None) or "javelin"
-            a.x, a.y, a.z = pos[0] + d[0] * 0.18, pos[1] + d[1] * 0.18, pos[2] + d[2] * 0.18
-            game.projectiles._orient(a)
+        keep = getattr(a.owner, "keep_arrow", None)         # (Lilly's arrows stay hers: she fetches them)
+        if keep is not None:
+            keep(a.node)
         else:
-            item = "blunt_arrow" if a.kind == "blunt_arrow" else "arrow"
-        game.pickups.add_stuck_arrow(a.node, (pos[0] - d[0] * 0.3, pos[1] - d[1] * 0.3, pos[2] - d[2] * 0.3), item)
-        if not by_player:
-            return
-        far = math.sqrt((pos[0] - a.origin[0]) ** 2 + (pos[1] - a.origin[1]) ** 2 + (pos[2] - a.origin[2]) ** 2)
+            if a.kind == "javelin":             # a throwing spear goes deeper into the straw, and stays as it was
+                item = getattr(a, "item", None) or "javelin"
+                a.x, a.y, a.z = pos[0] + d[0] * 0.18, pos[1] + d[1] * 0.18, pos[2] + d[2] * 0.18
+                game.projectiles._orient(a)
+            else:
+                item = "blunt_arrow" if a.kind == "blunt_arrow" else "arrow"
+            game.pickups.add_stuck_arrow(a.node, (pos[0] - d[0] * 0.3, pos[1] - d[1] * 0.3, pos[2] - d[2] * 0.3), item)
         points, name = 0, "The white"
         for k, ring in enumerate(TARGET["rings"]):
             if r <= ring:
                 points, name = TARGET["points"][k], RING_NAMES[k]
                 break
+        contest = getattr(game, "contest", None)
+        if contest is not None and contest.scored(a, points, name):
+            if by_player:
+                game.flags["target_hit"] = True
+            return                                          # (the contest calls it)
+        if not by_player:
+            return
+        far = math.sqrt((pos[0] - a.origin[0]) ** 2 + (pos[1] - a.origin[1]) ** 2 + (pos[2] - a.origin[2]) ** 2)
         self.best = max(self.best, points)
         game.message("%s%s  %d point%s, from %d m." % (name, "!" if points == TARGET["points"][0] else ":", points,
                                                        "" if points == 1 else "s", round(far)))

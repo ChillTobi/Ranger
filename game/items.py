@@ -161,6 +161,7 @@ BOW_SKEL = Skeleton(BOW_JOINTS)
 BOW_TIP_Z = 0.74
 BOW_BRACE = 0.165             # distance from the grip to the string at rest
 BOW_DRAW_LENGTH = 0.50        # how far the string comes back at full draw
+BOW_DRAW_BODY = 0.60          # ... in the hands of a body seen from outside: back to the archer's chin
 BOW_LIMB_BEND = 15.0          # degrees each limb flexes at full draw
 
 
@@ -257,21 +258,21 @@ def build_bow_cord():
     return s
 
 
-def bow_bones(draw, world, bones):
-    """Skinning matrices of the bow for a draw amount 0 .. 1."""
+def bow_bones(draw, world, bones, length=BOW_DRAW_LENGTH):
+    """Skinning matrices of the bow for a draw amount 0 .. 1 (length: how far the string comes back)."""
     d = max(0.0, min(1.0, draw))
     pose = [LVecBase3f(0, 0, 0), LVecBase3f(0, BOW_LIMB_BEND * d, 0), LVecBase3f(0, -BOW_LIMB_BEND * d, 0),
             LVecBase3f(0, 0, 0)]
     BOW_SKEL.solve(pose, world)
     # the nock slides straight back
-    nock = LMatrix4f.translateMat(0.0, -BOW_BRACE - BOW_DRAW_LENGTH * d, 0.0)
+    nock = LMatrix4f.translateMat(0.0, -BOW_BRACE - length * d, 0.0)
     world[3].assign(nock)
     BOW_SKEL.skin(world, bones)
     return bones
 
 
-def bow_nock_y(draw):
-    return -BOW_BRACE - BOW_DRAW_LENGTH * max(0.0, min(1.0, draw))
+def bow_nock_y(draw, length=BOW_DRAW_LENGTH):
+    return -BOW_BRACE - length * max(0.0, min(1.0, draw))
 
 
 def _arrow_body():
@@ -1685,6 +1686,9 @@ ICON_POSE = {
     "hide": ((0, 74, 0), 0, 0.86), "antlers": ((0, 8, 0), 0, 0.80), "coin": ((0, 58, 0), 0, 0.64),
     "amulet": ((0, 76, 0), 0, 0.80),
 }
+# (a rabbit stick runs along +Y, away from the viewer: shown end on it filled the slot with its thickness)
+for _i in STICKS:
+    ICON_POSE[_i] = ((-90, 0, 0), -38, 0.88)
 
 _MESHES = {}
 _NODES = {}
@@ -1718,8 +1722,9 @@ def make_item(gfx, key, parent=None):
 class BowModel:
     """The bow with a string that follows the draw."""
 
-    def __init__(self, gfx, parent=None):
+    def __init__(self, gfx, parent=None, length=BOW_DRAW_LENGTH):
         self.node = NodePath("bow")
+        self.length = length
         self.node.attachNewNode(item_node("bow", skinned=True))
         if parent is not None:
             self.node.reparentTo(parent)
@@ -1745,5 +1750,5 @@ class BowModel:
         if abs(d - self.draw) < 1e-4:
             return
         self.draw = d
-        bow_bones(d, self.world, self.bones)
+        bow_bones(d, self.world, self.bones, self.length)
         self.node.setShaderInput("bones", self.bones)

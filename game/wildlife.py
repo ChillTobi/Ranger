@@ -305,12 +305,14 @@ class Eagle:
 FISH_NEAR = 40.0                # metres: fish further from the ranger are neither drawn nor moved
 FISH_JOINTS = [("body", None, (0.0, 0.03, 0.0)), ("hind", "body", (0.0, -0.04, 0.0)), ("tail", "hind", (0.0, -0.10, 0.0))]
 FISH = Skeleton(FISH_JOINTS)
+RIVER_FISH_Y = (-90.0, 20.0)    # the stretch of the great river the river's fish keep to (near the bridge)
 
 
 class Fish:
-    def __init__(self, game, index):
+    def __init__(self, game, index, river=False):
         self.game = game
-        self.rng = random.Random(7000 + index)
+        self.river = river              # a fish of the great river beyond the far meadow (else of the lake)
+        self.rng = random.Random((7400 if river else 7000) + index)
         self.node = NodePath("fish")
         self.node.attachNewNode(item_node("fish_swim", skinned=True))
         self.node.reparentTo(game.creature_root)
@@ -331,9 +333,27 @@ class Fish:
         self.node.setShaderInput("bones", self.bones)
         self.node.setPos(self.x, self.y, self.z)
 
+    def level(self, x, y):
+        """The water's surface where the fish is."""
+        return self.game.world.terrain.water_level(x, y) if self.river else cfg.WATER_LEVEL
+
     def _spot(self, deep=-1.0):
-        """A place in the lake where the water is deep enough: (x, y, bed)."""
+        """A place in the lake (or in its stretch of the great river) where the water is deep enough:
+        (x, y, bed)."""
         ter = self.game.world.terrain
+        if self.river:
+            sec = ter.great["section"]
+            y0, y1 = RIVER_FISH_Y
+            k = [i for i in range(len(sec["y"])) if y0 < sec["y"][i] < y1]
+            for _ in range(30):
+                i = k[self.rng.randrange(len(k))]
+                x = float(sec["x"][i]) + self.rng.uniform(-6.0, 6.0)
+                y = float(sec["y"][i]) + self.rng.uniform(-2.0, 2.0)
+                bed = ter.height(x, y)
+                if ter.in_great_river(x, y) and bed < self.level(x, y) + deep:
+                    return x, y, bed
+            i = k[len(k) // 2]
+            return float(sec["x"][i]), float(sec["y"][i]), ter.height(float(sec["x"][i]), float(sec["y"][i]))
         lx, ly = cfg.LAKE_CENTER
         for _ in range(30):
             a = self.rng.uniform(0.0, math.tau)
@@ -346,7 +366,8 @@ class Fish:
 
     def reset(self):
         self.x, self.y, bed = self._spot()
-        self.z = self.rng.uniform(bed + 0.25, -0.35) if bed < -0.7 else -0.35
+        top = self.level(self.x, self.y)
+        self.z = self.rng.uniform(bed + 0.25, top - 0.35) if bed < top - 0.7 else top - 0.35
         self.yaw = self.rng.uniform(-180.0, 180.0)
         self.speed = 0.5
         self.fright = 0.0
@@ -359,7 +380,7 @@ class Fish:
     def _target(self):
         x, y, bed = self._spot()
         self.tx, self.ty = x, y
-        self.tz = self.rng.uniform(bed + 0.25, -0.35)
+        self.tz = self.rng.uniform(bed + 0.25, self.level(x, y) - 0.35)
         self.timer = self.rng.uniform(5.0, 14.0)
 
     def update(self, dt, px, py, pz, wet):
@@ -387,11 +408,12 @@ class Fish:
         fx, fy = heading_vec(self.yaw)
         nx, ny = self.x + fx * self.speed * dt, self.y + fy * self.speed * dt
         bed = ter.height(nx, ny)
-        if bed > -0.55:                                 # too shallow ahead: turn back into the lake
-            self._target()
+        top = self.level(nx, ny)
+        if bed > top - 0.55 or (self.river and not ter.in_great_river(nx, ny)):
+            self._target()                              # too shallow ahead: turn back into deep water
         else:
             self.x, self.y = nx, ny
-        self.z = clamp(self.z + clamp(self.tz - self.z, -0.4 * dt, 0.4 * dt), bed + 0.16, -0.22)
+        self.z = clamp(self.z + clamp(self.tz - self.z, -0.4 * dt, 0.4 * dt), bed + 0.16, top - 0.22)
         self.phase += dt * (3.0 + self.speed * 7.0)
         s = math.sin(self.phase)
         self.pose[0].set(-5.0 * s, 0.0, 0.0)
@@ -443,6 +465,7 @@ class Wildlife:
                               lz + 0.60)
         self.eagles[2].lie_hurt(*self.spring)
         self.fish = [Fish(game, i) for i in range(FISHING["fish"])]
+        self.fish += [Fish(game, i, river=True) for i in range(FISHING["river_fish"])]
 
     def perch(self, index):
         """Where an eagle sits: the nest for one, the rim of it for the other."""
@@ -482,7 +505,7 @@ class Wildlife:
         # fish are seen only from close by (under water, or through it from the shore): only those
         # near the ranger swim and are drawn; the others wait where they are
         p = self.game.player
-        wet = p.swimming or p.z < cfg.WATER_LEVEL - 0.3
+        wet = p.swimming or p.z < cfg.WATER_LEVEL - 0.3 or (p.x > 500.0 and p.z < self.game.world.terrain.water_level(p.x, p.y) - 0.3)
         for f in self.fish:
             if f.away > 0.0:
                 f.update(dt, p.x, p.y, p.z + 0.8, wet)          # (only counts down until it is back)

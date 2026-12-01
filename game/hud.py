@@ -393,6 +393,8 @@ class Hud:
                 item = p.spear_item()
                 n = sum(inv.count(s_) for s_ in SPEARS)
                 count = str(n) if n > 1 else ""
+            elif w == "flare" and have and item == "flare" and inv.count("flare") > 1:
+                count = str(inv.count("flare"))     # (flares stack: how many)
             if w == "stick":                    # the rabbit stick in the hand: the throws left in it, and the others
                 item = p.stick_item() or "rabbit_stick"
                 if have:

@@ -131,11 +131,12 @@ class FlareHolder:
             if p.inventory.has("flare") and p.flare_left > 0.0:
                 return "Put your flare in the holder"
             return "A flare holder (you carry no flare)"
+        full = "" if p.inventory.fits(self.what) else " (no room in your pack)"
         if self.what == "burnt_stick":
-            return "Take the burnt stick"
+            return "Take the burnt stick" + full
         if not self.lit and p.weapon == "flare" and p.flare_lit:
             return "Light the flare with yours"
-        return "Take the flare"
+        return "Take the flare" + full
 
     def interact(self, game):
         p = game.player

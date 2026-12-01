@@ -13,6 +13,7 @@ from panda3d.core import (ButtonRegistry, ClockObject, KeyboardButton, LVector3f
 
 from . import config as cfg
 from . import savegame
+from . import voices
 from .gfx import Gfx
 from .items import item_name
 from .mathutil import clamp, damp, heading_vec
@@ -290,7 +291,9 @@ class Game(ShowBase):
         self.torch_light = None         # the nearest of them: ((x, y, z), brightness)
         self._fire_no = 0
         self.pending_trade = None       # a trader to deal with as soon as the talk is over
+        self.last_trade_line = {}       # who -> the line he said last time the wares were laid out
         self.pending_sleep = None       # (hour to wake at, on the blanket?) chosen in the sleep question
+        self.pending_travel = None      # the waypoint chosen in the travel question
         self.inp = Input()
         self.frozen = Input()
         self.world = None
@@ -391,6 +394,10 @@ class Game(ShowBase):
         self.shore = Shore(self)
         from .target import Target
         self.butt = Target(self)             # the practice target at the camp
+        from .contest import Contest
+        self.contest = Contest(self)         # Lilly's shooting contest, from the peg in front of it
+        from .tanning import TanningPit
+        self.pit = TanningPit(self)          # the tanning pit behind the first tent
         from .holders import Holders
         self.holders = Holders(self)         # flare holders: at the camp, the tower, the old mine
         from .pickups import BUSH_SPOTS, BerryBush, RoseBush, rose_places
@@ -404,6 +411,15 @@ class Game(ShowBase):
         for i, (bx, by) in enumerate(rose_places(world.terrain, world.physics)):
             bz = world.terrain.height(bx, by)
             self.bushes.append(RoseBush(gfx, world.root, bx, by, bz, i))
+            world.physics.add(Collider(bx, by, 0.5, bz - 0.2, bz + 0.9, "prop"))
+        # the waystones for fast travel
+        from .waypoints import Waypoints
+        self.waypoints = Waypoints(self)
+        # and the bushes beyond the far meadow (after all the others, for the same reason)
+        from .beyond import bush_places
+        for i, (kind, bx, by) in enumerate(bush_places(world.terrain, world.physics)):
+            bz = world.terrain.height(bx, by)
+            self.bushes.append((RoseBush if kind == "rose" else BerryBush)(gfx, world.beyond_holder, bx, by, bz, 40 + i))
             world.physics.add(Collider(bx, by, 0.5, bz - 0.2, bz + 0.9, "prop"))
         self.hud = Hud(self)
         self.player = Player(self)
@@ -426,6 +442,8 @@ class Game(ShowBase):
         self.tabs = TabBar(self)
         from .wildlife import Wildlife
         self.wildlife = Wildlife(self)
+        from .beyond import Birds
+        self.birds = Birds(self)                # small birds on the meadows beyond the far meadow
         self.dialogue = DialogueBox(self)
         self.hud.weapon_changed()
 
@@ -793,6 +811,7 @@ class Game(ShowBase):
         self.quests.reset()
         self.clock = 0.0
         self.world.sky.set_hour(START_HOUR)
+        self.world.sky.day = 0
         self.recipes = set()
         for fire in self.world.fires:
             fire.set_lit(fire.kept)             # the camp's, the tower's and the stranger's burn, the piles do not
@@ -810,6 +829,7 @@ class Game(ShowBase):
     def _reset_world(self):
         self.traps.clear()
         self.holders.reset()
+        self.contest.reset()
         for fire in list(self.own_fires):
             self.remove_fire(fire)
         for fire in self.world.fires:           # the wood at the old fire places lies ready again
@@ -846,6 +866,7 @@ class Game(ShowBase):
         self.work.close()
         self.tabs.hide()
         self.pending_trade = None
+        self.pending_travel = None
         self.dialogue.hide()
         self.hud.show(True)
         self.hud.set_fade(0.0, instant=not fresh)
@@ -1241,6 +1262,12 @@ class Game(ShowBase):
         def done(theirs):
             self.stock[who] = theirs
         self._open_exchange("trade", t["title"], self.stock.setdefault(who, []), done, prices)
+        trader = self.creatures.by_id.get(who)
+        if who in voices.LINES and trader is not None:      # he says a word as he lays out his wares
+            key = voices.pick(who, "trade", self.last_trade_line.get(who))
+            self.last_trade_line[who] = key
+            self.exchange.set_words(voices.line(who, key))
+            self.sound.say(who, key, trader.eye())
 
     def open_chest(self, chest):
         if self.state != "play":
@@ -1349,6 +1376,81 @@ class Game(ShowBase):
                 self.pickups.lay_blanket(p.x, p.y, p.z, p.yaw)
                 p.pack_changed()
             self.sleep(blanket, hour)
+        elif self.pending_travel is not None:
+            wid, self.pending_travel = self.pending_travel, None
+            self.fast_travel(wid)
+
+    def fast_travel(self, wid):
+        """Go to a waypoint: the screen goes dark, three hours pass on the way (as in a sleep: fires burn
+        down, traps fall), and the ranger stands beside the waystone, weary (see TRAVEL in config.py)."""
+        if self.state != "play":
+            return
+        why = self.waypoints.cannot()
+        if why:
+            self.message(why)
+            return
+        self.travel_to = self.waypoints.by_id(wid)
+        self.state = "travel"
+        self.travel_t = 0.0
+        self.travelled = False
+        self.inp.release_all()
+        self.hud.set_prompt("")
+        self.hud.set_fade(1.0)
+
+    def _update_travel(self, dt):
+        self.travel_t += dt
+        if not self.travelled and self.travel_t > 1.3:
+            self.travelled = True
+            p = self.player
+            w = self.travel_to
+            t = cfg.TRAVEL
+            ax, ay = w.arrive
+            p.x, p.y = ax, ay
+            p.z = self.world.physics.ground(ax, ay, self.world.terrain.height(ax, ay) + 0.5)
+            p.vx = p.vy = p.vz = 0.0
+            p.yaw = math.degrees(math.atan2(-(w.x - ax), w.y - ay)) % 360.0     # (looking at the stone)
+            p.cam_z = p.z + p.eye
+            self.world.sky.pass_hours(t["hours"])
+            burnt = self._time_passes(t["hours"], False)
+            p.buffs["weary"] = [t["weary_factor"], t["weary"]]
+            self.hud.set_fade(0.0)
+            self.message("After %d hours on the road you come to %s. Your legs are heavy: for a while your strength "
+                         "comes back slowly." % (round(t["hours"]), w.name.lower()))
+            if burnt:
+                self.message("The fire you left has burnt down meanwhile.")
+        self.world.update(dt)
+        self.hud.update(dt)
+        if self.travel_t > 2.6:
+            self.state = "play"
+            self.inp.release_all()
+
+    def _time_passes(self, hours, long):
+        """While the ranger sleeps or travels: the fires burn down (no fire lasts a long night unless
+        somebody keeps it), traps fall, flares burn, people are where they are at the new hour. True if
+        a fire of his went out meanwhile."""
+        burnt = False
+        minutes = self.settings["day_length"] or 24
+        seconds = hours / 24.0 * minutes * 60.0     # how long the fires burnt meanwhile
+        for f in self.world.fires:
+            if f.kept:
+                continue
+            if not f.lit and f.fuel <= 0.0:
+                f.cold_t += seconds                 # (a cold fire place grows older meanwhile)
+            elif long and (f.lit or f.fuel > 0.0):
+                if f.lit:
+                    burnt = True
+                    self._fire_went_out(f)
+                f.put_out()
+            elif f.lit and f.burn(seconds):
+                burnt = True
+                self._fire_went_out(f)
+        self.traps.sleep(seconds)
+        self.holders.sleep(seconds)
+        self.contest.reset()                    # (nobody shoots on in the meantime)
+        for c in self.creatures.all:
+            if hasattr(c, "snap"):
+                c.snap()
+        return burnt
 
     def sleep(self, blanket=False, until=None):
         """Lie down, in the tent or on the blanket: the screen goes dark and it is the hour he chose
@@ -1380,34 +1482,14 @@ class Game(ShowBase):
             self.slept = True
             p = self.player
             hours = self.sleep_hours
-            self.world.sky.set_hour(self.sleep_until)
+            self.world.sky.pass_hours(hours)            # (it is the hour he chose, and the day goes on)
             p.health = min(cfg.MAX_HEALTH, p.health + self.sleep_heal)
             p.stamina = cfg.MAX_STAMINA
             p.exhausted = False
             long = hours >= 5.0
             if long:
                 p.night_passed()                    # wounds have closed, poison and yesterday's meal are gone
-            burnt = False
-            minutes = self.settings["day_length"] or 24
-            seconds = hours / 24.0 * minutes * 60.0     # how long the fires burnt meanwhile
-            for f in self.world.fires:              # no fire lasts a night unless somebody keeps it
-                if f.kept:
-                    continue
-                if not f.lit and f.fuel <= 0.0:
-                    f.cold_t += seconds                 # (a cold fire place grows older while he sleeps)
-                elif long and (f.lit or f.fuel > 0.0):
-                    if f.lit:
-                        burnt = True
-                        self._fire_went_out(f)
-                    f.put_out()
-                elif f.lit and f.burn(seconds):
-                    burnt = True
-                    self._fire_went_out(f)
-            self.traps.sleep(seconds)
-            self.holders.sleep(seconds)
-            for c in self.creatures.all:            # people are where they are at this hour
-                if hasattr(c, "snap"):
-                    c.snap()
+            burnt = self._time_passes(hours, long)
             self.hud.set_fade(0.0)
             when = {6.5: "at first light", 12.0: "with the sun high in the sky", 18.5: "as the sun gets low",
                     0.0: "in the middle of the night"}.get(self.sleep_until, "")
@@ -1522,6 +1604,8 @@ class Game(ShowBase):
                 self.menu.open("dead")
         elif st == "sleep":
             self._update_sleep(dt)
+        elif st == "travel":
+            self._update_travel(dt)
         elif st == "menu":
             self._update_idle(dt)
         elif st == "inventory":
@@ -1592,6 +1676,7 @@ class Game(ShowBase):
         player.update(dt, inp)
         self.creatures.update(dt)
         self.wildlife.update(dt)
+        self.birds.update(dt)
         self.projectiles.update(dt)
         self.world.update(dt)
         self.world.river.update(dt, self.effects, (player.x, player.y, player.z))
@@ -1599,6 +1684,8 @@ class Game(ShowBase):
         self._places(dt)
         for c in self.chests:
             c.update(dt)
+        self.contest.update(dt)
+        self.pit.update(dt)
         for b in self.bushes:
             b.update(dt)
         self.quests.update(dt)
@@ -1697,9 +1784,26 @@ class Game(ShowBase):
         if not f.get("seen_far") and math.hypot(p.x - ter.far_meadow[0], p.y - ter.far_meadow[1]) < 24.0:
             f["seen_far"] = True
             self.hud.banner("The far meadow", 4.0)
-        if p.x > cfg.HIGH_EAST[1] - 2.0 and self.clock - getattr(self, "_edge_told", -99.0) > 20.0:
+        b = ter.bridge
+        if not f.get("seen_river") and math.hypot(p.x - b["x"], p.y - b["y"]) < 26.0:
+            f["seen_river"] = True
+            self.hud.banner("The great river", 4.0)
+        if not f.get("seen_fields") and math.hypot(p.x - cfg.FIELDS["centre"][0], p.y - cfg.FIELDS["centre"][1]) < 30.0:
+            f["seen_fields"] = True
+            self.hud.banner("The fields", 4.0)
+        bx0, bx1, by0, by1 = cfg.BEYOND_EAST
+        edge = None
+        nx0, nx1, ny0, ny1 = cfg.NORTH_ROAM
+        ex_, ey_, _ez = ter.north_end
+        if p.x > bx1 - 2.0:
+            edge = "The land goes on eastwards, into other country. That is a way for another day."
+        elif math.hypot(p.x - ex_, p.y - ey_) < cfg.NORTH_END_RADIUS or (nx0 < p.x < nx1 and p.y > ny1 - 2.0):
+            edge = "The path climbs on into the mountains. That is a way for another day."
+        elif p.x > bx0 + 20.0 and (p.y < by0 + 2.0 or (p.y > by1 - 2.0 and not nx0 < p.x < nx1)):
+            edge = "The valley goes on into wild hills. That is a way for another day."
+        if edge and self.clock - getattr(self, "_edge_told", -99.0) > 20.0:
             self._edge_told = self.clock
-            self.message("The trail leads on eastwards, into other lands. That is a way for another day.")
+            self.message(edge)
         # ---- the third eagle, and what becomes of the stranger
         e = self.wildlife.wounded()
         if e is not None and not f.get("eagle_seen") and math.hypot(p.x - e.x, p.y - e.y) < 12.0:
@@ -1721,6 +1825,7 @@ class Game(ShowBase):
             self.message("The lookout is empty. The fire still burns; something lies by the log.")
         if p.inventory.has("rod"):
             f["has_rod"] = True
+        self.waypoints.update()
 
     def _interaction(self, inp, eye):
         """What is the ranger looking at, and did they press E?"""
@@ -1758,6 +1863,7 @@ class Game(ShowBase):
                 consider(c)
         for c in self.chests:
             consider(c)
+        consider(self.pit)
         consider(self.bed)
         consider(self.stranger_bed)
         for t in self.traps.all:
@@ -1966,7 +2072,7 @@ def main(argv=None):
     if bench or wintest:
         settings["vsync"] = False              # measure the real speed, do not keep the change
         settings["fullscreen"] = False
-        settings["volume"] = settings["ambience"] = 0.0     # these two runs are silent
+        settings["volume"] = settings["ambience"] = settings["voices"] = 0.0     # these two runs are silent
         settings.save = lambda: None
         for a in argv:                         # e.g. shadows=0 grass=1
             if "=" in a and not a.startswith("-"):

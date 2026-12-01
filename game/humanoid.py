@@ -91,6 +91,32 @@ STIR = (([-6.0, 61.4, 27.4], [-29.6, 11.5, 0.0], [-60.0, -60.9, 13.2]),
         ([-17.3, 67.5, 37.2], [-31.0, 2.7, 0.0], [-60.2, -62.8, 11.0]),
         ([-18.0, 64.2, 42.4], [-32.1, 3.0, 0.0], [-60.2, -61.6, 10.2]),
         ([-17.8, 61.6, 44.3], [-34.0, 4.7, 0.0], [-60.1, -50.0, 11.5]))
+# an archer: the bow arm (upper arm, forearm); the turn of the chest and of the head (heading, and its tilt)
+# (fitted by numbers, fit_draw: side-on, the bow upright, the nock under the chin, the arrow level and
+# straight ahead; the string hand on the nock all through the draw, its elbow at the arrow's height)
+DRAW_AIM = ([34.0, 109.8, 60.0], [-23.9, -10.0, 0.0])        # (the bow held upright: about 6 degrees off)
+DRAW_TURN = (-90.0, 62.1, -25.0)
+# the string arm of an archer (upper arm, forearm) at a draw of 0, 1/4, 1/2, 3/4 and full (see _draw_arm)
+DRAW_PULL = ([-71.2, 85.3, 169.0], [-71.2, 85.3, 169.0], [-81.1, 83.2, 158.7], [-94.1, 81.8, 145.4],
+             [-103.3, 78.6, 136.0])
+DRAW_FOLD = ([87.2, -2.6, 0.0], [87.2, -2.6, 0.0], [92.4, 37.8, 0.0], [89.7, 91.0, 0.0], [87.2, 126.6, 0.0])
+
+
+def _draw_arm(d):
+    """The string arm (upper arm, forearm) at a draw amount 0 .. 1: between the keys of DRAW_PULL and
+    DRAW_FOLD, which stand at even steps of the draw."""
+    n = len(DRAW_PULL) - 1
+    q = min(max(d, 0.0), 1.0) * n
+    i = min(int(q), n - 1)
+    f = q - i
+    return _mix3(DRAW_PULL[i], DRAW_PULL[i + 1], f), _mix3(DRAW_FOLD[i], DRAW_FOLD[i + 1], f)
+
+
+# scraping a hide stretched on an upright frame: the left hand holds the frame's edge; the right arm with
+# the knife at the top and at the bottom of a stroke (upper arm, forearm, hand each)
+SCRAPE_L = ([16.0, 58.0, 14.0], [12.0, 38.0, 0.0], [0.0, 10.0, 0.0])
+SCRAPE_A = ([-8.0, 88.0, 18.0], [-18.0, 34.0, 0.0], [-30.0, -40.0, 10.0])
+SCRAPE_B = ([-4.0, 46.0, 18.0], [-22.0, 58.0, 0.0], [-30.0, -55.0, 10.0])
 # eating: the bowl in the left hand before the chest; the right arm with the spoon in the bowl, and at the mouth
 EAT_L = ([-13.8, -0.2, -36.8], [5.2, 106.4, 0.0], [39.6, 1.8, -4.5])
 EAT_A = ([8.4, 55.3, -13.2], [47.1, 86.4, 0.0], [60.4, 17.8, 28.5])
@@ -100,13 +126,24 @@ LOOKS = {
     "ranger": dict(skin=(0.86, 0.66, 0.52), hair=(0.30, 0.20, 0.12), tunic=(0.24, 0.36, 0.20),
                    sleeves=(0.20, 0.30, 0.17), trousers=(0.33, 0.25, 0.17), boots=(0.20, 0.14, 0.10),
                    belt=(0.16, 0.11, 0.08), hood=(0.20, 0.31, 0.17), bracers=(0.30, 0.20, 0.13), quiver=True),
-    "hunter": dict(skin=(0.82, 0.62, 0.50), hair=(0.62, 0.60, 0.58), tunic=(0.44, 0.32, 0.20),
+    # Garrick: a black beard, a dark green cloak, an axe on his belt and the quiver on his back
+    "hunter": dict(skin=(0.82, 0.62, 0.50), hair=(0.11, 0.10, 0.09), tunic=(0.44, 0.32, 0.20),
                    sleeves=(0.52, 0.47, 0.38), trousers=(0.27, 0.26, 0.22), boots=(0.19, 0.14, 0.10),
-                   belt=(0.14, 0.10, 0.08), beard=(0.66, 0.64, 0.62), hat=(0.26, 0.34, 0.20),
-                   bracers=(0.26, 0.18, 0.12), quiver=True),
-    "herbalist": dict(skin=(0.90, 0.72, 0.60), hair=(0.55, 0.30, 0.14), tunic=(0.40, 0.46, 0.56),
-                      sleeves=(0.80, 0.76, 0.66), trousers=(0.40, 0.46, 0.56), boots=(0.24, 0.17, 0.12),
-                      belt=(0.36, 0.22, 0.12), robe=True, long_hair=True, scarf=(0.74, 0.70, 0.60), build=0.92),
+                   belt=(0.14, 0.10, 0.08), beard=(0.08, 0.07, 0.07), hat=(0.26, 0.34, 0.20),
+                   bracers=(0.26, 0.18, 0.12), quiver=True, cloak=(0.15, 0.26, 0.16), belt_axe=True),
+    # Mira: a long light brown skirt, a dark green cloak, black boots, a knife on her belt, a necklace with a
+    # violet stone, a bag over her shoulder with herbs looking out of it, long red hair hanging loose
+    "herbalist": dict(skin=(0.90, 0.72, 0.60), hair=(0.58, 0.20, 0.08), tunic=(0.78, 0.72, 0.60),
+                      sleeves=(0.80, 0.75, 0.64), trousers=(0.64, 0.52, 0.38), boots=(0.07, 0.07, 0.07),
+                      belt=(0.36, 0.22, 0.12), robe=True, skirt=(0.66, 0.53, 0.38), hair_loose=True,
+                      cloak=(0.15, 0.29, 0.18), knife=True, necklace=(0.52, 0.22, 0.72), bag=(0.50, 0.38, 0.24),
+                      build=0.92),
+    # Lilly, Mira's and Garrick's daughter: brown trousers and boots, a dark red tunic, a fox fur vest, a
+    # knife and a pouch on her belt, long red hair bound into a tail
+    "lilly": dict(skin=(0.92, 0.75, 0.63), hair=(0.62, 0.22, 0.09), tunic=(0.44, 0.10, 0.10),
+                  sleeves=(0.40, 0.09, 0.09), trousers=(0.36, 0.25, 0.15), boots=(0.30, 0.20, 0.12),
+                  belt=(0.20, 0.13, 0.08), vest=(0.72, 0.38, 0.15), knife=True, ponytail=True, short_tunic=True,
+                  quiver=True, build=0.88),
     "elder": dict(skin=(0.78, 0.61, 0.50), hair=(0.88, 0.87, 0.85), tunic=(0.33, 0.30, 0.20),
                   sleeves=(0.46, 0.40, 0.29), trousers=(0.26, 0.23, 0.18), boots=(0.20, 0.14, 0.10),
                   belt=(0.16, 0.11, 0.08), beard=(0.90, 0.89, 0.87), bracers=(0.24, 0.17, 0.11), build=1.05),
@@ -128,7 +165,7 @@ LOOKS = {
                   belt=(0.20, 0.13, 0.08), long_hair=True, build=0.92, eyes=(0.22, 0.42, 0.78),
                   gloves=(0.36, 0.24, 0.14), armor=(0.25, 0.16, 0.10), scar=True, bedroll=(0.45, 0.40, 0.33),
                   eye_size=1.25,
-                  knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10), scarf=(0.20, 0.36, 0.64), detail=True,
+                  scout_knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10), scarf=(0.20, 0.36, 0.64), detail=True,
                   seed=11),
     # Nareen, Rayna's companion on the scout: dressed and armed alike, with black hair, a light brown
     # face and dark brown eyes (and no scar)
@@ -137,7 +174,7 @@ LOOKS = {
                    belt=(0.20, 0.13, 0.08), long_hair=True, build=0.92, eyes=(0.30, 0.19, 0.10),
                    gloves=(0.36, 0.24, 0.14), armor=(0.25, 0.16, 0.10), bedroll=(0.45, 0.40, 0.33),
                    eye_size=1.25,
-                   knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10), scarf=(0.20, 0.36, 0.64), detail=True,
+                   scout_knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10), scarf=(0.20, 0.36, 0.64), detail=True,
                    seed=23),
     "bandit": dict(skin=(0.78, 0.60, 0.48), hair=(0.12, 0.10, 0.09), tunic=(0.22, 0.20, 0.19),
                    sleeves=(0.30, 0.24, 0.20), trousers=(0.20, 0.18, 0.16), boots=(0.12, 0.10, 0.09),
@@ -176,6 +213,37 @@ def _limb(rings, x_fn, colors, segs=9, cap_top=True):
     pts = [(x_fn(z), yoff, z) for z, rx, ry, yoff in rings]
     radii = [(rx, ry) for z, rx, ry, yoff in rings]
     return tube(pts, radii, segs=segs, cap_start=cap_top, ring_colors=colors, frame_x=(1.0, 0.0, 0.0))
+
+
+def _cloak(color, robe):
+    """A cloak hanging from the shoulders: round the back and the sides, open in front, down to the calves
+    (to the ankles over a long skirt). Its top goes with the chest, its hem with the hips."""
+    rows = [(1.53, 0.110, 0.090), (1.47, 0.205, 0.135), (1.36, 0.235, 0.160), (1.10, 0.245, 0.180),
+            (0.80, 0.270, 0.215), (0.32 if robe else 0.50, 0.300, 0.245)]
+    arc = np.radians(np.linspace(150.0, 390.0, 15))     # from the left front, round the back, to the right front
+    pos, col = [], []
+    for k, (z, rx, ry) in enumerate(rows):
+        shade = 1.0 - 0.10 * k / (len(rows) - 1)
+        for a in arc:
+            pos.append((math.cos(a) * rx, math.sin(a) * ry - 0.012, z))
+            col.append((color[0] * shade, color[1] * shade, color[2] * shade, 1.0))
+    m = len(arc)
+    tri = []
+    for k in range(len(rows) - 1):
+        for j in range(m - 1):
+            a0, b0 = k * m + j, k * m + j + 1
+            a1, b1 = a0 + m, b0 + m
+            tri += [(a0, a1, b0), (b0, a1, b1)]
+    mesh = Mesh()
+    pos = np.array(pos, dtype=np.float32)
+    mesh.add(pos, np.zeros_like(pos), None, np.array(tri, dtype=np.uint32), np.array(col, dtype=np.float32))
+    mesh.smooth_shade(weld=False)
+    inner = mesh.copy().flip()
+    inner.tint((0.62, 0.62, 0.62))
+    mesh.add_mesh(inner)
+    mesh.add_mesh(ellipsoid(0.022, 0.012, 0.022, 6, 4, (0.70, 0.58, 0.28, 1.0), (0.0, 0.112, 1.47)))   # the clasp
+    _weight_split(mesh, PELVIS, CHEST, 1.13, 0.20)
+    return mesh
 
 
 def build_humanoid(look):
@@ -251,9 +319,11 @@ def build_humanoid(look):
     if robe:
         srings = [(1.05, 0.166, 0.118), (0.92, 0.200, 0.150), (0.70, 0.235, 0.185), (0.45, 0.262, 0.215),
                   (0.16, 0.285, 0.240)]
+    elif look.get("short_tunic"):                   # (to the middle of the thigh: the trousers show)
+        srings = [(1.05, 0.166, 0.118), (0.92, 0.196, 0.142), (0.79, 0.214, 0.158)]
     else:
         srings = [(1.05, 0.166, 0.118), (0.92, 0.196, 0.142), (0.76, 0.218, 0.162), (0.61, 0.232, 0.176)]
-    scol = [_c(tunic, 1.0 - 0.10 * i / (len(srings) - 1)) for i in range(len(srings))]
+    scol = [_c(look.get("skirt", tunic), 1.0 - 0.10 * i / (len(srings) - 1)) for i in range(len(srings))]
     skirt = tube([(0.0, 0.0, z) for z, rx, ry in srings], [(rx, ry) for z, rx, ry in srings], segs=segs(14),
                  ring_colors=scol, frame_x=(1.0, 0.0, 0.0))
     mat(skirt, "cloth")
@@ -270,6 +340,24 @@ def build_humanoid(look):
     skirt.skin[:, 2] = 1.0 - w_leg
     body.add_mesh(skirt)
 
+    # ---------------- a fur vest over the tunic
+    vest = look.get("vest")
+    if vest:
+        vr = [(1.00, 0.170, 0.122), (1.10, 0.160, 0.116), (1.24, 0.180, 0.126), (1.36, 0.200, 0.136), (1.45, 0.200, 0.124)]
+        vcol = [_c(vest, 0.86 + 0.14 * ((k * 7) % 3) / 2.0) for k in range(len(vr))]
+        v = tube([(0.0, 0.004 if z > 1.2 else 0.0, z) for z, rx, ry in vr], [(rx, ry) for z, rx, ry in vr], segs=12,
+                 ring_colors=vcol, frame_x=(1.0, 0.0, 0.0))
+        for z, rx, ry in (vr[0], vr[-1]):           # pale fur at the hems
+            v.add_mesh(tube([(0.0, 0.0, z - 0.012), (0.0, 0.0, z + 0.012)], [(rx + 0.012, ry + 0.012)] * 2, segs=12,
+                            color=(0.92, 0.86, 0.76, 1.0), frame_x=(1.0, 0.0, 0.0)))
+        _weight_split(v, PELVIS, CHEST, 1.13, 0.10)
+        body.add_mesh(v)
+
+    # ---------------- a cloak from the shoulders down to the calves, open in front
+    cloak = look.get("cloak")
+    if cloak:
+        body.add_mesh(_cloak(cloak, robe))
+
     # ---------------- belt
     b = tube([(0, 0, 1.005), (0, 0, 1.075)], [(0.173, 0.125), (0.168, 0.121)], segs=segs(14), color=_c(belt),
              frame_x=(1.0, 0.0, 0.0))
@@ -283,7 +371,36 @@ def build_humanoid(look):
     mat(pouch, "leather")
     pouch.set_skin(PELVIS)
     body.add_mesh(pouch)
-    if look.get("knife"):
+    if look.get("knife"):                           # a knife in its sheath, on the left hip
+        kn = box(0.034, 0.022, 0.15, (0.0, 0.0, -0.075), (0.16, 0.11, 0.07, 1.0))
+        kn.add_mesh(cylinder(0.013, 0.012, 0.085, 6, cap_bottom=True, cap_top=True, color=(0.30, 0.20, 0.12, 1.0)))
+        kn.add_mesh(box(0.05, 0.016, 0.012, (0.0, 0.0, 0.0), (0.55, 0.52, 0.46, 1.0)))
+        kn.transform(mat_chain(mat_translate(-0.150, 0.075, 1.02), mat_rot_y(-14.0)))
+        kn.set_skin(PELVIS)
+        body.add_mesh(kn)
+    if look.get("belt_axe"):                        # an axe through a loop of the belt, on the right hip
+        ax = tube([(0.0, 0.0, 0.08), (0.0, 0.0, -0.42)], [0.014, 0.012], segs=6, cap_start=True, cap_end=True,
+                  color=(0.42, 0.29, 0.17, 1.0))
+        ax.add_mesh(box(0.02, 0.13, 0.07, (0.0, 0.055, 0.06), (0.50, 0.51, 0.54, 1.0)))
+        ax.add_mesh(box(0.012, 0.03, 0.10, (0.0, 0.125, 0.06), (0.66, 0.67, 0.70, 1.0)))       # the edge
+        ax.transform(mat_chain(mat_translate(0.180, 0.030, 1.03), mat_rot_y(10.0)))
+        ax.set_skin(PELVIS)
+        body.add_mesh(ax)
+    bag = look.get("bag")
+    if bag:                                         # a bag on the right hip, its strap over the left shoulder
+        bg = box(0.17, 0.075, 0.15, (0.0, 0.0, 0.0), _c(bag))
+        bg.add_mesh(box(0.175, 0.08, 0.04, (0.0, 0.0, 0.065), _c(bag, 0.8)))
+        for hx, hy, hz, c in ((-0.05, 0.0, 0.11, (0.30, 0.50, 0.20)), (0.0, 0.01, 0.13, (0.38, 0.58, 0.24)),
+                              (0.05, -0.01, 0.10, (0.26, 0.44, 0.18)), (0.025, 0.012, 0.12, (0.85, 0.82, 0.70))):
+            bg.add_mesh(ellipsoid(0.014, 0.010, 0.05, 5, 4, (c[0], c[1], c[2], 1.0), (hx, hy, hz)))      # herbs
+        bg.transform(mat_translate(0.215, 0.02, 0.93))
+        bg.set_skin(PELVIS)
+        body.add_mesh(bg)
+        st = tube([(0.20, 0.03, 1.00), (0.17, 0.12, 1.22), (0.02, 0.145, 1.36), (-0.14, 0.10, 1.47), (-0.17, -0.04, 1.47),
+                   (-0.05, -0.13, 1.34), (0.12, -0.10, 1.12), (0.20, 0.0, 1.00)], [0.014] * 8, segs=4, color=_c(bag, 0.7))
+        st.set_skin(CHEST)
+        body.add_mesh(st)
+    if look.get("scout_knife"):
         # a knife in its sheath on the right hip, behind the pouch
         kx, ky = 0.150, -0.075
         kn = box(0.024, 0.040, 0.15, (kx, ky, 0.955), _c(belt, 0.8))
@@ -365,6 +482,16 @@ def build_humanoid(look):
                     frame_x=(1.0, 0.0, 0.0))
         cowl.set_skin(CHEST)
         collar.add_mesh(cowl)
+    neck_lace = look.get("necklace")
+    if neck_lace:                                   # a thin cord round the neck, a violet stone on the breast
+        cord = []
+        for a in np.linspace(0.0, math.tau, 17):
+            front = max(0.0, math.sin(a))
+            cord.append((math.cos(a) * 0.074, 0.010 + math.sin(a) * 0.072 + 0.035 * front ** 2, 1.50 - 0.075 * front ** 2))
+        nl = tube(cord, [0.004] * len(cord), segs=4, color=(0.30, 0.22, 0.14, 1.0))
+        nl.add_mesh(ellipsoid(0.016, 0.010, 0.022, 7, 5, (neck_lace[0], neck_lace[1], neck_lace[2], 1.0), (0.0, 0.122, 1.41)))
+        nl.set_skin(CHEST)
+        collar.add_mesh(nl)
     scarf = look.get("scarf")
     if scarf and detail:
         sc = fig.detailed_scarf(look)
@@ -418,6 +545,24 @@ def build_humanoid(look):
     elif not detail:
         head.add_mesh(shell(0.099, 0.114, 0.128, (0.0, 0.004, cz + 0.008), _c(hair),
                             lambda c: (c[:, 2] > cz + 0.052) | ((c[:, 1] < 0.012) & (c[:, 2] > cz - 0.075))))
+        if look.get("hair_loose"):
+            # long hair hanging loose: down the back to between the shoulder blades, and a lock beside each cheek
+            lh = tube([(0, -0.070, cz + 0.06), (0, -0.112, cz - 0.08), (0, -0.124, cz - 0.24), (0, -0.112, cz - 0.42),
+                       (0, -0.098, cz - 0.50)],
+                      [(0.100, 0.050), (0.120, 0.058), (0.118, 0.050), (0.100, 0.038), (0.070, 0.020)], segs=10,
+                      cap_end=True, color=_c(hair, 0.95), frame_x=(1.0, 0.0, 0.0))
+            head.add_mesh(lh)
+            for s_ in (-1.0, 1.0):
+                head.add_mesh(tube([(s_ * 0.082, 0.020, cz + 0.02), (s_ * 0.096, 0.012, cz - 0.10), (s_ * 0.100, -0.002, cz - 0.22)],
+                                   [(0.024, 0.030), (0.026, 0.032), (0.012, 0.016)], segs=6, cap_end=True,
+                                   color=_c(hair, 0.9), frame_x=(1.0, 0.0, 0.0)))
+        if look.get("ponytail"):
+            # long hair bound into a tail at the back of the head
+            head.add_mesh(tube([(0, -0.098, cz - 0.005), (0, -0.112, cz - 0.03)], [0.034, 0.032], segs=8,
+                               color=(0.22, 0.14, 0.08, 1.0)))
+            head.add_mesh(tube([(0, -0.105, cz - 0.02), (0, -0.140, cz - 0.12), (0, -0.142, cz - 0.26), (0, -0.124, cz - 0.40),
+                                (0, -0.110, cz - 0.46)], [0.032, 0.034, 0.028, 0.018, 0.006], segs=8, cap_end=True,
+                               color=_c(hair, 0.95)))
         if look.get("long_hair"):
             lh = tube([(0, -0.085, cz + 0.02), (0, -0.115, cz - 0.10), (0, -0.125, cz - 0.24), (0, -0.115, cz - 0.36)],
                       [(0.085, 0.045), (0.095, 0.05), (0.085, 0.045), (0.05, 0.03)], segs=8, cap_end=True,
@@ -890,6 +1035,15 @@ class Humanoid:
             hr = _mix3(STIR[i][2], STIR[(i + 1) % 4][2], f)
             chest_p -= 20.0
             pose[HEAD].setY(pose[HEAD][1] - 6.0)
+        elif act == "scrape":
+            # the knife goes slowly down the hide, then quickly up again
+            k = smoothstep(0.0, 0.70, a) * (1.0 - smoothstep(0.78, 1.0, a))
+            ual, fal, hl = (list(v) for v in SCRAPE_L)
+            uar = _mix3(SCRAPE_A[0], SCRAPE_B[0], k)
+            far = _mix3(SCRAPE_A[1], SCRAPE_B[1], k)
+            hr = _mix3(SCRAPE_A[2], SCRAPE_B[2], k)
+            chest_p -= 4.0 + 4.0 * k
+            pose[HEAD].setY(pose[HEAD][1] - 6.0 - 6.0 * k)
         elif act == "eat":
             # the bowl in the left hand; the spoon goes into it, up to the mouth, and back
             up = smoothstep(0.18, 0.40, a) * (1.0 - smoothstep(0.60, 0.82, a))
@@ -915,19 +1069,19 @@ class Humanoid:
             d = ease_in_out(self.draw)
             # side-on archer: bow arm out, string hand to the cheek
             k = 1.0 if act != "bow_loose" else 1.0 - smoothstep(0.35, 1.0, a)
-            aim = [34.0, 86.0, 10.0]
-            ual = _mix3(ual, aim, k)
-            fal = _mix3(fal, [0.0, 4.0, 0.0], k)
-            pull = _mix3([52.0, 74.0, -22.0], [18.0, 76.0, -78.0], d)
-            fold = _mix3([-40.0, 52.0, 0.0], [-98.0, 128.0, 0.0], d)
+            ual = _mix3(ual, DRAW_AIM[0], k)
+            fal = _mix3(fal, DRAW_AIM[1], k)
+            pull, fold = _draw_arm(1.0 if act == "bow_loose" else d)     # (loosed: from the full draw)
             if act == "bow_loose":
                 rel = ease_out(clamp(a / 0.2, 0.0, 1.0))
-                pull = _mix3(pull, [6.0, 70.0, -92.0], rel)
-                fold = _mix3(fold, [-70.0, 100.0, 0.0], rel)
+                # (the string hand opens and springs back a little past the face)
+                pull = _mix3(pull, [DRAW_PULL[-1][0] - 14.0, DRAW_PULL[-1][1], DRAW_PULL[-1][2]], rel)
+                fold = _mix3(fold, [DRAW_FOLD[-1][0], DRAW_FOLD[-1][1] - 40.0, 0.0], rel)
             uar = _mix3(uar, pull, k)
             far = _mix3(far, fold, k)
-            chest_h += -34.0 * k
-            pose[HEAD].setX(pose[HEAD][0] + 30.0 * k)
+            chest_h += DRAW_TURN[0] * k
+            pose[HEAD].setX(pose[HEAD][0] + DRAW_TURN[1] * k)
+            pose[HEAD].setY(pose[HEAD][1] + DRAW_TURN[2] * k)
         if self.flinch > 0.0:
             f = self.flinch
             chest_p += 16.0 * f

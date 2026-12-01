@@ -84,6 +84,7 @@ class Sky:
     def __init__(self, gfx):
         self.gfx = gfx
         self.hour = START_HOUR
+        self.day = 0                            # days gone by since the game began (see pass_hours)
         self.sun_dir = _dir(225.0, 44.0)        # direction to the main light (sun by day, moon by night)
         self.daylight = 1.0                     # 0 night .. 1 day
         self.cloud_offset = [0.13, 0.41]
@@ -116,6 +117,16 @@ class Sky:
         self.hour = hour % 24.0
         self.apply()
 
+    def pass_hours(self, hours):
+        """Let so many hours go by at once (a sleep, a journey): the day is counted on."""
+        total = self.day * 24.0 + self.hour + hours
+        self.day = int(total // 24.0)
+        self.set_hour(total - self.day * 24.0)
+
+    def total_hours(self):
+        """Hours since the game began (for what takes days)."""
+        return self.day * 24.0 + self.hour
+
     def is_night(self):
         return self.daylight < 0.35
 
@@ -128,7 +139,10 @@ class Sky:
         rate = 24.0 / (minutes * 60.0)
         if self.daylight < 0.5:
             rate *= 2.0
-        self.hour = (self.hour + dt * rate) % 24.0
+        h = self.hour + dt * rate
+        if h >= 24.0:
+            self.day += 1
+        self.hour = h % 24.0
         self.apply()
 
     def apply(self):

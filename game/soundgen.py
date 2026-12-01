@@ -197,26 +197,93 @@ def loudness(x, loop=False):
 
 
 # ====================================================================== feet
+def _press(rng, n, lo, hi, attack, tau, at=0.0):
+    """The weight of a foot coming down: a dull push of noise, no tone in it (a sine here sounds
+    like a little drum)."""
+    m = n - secs(at)
+    t = times(m)
+    part = hiss(rng, m, lo, hi, -3.0, 0.7) * (1.0 - np.exp(-t / attack)) * np.exp(-t / tau)
+    out = np.zeros(n)
+    put(out, part, at)
+    return out
+
+
+def _crunch(rng, n, count, t0, t1, lo, hi, slope=-3.0, tau=(0.002, 0.008)):
+    """Grass blades, leaves and twigs giving way under the sole: many tiny bursts of bright noise."""
+    return hiss(rng, n, lo, hi, slope) * grains(rng, n, count, t0, t1, tau[0], tau[1])
+
+
 def step_grass(rng, i):
-    n = secs(0.30)
-    t = times(n)
-    out = hiss(rng, n, 45.0, 240.0 + 90.0 * rng.random()) * strike(n, 0.028)
-    out += np.sin(TAU * (62.0 + 20.0 * rng.random()) * t) * np.exp(-t / 0.035) * 0.8
-    out += (hiss(rng, n, 1100.0, 6500.0, -2.0)
-            * grains(rng, n, int(rng.integers(9, 15)), 0.004, 0.19, 0.004, 0.012) * 0.22)
-    put(out, hiss(rng, n, 120.0, 800.0) * strike(n, 0.022), rng.uniform(0.06, 0.10), 0.45)
+    """A boot on grass and forest floor: the heel, the sole rolling over, the toe pushing off,
+    and what rustles and cracks under it all the while."""
+    n = secs(0.36)
+    roll = rng.uniform(0.085, 0.125)                  # heel to toe
+    out = _press(rng, n, 70.0, 420.0, 0.004, 0.030) * 0.55
+    out += _press(rng, n, 110.0, 900.0, 0.006, 0.026, roll) * 0.30
+    out += _crunch(rng, n, int(rng.integers(10, 16)), 0.0, 0.07, 700.0, 6500.0) * 0.44
+    out += _crunch(rng, n, int(rng.integers(7, 12)), roll - 0.01, roll + 0.14, 900.0, 7500.0) * 0.33
+    if rng.random() < 0.45:                           # now and then a twig
+        put(out, hiss(rng, secs(0.03), 1800.0, 9000.0) * strike(secs(0.03), 0.003, 0.0003),
+            rng.uniform(0.01, roll + 0.05), 0.35)
+    m = secs(0.22)
+    put(out, hiss(rng, m, 2500.0, 10000.0, -2.0) * swell(m, 0.3, 1.5), 0.01, 0.05)     # the blades swish back
+    return out
+
+
+def step_grass_soft(rng, i):
+    """Sneaking: the foot is set down slowly, the outer edge first, and the weight follows. No heel
+    strike; a long, low rustle and the soft give of the ground."""
+    n = secs(0.50)
+    m = secs(rng.uniform(0.20, 0.28))
+    out = np.zeros(n)
+    put(out, hiss(rng, m, 100.0, 500.0, -3.0, 0.8) * swell(m, 0.55, 1.2), 0.02, 0.16)
+    out += _crunch(rng, n, int(rng.integers(10, 15)), 0.03, 0.40, 900.0, 5500.0, -4.0, (0.002, 0.009)) * 0.50
+    k = secs(0.34)
+    put(out, hiss(rng, k, 1800.0, 7000.0, -4.0) * swell(k, 0.5, 2.0), 0.04, 0.035)
     return out
 
 
 def step_stone(rng, i):
+    """A leather boot on the tower's flags: a short heel click and the toe after it, a little grit
+    scraped under the sole, and the room giving back a whisper of it. Nothing rings: stone set in
+    a floor does not sound like a struck block."""
     n = secs(0.34)
     t = times(n)
-    base = rng.uniform(260.0, 340.0)
-    out = hiss(rng, n, 1400.0, 7000.0) * strike(n, 0.005, 0.0007) * 0.55
-    out += ring(rng, n, (base, base * 2.1, base * 3.7), (0.020, 0.013, 0.008), (1.0, 0.6, 0.35)) * 0.7
-    out += hiss(rng, n, 55.0, 330.0) * strike(n, 0.024) * 0.9
-    out += hiss(rng, n, 500.0, 3200.0, -3.0) * np.exp(-t / 0.075) * 0.07          # the room answers
-    out += hiss(rng, n, 2200.0, 8000.0) * grains(rng, n, 5, 0.03, 0.12, 0.003, 0.008) * 0.06
+    roll = rng.uniform(0.07, 0.10)
+    out = _press(rng, n, 90.0, 650.0, 0.0008, 0.011) * 0.65
+    out += hiss(rng, n, 500.0, 5500.0, -2.0) * strike(n, 0.0035, 0.0004) * 0.55
+    out += _press(rng, n, 120.0, 900.0, 0.0012, 0.009, roll) * 0.35
+    put(out, hiss(rng, secs(0.02), 700.0, 6000.0, -2.0) * strike(secs(0.02), 0.003, 0.0004), roll, 0.30)
+    m = secs(rng.uniform(0.04, 0.07))
+    put(out, hiss(rng, m, 1500.0, 8000.0) * swell(m, 0.4), roll + 0.005, 0.07)          # the sole scuffs
+    out += _crunch(rng, n, 4, 0.0, roll + 0.05, 2500.0, 9000.0, 0.0, (0.0015, 0.004)) * 0.10
+    out += hiss(rng, n, 400.0, 3000.0, -3.0) * (1.0 - np.exp(-t / 0.004)) * np.exp(-t / 0.06) * 0.05
+    return out
+
+
+def step_stone_soft(rng, i):
+    """Sneaking on stone: the sole is laid down flat and quiet, a soft pad and a faint scrape."""
+    n = secs(0.40)
+    out = _press(rng, n, 120.0, 800.0, 0.010, 0.030) * 0.40
+    out += _press(rng, n, 150.0, 900.0, 0.012, 0.025, rng.uniform(0.11, 0.16)) * 0.22
+    m = secs(rng.uniform(0.12, 0.18))
+    put(out, hiss(rng, m, 1200.0, 6000.0, -3.0) * swell(m, 0.5, 1.5), 0.02, 0.09)
+    out += _crunch(rng, n, 3, 0.02, 0.2, 2500.0, 8000.0, -3.0, (0.0015, 0.004)) * 0.05
+    return out
+
+
+def step_water_soft(rng, i):
+    """Wading slowly: the leg pushes through instead of splashing in; a low slosh and a few bubbles."""
+    n = secs(0.6)
+    m = secs(rng.uniform(0.28, 0.40))
+    out = np.zeros(n)
+    put(out, hiss(rng, m, 80.0, 600.0, -3.0) * swell(m, 0.45, 1.2), 0.0, 0.8)
+    put(out, hiss(rng, m, 600.0, 3500.0, -6.0) * swell(m, 0.5, 2.0), 0.03, 0.18)
+    for _ in range(int(rng.integers(2, 5))):
+        k = secs(rng.uniform(0.025, 0.05))
+        f = rng.uniform(400.0, 900.0)
+        put(out, glide(f, f * rng.uniform(1.2, 1.5), k) * swell(k, 0.4), rng.uniform(0.08, 0.40),
+            rng.uniform(0.05, 0.12))
     return out
 
 
@@ -754,6 +821,27 @@ def growl(rng, i):
     return (body * (0.25 + 0.75 * beat) + chest * 0.55 * beat) * env
 
 
+def snore(rng, i):
+    """A man asleep: a low rattling breath in through the nose, and a soft sigh out."""
+    n = secs(2.7)
+    t = times(n)
+    inhale = rng.uniform(0.95, 1.25)
+    k_in = np.clip(t / inhale, 0.0, 1.0)
+    env_in = np.sin(np.pi * k_in) ** 1.4 * (t < inhale)
+    rate = rng.uniform(24.0, 32.0) + 4.0 * k_in                     # the soft palate flutters
+    beat = (0.5 + 0.5 * np.sin(TAU * np.cumsum(np.full(n, rate)) / SR)) ** 2.0
+    rattle = spectral(rng.standard_normal(n), lambda f: band_gain(f, 60.0, 900.0, 0.6, -6.0))
+    rattle = rattle / rms(rattle)
+    f0 = rng.uniform(80.0, 105.0)
+    chest = np.sin(TAU * np.cumsum(np.full(n, f0)) / SR)
+    breath_in = (rattle * (0.25 + 0.75 * beat) + chest * 0.35 * beat) * env_in
+    k_out = np.clip((t - inhale - 0.25) / 1.1, 0.0, 1.0)
+    env_out = np.sin(np.pi * k_out) * ((t > inhale + 0.25) & (k_out < 1.0)) * 0.30
+    sigh = spectral(rng.standard_normal(n), lambda f: band_gain(f, 250.0, 2200.0, 0.6, -6.0))
+    sigh = sigh / rms(sigh)
+    return breath_in + sigh * env_out
+
+
 def eagle(rng, i):
     """The eagle: a run of thin, piping cries that fall away."""
     out = np.zeros(secs(1.6))
@@ -992,7 +1080,9 @@ def brook(rng, i):
 # ====================================================================== the list
 # name, how many different takes, the maker, True for a loop
 SOUNDS = (
-    ("step_grass", 5, step_grass, False), ("step_stone", 4, step_stone, False), ("step_water", 3, step_water, False),
+    ("step_grass", 6, step_grass, False), ("step_stone", 5, step_stone, False), ("step_water", 3, step_water, False),
+    ("step_grass_soft", 5, step_grass_soft, False), ("step_stone_soft", 4, step_stone_soft, False),
+    ("step_water_soft", 3, step_water_soft, False),
     ("land", 2, land, False), ("jump", 2, jump, False),
     ("swing_light", 3, swing_light, False), ("swing_heavy", 2, swing_heavy, False),
     ("hit_flesh", 3, hit_flesh, False), ("hit_wood", 3, hit_wood, False), ("hit_stone", 2, hit_stone, False),
@@ -1010,7 +1100,7 @@ SOUNDS = (
     ("bird_warble", 3, bird_warble, False), ("cuckoo", 1, cuckoo, False), ("woodpecker", 2, woodpecker, False),
     ("owl", 2, owl, False),
     ("growl", 2, growl, False), ("eagle", 2, eagle, False), ("howl", 2, howl, False),
-    ("quack", 3, quack, False), ("flutter", 2, flutter, False), ("song", 3, song, False),
+    ("quack", 3, quack, False), ("flutter", 2, flutter, False), ("song", 3, song, False), ("snore", 3, snore, False),
     ("wind", 1, wind, True), ("crickets", 1, crickets, True), ("lake", 1, lake, True), ("fire", 1, fire, True),
     ("underwater", 1, underwater, True), ("waterfall", 1, waterfall, True), ("brook", 1, brook, True),
 )

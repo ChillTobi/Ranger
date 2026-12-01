@@ -22,6 +22,7 @@ LIVE_FAR = 160.0
 FOX_DENS = ((-90.0, -50.0), (86.0, -66.0), (-92.0, 66.0))      # in the woods, away from the paths and from people
 DUCKS = 5
 LIVE_STEP = 0.1
+ASLEEP_FAR = 380.0         # metres: creatures further away from the ranger than this wait where they are
 SEE_FAR = 300.0
 MIRROR_NEAR = 140.0
 MIRROR_LAKE = 95.0
@@ -232,6 +233,13 @@ class Creatures:
             if world.terrain.height(x, y) > cfg.WATER_LEVEL - 0.3:
                 x, y = hx, hy
             self.add(Duck(game, "duck_%d" % k, x, y, 70.0 * k, drake=k % 2 == 0, flock=self.flock, slot=k))
+        # ---- the animals beyond the far meadow (last: the older ones keep their ids)
+        from .beyond import spawn as spawn_beyond
+        spawn_beyond(self)
+        # ---- Lilly, Mira's and Garrick's daughter: at her frame by day, in the fourth tent at night
+        from .lilly import Lilly
+        wx, wy, _wz, wyaw = world.camp.frame_work
+        self.add(Lilly(game, "lilly", wx, wy, wyaw))
 
     def clear(self):
         for c in self.all:
@@ -244,10 +252,14 @@ class Creatures:
         p = self.game.player
         px, py = p.x, p.y
         far2 = LIVE_FAR * LIVE_FAR
+        asleep2 = ASLEEP_FAR * ASLEEP_FAR
         for c in self.all:
             dx = c.x - px
             dy = c.y - py
-            if dx * dx + dy * dy > far2:
+            d2 = dx * dx + dy * dy
+            if d2 > asleep2:
+                continue                    # (so far away that nobody can know what it does: it waits)
+            if d2 > far2:
                 c.lag += dt
                 if c.lag < LIVE_STEP:
                     continue

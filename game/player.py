@@ -8,7 +8,7 @@ from . import config as cfg
 from .collision import MAX_SLOPE, segment_capsule
 from .humanoid import Humanoid
 from .inventory import Inventory
-from .items import BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
+from .items import BOW_DRAW_BODY, BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
 from .stats import (BLUNT, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
                     START_PACK, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
@@ -40,7 +40,7 @@ class Player:
         hide = BitMask32(cfg.MASK_MAIN)
         self.body_items = {"knife": make_item(gfx, "knife"), "axe": make_item(gfx, "axe"),
                            "stick": make_item(gfx, "rabbit_stick"), "spear": make_item(gfx, "javelin")}
-        self.body_bow = BowModel(gfx)
+        self.body_bow = BowModel(gfx, length=BOW_DRAW_BODY)
         for n in list(self.body_items.values()) + [self.body_bow.node]:
             n.hide(hide)
         self._body_weapon = None
@@ -362,7 +362,8 @@ class Player:
             out.append(("Poisoned", True))
         if self.exhausted:
             out.append(("Exhausted", True))
-        for what, label in (("attack", "Strong"), ("stamina", "Hearty"), ("tough", "Hardy"), ("clot", "Staunch")):
+        for what, label in (("attack", "Strong"), ("stamina", "Hearty"), ("tough", "Hardy"), ("clot", "Staunch"),
+                            ("weary", "Weary")):
             b = self.buffs.get(what)
             if b:
                 s = int(math.ceil(b[1]))
@@ -926,6 +927,8 @@ class Player:
                 rate = 0.0
             if "stamina" in self.buffs:
                 rate *= self.buffs["stamina"][0]
+            if "weary" in self.buffs:                   # (after a fast travel)
+                rate *= self.buffs["weary"][0]
             if self.poison:
                 rate *= POISON["stamina"]
             if self.water <= 0.0:
@@ -1621,7 +1624,10 @@ class Player:
             d = far - (far - lo) * k / 8.0
             x, y = self.x + hx * d, self.y + hy * d
             if ter.height(x, y) < cfg.WATER_LEVEL - 0.35:
-                spot = (x, y, cfg.WATER_LEVEL)
+                spot = (x, y, cfg.WATER_LEVEL)              # the lake
+                break
+            if ter.in_great_river(x, y) and ter.height(x, y) < ter.water_level(x, y) - 0.35:
+                spot = (x, y, ter.water_level(x, y))        # the great river
                 break
         if spot is None or self.swimming:
             game.message("The line has to land in the water.")
@@ -1862,8 +1868,8 @@ class Player:
             self.beat = beat
             if self.on_ground and not self.swimming and self.speed > 0.7:
                 snd = self.game.sound
-                snd.step(snd.surface(self.x, self.y, self.z),
-                         0.3 if self.ducked else (1.0 if self.sprinting else 0.7))
+                snd.step(snd.surface(self.x, self.y, self.z), 1.0 if (self.ducked or self.sprinting) else 0.7,
+                         soft=self.ducked)
 
     def _dead(self, dt):
         """The view sinks to the ground."""
@@ -1911,7 +1917,7 @@ class Player:
         ps = d.get("poison")
         self.poison = [float(ps[0]), float(ps[1])] if ps else None
         self.buffs = {k: [float(v[0]), float(v[1])] for k, v in d.get("buffs", {}).items()
-                      if k in ("attack", "stamina", "tough", "clot")}
+                      if k in ("attack", "stamina", "tough", "clot", "weary")}
         for k, v in d.get("edge", {}).items():
             if k in self.edge:
                 self.edge[k] = clamp(float(v), 0.0, 1.0)

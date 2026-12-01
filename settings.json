@@ -12,6 +12,7 @@
   "show_fps": false,
   "volume": 0.8,
   "ambience": 0.6,
+  "voices": 0.9,
   "window_size": [
     1600,
     900
