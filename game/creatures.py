@@ -65,9 +65,10 @@ class Creatures:
         return c
 
     def _adder_places(self):
-        """Where the adders live: beside rocks in the open (warm, out of the deep wood), in the valley, away
-        from the camp, the tower and the paths, and far from each other; where there are not rocks enough,
-        in open grass at the edge of the wood. [(x, y, yaw)]"""
+        """Where the adders live: the first in the great meadow, in the long grass off the road (where the
+        ranger is likely to meet an adder first); the others beside rocks in the open (warm, out of the deep
+        wood), in the valley, away from the camp, the tower and the paths, and far from each other; where there
+        are not rocks enough, in open grass at the edge of the wood. [(x, y, yaw)]"""
         from .stats import ADDER
         world = self.game.world
         ter = world.terrain
@@ -81,6 +82,18 @@ class Creatures:
         cx, cy = cfg.CAMP_POS
         tx, ty = cfg.TOWER_POS
         out = []
+        mx, my = cfg.MEADOW_POS
+        phys = world.physics
+        for _ in range(300):                    # the meadow's own adder
+            a = rng.uniform(0.0, math.tau)
+            r = rng.uniform(9.0, 20.0)
+            x, y = mx + math.cos(a) * r, my + math.sin(a) * r
+            if ter.height(x, y) < 0.8 or ter.mask_at(ter.path_dist, x, y) < 5.0 or ter.altered_at(x, y, 1.0):
+                continue
+            if any(math.hypot(c.x - x, c.y - y) < c.r + 1.0 for c in phys.nearby(x, y, 2.0)):
+                continue
+            out.append((x, y, rng.uniform(0.0, 360.0)))
+            break
         for px, py, pr in places:
             if len(out) >= ADDER["count"]:
                 break

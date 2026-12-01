@@ -259,7 +259,8 @@ number, and the two things in the belt pouch.
   can still be shot, and falls. A blunt arrow or a thrown rabbit stick kills one outright. A
   squirrel gives 1 piece of meat and a squirrel pelt (3 silver).
 - **Adders** lie in the warm grass beside rocks, out in the open away from the deep wood: seven
-  of them in the valley. One lies coiled in the sun or slides about near its place. Come within
+  of them in the valley. The first you are likely to meet lies in the long grass of the great
+  meadow, off the road. One lies coiled in the sun or slides about near its place. Come within
   about 3 m and it raises its head and hisses; come within 1.35 m and it strikes: 6 damage, and
   half its bites carry venom (1.2 health a second for 25 seconds; anti-poison cures it). You can
   parry a strike. Struck from out of its reach it slides away. It has 10 health. Skinned, an adder
