@@ -522,6 +522,13 @@ number, and the two things in the belt pouch.
   her and she fights back at once. She knows how to use that sword: she is quick, wards off or
   springs away from many blows, and throws her spear once from 7 to 19 m. If you get away she goes
   back to her place on the road and calms down, but she remembers, until you say you are sorry.
+- **Nareen** rides with Rayna and stands beside her on the meadow road, watching the other way
+  along it: dressed and armed like her (sword, throwing spear, leather armour, blue scarf, bedroll),
+  with black hair, a light brown face and dark brown eyes. A tracker who says little: ask her what
+  she has seen on the trails, about Rayna, or how a spear is thrown. Mind your words with her too;
+  she warns once, and less kindly. The two fight together: strike or provoke one and both draw,
+  and Nareen is every bit as good with a sword as Rayna. Each keeps her own grudge until you
+  apologise to her.
 - **Mira's day.** At 8:00 Mira leaves the camp for the south shore of the lake, where she spends
   the day. She sets out from there early enough to be back at the camp at 18:00, sits by the fire
   with her father and plays her flute, a few bars at a time. From 22:30 to 5:30 she sleeps in

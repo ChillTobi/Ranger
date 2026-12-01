@@ -9,7 +9,7 @@ from .animals import Goat, Animal, Deer, Rabbit
 from .beasts import Bear, Fox, Wolf
 from .ducks import Duck, Flock
 from .mathutil import heading_to
-from .npc import Orc, OrcArcher, Elder, Archer, Bandit, Brute, Cutpurse, Herbalist, Hunter, Scout, Stranger
+from .npc import Orc, OrcArcher, Elder, Archer, Bandit, Brute, Cutpurse, Herbalist, Hunter, Nareen, Scout, Stranger
 from .stats import ORC
 
 
@@ -82,6 +82,10 @@ class Creatures:
         t = ((mx - ax) * (bx - ax) + (my - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)
         x, y = self._land(ax + (bx - ax) * t, ay + (by - ay) * t)
         self.add(Scout(game, "rayna", x, y, heading_to(ax - bx, ay - by)))
+        # Nareen, her companion: a step off the road beside her, watching the other way along it
+        ln = math.hypot(bx - ax, by - ay)
+        nx, ny = self._land(x - (by - ay) / ln * 1.7, y + (bx - ax) / ln * 1.7)
+        self.add(Nareen(game, "nareen", nx, ny, heading_to(bx - ax, by - ay)))
 
         # ---- the bandits at the tower
         d_out, d_in = tower.door_points()

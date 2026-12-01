@@ -130,6 +130,15 @@ LOOKS = {
                   eye_size=1.25,
                   knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10), scarf=(0.20, 0.36, 0.64), detail=True,
                   seed=11),
+    # Nareen, Rayna's companion on the scout: dressed and armed alike, with black hair, a light brown
+    # face and dark brown eyes (and no scar)
+    "scout2": dict(skin=(0.80, 0.60, 0.45), hair=(0.075, 0.065, 0.065), tunic=(0.13, 0.17, 0.32),
+                   sleeves=(0.13, 0.17, 0.32), trousers=(0.36, 0.25, 0.15), boots=(0.07, 0.07, 0.07),
+                   belt=(0.20, 0.13, 0.08), long_hair=True, build=0.92, eyes=(0.30, 0.19, 0.10),
+                   gloves=(0.36, 0.24, 0.14), armor=(0.25, 0.16, 0.10), bedroll=(0.45, 0.40, 0.33),
+                   eye_size=1.25,
+                   knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10), scarf=(0.20, 0.36, 0.64), detail=True,
+                   seed=23),
     "bandit": dict(skin=(0.78, 0.60, 0.48), hair=(0.12, 0.10, 0.09), tunic=(0.22, 0.20, 0.19),
                    sleeves=(0.30, 0.24, 0.20), trousers=(0.20, 0.18, 0.16), boots=(0.12, 0.10, 0.09),
                    belt=(0.32, 0.12, 0.10), hood=(0.17, 0.15, 0.15), mask=(0.34, 0.10, 0.09),

@@ -828,14 +828,17 @@ class Archer(Bandit):
         self.game.sound.play("bow_shot", 0.9, (ox, oy, oz))
 
 
-# ====================================================================== Rayna, the scout
+# ====================================================================== Rayna and Nareen, the scouts
 class Scout(Bandit):
-    """Rayna, a scout from beyond the pass, who stands on the road in the middle of the meadow. She is
-    friendly and can be talked to; but strike her (or insult her again after she has warned you) and
-    she fights, as a bandit would, only better: a sword she knows how to use, and once a short spear,
-    thrown. If the ranger gets away she goes back to her place on the road and is calm again, but she
-    remembers. Her numbers are in stats.SCOUT."""
+    """Rayna, a scout from beyond the pass, who stands on the road in the middle of the meadow (and,
+    through Nareen below, any scout like her). She is friendly and can be talked to; but strike her (or
+    insult her again after she has warned you) and she fights, as a bandit would, only better: a sword
+    she knows how to use, and once a short spear, thrown. Her companion fights beside her. If the ranger
+    gets away she goes back to her place on the road and is calm again, but she remembers. Their numbers
+    are in stats.SCOUT."""
     name = "Rayna"
+    look = "scout"
+    partner = "nareen"              # the id of the scout she rides with
     band = "scout"                  # (not one of the tower's bandits: she does not count for freeing it)
     foe = "scout"
     max_health = SCOUT["health"]
@@ -848,7 +851,7 @@ class Scout(Bandit):
     sight = 30.0
 
     def __init__(self, game, cid, x, y, yaw=0.0):
-        super().__init__(game, cid, x, y, yaw, look="scout", weapon=None)
+        super().__init__(game, cid, x, y, yaw, look=self.look, weapon=None)
         self.weapon = "sword"
         self.angry = False              # she is fighting the ranger
         self.grudge = False             # she has fought him (and not forgiven him yet)
@@ -893,8 +896,16 @@ class Scout(Bandit):
             self.body.hold("back", None)
 
     # ------------------------------------------------------------------ wronged
+    def companion(self):
+        """The scout she rides with, if that one is alive (and not far off)."""
+        c = self.game.creatures.by_id.get(self.partner)
+        if c is None or not c.alive or math.hypot(c.x - self.x, c.y - self.y) > 45.0:
+            return None
+        return c
+
     def provoke(self, why):
-        """The ranger has struck or insulted her: she draws and comes for him."""
+        """The ranger has struck or insulted her (or her companion: why "partner"): she draws and comes for
+        him, and so does her companion."""
         if self.angry or not self.alive:
             return
         self.angry = True
@@ -906,8 +917,13 @@ class Scout(Bandit):
         self.timer = 0.35
         self.aware = 1.0
         self.last_seen = self.game.player.feet()
-        self.game.flags["rayna_fought"] = True
-        self.game.message("Rayna draws her sword!" if why == "hit" else "Rayna draws her sword. \"Then draw yours.\"")
+        self.game.flags[self.id + "_fought"] = True
+        n = self.name
+        self.game.message({"hit": "%s draws her sword!" % n, "words": "%s draws her sword. \"Then draw yours.\"" % n,
+                           "partner": "%s draws beside her!" % n}[why])
+        other = self.companion()
+        if other is not None:
+            other.provoke("partner")
 
     def calm_down(self):
         """Back at her place after the ranger got away: the sword goes back, the grudge stays."""
@@ -931,14 +947,14 @@ class Scout(Bandit):
 
     def on_death(self, attacker):
         super().on_death(attacker)
-        self.game.flags["rayna_dead"] = True
+        self.game.flags[self.id + "_dead"] = True
         if self.has_spear:
             self.loot.append(("javelin", 1))
             self.has_spear = False
             self.body.hold("back", None)
 
     def loot_verb(self):
-        return "Search Rayna"
+        return "Search " + self.name
 
     # ------------------------------------------------------------------ thinking
     def think(self, dt):
@@ -1036,7 +1052,7 @@ class Scout(Bandit):
     # ------------------------------------------------------------------ talk
     def prompt(self, game):
         if self.alive:
-            return None if self.angry else "Talk to Rayna"
+            return None if self.angry else "Talk to " + self.name
         return super().prompt(game)
 
     def focus(self):
@@ -1058,10 +1074,11 @@ class Scout(Bandit):
                                           "ranger. Say what you want, from there.\"")
         if not f.get("rayna_met"):
             f["rayna_met"] = True
+            other = " That is Nareen; we ride together." if self.companion() is not None else ""
             return self.menu(game, "A woman in scout's leathers stands in the road, one hand resting on the pommel "
                                    "of her sword. Blue eyes take your measure and stop on your bow. \"A ranger. "
                                    "Good: from the hill I took you for one of the tower's lot. I am Rayna. I scout "
-                                   "the roads for the free towns beyond the pass.\"")
+                                   "the roads for the free towns beyond the pass.\"" + other)
         return self.menu(game, "Rayna nods to you. \"Ranger. The road is quiet, for now.\"")
 
     def menu(self, game, text):
@@ -1095,9 +1112,16 @@ class Scout(Bandit):
             self.provoke("words")
             return None
 
+        def nareen():
+            return self.menu(game, "\"Nareen?\" Rayna almost smiles. \"She reads a trail the way a priest reads "
+                                   "a book, and throws a spear further than I can. Six years on the roads together. "
+                                   "Whatever she tells you about the time with the bear, she is lying.\"")
+
         opts = [("What news from the roads?", news)]
         if not f.get("rayna_scar"):
             opts.append(("How did you come by that scar?", scar))
+        if self.companion() is not None:
+            opts.append(("Who is your companion?", nareen))
         opts.append(("Could you teach me the sword?", sword))
         opts.append(("Out of my way, girl. Go home to your mother." if not self.warned else
                      "Or what? You will cry?", insult))
@@ -1130,6 +1154,78 @@ class Scout(Bandit):
         if self.alive:
             self._sheathe()
         self._spear_on_back()
+
+
+class Nareen(Scout):
+    """Nareen, Rayna's companion on the scout: dressed and armed like her, black-haired, a tracker who
+    says little and misses less. She fights as well as Rayna does, and beside her."""
+    name = "Nareen"
+    look = "scout2"
+    partner = "rayna"
+
+    def __init__(self, game, cid, x, y, yaw=0.0):
+        super().__init__(game, cid, x, y, yaw)
+        self.loot = [("coin", 18), ("raw_meat", 2), ("cloth", 1)]
+
+    def dialogue(self, game):
+        f = game.flags
+        if self.grudge:
+            return self.grudge_menu(game, "She does not reach for her sword. She does not have to: she has not "
+                                          "taken her eyes off your hands since you came over the rise.")
+        if not f.get("nareen_met"):
+            f["nareen_met"] = True
+            return self.menu(game, "The other scout stands a little off the road, watching the way you did not come "
+                                   "from. Black hair tied back from a face the colour of light bark; dark eyes that "
+                                   "go over you once, boots to bow, and seem to have learned all they need. "
+                                   "\"Nareen. Rayna does the talking. I do the watching.\"")
+        return self.menu(game, "Nareen gives you a short nod and goes on watching the road.")
+
+    def menu(self, game, text):
+        f = game.flags
+
+        def tracks():
+            return self.menu(game, "\"Three sets of iron-shod feet on the trail beyond the glacier, one of them "
+                                   "lighter: their archer. Bear sign by the cave in the north-west, fresh. And "
+                                   "somebody walks the shore of the lake every morning, alone, in soft shoes. A "
+                                   "woman, I think. Not my business.\"")
+
+        def rayna():
+            return self.menu(game, "\"Six years.\" A pause. \"She has pulled me out of trouble four times. I "
+                                   "have pulled her out five. She will tell you it is the other way round. She "
+                                   "will also tell you about the bear. Do not believe a word of it.\"")
+
+        def spear():
+            f["nareen_spear"] = True
+            return self.menu(game, "She weighs your question like a stone in her hand. \"Hold it at the balance, "
+                                   "not at the end. Draw back until your shoulder burns, let your hip throw it, "
+                                   "not your arm, and let go as your hand passes your ear. Aim at the chest. A "
+                                   "spear forgives nothing.\"")
+
+        def insult():
+            if not self.warned:
+                self.warned = True
+                return self.menu(game, "Nothing about her moves but her eyes. \"Mind your words. Rayna warns "
+                                       "people. I usually do not.\"")
+            self.provoke("words")
+            return None
+
+        opts = [("What have you seen on the trails?", tracks)]
+        if self.companion() is not None:
+            opts.append(("How long have you ridden with Rayna?", rayna))
+        if not f.get("nareen_spear"):
+            opts.append(("How do you throw a spear?", spear))
+        opts.append(("Stand aside, girl, and let a ranger pass." if not self.warned else
+                     "You do not scare me.", insult))
+        opts.append(("Farewell.", None))
+        return text, opts
+
+    def grudge_menu(self, game, text):
+        def sorry():
+            self.grudge = False
+            self.warned = True
+            return self.menu(game, "A long, flat look. \"Rayna forgives. I remember.\" Then, after a while: "
+                                   "\"But you came back to say it. Go on, ranger. Mind your words.\"")
+        return text, [("I am sorry for what happened.", sorry), ("Farewell.", None)]
 
 
 # ====================================================================== friends
