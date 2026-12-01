@@ -205,10 +205,7 @@ ITEMS = {
     "wire": dict(name="Wire", plural="Wire", kind="stuff", stack=20, value=2,
                  desc="A length of thin iron wire. It binds what must not burn through."),
     "blunt_arrow": dict(name="Blunt arrow", plural="Blunt arrows", kind="ammo", stack=99, value=2,
-                        desc="An arrow with a blunt tip of hardened antler. It kills a rabbit or a duck wherever it "
-                             "strikes, stuns a fox (and sometimes kills it), does little to bigger beasts, and knocks a "
-                             "man without a helmet senseless from behind. It flies slower than an arrow and drops "
-                             "sooner, does not stick where it strikes, and seldom breaks, even on stone."),
+                        desc="An arrow with a blunt antler tip. For small game, or to knock a man senseless."),
     "fur_hat": dict(name="Fox fur hat", plural="Fox fur hats", kind="hat", stack=1, value=30, wear=dict(warm=20.0),
                     desc="Soft red fox fur, with flaps to pull down over the ears: clothing for the winter. Worn, a "
                          "night without a fire is less cold."),
@@ -312,8 +309,8 @@ STICK = dict(throws=4, bound=10, fire_reach=3.0, aim_time=0.7, speed=(17.0, 25.0
 # let go, it flies at `speed` (from a quick throw to a full one) and strikes for `damage`; `spread` in
 # degrees, from a quick throw to a full one. It sticks where it lands, or falls by what it struck, and
 # can be picked up again.
-SPEAR = dict(aim_time=0.8, speed=(17.0, 26.0), damage=(22.0, 42.0), spread=(5.0, 0.9), stam=12.0, throw_time=0.55,
-             release=0.30, aim_at=20.0,
+SPEAR = dict(aim_time=0.8, speed=(13.0, 17.0), damage=(22.0, 42.0), spread=(5.0, 0.9), stam=12.0, throw_time=0.55,
+             release=0.30, aim_at=10.0,         # (its arc passes through the point under the crosshair this far off)
              # its point: keen, worn, blunt (SPEARS); what each still does of the damage
              edge=(1.0, 0.85, 0.65),
              # how likely a point gets one step duller: a thrust that lands, one that is warded off or meets
@@ -461,6 +458,7 @@ BOW = dict(
     quick_time=0.20,            # seconds a snap shot takes
     speed=(22.0, 30.0, 43.0),   # arrow speed in m/s = a + b * draw + c * draw^3  (full draw: a + b + c)
     damage=(14.0, 44.0),        # damage = a + b * draw
+    zero=20.0,                  # metres: the arrow's arc passes through the point under the crosshair this far off
 )
 # What can be done to the bow, once each (see the recipes "bow_backing" and "bow_string"): a hide
 # glued on its back makes it stronger (arrows strike harder and fly faster), a reinforced string
@@ -838,6 +836,57 @@ WOLF = dict(
     flee=11.0,                  # (a wolf that is afraid of the fire keeps this far off)
     shun=30.0,                  # they give the camp, the tower and people this wide a berth: there he is safe
     give_up=7.0,                # prowling, a wolf that comes no nearer to where it wants to go for this long goes elsewhere
+)
+
+# the wolf's body from a model file (game/filebody.py). file=None: the wolf built from code, as before.
+WOLF_MODEL = dict(
+    file="models/wolf.glb",     # "Wolf" by OLEKSO (sketchfab.com/oleksabasarab), CC BY-NC 4.0: see models/CREDITS.txt
+    name="wolf_glb",
+    length=1.5,                 # metres from the nose to the tip of the tail
+    clip=None,                  # which clip of the file is the walk (None: the first)
+    neck="herNeck1", head="herHead",                    # joints the head is turned by
+    links={"herHead": ("HeadBone011",)},                # the tongue: hangs from the root, moves with the head
+    jaw=("HeadBone009", "HeadBone010"),                 # opened in a bite
+    feet=("Digit02",),          # the toes: on the ground in a step (they measure how far one cycle goes)
+    pins=("Pelvis", "Spine1", "Spine3", "Ribcage", "herNeck2", "herHead", "LLeg1_03", "RLeg1_06",
+          "LLeg1_015", "RLeg1_021", "Tail1", "Tail3"),  # joints a stuck arrow moves with
+)
+
+# the fox's body from a model file. The file brings only an idle (no steps): standing it plays that, moving
+# its legs follow the fox's gait as the game computes it, joint by joint (`map`: old joint -> file joint,
+# or (file joint, joint whose place is the pivot)).
+FOX_MODEL = dict(
+    file="models/fox.glb",      # "Fox Idle" by kenchoo (sketchfab.com/kenchoo), CC BY-NC-ND 4.0: see models/CREDITS.txt
+    name="fox_glb", mode="mapped", length=1.1, idle="Animation",
+    map=dict(body=("Root_bone", "Spine_base"), neck="neck_25", head="head_24", ear_l="Ear.L", ear_r="Ear.R",
+             tail="tail_01", fl_u="thigh_f.L", fl_l="leg_f.L", fr_u="thigh_f.R", fr_l="leg_f.R",
+             hl_u="thigh_b.L", hl_l="shin_b.L", hr_u="thigh_b.R", hr_l="shin_b.R"),
+    links={"shin_f.L": ("Helper_shin_f.L",), "shin_f.R": ("Helper_shin_f.R",),
+           "foot_b.L": ("Helper_foot_b.L",), "foot_b.R": ("Helper_foot_b.R",)},
+    # lying (curled up by day): turns added to the old body's at full lie, fitted so that it rests low with
+    # nothing under the ground: fore paws ahead under the chin, hind legs tucked, the brush round to one side
+    lie_add=dict(fl_u=(0, 48.7, 0), fr_u=(0, 48.7, 0), fl_l=(0, 2.3, 0), fr_l=(0, 2.3, 0),
+                 hl_u=(0, 47.5, 0), hr_u=(0, 47.5, 0), hl_l=(0, -32.5, 0), hr_l=(0, -32.5, 0),
+                 tail=(-35.6, -3.2, 0)),
+    pins=("Spine_base", "Spine_02", "Spine_05", "neck_25", "head_24", "thigh_f.L", "thigh_f.R", "thigh_b.L",
+          "thigh_b.R", "tail_02"),
+)
+
+# the rabbit's body from a model file: the file's one hop plays once for every hop the rabbit makes
+RABBIT_MODEL = dict(
+    file="models/rabbit.glb",   # "Rabbit Rigged" by FourthGreen (sketchfab.com/FourthGreen), CC BY 4.0
+    name="rabbit_glb", mode="hop", length=0.42,
+    map=dict(body="Root_M", head="Neck_M", ear_l="Ear_L", ear_r="Ear_R"),
+    ground_only=("body", "head"),                       # in a hop the clip moves those itself
+    pins=("Root_M", "Spine2", "Chest", "Head_M", "backHip_R", "backHip_L"),
+)
+
+# tools from model files (game/fileitems.py): turned and scaled into the frame of the tool built from code.
+# file=None (or leave the item out): the tool built from code.
+ITEM_MODELS = dict(
+    axe=dict(file="models/axe.glb",   # "Tomahawk" by Wallenstain (sketchfab.com/Wallenstain), CC BY 4.0
+             length=0.66,             # metres, foot of the haft to the top of the head
+             foot=-0.16),             # where the haft ends below the hand (the axe built from code: the same)
 )
 
 # ====================================================================== diving

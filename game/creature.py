@@ -164,14 +164,19 @@ class Creature:
             return
         d /= k
         # the skin as it lies right now: every piece moved by its two bones, as the shader does it
-        count = int(skin[:, :2].max() + 0.5) + 1
+        four = skin.shape[1] == 8                   # a model from a file: four joints and four weights (glbmodel.py)
+        count = int(skin[:, :4 if four else 2].max() + 0.5) + 1
         mats = [LMatrix4f(bones.getElement(i)) for i in range(count)]
         m = np.array([[[q.getCell(r, c) for c in range(4)] for r in range(4)] for q in mats], dtype=np.float32)
         vh = np.concatenate([bind, np.ones((len(bind), 1), dtype=np.float32)], axis=1)
-        j0 = (skin[:, 0] + 0.5).astype(np.intp)
-        j1 = (skin[:, 1] + 0.5).astype(np.intp)
-        w = skin[:, 2:3]
-        now = (np.einsum("ni,nij->nj", vh, m[j0]) * w + np.einsum("ni,nij->nj", vh, m[j1]) * (1.0 - w))[:, :3]
+        if four:
+            now = sum(np.einsum("ni,nij->nj", vh, m[(skin[:, s] + 0.5).astype(np.intp)]) * skin[:, 4 + s:5 + s]
+                      for s in range(4))[:, :3]
+        else:
+            j0 = (skin[:, 0] + 0.5).astype(np.intp)
+            j1 = (skin[:, 1] + 0.5).astype(np.intp)
+            w = skin[:, 2:3]
+            now = (np.einsum("ni,nij->nj", vh, m[j0]) * w + np.einsum("ni,nij->nj", vh, m[j1]) * (1.0 - w))[:, :3]
         rel = now - np.array([p[0], p[1], p[2]], dtype=np.float32)
         dv = np.array([d[0], d[1], d[2]], dtype=np.float32)
         t = rel @ dv

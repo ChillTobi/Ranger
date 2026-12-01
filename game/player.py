@@ -29,6 +29,21 @@ def arrow_speed(power):
     return a + b * power + c * power ** 3
 
 
+def lob(dx, dy, dz, speed, fall=1.0):
+    """Unit direction to send something off at `speed` so that its arc passes through (dx, dy, dz) from
+    where it leaves: the lower of the two arcs (if it cannot reach that far, the longest throw there is).
+    `fall`: the part of the pace a stone falls at which it falls. Aimed (nearly) straight up or down, it
+    goes as it is aimed."""
+    flat = math.hypot(dx, dy)
+    if flat > 0.5:
+        g = 9.81 * fall
+        root = speed ** 4 - g * (g * flat * flat + 2.0 * dz * speed * speed)
+        ang = math.atan2(speed * speed - math.sqrt(root), g * flat) if root >= 0.0 else math.radians(45.0)
+        return dx / flat * math.cos(ang), dy / flat * math.cos(ang), math.sin(ang)
+    ln = math.sqrt(dx * dx + dy * dy + dz * dz) or 1.0
+    return dx / ln, dy / ln, dz / ln
+
+
 class Player:
     def __init__(self, game):
         self.game = game
@@ -1211,16 +1226,13 @@ class Player:
         far = SPEAR["aim_at"]
         tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
         ox, oy, oz = ex + fx * 0.5 + rx * 0.20, ey + fy * 0.5 + ry * 0.20, ez + 0.05
-        dx, dy, dz = tx - ox, ty - oy, tz - oz
-        ln = math.sqrt(dx * dx + dy * dy + dz * dz)
-        dx, dy, dz = dx / ln, dy / ln, dz / ln
+        speed = SPEAR["speed"][0] + (SPEAR["speed"][1] - SPEAR["speed"][0]) * aim
+        dx, dy, dz = lob(tx - ox, ty - oy, tz - oz, speed)
         a = self.rng.uniform(0.0, math.tau)
         r = spread * math.sqrt(self.rng.random())
         dx += rx * math.cos(a) * r
         dy += ry * math.cos(a) * r
         dz += math.sin(a) * r
-        speed = SPEAR["speed"][0] + (SPEAR["speed"][1] - SPEAR["speed"][0]) * aim
-        dz += 0.5 * 9.81 * far / (speed * speed)        # (what it falls on its way there, made up for)
         damage = SPEAR["damage"][0] + (SPEAR["damage"][1] - SPEAR["damage"][0]) * aim
         damage *= SPEAR["edge"][SPEARS.index(item)] * self.attack_factor()
         a = game.projectiles.shoot((ox, oy, oz), (dx, dy, dz), speed, damage, self, kind="javelin")
@@ -1679,20 +1691,19 @@ class Player:
         fx, fy, fz = self.forward()
         hx, hy = heading_vec(self.yaw)
         rx, ry = hy, -hx
-        # converge on the point under the crosshair
-        tx, ty, tz = ex + fx * 70.0, ey + fy * 70.0, ez + fz * 70.0
+        # its arc passes through the point under the crosshair BOW["zero"] metres off
+        speed = arrow_speed(power) * self.bow_factor("speed") * (BLUNT["speed"] if kind == "blunt_arrow" else 1.0)
+        far = BOW["zero"]
+        tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
         ox = ex + fx * 0.55 + rx * 0.07
         oy = ey + fy * 0.55 + ry * 0.07
         oz = ez + fz * 0.55 - 0.07
-        dx, dy, dz = tx - ox, ty - oy, tz - oz
-        ln = math.sqrt(dx * dx + dy * dy + dz * dz)
-        dx, dy, dz = dx / ln, dy / ln, dz / ln
+        dx, dy, dz = lob(tx - ox, ty - oy, tz - oz, speed, BLUNT["fall"] if kind == "blunt_arrow" else 1.0)
         a = self.rng.uniform(0.0, math.tau)
         r = spread * math.sqrt(self.rng.random())
         dx += (rx * math.cos(a)) * r
         dy += (ry * math.cos(a)) * r
         dz += math.sin(a) * r
-        speed = arrow_speed(power) * self.bow_factor("speed") * (BLUNT["speed"] if kind == "blunt_arrow" else 1.0)
         damage = (BOW["damage"][0] + BOW["damage"][1] * power) * self.attack_factor() * self.bow_factor("damage")
         game.projectiles.shoot((ox, oy, oz), (dx, dy, dz), speed, damage, self, fire=kind == "fire_arrow", kind=kind)
         game.sound.stop("bow_draw")

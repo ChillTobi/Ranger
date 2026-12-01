@@ -1,0 +1,29 @@
+Models used by the game
+
+All are used unchanged; the game turns, scales and poses them at run time
+(game/glbmodel.py, game/filebody.py, game/fileitems.py; settings in game/stats.py:
+WOLF_MODEL, FOX_MODEL, RABBIT_MODEL, ITEM_MODELS).
+
+wolf.glb
+  "Wolf" by OLEKSO (https://sketchfab.com/oleksabasarab)
+  https://sketchfab.com/3d-models/wolf-e319f122c2474d3186b841b019fb0edd
+  Licence: CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
+  Credit must be given; no commercial use.
+
+fox.glb
+  "Fox Idle" by kenchoo (https://sketchfab.com/kenchoo)
+  https://sketchfab.com/3d-models/fox-idle-43d126195a794335a9d0e0a003900033
+  Licence: CC BY-NC-ND 4.0 (http://creativecommons.org/licenses/by-nc-nd/4.0/)
+  Credit must be given; no commercial use; no changed versions may be passed on.
+
+rabbit.glb
+  "Rabbit Rigged" by FourthGreen (https://sketchfab.com/FourthGreen)
+  https://sketchfab.com/3d-models/rabbit-rigged-e7213589744d436b9d96e2dbb31198a5
+  Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Credit must be given.
+
+axe.glb
+  "Tomahawk" by Wallenstain (https://sketchfab.com/Wallenstain)
+  https://sketchfab.com/3d-models/tomahawk-25c621de925f4cd680da62aa9c94f261
+  Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Credit must be given.

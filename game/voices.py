@@ -9,6 +9,8 @@ import json
 import os
 import random
 
+from .stats import CONTEST, TANNING
+
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "voices")
 
 # who: {line: words}
@@ -94,12 +96,180 @@ LINES = {
                "your pipe first. Smoke makes them gentle.",
         "draught": "Four brown caps and a drop of water, simmered in a pot. That is all.",
     },
+    "oswin": {
+        "met": "Sit, if you like. Oswin. I ranged these woods for forty years, before my knees said no. Now "
+               "I carve, and I watch my girl go to the lake in the morning and come back when the sun gets "
+               "low. Mira: you will have met her.",
+        "met_2": "I was. And I can still split a log with one blow, so mind your tongue. The hands remember "
+                 "a few things. Ask.",
+        "back_1": "Still on your feet, ranger? Good. What is it?",
+        "back_2": "Ah, the ranger. Sit down, it hurts my neck to look up at you. What is it?",
+        "back_3": "Back from the woods, and all your fingers still on. Good. What is it?",
+        "stew": "What we always ate. Meat, wild carrots, wild garlic, in the pot over the fire: two pieces "
+                "of meat, two carrots, a handful of garlic leaves and a cup of water. With that in your "
+                "belly a blow hurts less. Carrots grow in the meadow; you know them by their white heads.",
+        "fletch": "You have a knife, so you can make them wherever you are: take the knife out of your pack "
+                  "and set to work. A straight dry branch, a goose feather split down the quill, and pine "
+                  "resin to hold it all: that makes three arrows. The resin sits on the trunks of the "
+                  "pines, now here, now there. And the other kind, a fire arrow: five lumps of resin, two "
+                  "strips of linen, a length of wire, a branch and a feather. It burns as it flies and "
+                  "gives light where it lands. Only what is in your quiver can be shot: fill it from your "
+                  "pack while nobody is after you.",
+        "trap": "The way the Paiute do it: a flat stone leaning on three sticks, a cord for a trigger. Two "
+                "lengths of rope and three branches, and your knife. Rope you cut from a hide: one from a "
+                "rabbit, two or three from a deer, eight from a bear. Bait it: a carrot for a rabbit, bread "
+                "for a duck (down by the water, mind), a scrap of meat for a fox. Then go away, well away, "
+                "or nothing comes. Not near the camp either. It falls four times before the cord gives out.",
+        "bow": "Two things an old bowyer showed me. Lay a hide on its back: boil three hides with two lumps "
+               "of resin and three cups of water in the pot, and you have glue. With that, two deer hides "
+               "and two lumps of tallow your bow shoots a fifth harder. And twist it a better string: four "
+               "hides cut fine, a fur to serve it, tallow to keep the wet out. Then it draws quicker. All "
+               "knife work, but for the glue. Tallow you find in a deer now and then, in a bear always.",
+        "carving": "An eagle. For the girl. There were three of them over the valley, once; I count two "
+                   "these days. It is never quite done: the wings are the hard part.",
+        # his tales, in the order he tells them
+        "tale_01": "Wolves growl before they bite. Back away and they let you go. Stand your ground and you "
+                   "had better have fire with you: a burning flare, a camp fire at your back. They will not "
+                   "come near that.",
+        "tale_02": "An edge wears. Every blow takes a little of it, wood and stone most of all. A dull "
+                   "knife tears the meat and ruins the hide. Garrick sells whetstones; a ranger carries "
+                   "one.",
+        "tale_03": "The river comes down from the high snow, east of the meadow. Follow the trail to the "
+                   "cliff: there is a fall, and a pond under it, and stones to cross by. The trail up the "
+                   "mountain fords it above the fall.",
+        "tale_04": "Nights are dark in this valley. You see as far as a stone's throw. But a light shows "
+                   "from far away: a fire on the mountain, a fire in the tower. Remember that yours shows "
+                   "too.",
+        "tale_05": "The bear in the cliff north-east of the lake was there before the bandits, and before "
+                   "me. Leave it be, or go with a keen axe, a full quiver and a place to run to.",
+        "tale_06": "In my day the lookout on the mountain was where we watched for smoke. Somebody keeps a "
+                   "fire up there again. He was there when we came. He watches the eagles, they say.",
+        "tale_07": "Behind the watchtower an old cart track runs to a hole in the cliff: a silver mine, "
+                   "older than the tower. I went in once, with a torch. It ends in black water. I did not "
+                   "like it.",
+        "tale_08": "The road over the mountains? It goes on behind the lookout, through a cleft, up to the "
+                   "ice where the river is born. We did not go further in my day: orcs. Big ones, in iron, "
+                   "with spears. If you must, take fire arrows and a keen axe, and do not let them come at "
+                   "you from two sides.",
+        "tale_09": "Goats live up there, white ones. They see you long before a deer would. Good meat, and "
+                   "the horns sell.",
+        "tale_10": "A cloak hides you, good boots make you quiet. Garrick has both. What you wear, you "
+                   "wear: look into your pack and put it on.",
+        "tale_11": "Breath comes back when you stand, and slowly when you walk. Not when you run, not with "
+                   "a blade in the air. A man with no breath left cannot strike at all: do not let it come "
+                   "to that.",
+        "tale_12": "A pipe in the evening is the best of the day. Yours hangs on your belt. And the bees "
+                   "like the smoke: with a pipe lit they let you take their honey.",
+    },
+    "lilly": {
+        "met": "You are the ranger my father talks about. I am Lilly. Mira is my mother, Garrick my father, "
+               "and the old man on the stump is my grandfather. I scrape their hides, and I shoot better "
+               "than all three of them.",
+        "met_2": "Try me. Out there stands a peg, eighteen paces from the target. Three arrows each.",
+        "fire_1": "The fire is warm tonight. Sit, if you like.",
+        "fire_2": "Grandfather is telling his stories again. Sit, if you like.",
+        "frame_1": "Mind the hide, it is wet. What is it?",
+        "frame_2": "Careful, the knife is sharp and the hide is slippery. What is it?",
+        "watch_1": "Come to watch? What is it?",
+        "watch_2": "Did you see that one? Right in the gold. What is it?",
+        "light": "Not in this light. Tomorrow, while the sun is up.",
+        "nobow": "With what? You have no bow.",
+        "arrows": "You need three arrows in your quiver for that. Fill it first.",
+        "start_prize": "Three arrows each, from the peg. I shoot first, then you. Beat me and %d silver is "
+                       "yours. Once a day, mind. I am not made of silver." % CONTEST["prize"],
+        "start_honour": "Three arrows each, from the peg. I shoot first, then you. You had my silver today "
+                        "already: this one is for the honour.",
+        "tan": ("Easy, if you have patience. The pit is behind the first tent, five paces back. Lay up to "
+                "three hides in it, with five cups of water from your bottle and five handfuls of acorns: "
+                "they turn the water brown and bitter, and that is what tans. Then leave it alone for two "
+                "days. A rabbit pelt gives %d piece of leather, a fox %d, a goat or a wolf %d, a deer %d, a "
+                "bear %d.")
+               % tuple(TANNING["leather"][k] for k in ("pelt", "fox_pelt", "goat_hide", "hide", "bear_hide")),
+        "work": "A deer hide. The flesh side has to come clean, every scrap, or it rots in the pit. My arms "
+                "know this better than I want them to.",
+        # her advice with the bow
+        "tip_01": "Do not snatch at the string. Draw, find the gold, breathe out, and let the string go by "
+                  "itself.",
+        "tip_02": "From eighteen paces an arrow drops a hand's breadth. Aim a little high, or you hit the "
+                  "blue.",
+        "tip_03": "Hold the draw a moment longer than you want to. A hurried arrow flies wide.",
+        "tip_04": "A crouching deer-hunter shoots badly. Stand up for the shot if the beast lets you.",
+        "tip_05": "Fetch your arrows. Mine took me a winter to make, and yours did not grow on a tree "
+                  "either.",
+        "tip_06": "A fox pelt is worth more as leather than raw. So is everything else, if you have two "
+                  "days.",
+        # what she calls out during a contest (the scores stand in the message, not in her words)
+        "call_wait": "Wait your turn!",
+        "call_peg": "That one does not count. From the peg!",
+        "call_turn": "Your turn: three arrows, from the peg.",
+        "call_won": "Well shot, ranger. Here, your silver: you earned it.",
+        "call_again": "Again! You had my silver today, though.",
+        "call_draw": "Nobody wins. We shoot again some day.",
+        "call_lost": "Better luck next time. Fetch your arrows.",
+        "call_give_up": "Given up, have you? The contest is off.",
+    },
+    # Rayna, the scout on the meadow road: only the words in quotes of what is shown are spoken (see spoken())
+    "rayna": {
+        "met": "A ranger. Good: from the hill I took you for one of the tower's lot. I am Rayna. I scout "
+               "the roads for the free towns beyond the pass.",
+        "met_nareen": "A ranger. Good: from the hill I took you for one of the tower's lot. I am Rayna. I "
+                      "scout the roads for the free towns beyond the pass. That is Nareen; we ride "
+                      "together.",
+        "back_1": "Ranger. The road is quiet, for now.",
+        "back_2": "Still breathing, ranger? Good. Few are, out here.",
+        "back_3": "Ranger. Speak, I am listening.",
+        "news": "Orcs hold the trail beyond the glacier: three of them, in iron, and one has a bow. Wolves "
+                "hunt the high meadows when it gets dark. And the men in the old tower watch the lake path "
+                "by day and light their flares at night.",
+        "news_light": "Orcs hold the trail beyond the glacier: three of them, in iron, and one has a bow. "
+                      "Wolves hunt the high meadows when it gets dark. And the men in the old tower watch "
+                      "the lake path by day and light their flares at night. One more thing. Up by the "
+                      "glacier trail I saw a blue light in the grass one night, under the moon. I did not "
+                      "stop to look; I had orcs behind me.",
+        "scar": "An orc's blade, two winters ago, beyond the pass. He did not walk away from it. Next "
+                "question.",
+        "nareen": "Nareen? She reads a trail the way a priest reads a book, and throws a spear further than "
+                  "I can. Six years on the roads together. Whatever she tells you about the time with the "
+                  "bear, she is lying.",
+        "sword": "You have an archer's hands. Keep them on your bow. A sword wants years, not an afternoon "
+                 "on a meadow. But if you ever need one beside you on that pass, ask.",
+        "warn": "Mind your words, ranger. I have buried men who talked like that. I will not say it twice.",
+        "grudge": "Close enough, ranger. Say what you want, from there.",
+        "sorry": "Sorry does not close a cut. But you came back and said it, and that is more than most. "
+                 "Mind your words. And your hands.",
+    },
+    # Nareen, her companion (her first greeting is a nod: no words): only the words in quotes of what is shown are spoken (see spoken())
+    "nareen": {
+        "met": "Nareen. Rayna does the talking. I do the watching.",
+        "back_2": "Ranger.",
+        "back_3": "Quiet today. I do not like quiet.",
+        "tracks": "Three sets of iron-shod feet on the trail beyond the glacier, one of them lighter: their "
+                  "archer. Bear sign by the cave in the north-west, fresh. And somebody walks the shore of "
+                  "the lake every morning, alone, in soft shoes. A woman, I think. Not my business.",
+        "rayna": "Six years. She has pulled me out of trouble four times. I have pulled her out five. She "
+                 "will tell you it is the other way round. She will also tell you about the bear. Do not "
+                 "believe a word of it.",
+        "spear": "Hold it at the balance, not at the end. Draw back until your shoulder burns, let your hip "
+                 "throw it, not your arm, and let go as your hand passes your ear. Aim at the chest. A "
+                 "spear forgives nothing.",
+        "warn": "Mind your words. Rayna warns people. I usually do not.",
+        "sorry": "Rayna forgives. I remember. But you came back to say it. Go on, ranger. Mind your words.",
+    },
 }
 
 # how each one sounds (for tools/make_voices.py): the Piper voice and how it is spoken
 SPEAKERS = {
     "garrick": dict(model="en_GB-northern_english_male-medium", length_scale=1.10, noise_scale=0.62,
                     noise_w_scale=0.75, pause=0.22, pitch=0.94),
+    "oswin": dict(model="en_GB-alan-medium", length_scale=1.18, noise_scale=0.70, noise_w_scale=0.85,
+                  pause=0.30, pitch=0.90),
+    "lilly": dict(model="en_GB-jenny_dioco-medium", length_scale=0.98, noise_scale=0.62, noise_w_scale=0.75,
+                  pause=0.18, pitch=1.05),
+    # the scouts: tough, both of them (the user, 2026-12-01): lower, clipped and steady
+    "rayna": dict(model="en_GB-alba-medium", length_scale=0.96, noise_scale=0.50, noise_w_scale=0.60,
+                  pause=0.20, pitch=0.91),
+    "nareen": dict(model="en_US-hfc_female-medium", length_scale=1.00, noise_scale=0.48, noise_w_scale=0.55,
+                   pause=0.28, pitch=0.88),
     "mira": dict(model="en_GB-cori-high", length_scale=1.05, noise_scale=0.6, noise_w_scale=0.75, pause=0.20,
                  pitch=1.0),
 }
@@ -124,12 +294,24 @@ def pick(who, prefix, last=None):
     return _rng.choice(keys)
 
 
+def spoken(text):
+    """What of a shown text is said aloud. Where it tells what someone does and quotes what she says
+    (the scouts), only the words in quotes, one after the other; otherwise all of it."""
+    if '"' not in text:
+        return text
+    return " ".join(part.strip() for part in text.split('"')[1::2])
+
+
 def key_for(who, words):
-    """The name of the line with these words, or None."""
+    """The name of the line with these words, or None. Words that go on after a whole line (a
+    sentence naming the player's own key, which cannot be spoken ahead) count as that line."""
+    best = None
     for k, w in LINES.get(who, {}).items():
         if w == words:
             return k
-    return None
+        if len(w) > 30 and words.startswith(w + " ") and (best is None or len(w) > len(LINES[who][best])):
+            best = k
+    return best
 
 
 def load_index():

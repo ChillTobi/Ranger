@@ -7,6 +7,7 @@ import math
 
 from .items import make_item
 from .mathutil import angle_diff, clamp, damp, heading_to, heading_vec, turn_towards
+from . import voices
 from .npc import Friend
 from .stats import CONTEST, LILLY, TANNING
 
@@ -48,14 +49,7 @@ class Lilly(Friend):
         self.work_t = 0.0
         self.stuck_t = 0.0
         self._snap = True
-        self.tips = [
-            "Do not snatch at the string. Draw, find the gold, breathe out, and let the string go by itself.",
-            "From eighteen paces an arrow drops a hand's breadth. Aim a little high, or you hit the blue.",
-            "Hold the draw a moment longer than you want to. A hurried arrow flies wide.",
-            "A crouching deer-hunter shoots badly. Stand up for the shot if the beast lets you.",
-            "Fetch your arrows. Mine took me a winter to make, and yours did not grow on a tree either.",
-            "A fox pelt is worth more as leather than raw. So is everything else, if you have two days.",
-        ]
+        self.tips = voices.lines("lilly", "tip")
         self.tip_i = 0
 
     # ------------------------------------------------------------------ what she does when
@@ -378,16 +372,11 @@ class Lilly(Friend):
         f = game.flags
         if not f.get("lilly_met"):
             f["lilly_met"] = True
-            return ("You are the ranger my father talks about. I am Lilly. Mira is my mother, Garrick my father, "
-                    "and the old man on the stump is my grandfather. I scrape their hides, and I shoot better than "
-                    "all three of them.",
-                    [("Is that so?", lambda: self.menu(game, "Try me. Out there stands a peg, eighteen paces from the "
-                                                             "target. Three arrows each."))])
-        if self.doing == "fire":
-            return self.menu(game, "The fire is warm tonight. Sit, if you like.")
-        if self.doing == "frame":
-            return self.menu(game, "Mind the hide, it is wet. What is it?")
-        return self.menu(game, "Come to watch? What is it?")
+            return (voices.line("lilly", "met"),
+                    [("Is that so?", lambda: self.menu(game, voices.line("lilly", "met_2")))])
+        kind = self.doing if self.doing in ("fire", "frame") else "watch"
+        self.greeted = voices.pick("lilly", kind, getattr(self, "greeted", None))
+        return self.menu(game, voices.line("lilly", self.greeted))
 
     def menu(self, game, text):
         f = game.flags
@@ -396,27 +385,18 @@ class Lilly(Friend):
 
         def challenge():
             if not self.contest_ok():
-                return self.menu(game, "Not in this light. Tomorrow, while the sun is up.")
+                return self.menu(game, voices.line("lilly", "light"))
             if not inv.owns("bow"):
-                return self.menu(game, "With what? You have no bow.")
+                return self.menu(game, voices.line("lilly", "nobow"))
             if inv.quiver_count("arrow") + inv.quiver_count("blunt_arrow") < CONTEST["arrows"]:
-                return self.menu(game, "You need three arrows in your quiver for that. Fill it first.")
+                return self.menu(game, voices.line("lilly", "arrows"))
             contest.start(self)
             won = f.get("contest_day") == game.world.sky.day
-            return ("Three arrows each, from the peg. I shoot first, then you. %s" % (
-                "You had my silver today already: this one is for the honour." if won else
-                "Beat me and %d silver is yours. Once a day, mind. I am not made of silver." % CONTEST["prize"]),
-                [("Go on, then.", None)])
+            return voices.line("lilly", "start_honour" if won else "start_prize"), [("Go on, then.", None)]
 
         def tanning():
             f["tan_told"] = True
-            t = TANNING["leather"]
-            return self.menu(game, "Easy, if you have patience. The pit is behind the first tent, five paces back. "
-                                   "Lay up to three hides in it, with five cups of water from your bottle and five "
-                                   "handfuls of acorns: they turn the water brown and bitter, and that is what "
-                                   "tans. Then leave it alone for two days. A rabbit pelt gives %d piece of "
-                                   "leather, a fox %d, a goat or a wolf %d, a deer %d, a bear %d." % (
-                                       t["pelt"], t["fox_pelt"], t["goat_hide"], t["hide"], t["bear_hide"]))
+            return self.menu(game, voices.line("lilly", "tan"))
 
         def tip():
             t = self.tips[self.tip_i % len(self.tips)]
@@ -424,8 +404,7 @@ class Lilly(Friend):
             return self.menu(game, t)
 
         def work():
-            return self.menu(game, "A deer hide. The flesh side has to come clean, every scrap, or it rots in the "
-                                   "pit. My arms know this better than I want them to.")
+            return self.menu(game, voices.line("lilly", "work"))
         opts = []
         if not contest.on:
             opts.append(("Shall we see who shoots better?", challenge))

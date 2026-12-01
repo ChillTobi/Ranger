@@ -78,7 +78,8 @@ class ShadowMap:
         st.setDepthOffset(-2)
         cam.node().setInitialState(st.getState())
         cam.node().setTagStateKey("shadow")
-        for tag, name, two_sided in (("skin", "depth_skinned", False), ("foliage", "depth_foliage", True),
+        for tag, name, two_sided in (("skin", "depth_skinned", False), ("skin4", "depth_skinned4", False),
+                                     ("foliage", "depth_foliage", True),
                                      ("trunk", "depth_trunk", False)):
             st = NodePath("st")
             st.setShader(sh.get(name), 100)

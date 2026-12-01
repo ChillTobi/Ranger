@@ -9,6 +9,7 @@ import numpy as np
 from panda3d.core import LMatrix4f, LVecBase3f, NodePath
 
 from .mathutil import mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_scale, mat_translate
+from .fileitems import file_tool
 from .meshgen import Mesh, blob, box, cylinder, disc, ellipsoid, lathe, quad, tube
 from .skeleton import Skeleton
 
@@ -80,6 +81,14 @@ def build_knife():
 
 
 def build_axe():
+    """The axe from models/axe.glb when ITEM_MODELS in stats.py names it (fileitems.py), else built here."""
+    tool = file_tool("axe")
+    if tool is not None:
+        return tool.mesh.copy()
+    return build_axe_code()
+
+
+def build_axe_code():
     m = Mesh()
     pts = [(0, -0.16, 0.004), (0, 0.0, 0.0), (0, 0.18, -0.004), (0, 0.36, 0.0), (0, 0.50, 0.004)]
     radii = [(0.0145, 0.019), (0.013, 0.017), (0.0125, 0.0165), (0.013, 0.017), (0.014, 0.0185)]
@@ -107,9 +116,21 @@ def build_axe():
 
 
 def build_axe_shafting():
-    """What the bound shaft adds to the axe (laid over build_axe): a binding of hide cord wound
-    tight round the haft below the head, with two strips of rawhide running up under it to the
-    eye, and the whole grip wrapped in a spiral of leather."""
+    """What the bound shaft adds to the axe (laid over build_axe). On an axe from a file it is fitted
+    to that haft: as much thicker as the haft is, and its top just under the head's eye."""
+    m = build_axe_shafting_code()
+    tool = file_tool("axe")
+    if tool is not None:
+        k = tool.haft_radius / 0.0158                   # (the haft built here: 0.0125 .. 0.019, about 0.016)
+        m.pos[:, 0] *= k
+        m.pos[:, 2] *= k
+        m.pos[:, 1] += tool.eye - 0.406                 # (the eye of the head built here begins at 0.406)
+    return m
+
+
+def build_axe_shafting_code():
+    """A binding of hide cord wound tight round the haft below the head, with two strips of rawhide
+    running up under it to the eye, and the whole grip wrapped in a spiral of leather."""
     m = Mesh()
     cord = (0.56, 0.44, 0.30, 1.0)
     cord_dark = (0.44, 0.33, 0.21, 1.0)
@@ -640,6 +661,30 @@ def build_pelt(big=False, kind=None):
     m.add(pos, (0, 0, 1), None, tri, col)
     m.double_sided()
     m.transform(mat_scale(s, s, s))
+    return m
+
+
+def build_leather():
+    """A piece of tanned leather folded once: smooth, even brown, no fur."""
+    rng = np.random.default_rng(12)
+    m = Mesh()
+    for layer, (w, h, z, shade) in enumerate(((1.0, 0.70, 0.0, 1.0), (0.62, 0.66, 0.010, 1.12))):
+        n = 16
+        pts = []
+        for i in range(n):
+            a = i / n * math.tau
+            # a squarish outline with a slightly wavy cut edge
+            c, sn = math.cos(a), math.sin(a)
+            k = 1.0 / max(abs(c), abs(sn)) ** 0.8
+            r = k * (1.0 + 0.05 * rng.random())
+            pts.append((c * r * w * 0.5 + (0.19 if layer else 0.0), sn * r * h * 0.5, z))
+        c0 = tuple(min(1.0, v * shade) for v in (0.50, 0.31, 0.17)) + (1.0,)
+        c1 = tuple(min(1.0, v * shade) for v in (0.44, 0.27, 0.14)) + (1.0,)
+        cx = sum(p[0] for p in pts) / n
+        m.add([(cx, 0.0, z + 0.002)] + pts, (0, 0, 1), None,
+              [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)], [c0] + [c1] * n)
+    m.double_sided()
+    m.transform(mat_scale(0.26, 0.26, 0.26))
     return m
 
 
@@ -1593,7 +1638,7 @@ BUILDERS = {
     "moon_draught": lambda: build_moon_potion((0.22, 0.42, 0.92), (0.66, 0.78, 0.96)),
     "moon_ward": lambda: build_moon_potion((0.86, 0.62, 0.20), (0.62, 0.76, 0.98)),
     "raw_meat": lambda: build_meat(False), "roast_meat": lambda: build_meat(True), "potion": build_potion,
-    "pelt": lambda: build_pelt(False), "hide": lambda: build_pelt(True), "antlers": build_antlers,
+    "pelt": lambda: build_pelt(False), "hide": lambda: build_pelt(True), "leather": build_leather, "antlers": build_antlers,
     "coin": build_coins, "amulet": build_amulet, "arrows": build_arrow_bundle, "pouch": build_pouch,
     "rope": build_rope, "trap": build_trap, "trap3": build_trap, "trap2": build_trap, "trap1": build_trap,
     "trap_fallen": lambda: build_trap(True), "meat_bait": build_meat_bait,
@@ -1639,7 +1684,7 @@ GROUND_POSE = {
     "arrow": ((15, 0, 0), 0.012), "arrows": ((15, 0, 0), 0.014), "apple": ((0, 0, 0), 0.036),
     "bread": ((30, 0, 0), 0.044), "herb": ((0, 0, 0), 0.0), "mushroom": ((0, 0, 0), 0.0),
     "raw_meat": ((40, 0, 0), 0.03), "roast_meat": ((40, 0, 0), 0.03), "potion": ((0, 0, 0), 0.0),
-    "pelt": ((25, 0, 0), 0.01), "hide": ((25, 0, 0), 0.012), "antlers": ((0, 0, 0), 0.02),
+    "pelt": ((25, 0, 0), 0.01), "hide": ((25, 0, 0), 0.012), "leather": ((25, 0, 0), 0.012), "antlers": ((0, 0, 0), 0.02),
     "coin": ((0, 0, 0), 0.0), "amulet": ((0, 0, 0), 0.006), "pouch": ((0, 0, 0), 0.0),
 }
 
@@ -1683,7 +1728,7 @@ ICON_POSE = {
     "arrow": ((-90, 0, 0), -42, 0.92), "apple": ((25, 22, 0), 0, 0.62), "bread": ((20, 32, 0), 0, 0.84),
     "herb": ((0, 12, 0), 0, 0.80), "mushroom": ((30, 14, 0), 0, 0.72), "raw_meat": ((0, 48, 0), -12, 0.84),
     "roast_meat": ((0, 48, 0), -12, 0.84), "potion": ((0, 10, 0), 0, 0.78), "pelt": ((0, 74, 0), 0, 0.80),
-    "hide": ((0, 74, 0), 0, 0.86), "antlers": ((0, 8, 0), 0, 0.80), "coin": ((0, 58, 0), 0, 0.64),
+    "hide": ((0, 74, 0), 0, 0.86), "leather": ((0, 74, 0), 0, 0.80), "antlers": ((0, 8, 0), 0, 0.80), "coin": ((0, 58, 0), 0, 0.64),
     "amulet": ((0, 76, 0), 0, 0.80),
 }
 # (a rabbit stick runs along +Y, away from the viewer: shown end on it filled the slot with its thickness)
@@ -1704,7 +1749,13 @@ def item_node(key, skinned=False):
     """A shared GeomNode for an item model."""
     k = (key, skinned)
     if k not in _NODES:
-        _NODES[k] = item_mesh(key).to_node("item_" + key, skinned=skinned)
+        node = item_mesh(key).to_node("item_" + key, skinned=skinned)
+        tool = file_tool(key)
+        if tool is not None and tool.make_texture() is not None:
+            # its own picture, on the GeomNode itself: it wins over the plain white the holders set
+            from panda3d.core import TextureAttrib
+            node.setAttrib(TextureAttrib.make(tool.make_texture()))
+        _NODES[k] = node
     return _NODES[k]
 
 

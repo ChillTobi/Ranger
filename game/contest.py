@@ -5,6 +5,7 @@ nothing. The higher sum wins; the ranger's first win of a day earns him CONTEST[
 contest is given up when he walks away from it, or when night comes."""
 import math
 
+from . import voices
 from .meshgen import Mesh, box, tube
 from .stats import CONTEST
 
@@ -52,6 +53,14 @@ class Contest:
         self.lilly = lilly
         self.game.flags["contest_started"] = True
 
+    def call(self, key, score=""):
+        """Lilly calls out (voices.py, "call_<key>"): written as a message, the score in front of her
+        words, and spoken from where she stands (the score only written)."""
+        words = voices.line("lilly", "call_" + key)
+        self.game.message("Lilly: \u201c%s%s\u201d" % (score, words))
+        if self.lilly is not None:
+            self.game.sound.say("lilly", "call_" + key, self.lilly.eye())
+
     def near_peg(self):
         p = self.game.player
         return math.hypot(p.x - self.peg[0], p.y - self.peg[1]) <= CONTEST["range"]
@@ -64,9 +73,9 @@ class Contest:
             self.tracked[a] = ["hers", None]
         elif a.owner is self.game.player:
             if self.stage != "his":
-                self.game.message("Lilly: “Wait your turn!”")
+                self.call("wait")
             elif not self.near_peg():
-                self.game.message("Lilly: “That one does not count. From the peg!”")
+                self.call("peg")
             elif len(self.his) + self._pending("his") < CONTEST["arrows"]:
                 self.tracked[a] = ["his", None]
 
@@ -107,7 +116,7 @@ class Contest:
                                                                         sum(self.his), sum(self.hers)))
         if self.stage == "hers" and self.hers_done and len(self.hers) >= CONTEST["arrows"]:
             self.stage = "his"
-            game.message("Lilly: “%d. Your turn: three arrows, from the peg.”" % sum(self.hers))
+            self.call("turn", "%d. " % sum(self.hers))
         elif self.stage == "his" and len(self.his) >= CONTEST["arrows"]:
             self.finish()
 
@@ -129,18 +138,17 @@ class Contest:
             if f.get("contest_day") != game.world.sky.day:
                 f["contest_day"] = game.world.sky.day
                 game.give("coin", CONTEST["prize"])
-                game.message("Lilly: “%d to %d. Well shot, ranger. Here, your silver: you earned it.”"
-                             % (mine, hers))
+                self.call("won", "%d to %d. " % (mine, hers))
             else:
-                game.message("Lilly: “%d to %d. Again! You had my silver today, though.”" % (mine, hers))
+                self.call("again", "%d to %d. " % (mine, hers))
         elif mine == hers:
-            game.message("Lilly: “%d each. Nobody wins. We shoot again some day.”" % mine)
+            self.call("draw", "%d each. " % mine)
         else:
-            game.message("Lilly: “%d to %d. Better luck next time. Fetch your arrows.”" % (hers, mine))
+            self.call("lost", "%d to %d. " % (hers, mine))
         f["contest_done"] = True
         self.reset()
 
     def give_up(self):
         if self.on and self.game.player.alive:
-            self.game.message("Lilly: “Given up, have you? The contest is off.”")
+            self.call("give_up")
         self.reset()

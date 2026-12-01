@@ -4,12 +4,14 @@ distance fog, filmic tone mapping. Colours are lit in linear space."""
 from panda3d.core import Shader
 
 BONE_COUNT = 20
+BONE4_COUNT = 48               # the joints of a model from a file (glbmodel.py); four to a vertex
 CLOUD_HEIGHT = 420.0
 
 HEADER = """#version 330
 #define BONE_COUNT %d
+#define BONE4_COUNT %d
 #define CLOUD_H %.1f
-""" % (BONE_COUNT, CLOUD_HEIGHT)
+""" % (BONE_COUNT, BONE4_COUNT, CLOUD_HEIGHT)
 
 UNIFORMS = """
 uniform vec3 u_sun_dir;        // unit vector towards the sun
@@ -169,8 +171,14 @@ in vec3 p3d_Normal;
 in vec4 p3d_Color;
 in vec2 p3d_MultiTexCoord0;
 #ifdef SKINNED
+#ifdef SKIN4
+uniform mat4 bones4[BONE4_COUNT];
+in vec4 joints;                // a model from a file: four joints, and how much each one pulls
+in vec4 weights;
+#else
 uniform mat4 bones[BONE_COUNT];
 in vec4 skin;
+#endif
 out vec3 v_bind;               // where this piece of skin is in the body as it was built
 #endif
 #ifdef GRASS
@@ -187,9 +195,14 @@ void main() {
     vec3 nrm = p3d_Normal;
 #ifdef SKINNED
     v_bind = p3d_Vertex.xyz;
+#ifdef SKIN4
+    mat4 sm = bones4[int(joints.x + 0.5)] * weights.x + bones4[int(joints.y + 0.5)] * weights.y
+            + bones4[int(joints.z + 0.5)] * weights.z + bones4[int(joints.w + 0.5)] * weights.w;
+#else
     int j0 = int(skin.x + 0.5);
     int j1 = int(skin.y + 0.5);
     mat4 sm = bones[j0] * skin.z + bones[j1] * (1.0 - skin.z);
+#endif
     pos = sm * pos;
     nrm = mat3(sm) * nrm;
 #endif
@@ -369,17 +382,28 @@ in vec4 p3d_Vertex;
 in vec4 p3d_Color;
 in vec2 p3d_MultiTexCoord0;
 #ifdef SKINNED
+#ifdef SKIN4
+uniform mat4 bones4[BONE4_COUNT];
+in vec4 joints;
+in vec4 weights;
+#else
 uniform mat4 bones[BONE_COUNT];
 in vec4 skin;
+#endif
 #endif
 out vec2 v_uv;
 
 void main() {
     vec4 pos = p3d_Vertex;
 #ifdef SKINNED
+#ifdef SKIN4
+    pos = (bones4[int(joints.x + 0.5)] * weights.x + bones4[int(joints.y + 0.5)] * weights.y
+         + bones4[int(joints.z + 0.5)] * weights.z + bones4[int(joints.w + 0.5)] * weights.w) * pos;
+#else
     int j0 = int(skin.x + 0.5);
     int j1 = int(skin.y + 0.5);
     pos = (bones[j0] * skin.z + bones[j1] * (1.0 - skin.z)) * pos;
+#endif
 #endif
     vec4 wp = p3d_ModelMatrix * pos;
 #ifdef WIND
@@ -763,6 +787,8 @@ class ShaderLib:
             return _build(MAIN_VS, MAIN_FS, opaque + ["ALPHA_TEST", "FLIP_BACK"], fs_extra=LIGHTING)
         if name == "skinned":
             return _build(MAIN_VS, MAIN_FS, opaque + ["SKINNED"], fs_extra=LIGHTING)
+        if name == "skinned4":
+            return _build(MAIN_VS, MAIN_FS, opaque + ["SKINNED", "SKIN4"], fs_extra=LIGHTING)
         if name == "trunk":
             return _build(MAIN_VS, MAIN_FS, opaque + ["WIND", "WIND_SCALE 1.0"], WIND, LIGHTING)
         if name == "foliage":
@@ -791,6 +817,8 @@ class ShaderLib:
             return _build(DEPTH_VS, DEPTH_FS, [])
         if name == "depth_skinned":
             return _build(DEPTH_VS, DEPTH_FS, ["SKINNED"])
+        if name == "depth_skinned4":
+            return _build(DEPTH_VS, DEPTH_FS, ["SKINNED", "SKIN4"])
         if name == "depth_foliage":
             return _build(DEPTH_VS, DEPTH_FS, ["ALPHA_TEST", "WIND", "WIND_SCALE 1.0"], WIND)
         if name == "depth_trunk":

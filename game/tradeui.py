@@ -13,7 +13,7 @@ from panda3d.core import TransparencyAttrib
 
 from .inventory import BAG_SLOTS, COLUMNS, Inventory, SLOTS
 from .items import ITEMS, item_name
-from .stats import HERB_BAG, TANNING, TRADE
+from .stats import TANNING, TRADE
 from .ui import GOLD, PARCH, PARCH_DIM, RED, SLOT, SLOT_HI
 
 CELL = 0.172
@@ -117,6 +117,8 @@ class Exchange:
                 continue
             self._put(self.mine, s[0], s[1])
         self.start = {i: c for i, c in self.mine}
+        self.pack0 = [None if s is None else [s[0], s[1]] for s in inv.slots]
+        self.bag0 = [None if s is None else [s[0], s[1]] for s in inv.bag] if inv.bag_owned else [None] * BAG_SLOTS
         self.coins = inv.count("coin")
         self.b_ok["text"] = {"trade": "Accept", "pit": "Lay them in"}.get(mode, "Take all")
         self.b_no["text"] = "Done" if mode == "take" else "Cancel"
@@ -180,28 +182,66 @@ class Exchange:
         """Does the ranger have a herb bag, or is he just buying one?"""
         return self.has_bag or any(i == "herb_bag" for i, _c in self.mine)
 
+    def _arranged(self, real):
+        """The ranger's side as a pack: his pack as it was, with what went across taken out of its
+        stacks (the last ones first) and what came over put in as the pack screen would put it, in
+        stacks no bigger than they may be. real: the pack he walks off with (silver into the purse,
+        arrows into the quiver, a herb bag on to the belt); otherwise the pack as it is shown here,
+        where everything still lies in its places. Returns (pack, how many did not fit)."""
+        mine = self.game.player.inventory
+        trial = Inventory()
+        trial.slots = [None if s is None else [s[0], s[1]] for s in self.pack0]
+        trial.bag = [None if s is None else [s[0], s[1]] for s in self.bag0]
+        trial.belt = dict(mine.belt)                # (what is on the belt is not traded)
+        trial.quiver = [None if s is None else [s[0], s[1]] for s in mine.quiver]
+        if real:
+            trial.bag_owned = self.has_bag
+            trial.quick = [None if s is None else [s[0], s[1]] for s in mine.quick]
+            trial.coins = mine.coins
+        else:
+            trial.bag_owned = self._bag_now()
+            trial.quick = [None] * len(mine.quick)
+        rows = trial.slots + trial.bag
+        was = {}
+        for r in rows:
+            if r is not None and not (self.mode == "trade" and r[0] == "coin"):     # (as in open)
+                was[r[0]] = was.get(r[0], 0) + r[1]
+        want = {i: c for i, c in self.mine}
+        for item, n in was.items():
+            gone = n - want.get(item, 0)
+            for places in (trial.slots, trial.bag):
+                for k in range(len(places) - 1, -1, -1):
+                    r = places[k]
+                    if gone <= 0:
+                        break
+                    if r is not None and r[0] == item:
+                        m = min(gone, r[1])
+                        r[1] -= m
+                        gone -= m
+                        if r[1] <= 0:
+                            places[k] = None
+        left = 0
+        for item, count in sorted(self.mine, key=lambda e: e[0] != "herb_bag"):
+            more = count - was.get(item, 0)
+            if more > 0:
+                left += trial.add(item, more) if real else trial._stow(item, more)
+        return trial, left
+
     def _layout(self):
-        """Which of the entries go into which cells."""
-        bag = self._bag_now()
-        mine, pockets = [], []
-        for k, (item, _count) in enumerate(self.mine):
-            if item == "herb_bag" and not self.has_bag:
-                mine.append(k)                  # the bag he is buying lies in the pack until the trade is done
-            elif bag and item in HERB_BAG["holds"] and len(pockets) < BAG_SLOTS:
-                pockets.append(k)
-            else:
-                mine.append(k)
-        self.view = {"mine": mine, "bag": pockets, "theirs": list(range(len(self.theirs)))}
+        """What each cell shows: [item, count] or None."""
+        shown, _left = self._arranged(False)
+        self.view = {"mine": shown.slots, "bag": shown.bag if self._bag_now() else [],
+                     "theirs": [list(e) for e in self.theirs]}
 
     def click(self, side, index, many=False):
         own = side in ("mine", "bag")
         src = self.mine if own else self.theirs
         dst = self.theirs if own else self.mine
         shown = self.view[side]
-        if index >= len(shown):
+        if index >= len(shown) or shown[index] is None:
             return
-        k = shown[index]
-        item, have = src[k]
+        item, have = shown[index]
+        k = next(j for j, e in enumerate(src) if e[0] == item)
         if self.mode == "take":
             n = have
         else:
@@ -219,9 +259,13 @@ class Exchange:
                 self.info.setText("The pit takes %d hides and %d acorns at a time." % (TANNING["hides"],
                                                                                       TANNING["acorns"]))
                 return
-        if not any(s[0] == item for s in dst):
-            full = len(dst) >= self.places if own else not self._room_for(item)
-            if full:
+        if own:
+            if not any(s[0] == item for s in dst) and len(dst) >= self.places:
+                self.info.setText("There is no room for that.")
+                return
+        else:
+            n -= self._arranged(True)[0].add(item, n)       # no more than his pack can hold
+            if n <= 0:
                 self.info.setText("There is no room for that.")
                 return
         src[k][1] -= n
@@ -236,13 +280,6 @@ class Exchange:
         if item is not None:
             return sum(c for i, c in self.theirs if i == item)
         return sum(c for i, c in self.theirs if i in TANNING["leather"])
-
-    def _room_for(self, item):
-        """Is there a cell on the ranger's side for one more kind of thing?"""
-        self._layout()
-        if self._bag_now() and item in HERB_BAG["holds"] and len(self.view["bag"]) < BAG_SLOTS:
-            return True
-        return len(self.view["mine"]) < SLOTS
 
     def _right(self, side, index, _event=None):
         self.click(side, index, True)
@@ -259,18 +296,8 @@ class Exchange:
 
     # ------------------------------------------------------------------ ending
     def _trial(self):
-        """The ranger's side packed into a pack like his (the bag first, so that herbs find its pockets)."""
-        trial = Inventory()
-        trial.bag_owned = self.has_bag
-        mine = self.game.player.inventory
-        trial.belt = dict(mine.belt)                # (what is on the belt is not traded)
-        trial.quick = [None if s is None else [s[0], s[1]] for s in mine.quick]
-        trial.quiver = [None if s is None else [s[0], s[1]] for s in mine.quiver]
-        trial.coins = mine.coins
-        left = 0
-        for item, count in sorted(self.mine, key=lambda s: s[0] != "herb_bag"):
-            left += trial.add(item, count)
-        return trial, left
+        """The pack he walks off with (his own pack, changed only by what went across)."""
+        return self._arranged(True)
 
     def _fits(self):
         """Would the ranger's side fit into the pack?"""
@@ -357,15 +384,14 @@ class Exchange:
         else:
             self.bag_title.hide()
         for side in ("mine", "bag", "theirs"):
-            stacks = self.theirs if side == "theirs" else self.mine
             shown = self.view[side]
             for i, cell in enumerate(self.sides[side]):
                 b, count, model, size = cell
                 if model is not None:
                     model.removeNode()
                     cell[2] = None
-                if i < len(shown):
-                    item, n = stacks[shown[i]]
+                if i < len(shown) and shown[i] is not None:
+                    item, n = shown[i]
                     node = make(item, size)
                     node.reparentTo(b)
                     cell[2] = node
@@ -394,11 +420,10 @@ class Exchange:
     def _describe(self):
         side, index = self.hover
         shown = self.view.get(side, [])
-        if not 0 <= index < len(shown):
+        if not 0 <= index < len(shown) or shown[index] is None:
             self.info.setText("")
             return
-        stacks = self.theirs if side == "theirs" else self.mine
-        item = stacks[shown[index]][0]
+        item = shown[index][0]
         text = item_name(item)
         if self.mode == "trade":
             if side == "theirs":

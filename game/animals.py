@@ -11,7 +11,8 @@ from .mathutil import (clamp, damp, ease_in_out, four_legs, heading_to, heading_
 from .meshgen import SKINS, Mesh, ellipsoid, tube
 from .skeleton import Skeleton
 from . import config as cfg
-from .stats import ADDER, GOAT, EDGE, ANIMALS, BLUNT, DEER_HIT, FIRE_ARROW, SNEAK, STALK
+from .filebody import FileBody
+from .stats import ADDER, GOAT, EDGE, ANIMALS, BLUNT, DEER_HIT, FIRE_ARROW, RABBIT_MODEL, SNEAK, STALK
 
 # ====================================================================== deer model
 DEER_JOINTS = [
@@ -926,10 +927,11 @@ class Goat(Deer):
         self.node.setScale(self.scale)
 
 
-class Rabbit(Animal):
+class Rabbit(FileBody, Animal):
     kind = "rabbit"
     name = "Rabbit"
     model = "rabbit"
+    file_spec = RABBIT_MODEL            # drawn from models/rabbit.glb when it is there (filebody.py)
     skeleton = RABBIT
     radius = 0.14
     height = 0.30
@@ -952,6 +954,7 @@ class Rabbit(Animal):
         self.death_side = 1.0
         self.zig = 0.0
         self.animate(0.0)
+        self.use_file_body()
 
     def loot_verb(self):
         return "Skin the rabbit"

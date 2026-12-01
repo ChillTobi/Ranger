@@ -12,7 +12,8 @@ from .mathutil import (angle_diff, clamp, damp, ease_in_out, four_legs, heading_
                        mat_rot_x, mat_rot_y, mat_translate, stride, turn_towards, wrap_angle)
 from .meshgen import Mesh, ellipsoid, tube
 from .skeleton import Skeleton
-from .stats import ANIMALS, BEAR, FOX, SNEAK, WOLF
+from .filebody import FileBody
+from .stats import ANIMALS, BEAR, FOX, FOX_MODEL, SNEAK, WOLF, WOLF_MODEL
 
 # ====================================================================== the measures
 # rings of the trunk, neck, head and tail: (y, z, half width, half height); +Y is forward
@@ -339,13 +340,14 @@ class Beast(Animal):
 
 
 # ====================================================================== the fox
-class Fox(Beast):
+class Fox(FileBody, Beast):
     """A red fox: small, quick and shy. By day it lies curled up near its den a good deal; from dusk
     to dawn it is about, trotting from place to place with its nose on the ground. It sees the ranger
     sooner than a rabbit does, watches him for a moment, and is gone."""
     kind = "fox"
     name = "Fox"
     model = "fox"
+    file_spec = FOX_MODEL               # drawn from models/fox.glb when it is there (filebody.py)
     skeleton = FOX_SKEL
     body = FOX_BODY
     radius = 0.17
@@ -367,6 +369,7 @@ class Fox(Beast):
     def __init__(self, game, cid, x, y, yaw=0.0):
         super().__init__(game, cid, x, y, yaw)
         self.loot = list(ANIMALS["fox"]["loot"])
+        self.use_file_body()
 
     def loot_verb(self):
         return "Skin the fox"
@@ -467,10 +470,11 @@ class Fox(Beast):
 
 
 # ====================================================================== the wolf
-class Wolf(Beast):
+class Wolf(FileBody, Beast):
     kind = "wolf"
     name = "Wolf"
     model = "wolf"
+    file_spec = WOLF_MODEL              # drawn from models/wolf.glb when it is there (filebody.py)
     skeleton = WOLF_SKEL
     body = WOLF_BODY
     radius = 0.30
@@ -503,6 +507,7 @@ class Wolf(Beast):
         self.back_t = self.circle_t = self.round_t = 0.0
         self.bitten = False
         self.side = 1.0 if leader is None else -1.0
+        self.use_file_body()
 
     def loot_verb(self):
         return "Skin the wolf"

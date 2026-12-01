@@ -1079,8 +1079,20 @@ class Scout(Bandit):
             return self.menu(game, "A woman in scout's leathers stands in the road, one hand resting on the pommel "
                                    "of her sword. Blue eyes take your measure and stop on your bow. \"A ranger. "
                                    "Good: from the hill I took you for one of the tower's lot. I am Rayna. I scout "
-                                   "the roads for the free towns beyond the pass.\"" + other)
-        return self.menu(game, "Rayna nods to you. \"Ranger. The road is quiet, for now.\"")
+                                   "the roads for the free towns beyond the pass.%s\"" % other)
+        return self.menu(game, self.greet())
+
+    greetings = (
+        "Rayna nods to you. \"Ranger. The road is quiet, for now.\"",
+        "Rayna looks up from the road. \"Still breathing, ranger? Good. Few are, out here.\"",
+        "\"Ranger.\" Rayna's thumb rests on the pommel of her sword. \"Speak, I am listening.\"",
+    )
+
+    def greet(self):
+        """A greeting from her list, not the same one as last time."""
+        n = len(self.greetings)
+        self.greet_i = (getattr(self, "greet_i", -1) + 1 + self.rng.randrange(max(1, n - 1))) % n
+        return self.greetings[self.greet_i]
 
     def menu(self, game, text):
         f = game.flags
@@ -1092,7 +1104,8 @@ class Scout(Bandit):
                         "under the moon. I did not stop to look; I had orcs behind me.")
             return self.menu(game, "\"Orcs hold the trail beyond the glacier: three of them, in iron, and one "
                                    "has a bow. Wolves hunt the high meadows when it gets dark. And the men in the "
-                                   "old tower watch the lake path by day and light their flares at night.\"" + more)
+                                   "old tower watch the lake path by day and light their flares at night.%s\""
+                             % more)
 
         def scar():
             f["rayna_scar"] = True
@@ -1165,6 +1178,12 @@ class Nareen(Scout):
     partner = "rayna"
     size = 0.95                     # a little smaller than Rayna
 
+    greetings = (
+        "Nareen gives you a short nod and goes on watching the road.",
+        "\"Ranger.\" Nareen does not take her eyes off the road.",
+        "Nareen glances at you, then back at the hills. \"Quiet today. I do not like quiet.\"",
+    )
+
     def __init__(self, game, cid, x, y, yaw=0.0):
         super().__init__(game, cid, x, y, yaw)
         self.loot = [("coin", 18), ("raw_meat", 2), ("cloth", 1)]
@@ -1180,7 +1199,7 @@ class Nareen(Scout):
                                    "from. Black hair tied back from a face the colour of light bark; dark eyes that "
                                    "go over you once, boots to bow, and seem to have learned all they need. "
                                    "\"Nareen. Rayna does the talking. I do the watching.\"")
-        return self.menu(game, "Nareen gives you a short nod and goes on watching the road.")
+        return self.menu(game, self.greet())
 
     def menu(self, game, text):
         f = game.flags
@@ -2017,33 +2036,7 @@ class Elder(Friend):
         self.away = False
         self.where = "seat"                         # seat, to_bed, bed, to_seat
         self._snap = True
-        self.tales = [
-            "Wolves growl before they bite. Back away and they let you go. Stand your ground and you had better "
-            "have fire with you: a burning flare, a camp fire at your back. They will not come near that.",
-            "An edge wears. Every blow takes a little of it, wood and stone most of all. A dull knife tears the "
-            "meat and ruins the hide. Garrick sells whetstones; a ranger carries one.",
-            "The river comes down from the high snow, east of the meadow. Follow the trail to the cliff: there is "
-            "a fall, and a pond under it, and stones to cross by. The trail up the mountain fords it above the fall.",
-            "Nights are dark in this valley. You see as far as a stone's throw. But a light shows from far away: "
-            "a fire on the mountain, a fire in the tower. Remember that yours shows too.",
-            "The bear in the cliff north-east of the lake was there before the bandits, and before me. Leave it "
-            "be, or go with a keen axe, a full quiver and a place to run to.",
-            "In my day the lookout on the mountain was where we watched for smoke. Somebody keeps a fire up "
-            "there again. He was there when we came. He watches the eagles, they say.",
-            "Behind the watchtower an old cart track runs to a hole in the cliff: a silver mine, older than "
-            "the tower. I went in once, with a torch. It ends in black water. I did not like it.",
-            "The road over the mountains? It goes on behind the lookout, through a cleft, up to the ice where "
-            "the river is born. We did not go further in my day: orcs. Big ones, in iron, with spears. If you "
-            "must, take fire arrows and a keen axe, and do not let them come at you from two sides.",
-            "Goats live up there, white ones. They see you long before a deer would. Good meat, and the horns "
-            "sell.",
-            "A cloak hides you, good boots make you quiet. Garrick has both. What you wear, you wear: look into "
-            "your pack and put it on.",
-            "Breath comes back when you stand, and slowly when you walk. Not when you run, not with a blade "
-            "in the air. A man with no breath left cannot strike at all: do not let it come to that.",
-            "A pipe in the evening is the best of the day. Yours hangs on your belt. And the bees like the smoke: "
-            "with a pipe lit they let you take their honey.",
-        ]
+        self.tales = voices.lines("oswin", "tale")
         self.tale_i = 0
         self.place()
 
@@ -2155,50 +2148,29 @@ class Elder(Friend):
         f = game.flags
         if not f.get("oswin_met"):
             f["oswin_met"] = True
-            return ("Sit, if you like. Oswin. I ranged these woods for forty years, before my knees said no. Now "
-                    "I carve, and I watch my girl go to the lake in the morning and come back when the sun gets "
-                    "low. Mira: you will have met her.",
-                    [("You were a ranger?", lambda: self.menu(game, "I was. And I can still split a log with one "
-                                                                    "blow, so mind your tongue. The hands "
-                                                                    "remember a few things. Ask."))])
-        return self.menu(game, "Still on your feet, ranger? Good. What is it?")
+            return (voices.line("oswin", "met"),
+                    [("You were a ranger?", lambda: self.menu(game, voices.line("oswin", "met_2")))])
+        self.greeted = voices.pick("oswin", "back", getattr(self, "greeted", None))
+        return self.menu(game, voices.line("oswin", self.greeted))
 
     def menu(self, game, text):
         def stew():
             game.learn("ranger_stew")
-            return self.menu(game, "What we always ate. Meat, wild carrots, wild garlic, in the pot over the fire: "
-                                   "two pieces of meat, two carrots, a handful of garlic leaves and a cup of "
-                                   "water. With that in your belly a blow hurts less. Carrots grow in the "
-                                   "meadow; you know them by their white heads.")
+            return self.menu(game, voices.line("oswin", "stew"))
 
         def fletch():
             game.flags["fletch_told"] = True
-            return self.menu(game, "You have a knife, so you can make them wherever you are: take the knife out "
-                                   "of your pack and set to work. A straight dry branch, a goose feather split "
-                                   "down the quill, and pine resin to hold it all: that makes three arrows. The "
-                                   "resin sits on the trunks of the pines, now here, now there. And the other "
-                                   "kind, a fire arrow: five lumps of resin, two strips of linen, a length of wire, "
-                                   "a branch and a feather. It burns as it flies and gives light where it lands. "
-                                   "Only what is in your quiver can be shot: fill it from your pack while "
-                                   "nobody is after you. The key %s puts the other kind on the string." % game.key_label("arrows"))
+            # (the last sentence names the player's own key: it is written, not spoken)
+            return self.menu(game, voices.line("oswin", "fletch") + " The key %s puts the other kind on the string."
+                             % game.key_label("arrows"))
 
         def trap():
             game.flags["trap_told"] = True
-            return self.menu(game, "The way the Paiute do it: a flat stone leaning on three sticks, a cord for a "
-                                   "trigger. Two lengths of rope and three branches, and your knife. Rope you cut "
-                                   "from a hide: one from a rabbit, two or three from a deer, eight from a bear. "
-                                   "Bait it: a carrot for a rabbit, bread for a duck (down by the water, mind), a "
-                                   "scrap of meat for a fox. Then go away, well away, or nothing comes. Not near "
-                                   "the camp either. It falls four times before the cord gives out.")
+            return self.menu(game, voices.line("oswin", "trap"))
 
         def bow():
             game.flags["bow_told"] = True
-            return self.menu(game, "Two things an old bowyer showed me. Lay a hide on its back: boil three hides "
-                                   "with two lumps of resin and three cups of water in the pot, and you have glue. "
-                                   "With that, two deer hides and two lumps of tallow your bow shoots a fifth "
-                                   "harder. And twist it a better string: four hides cut fine, a fur to serve it, "
-                                   "tallow to keep the wet out. Then it draws quicker. All knife work, but for the "
-                                   "glue. Tallow you find in a deer now and then, in a bear always.")
+            return self.menu(game, voices.line("oswin", "bow"))
 
         def tale():
             t = self.tales[self.tale_i % len(self.tales)]
@@ -2210,8 +2182,7 @@ class Elder(Friend):
             return self.menu(game, t)
 
         def carving():
-            return self.menu(game, "An eagle. For the girl. There were three of them over the valley, once; I "
-                                   "count two these days. It is never quite done: the wings are the hard part.")
+            return self.menu(game, voices.line("oswin", "carving"))
         opts = []
         if "ranger_stew" not in game.recipes:
             opts.append(("What did rangers eat?", stew))

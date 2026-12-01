@@ -536,7 +536,7 @@
   },
   "lore": {
    "file": "mira_lore.wav",
-   "text": "Starflowers grow where the ground is damp, yarrow and blowballs in the open grass, thistles by the paths, wild garlic under the old trees, wild carrots in the meadow; worms where the earth is wet by the shore. Acorns lie under the oaks. And they say a drowned pedlar's purse lies on the bed of the lake, where it is deepest. I never dived for it.",
+   "text": "Starflowers grow where the ground is damp, yarrow and dandelions in the open grass, thistles by the paths, wild garlic under the old trees, wild carrots in the meadow, hemp at the edges of the wood; worms where the earth is wet by the shore, and duckweed on the still water. Acorns lie under the oaks, porcini and chanterelles under the trees, and the old apple trees by the camp and in the meadow still bear. Leave the red caps with the white flecks alone: the fly amanita makes you sick. High up by the mountain paths, they say, a blue flower grows that shines under the moon. I have seldom seen it. Beyond the pass, on the great meadow, adders lie in the warm grass: half their bites carry venom. If you kill one, bring me its skin; for two I give you anti-poison and silver. And they say a drowned pedlar's purse lies on the bed of the lake, where it is deepest. I never dived for it.",
    "how": {
     "model": "en_GB-cori-high",
     "length_scale": 1.05,
@@ -545,12 +545,12 @@
     "pause": 0.2,
     "pitch": 1.0
    },
-   "db": -9.41,
-   "seconds": 21.83
+   "db": -9.48,
+   "seconds": 53.48
   },
   "remedies": {
    "file": "mira_remedies.wav",
-   "text": "Gladly. A bandage: a strip of linen, yarrow, and the down of a blowball. It stops the bleeding and heals. Against poison: linen, a drop of water, a thistle, yarrow and a blowball, boiled in a pot and strained. And oak brew: three handfuls of acorns boiled in water until it is black. It closes a wound, and for a while no blow opens a new one. I sell linen, if you have none.",
+   "text": "Gladly. A bandage: a strip of linen scalded over a fire, an acorn and two yarrow. It stops the bleeding and heals. Against poison: linen, a drop of water, a thistle, yarrow and a dandelion, boiled in a pot and strained. And oak brew: three handfuls of acorns boiled in water until it is black. It closes a wound, and for a while no blow opens a new one. I sell linen, if you have none.",
    "how": {
     "model": "en_GB-cori-high",
     "length_scale": 1.05,
@@ -559,8 +559,8 @@
     "pause": 0.2,
     "pitch": 1.0
    },
-   "db": -9.53,
-   "seconds": 26.26
+   "db": -9.07,
+   "seconds": 27.29
   },
   "tea": {
    "file": "mira_tea.wav",
@@ -589,6 +589,1022 @@
    },
    "db": -10.11,
    "seconds": 4.54
+  }
+ },
+ "oswin": {
+  "met": {
+   "file": "oswin_met.wav",
+   "text": "Sit, if you like. Oswin. I ranged these woods for forty years, before my knees said no. Now I carve, and I watch my girl go to the lake in the morning and come back when the sun gets low. Mira: you will have met her.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -10.97,
+   "seconds": 18.35
+  },
+  "met_2": {
+   "file": "oswin_met_2.wav",
+   "text": "I was. And I can still split a log with one blow, so mind your tongue. The hands remember a few things. Ask.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -11.15,
+   "seconds": 9.61
+  },
+  "back_1": {
+   "file": "oswin_back_1.wav",
+   "text": "Still on your feet, ranger? Good. What is it?",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -9.88,
+   "seconds": 4.34
+  },
+  "back_2": {
+   "file": "oswin_back_2.wav",
+   "text": "Ah, the ranger. Sit down, it hurts my neck to look up at you. What is it?",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -9.58,
+   "seconds": 7.13
+  },
+  "back_3": {
+   "file": "oswin_back_3.wav",
+   "text": "Back from the woods, and all your fingers still on. Good. What is it?",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -10.08,
+   "seconds": 5.74
+  },
+  "stew": {
+   "file": "oswin_stew.wav",
+   "text": "What we always ate. Meat, wild carrots, wild garlic, in the pot over the fire: two pieces of meat, two carrots, a handful of garlic leaves and a cup of water. With that in your belly a blow hurts less. Carrots grow in the meadow; you know them by their white heads.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -10.05,
+   "seconds": 21.33
+  },
+  "fletch": {
+   "file": "oswin_fletch.wav",
+   "text": "You have a knife, so you can make them wherever you are: take the knife out of your pack and set to work. A straight dry branch, a goose feather split down the quill, and pine resin to hold it all: that makes three arrows. The resin sits on the trunks of the pines, now here, now there. And the other kind, a fire arrow: five lumps of resin, two strips of linen, a length of wire, a branch and a feather. It burns as it flies and gives light where it lands. Only what is in your quiver can be shot: fill it from your pack while nobody is after you.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -9.31,
+   "seconds": 41.88
+  },
+  "trap": {
+   "file": "oswin_trap.wav",
+   "text": "The way the Paiute do it: a flat stone leaning on three sticks, a cord for a trigger. Two lengths of rope and three branches, and your knife. Rope you cut from a hide: one from a rabbit, two or three from a deer, eight from a bear. Bait it: a carrot for a rabbit, bread for a duck (down by the water, mind), a scrap of meat for a fox. Then go away, well away, or nothing comes. Not near the camp either. It falls four times before the cord gives out.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -8.7,
+   "seconds": 36.37
+  },
+  "bow": {
+   "file": "oswin_bow.wav",
+   "text": "Two things an old bowyer showed me. Lay a hide on its back: boil three hides with two lumps of resin and three cups of water in the pot, and you have glue. With that, two deer hides and two lumps of tallow your bow shoots a fifth harder. And twist it a better string: four hides cut fine, a fur to serve it, tallow to keep the wet out. Then it draws quicker. All knife work, but for the glue. Tallow you find in a deer now and then, in a bear always.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -8.07,
+   "seconds": 35.51
+  },
+  "carving": {
+   "file": "oswin_carving.wav",
+   "text": "An eagle. For the girl. There were three of them over the valley, once; I count two these days. It is never quite done: the wings are the hard part.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -9.48,
+   "seconds": 12.0
+  },
+  "tale_01": {
+   "file": "oswin_tale_01.wav",
+   "text": "Wolves growl before they bite. Back away and they let you go. Stand your ground and you had better have fire with you: a burning flare, a camp fire at your back. They will not come near that.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -11.04,
+   "seconds": 14.95
+  },
+  "tale_02": {
+   "file": "oswin_tale_02.wav",
+   "text": "An edge wears. Every blow takes a little of it, wood and stone most of all. A dull knife tears the meat and ruins the hide. Garrick sells whetstones; a ranger carries one.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -10.45,
+   "seconds": 14.23
+  },
+  "tale_03": {
+   "file": "oswin_tale_03.wav",
+   "text": "The river comes down from the high snow, east of the meadow. Follow the trail to the cliff: there is a fall, and a pond under it, and stones to cross by. The trail up the mountain fords it above the fall.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -10.88,
+   "seconds": 15.51
+  },
+  "tale_04": {
+   "file": "oswin_tale_04.wav",
+   "text": "Nights are dark in this valley. You see as far as a stone's throw. But a light shows from far away: a fire on the mountain, a fire in the tower. Remember that yours shows too.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -8.66,
+   "seconds": 14.79
+  },
+  "tale_05": {
+   "file": "oswin_tale_05.wav",
+   "text": "The bear in the cliff north-east of the lake was there before the bandits, and before me. Leave it be, or go with a keen axe, a full quiver and a place to run to.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -8.74,
+   "seconds": 12.06
+  },
+  "tale_06": {
+   "file": "oswin_tale_06.wav",
+   "text": "In my day the lookout on the mountain was where we watched for smoke. Somebody keeps a fire up there again. He was there when we came. He watches the eagles, they say.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -9.47,
+   "seconds": 12.8
+  },
+  "tale_07": {
+   "file": "oswin_tale_07.wav",
+   "text": "Behind the watchtower an old cart track runs to a hole in the cliff: a silver mine, older than the tower. I went in once, with a torch. It ends in black water. I did not like it.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -11.35,
+   "seconds": 15.6
+  },
+  "tale_08": {
+   "file": "oswin_tale_08.wav",
+   "text": "The road over the mountains? It goes on behind the lookout, through a cleft, up to the ice where the river is born. We did not go further in my day: orcs. Big ones, in iron, with spears. If you must, take fire arrows and a keen axe, and do not let them come at you from two sides.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -9.2,
+   "seconds": 23.6
+  },
+  "tale_09": {
+   "file": "oswin_tale_09.wav",
+   "text": "Goats live up there, white ones. They see you long before a deer would. Good meat, and the horns sell.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -8.88,
+   "seconds": 8.81
+  },
+  "tale_10": {
+   "file": "oswin_tale_10.wav",
+   "text": "A cloak hides you, good boots make you quiet. Garrick has both. What you wear, you wear: look into your pack and put it on.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -11.02,
+   "seconds": 9.96
+  },
+  "tale_11": {
+   "file": "oswin_tale_11.wav",
+   "text": "Breath comes back when you stand, and slowly when you walk. Not when you run, not with a blade in the air. A man with no breath left cannot strike at all: do not let it come to that.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -11.92,
+   "seconds": 13.8
+  },
+  "tale_12": {
+   "file": "oswin_tale_12.wav",
+   "text": "A pipe in the evening is the best of the day. Yours hangs on your belt. And the bees like the smoke: with a pipe lit they let you take their honey.",
+   "how": {
+    "model": "en_GB-alan-medium",
+    "length_scale": 1.18,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.85,
+    "pause": 0.3,
+    "pitch": 0.9
+   },
+   "db": -11.35,
+   "seconds": 10.89
+  }
+ },
+ "lilly": {
+  "met": {
+   "file": "lilly_met.wav",
+   "text": "You are the ranger my father talks about. I am Lilly. Mira is my mother, Garrick my father, and the old man on the stump is my grandfather. I scrape their hides, and I shoot better than all three of them.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -8.97,
+   "seconds": 12.21
+  },
+  "met_2": {
+   "file": "lilly_met_2.wav",
+   "text": "Try me. Out there stands a peg, eighteen paces from the target. Three arrows each.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -9.73,
+   "seconds": 5.39
+  },
+  "fire_1": {
+   "file": "lilly_fire_1.wav",
+   "text": "The fire is warm tonight. Sit, if you like.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -9.63,
+   "seconds": 2.58
+  },
+  "fire_2": {
+   "file": "lilly_fire_2.wav",
+   "text": "Grandfather is telling his stories again. Sit, if you like.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -10.3,
+   "seconds": 3.52
+  },
+  "frame_1": {
+   "file": "lilly_frame_1.wav",
+   "text": "Mind the hide, it is wet. What is it?",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -9.75,
+   "seconds": 2.54
+  },
+  "frame_2": {
+   "file": "lilly_frame_2.wav",
+   "text": "Careful, the knife is sharp and the hide is slippery. What is it?",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -9.67,
+   "seconds": 3.88
+  },
+  "watch_1": {
+   "file": "lilly_watch_1.wav",
+   "text": "Come to watch? What is it?",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -8.93,
+   "seconds": 1.82
+  },
+  "watch_2": {
+   "file": "lilly_watch_2.wav",
+   "text": "Did you see that one? Right in the gold. What is it?",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -8.75,
+   "seconds": 3.07
+  },
+  "light": {
+   "file": "lilly_light.wav",
+   "text": "Not in this light. Tomorrow, while the sun is up.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -9.39,
+   "seconds": 3.1
+  },
+  "nobow": {
+   "file": "lilly_nobow.wav",
+   "text": "With what? You have no bow.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -10.35,
+   "seconds": 1.97
+  },
+  "arrows": {
+   "file": "lilly_arrows.wav",
+   "text": "You need three arrows in your quiver for that. Fill it first.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -8.36,
+   "seconds": 3.44
+  },
+  "start_prize": {
+   "file": "lilly_start_prize.wav",
+   "text": "Three arrows each, from the peg. I shoot first, then you. Beat me and 10 silver is yours. Once a day, mind. I am not made of silver.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -9.52,
+   "seconds": 8.25
+  },
+  "start_honour": {
+   "file": "lilly_start_honour.wav",
+   "text": "Three arrows each, from the peg. I shoot first, then you. You had my silver today already: this one is for the honour.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -9.96,
+   "seconds": 6.76
+  },
+  "tan": {
+   "file": "lilly_tan.wav",
+   "text": "Easy, if you have patience. The pit is behind the first tent, five paces back. Lay up to three hides in it, with five cups of water from your bottle and five handfuls of acorns: they turn the water brown and bitter, and that is what tans. Then leave it alone for two days. A rabbit pelt gives 1 piece of leather, a fox 2, a goat or a wolf 3, a deer 5, a bear 10.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -8.73,
+   "seconds": 24.0
+  },
+  "work": {
+   "file": "lilly_work.wav",
+   "text": "A deer hide. The flesh side has to come clean, every scrap, or it rots in the pit. My arms know this better than I want them to.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -8.72,
+   "seconds": 8.03
+  },
+  "tip_01": {
+   "file": "lilly_tip_01.wav",
+   "text": "Do not snatch at the string. Draw, find the gold, breathe out, and let the string go by itself.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -10.06,
+   "seconds": 5.52
+  },
+  "tip_02": {
+   "file": "lilly_tip_02.wav",
+   "text": "From eighteen paces an arrow drops a hand's breadth. Aim a little high, or you hit the blue.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -8.91,
+   "seconds": 5.05
+  },
+  "tip_03": {
+   "file": "lilly_tip_03.wav",
+   "text": "Hold the draw a moment longer than you want to. A hurried arrow flies wide.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -8.83,
+   "seconds": 4.43
+  },
+  "tip_04": {
+   "file": "lilly_tip_04.wav",
+   "text": "A crouching deer-hunter shoots badly. Stand up for the shot if the beast lets you.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -10.68,
+   "seconds": 4.64
+  },
+  "tip_05": {
+   "file": "lilly_tip_05.wav",
+   "text": "Fetch your arrows. Mine took me a winter to make, and yours did not grow on a tree either.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -10.13,
+   "seconds": 5.52
+  },
+  "tip_06": {
+   "file": "lilly_tip_06.wav",
+   "text": "A fox pelt is worth more as leather than raw. So is everything else, if you have two days.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -9.57,
+   "seconds": 5.28
+  },
+  "call_wait": {
+   "file": "lilly_call_wait.wav",
+   "text": "Wait your turn!",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -9.85,
+   "seconds": 0.83
+  },
+  "call_peg": {
+   "file": "lilly_call_peg.wav",
+   "text": "That one does not count. From the peg!",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -10.7,
+   "seconds": 2.16
+  },
+  "call_turn": {
+   "file": "lilly_call_turn.wav",
+   "text": "Your turn: three arrows, from the peg.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -10.03,
+   "seconds": 2.38
+  },
+  "call_won": {
+   "file": "lilly_call_won.wav",
+   "text": "Well shot, ranger. Here, your silver: you earned it.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -9.32,
+   "seconds": 3.46
+  },
+  "call_again": {
+   "file": "lilly_call_again.wav",
+   "text": "Again! You had my silver today, though.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -9.66,
+   "seconds": 2.25
+  },
+  "call_draw": {
+   "file": "lilly_call_draw.wav",
+   "text": "Nobody wins. We shoot again some day.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -7.25,
+   "seconds": 2.37
+  },
+  "call_lost": {
+   "file": "lilly_call_lost.wav",
+   "text": "Better luck next time. Fetch your arrows.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -11.47,
+   "seconds": 2.59
+  },
+  "call_give_up": {
+   "file": "lilly_call_give_up.wav",
+   "text": "Given up, have you? The contest is off.",
+   "how": {
+    "model": "en_GB-jenny_dioco-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.18,
+    "pitch": 1.05
+   },
+   "db": -10.59,
+   "seconds": 2.88
+  }
+ },
+ "rayna": {
+  "met": {
+   "file": "rayna_met.wav",
+   "text": "A ranger. Good: from the hill I took you for one of the tower's lot. I am Rayna. I scout the roads for the free towns beyond the pass.",
+   "how": {
+    "model": "en_GB-alba-medium",
+    "length_scale": 0.96,
+    "noise_scale": 0.5,
+    "noise_w_scale": 0.6,
+    "pause": 0.2,
+    "pitch": 0.91
+   },
+   "db": -9.57,
+   "seconds": 8.29
+  },
+  "met_nareen": {
+   "file": "rayna_met_nareen.wav",
+   "text": "A ranger. Good: from the hill I took you for one of the tower's lot. I am Rayna. I scout the roads for the free towns beyond the pass. That is Nareen; we ride together.",
+   "how": {
+    "model": "en_GB-alba-medium",
+    "length_scale": 0.96,
+    "noise_scale": 0.5,
+    "noise_w_scale": 0.6,
+    "pause": 0.2,
+    "pitch": 0.91
+   },
+   "db": -9.97,
+   "seconds": 10.6
+  },
+  "back_1": {
+   "file": "rayna_back_1.wav",
+   "text": "Ranger. The road is quiet, for now.",
+   "how": {
+    "model": "en_GB-alba-medium",
+    "length_scale": 0.96,
+    "noise_scale": 0.5,
+    "noise_w_scale": 0.6,
+    "pause": 0.2,
+    "pitch": 0.91
+   },
+   "db": -8.35,
+   "seconds": 3.15
+  },
+  "back_2": {
+   "file": "rayna_back_2.wav",
+   "text": "Still breathing, ranger? Good. Few are, out here.",
+   "how": {
+    "model": "en_GB-alba-medium",
+    "length_scale": 0.96,
+    "noise_scale": 0.5,
+    "noise_w_scale": 0.6,
+    "pause": 0.2,
+    "pitch": 0.91
+   },
+   "db": -8.79,
+   "seconds": 3.91
+  },
+  "back_3": {
+   "file": "rayna_back_3.wav",
+   "text": "Ranger. Speak, I am listening.",
+   "how": {
+    "model": "en_GB-alba-medium",
+    "length_scale": 0.96,
+    "noise_scale": 0.5,
+    "noise_w_scale": 0.6,
+    "pause": 0.2,
+    "pitch": 0.91
+   },
+   "db": -9.08,
+   "seconds": 2.58
+  },
+  "news": {
+   "file": "rayna_news.wav",
+   "text": "Orcs hold the trail beyond the glacier: three of them, in iron, and one has a bow. Wolves hunt the high meadows when it gets dark. And the men in the old tower watch the lake path by day and light their flares at night.",
+   "how": {
+    "model": "en_GB-alba-medium",
+    "length_scale": 0.96,
+    "noise_scale": 0.5,
+    "noise_w_scale": 0.6,
+    "pause": 0.2,
+    "pitch": 0.91
+   },
+   "db": -9.05,
+   "seconds": 12.8
+  },
+  "news_light": {
+   "file": "rayna_news_light.wav",
+   "text": "Orcs hold the trail beyond the glacier: three of them, in iron, and one has a bow. Wolves hunt the high meadows when it gets dark. And the men in the old tower watch the lake path by day and light their flares at night. One more thing. Up by the glacier trail I saw a blue light in the grass one night, under the moon. I did not stop to look; I had orcs behind me.",
+   "how": {
+    "model": "en_GB-alba-medium",
+    "length_scale": 0.96,
+    "noise_scale": 0.5,
+    "noise_w_scale": 0.6,
+    "pause": 0.2,
+    "pitch": 0.91
+   },
+   "db": -8.97,
+   "seconds": 22.23
+  },
+  "scar": {
+   "file": "rayna_scar.wav",
+   "text": "An orc's blade, two winters ago, beyond the pass. He did not walk away from it. Next question.",
+   "how": {
+    "model": "en_GB-alba-medium",
+    "length_scale": 0.96,
+    "noise_scale": 0.5,
+    "noise_w_scale": 0.6,
+    "pause": 0.2,
+    "pitch": 0.91
+   },
+   "db": -10.36,
+   "seconds": 6.44
+  },
+  "nareen": {
+   "file": "rayna_nareen.wav",
+   "text": "Nareen? She reads a trail the way a priest reads a book, and throws a spear further than I can. Six years on the roads together. Whatever she tells you about the time with the bear, she is lying.",
+   "how": {
+    "model": "en_GB-alba-medium",
+    "length_scale": 0.96,
+    "noise_scale": 0.5,
+    "noise_w_scale": 0.6,
+    "pause": 0.2,
+    "pitch": 0.91
+   },
+   "db": -7.74,
+   "seconds": 11.83
+  },
+  "sword": {
+   "file": "rayna_sword.wav",
+   "text": "You have an archer's hands. Keep them on your bow. A sword wants years, not an afternoon on a meadow. But if you ever need one beside you on that pass, ask.",
+   "how": {
+    "model": "en_GB-alba-medium",
+    "length_scale": 0.96,
+    "noise_scale": 0.5,
+    "noise_w_scale": 0.6,
+    "pause": 0.2,
+    "pitch": 0.91
+   },
+   "db": -9.92,
+   "seconds": 10.08
+  },
+  "warn": {
+   "file": "rayna_warn.wav",
+   "text": "Mind your words, ranger. I have buried men who talked like that. I will not say it twice.",
+   "how": {
+    "model": "en_GB-alba-medium",
+    "length_scale": 0.96,
+    "noise_scale": 0.5,
+    "noise_w_scale": 0.6,
+    "pause": 0.2,
+    "pitch": 0.91
+   },
+   "db": -10.34,
+   "seconds": 5.67
+  },
+  "grudge": {
+   "file": "rayna_grudge.wav",
+   "text": "Close enough, ranger. Say what you want, from there.",
+   "how": {
+    "model": "en_GB-alba-medium",
+    "length_scale": 0.96,
+    "noise_scale": 0.5,
+    "noise_w_scale": 0.6,
+    "pause": 0.2,
+    "pitch": 0.91
+   },
+   "db": -10.4,
+   "seconds": 4.0
+  },
+  "sorry": {
+   "file": "rayna_sorry.wav",
+   "text": "Sorry does not close a cut. But you came back and said it, and that is more than most. Mind your words. And your hands.",
+   "how": {
+    "model": "en_GB-alba-medium",
+    "length_scale": 0.96,
+    "noise_scale": 0.5,
+    "noise_w_scale": 0.6,
+    "pause": 0.2,
+    "pitch": 0.91
+   },
+   "db": -9.23,
+   "seconds": 8.52
+  }
+ },
+ "nareen": {
+  "met": {
+   "file": "nareen_met.wav",
+   "text": "Nareen. Rayna does the talking. I do the watching.",
+   "how": {
+    "model": "en_US-hfc_female-medium",
+    "length_scale": 1.0,
+    "noise_scale": 0.48,
+    "noise_w_scale": 0.55,
+    "pause": 0.28,
+    "pitch": 0.88
+   },
+   "db": -9.66,
+   "seconds": 5.02
+  },
+  "back_2": {
+   "file": "nareen_back_2.wav",
+   "text": "Ranger.",
+   "how": {
+    "model": "en_US-hfc_female-medium",
+    "length_scale": 1.0,
+    "noise_scale": 0.48,
+    "noise_w_scale": 0.55,
+    "pause": 0.28,
+    "pitch": 0.88
+   },
+   "db": -9.41,
+   "seconds": 1.17
+  },
+  "back_3": {
+   "file": "nareen_back_3.wav",
+   "text": "Quiet today. I do not like quiet.",
+   "how": {
+    "model": "en_US-hfc_female-medium",
+    "length_scale": 1.0,
+    "noise_scale": 0.48,
+    "noise_w_scale": 0.55,
+    "pause": 0.28,
+    "pitch": 0.88
+   },
+   "db": -9.71,
+   "seconds": 3.29
+  },
+  "tracks": {
+   "file": "nareen_tracks.wav",
+   "text": "Three sets of iron-shod feet on the trail beyond the glacier, one of them lighter: their archer. Bear sign by the cave in the north-west, fresh. And somebody walks the shore of the lake every morning, alone, in soft shoes. A woman, I think. Not my business.",
+   "how": {
+    "model": "en_US-hfc_female-medium",
+    "length_scale": 1.0,
+    "noise_scale": 0.48,
+    "noise_w_scale": 0.55,
+    "pause": 0.28,
+    "pitch": 0.88
+   },
+   "db": -10.21,
+   "seconds": 18.84
+  },
+  "rayna": {
+   "file": "nareen_rayna.wav",
+   "text": "Six years. She has pulled me out of trouble four times. I have pulled her out five. She will tell you it is the other way round. She will also tell you about the bear. Do not believe a word of it.",
+   "how": {
+    "model": "en_US-hfc_female-medium",
+    "length_scale": 1.0,
+    "noise_scale": 0.48,
+    "noise_w_scale": 0.55,
+    "pause": 0.28,
+    "pitch": 0.88
+   },
+   "db": -10.31,
+   "seconds": 14.33
+  },
+  "spear": {
+   "file": "nareen_spear.wav",
+   "text": "Hold it at the balance, not at the end. Draw back until your shoulder burns, let your hip throw it, not your arm, and let go as your hand passes your ear. Aim at the chest. A spear forgives nothing.",
+   "how": {
+    "model": "en_US-hfc_female-medium",
+    "length_scale": 1.0,
+    "noise_scale": 0.48,
+    "noise_w_scale": 0.55,
+    "pause": 0.28,
+    "pitch": 0.88
+   },
+   "db": -9.08,
+   "seconds": 14.61
+  },
+  "warn": {
+   "file": "nareen_warn.wav",
+   "text": "Mind your words. Rayna warns people. I usually do not.",
+   "how": {
+    "model": "en_US-hfc_female-medium",
+    "length_scale": 1.0,
+    "noise_scale": 0.48,
+    "noise_w_scale": 0.55,
+    "pause": 0.28,
+    "pitch": 0.88
+   },
+   "db": -9.36,
+   "seconds": 5.37
+  },
+  "sorry": {
+   "file": "nareen_sorry.wav",
+   "text": "Rayna forgives. I remember. But you came back to say it. Go on, ranger. Mind your words.",
+   "how": {
+    "model": "en_US-hfc_female-medium",
+    "length_scale": 1.0,
+    "noise_scale": 0.48,
+    "noise_w_scale": 0.55,
+    "pause": 0.28,
+    "pitch": 0.88
+   },
+   "db": -9.44,
+   "seconds": 9.01
   }
  }
 }
