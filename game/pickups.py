@@ -1047,6 +1047,11 @@ class Pickups:
                 self._extra[fid] = dict(verb="Pick an apple", hpr=(float(hash_of(fid) % 360), 0.0, 0.0))
             else:
                 at("apple", 1, x, y, fid=fid)
+        # ---- two throwing spears at the camp, lying beside the arrows
+        for k, (dx, dy, turn) in enumerate(((-4.5, 1.2, 72.0), (-4.0, 0.75, 258.0))):
+            fid = "s%d" % k
+            at("javelin", 1, cx + dx, cy + dy, fid=fid)
+            self._extra[fid] = dict(hpr=(turn, 0.0, 0.0))
         # ---- stats.SHOWCASE: the new plants close to the camp, to look at them
         verbs = {"hemp": "Cut hemp", "duckweed": "Skim off duckweed"}
         for k, (item, x, y, z) in enumerate(showcase_spots(ter, world.vegetation)):
