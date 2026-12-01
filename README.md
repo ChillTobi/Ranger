@@ -352,7 +352,7 @@ number, and the two things in the belt pouch.
   | Blunt arrows | 1 firewood, 1 feather, 1 pine resin, 1 antler | 2 blunt arrows |
   | Rabbit stick | 1 firewood, and a burning fire close by to harden it | 1 rabbit stick (four throws) |
   | Rabbit stick bound with hide | 1 rabbit stick (a worn one is whole again), 1 hide | 1 bound rabbit stick (ten throws) |
-  | Fox fur hat | 1 fox pelt | 1 fur hat |
+  | Fox fur hat | 1 fox pelt, 1 rope | 1 fur hat |
   | Healing bandage (Mira) | 1 linen, 1 acorn, 2 yarrow, and a burning fire close by | stops bleeding, 40 health over 12 s |
 
   Where a recipe asks for "a hide", a deer's or a goat's will do (the goat's is used first; a
@@ -499,7 +499,7 @@ number, and the two things in the belt pouch.
   | Boots | Nailed boots (on the glacier) | your feet find hold on ice, a fall hurts 30 % less |
   | Cloak | Wool cloak (Garrick, 28 silver) | a sleep without a fire gives 25 health more, bandits and orcs see you at 90 % of the distance |
   | Cloak | Watcher's cloak (from the stranger) | a sleep without a fire gives 40 health more, they see you at 72 % of the distance |
-  | Hat | Fox fur hat (made from a fox pelt) | a sleep without a fire gives 20 health more |
+  | Hat | Fox fur hat (made from a fox pelt and a rope) | a sleep without a fire gives 20 health more |
 
 - **Quest book.** `Q` shows what you have been asked to do or have set your mind on, and what is
   done: the titles on the left, and on the right what the book says about the one you click. The

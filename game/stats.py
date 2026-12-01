@@ -609,7 +609,7 @@ RECIPES = dict(
     meat_bait=dict(name="Meat bait", needs=dict(raw_meat=1), gives=("meat_bait", 2), where="craft", known=True),
     blunt_arrow=dict(name="Blunt arrows", needs=dict(wood=1, feather=1, resin=1, antlers=1), gives=("blunt_arrow", 2),
                      where="craft", known=True),
-    fur_hat=dict(name="Fox fur hat", needs=dict(fox_pelt=1), gives=("fur_hat", 1), where="craft", known=True),
+    fur_hat=dict(name="Fox fur hat", needs=dict(fox_pelt=1, rope=1), gives=("fur_hat", 1), where="craft", known=True),
     # ("fire": a burning fire close by, to harden the wood)
     rabbit_stick=dict(name="Rabbit stick", needs=dict(wood=1, fire=1), gives=("rabbit_stick", 1), where="craft",
                       known=True),
