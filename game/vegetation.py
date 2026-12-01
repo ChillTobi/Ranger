@@ -346,6 +346,70 @@ def apple_mesh(x, y, z, k=1.0, color=(0.80, 0.14, 0.10, 1.0)):
     return m
 
 
+def make_walnut_tree(rng, height):
+    """An old walnut tree: a tall, straight grey trunk, a few heavy limbs rising out wide from it, and
+    a broad, high crown of light green. Its green nuts hang high in the crown (TreeProto.fruit); the
+    ripe ones lie in the grass beneath (see Pickups)."""
+    r0 = 0.20 + height * 0.016
+    trunk_h = rng.uniform(2.8, 3.4)
+    pts = [np.array([0.0, 0.0, -0.5])]
+    for i in range(1, 6):
+        t = i / 5
+        pts.append(np.array([rng.normal(0, 0.04) * t, rng.normal(0, 0.04) * t, -0.5 + (trunk_h + 0.5) * t]))
+    radii = [r0 * (1.0 - 0.32 * (i / 5)) for i in range(6)]
+    radii[0] *= 1.45
+    trunk = tube(pts, radii, segs=9, mirror_u=True, v_scale=1.0 / 3.0)
+    _bark(trunk, "oak")
+    fork = pts[-1]
+    rf = radii[-1]
+    rect = atlas_rect(LEAF_CELLS, "oak")
+    ends = []
+    phase = rng.random() * TAU
+    for i in range(6):
+        a = phase + i / 6 * TAU + rng.normal(0, 0.2)
+        el = rng.uniform(0.55, 0.85)
+        ln = height * rng.uniform(0.34, 0.42)
+        d = (math.cos(a) * math.cos(el), math.sin(a) * math.cos(el), math.sin(el))
+        m, end, ed = _branch(rng, fork - np.array([0, 0, rng.uniform(0.0, 0.5)]), d, ln, rf * 0.55, 0.03, "oak",
+                             0.28, 5, 4)
+        trunk.add_mesh(m)
+        ends.append(end)
+        sd = normalize(ed + normalize(rng.normal(size=3)) * 0.8 + np.array([0, 0, 0.2]))
+        m2, end2, _ = _branch(rng, fork + (end - fork) * 0.6, sd, ln * 0.5, rf * 0.25, 0.02, "oak", 0.2, 4, 3)
+        trunk.add_mesh(m2)
+        ends.append(end2)
+    m, end, _ = _branch(rng, fork, (rng.normal(0, 0.1), rng.normal(0, 0.1), 1.0), height - trunk_h - 1.4,
+                        rf * 0.6, 0.035, "oak", 0.15, 5, 4)
+    trunk.add_mesh(m)
+    ends.append(end)
+    _wind_by_height(trunk, height, 2.0, 0.26)
+    ends = np.array(ends)
+    canopy_c = ends.mean(axis=0)
+    rb = height * 0.20
+    canopy_r = float(np.linalg.norm(ends - canopy_c, axis=1).max()) + rb
+    parts = [_leaf_cards(rng, e, rb, 7, rect, (1.3, 1.8), canopy_c, canopy_r, 1.16, (0.25, 0.55), 0.3) for e in ends]
+    parts.append(_leaf_cards(rng, canopy_c, canopy_r * 0.55, 10, rect, (1.0, 1.5), canopy_c, canopy_r, 1.05,
+                             (0.2, 0.4), 0.5))
+    proto = TreeProto("walnut", trunk, Mesh.merged(parts), None, r0 * 1.2, height)
+    fruit = []
+    for e in ends:
+        for _ in range(5):
+            q = e + normalize(rng.normal(size=3)) * rb * rng.uniform(0.75, 1.0)
+            if q[2] > 3.5:
+                fruit.append((float(q[0]), float(q[1]), float(q[2])))
+    proto.fruit = fruit
+    proto.limbs = [(float(e[0]), float(e[1]), float(e[2])) for e in ends]
+    return proto
+
+
+def walnut_mesh(x, y, z):
+    """A green walnut in its husk, hanging in the crown (world space)."""
+    m = ellipsoid(0.034, 0.032, 0.038, 7, 5, (0.40, 0.54, 0.20, 1.0), (x, y, z))
+    up = np.clip(m.nrm[:, 2], 0.0, 1.0)
+    m.col[:, 1] += 0.10 * up
+    return m
+
+
 def make_dead_tree(rng, height):
     r0 = 0.16 + height * 0.02
     pts = [np.array([0.0, 0.0, -0.4])]
@@ -471,7 +535,8 @@ class Vegetation:
         self._keepout = []                # (x, y, r): places that must stay free
         self.grass_gaps = []              # (x, y, r): no grass here (plants to gather, the cave's floor)
         self.fruit = []                   # world space meshes of the apples that hang out of reach
-        self.apple_trees = []             # (x, y, scale, yaw, variant) of every apple tree
+        self.apple_trees = []             # where the apple trees stand, and the ends of their limbs
+        self.walnut_trees = []            # and the walnut trees
 
     def keep_clear(self, x, y, r):
         self._keepout.append((x, y, r))
@@ -489,6 +554,8 @@ class Vegetation:
             # (made with a generator of their own, so that the forest above is the same as it was before them)
             "apple": [make_apple_tree(np.random.default_rng(cfg.WORLD_SEED + 211 + i), h)
                       for i, h in enumerate((5.6, 6.2, 5.2))],
+            "walnut": [make_walnut_tree(np.random.default_rng(cfg.WORLD_SEED + 231 + i), h)
+                       for i, h in enumerate((12.0, 13.5, 11.0))],
         }
         self.protos = protos
         half = ter.half
@@ -587,7 +654,9 @@ class Vegetation:
         self.colliders.append(Collider(x, y, proto.radius * scale, z, z + proto.height * scale))
         self.tree_positions.append((x, y, kind))
         if proto.fruit:
-            self.fruit.extend(apple_mesh(*(mat @ np.array([*q, 1.0]))[:3], k=1.2) for q in proto.fruit)
+            for q in proto.fruit:
+                w = (mat @ np.array([*q, 1.0]))[:3]
+                self.fruit.append(walnut_mesh(*w) if kind == "walnut" else apple_mesh(*w, k=1.2))
         return proto, mat
 
     def add_mesh(self, part, mesh, x, y):

@@ -229,6 +229,9 @@ ITEMS = {
                    desc="A pale, sweet root. Good raw, better in a stew."),
     "acorn": dict(name="Acorns", plural="Acorns", kind="stuff", stack=40, value=1,
                   desc="A handful of acorns. Too bitter to eat raw: roast them at a fire, or brew them."),
+    "walnut": dict(name="Walnuts", plural="Walnuts", kind="food", stack=40, value=2, heal=6, time=6, stamina=10,
+                   desc="A handful of walnuts from under the walnut trees, cracked open with the back of the knife. "
+                        "Rich and filling."),
     "roast_acorn": dict(name="Roasted acorns", plural="Roasted acorns", kind="food", stack=40, value=1, heal=8,
                         time=8, stamina=6, desc="Brown and nutty. Not much, but they fill the belly."),
     "acorn_brew": dict(name="Oak brew", plural="Oak brew", kind="remedy", stack=10, value=8,
@@ -788,7 +791,7 @@ FISHING = dict(
 # after this many seconds, once the ranger is at least `far` metres away
 REGROW = dict(seconds=480.0, far=35.0,
               items=("yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "herb", "wood", "worm", "carrot",
-                     "acorn", "feather", "honey", "porcini", "chanterelle", "fly_amanita", "hemp", "duckweed",
+                     "acorn", "walnut", "feather", "honey", "porcini", "chanterelle", "fly_amanita", "hemp", "duckweed",
                      "moonshine"),
               apples=True)          # the apples of the apple trees grow again too (not the ones lying elsewhere)
 
@@ -796,6 +799,11 @@ REGROW = dict(seconds=480.0, far=35.0,
 # a few single flowers beside the mountain trails, high up (at least `above` metres); they glow when the
 # moon is up, seen from as far as `glow_far` metres, and come back like the other plants
 MOONSHINE = dict(count=7, above=22.0, spacing=16.0, glow_far=45.0)
+
+# ====================================================================== walnut trees
+# tall old walnut trees: two by the camp, the others at the edges of the meadow and the wood; under each
+# lie `piles` handfuls of walnuts (each of `nuts` walnuts) to gather; green nuts hang high in the crown
+WALNUT_TREES = dict(count=5, piles=(2, 4), nuts=(2, 4))
 
 # ====================================================================== apple trees
 # a few old apple trees by the camp and in the meadow; each bears `hang` apples within reach and

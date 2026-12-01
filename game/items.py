@@ -1398,6 +1398,31 @@ def build_acorn(color=(0.56, 0.40, 0.20, 1.0), cup=(0.36, 0.27, 0.16, 1.0)):
     return m
 
 
+def build_walnut():
+    """A few walnuts in their wrinkled brown shells, and one still in its split green husk."""
+    m = Mesh()
+    rng = np.random.default_rng(23)
+    shell = (0.74, 0.60, 0.42, 1.0)
+    for x, y, turn, tip in ((0.0, 0.0, 0.0, 10.0), (0.038, 0.012, 120.0, 70.0), (-0.016, 0.036, 230.0, 30.0),
+                            (0.026, -0.034, 40.0, 85.0)):
+        nut = ellipsoid(0.016, 0.015, 0.019, 9, 7, shell, (0.0, 0.0, 0.0))
+        z = nut.pos[:, 2] / 0.019
+        a = np.arctan2(nut.pos[:, 1], nut.pos[:, 0])
+        bumps = 1.0 + 0.07 * np.sin(a * 7.0 + z * 5.0) * np.sqrt(np.clip(1.0 - z * z, 0.0, 1.0))
+        nut.pos[:, 0] *= bumps
+        nut.pos[:, 1] *= bumps
+        dark = 0.86 + 0.14 * np.sin(a * 7.0 + z * 5.0)
+        nut.col[:, :3] *= dark[:, None]
+        nut.col[np.abs(nut.pos[:, 1]) < 0.0022, :3] = (0.42, 0.31, 0.19)       # the seam round the shell
+        nut.transform(mat_chain(mat_translate(x, y, 0.016), mat_rot_z(turn + rng.uniform(-20, 20)), mat_rot_x(tip)))
+        m.add_mesh(nut)
+    husk = ellipsoid(0.022, 0.021, 0.024, 9, 7, (0.34, 0.44, 0.18, 1.0), (0.0, 0.0, 0.0))
+    husk.col[husk.pos[:, 2] > 0.012, :3] = (0.26, 0.22, 0.12)                 # split and browning at the top
+    husk.transform(mat_translate(-0.040, -0.018, 0.020))
+    m.add_mesh(husk)
+    return m
+
+
 def build_acorn_brew():
     m = lathe([(0.0, 0.0), (0.026, 0.0), (0.031, 0.014), (0.031, 0.060), (0.020, 0.082), (0.011, 0.092),
                (0.011, 0.110), (0.014, 0.112), (0.014, 0.112), (0.0, 0.112)], 10, (0.20, 0.13, 0.08, 1.0))
@@ -1479,7 +1504,7 @@ BUILDERS = {
     "blunt_arrow": build_blunt_arrow, "fur_hat": build_fur_hat,
     "eagle_feather": build_eagle_feather, "herb_bag": build_herb_bag, "resin": build_resin,
     "resin_bark": build_resin_bark, "feather": build_feather, "wire": build_wire, "fire_arrow": build_fire_arrow,
-    "carrot": build_carrot, "carrot_plant": build_carrot_plant, "acorn": build_acorn,
+    "carrot": build_carrot, "carrot_plant": build_carrot_plant, "acorn": build_acorn, "walnut": build_walnut,
     "roast_acorn": lambda: build_acorn((0.30, 0.19, 0.10, 1.0), (0.20, 0.14, 0.08, 1.0)),
     "acorn_brew": build_acorn_brew, "ranger_stew": build_ranger_stew, "carving": build_carving,
     "wood": build_wood, "pot": build_pot, "potato": build_potato, "oat": build_oat, "cloth": build_cloth,
@@ -1524,7 +1549,7 @@ GROUND_POSE = {
     "blunt_arrow": ((15, 0, 0), 0.012), "fur_hat": ((0, 0, 0), 0.0),
     "watcher_cloak": ((15, 0, 0), 0.0), "eagle_feather": ((40, 0, 0), 0.0), "herb_bag": ((0, 0, 0), 0.0),
     "resin": ((0, 0, 0), 0.0), "feather": ((40, 0, 0), 0.0), "wire": ((0, 0, 0), 0.0),
-    "fire_arrow": ((15, 0, 0), 0.02), "carrot": ((30, 0, 0), 0.0), "acorn": ((0, 0, 0), 0.0),
+    "fire_arrow": ((15, 0, 0), 0.02), "carrot": ((30, 0, 0), 0.0), "acorn": ((0, 0, 0), 0.0), "walnut": ((0, 0, 0), 0.0),
     "roast_acorn": ((0, 0, 0), 0.0), "acorn_brew": ((0, 0, 0), 0.0), "ranger_stew": ((0, 0, 0), 0.0),
     "wood": ((35, 0, 0), 0.0), "pot": ((0, 0, 0), 0.0), "potato": ((0, 0, 0), 0.0), "oat": ((0, 0, 0), 0.0),
     "cloth": ((20, 0, 0), 0.0), "stew": ((0, 0, 0), 0.0), "porridge": ((0, 0, 0), 0.0), "bandage": ((30, 0, 0), 0.0),
@@ -1564,7 +1589,7 @@ ICON_POSE = {
     "blunt_arrow": ((-90, 0, 0), -42, 0.92), "fur_hat": ((0, 18, 0), 0, 0.84),
     "watcher_cloak": ((0, 44, 0), 0, 0.88), "eagle_feather": ((0, 86, 0), -38, 0.92), "herb_bag": ((0, 12, 0), 0, 0.80),
     "resin": ((0, 40, 0), 0, 0.62), "feather": ((0, 86, 0), -40, 0.92), "wire": ((0, 50, 0), 0, 0.74),
-    "fire_arrow": ((-90, 0, 0), -42, 0.92), "carrot": ((0, 80, 0), -36, 0.88), "acorn": ((0, 50, 0), 0, 0.66),
+    "fire_arrow": ((-90, 0, 0), -42, 0.92), "carrot": ((0, 80, 0), -36, 0.88), "acorn": ((0, 50, 0), 0, 0.66), "walnut": ((0, 40, 0), 0, 0.66),
     "roast_acorn": ((0, 50, 0), 0, 0.66), "acorn_brew": ((0, 10, 0), 0, 0.74), "ranger_stew": ((0, 36, 0), 0, 0.80),
     "wood": ((20, 30, 0), -18, 0.90), "pot": ((0, 14, 0), 0, 0.84), "potato": ((0, 40, 0), 0, 0.72),
     "oat": ((0, 14, 0), 0, 0.74), "cloth": ((20, 42, 0), 0, 0.82), "stew": ((0, 36, 0), 0, 0.80),

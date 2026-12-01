@@ -397,11 +397,15 @@ number, and the two things in the belt pouch.
   |---|---|---|
   | Moonlight draught | 1 blue moonshine, 1 healing draught, 1 water | 50 health at once and 50 over 10 s, stops bleeding, cures poison |
   | Starlight ward | 1 blue moonshine, 2 chanterelles, 1 honey, 1 water | blows hurt 40 % less for 10 minutes, 40 stamina |
+- **Walnut trees.** Five tall walnut trees with wide light-green crowns: two not far from the camp,
+  the others in and around the meadow. Green nuts hang high in them; the ripe ones lie in the grass
+  beneath, a few handfuls under each tree. `E` gathers a handful (2 to 4 walnuts). Eaten, walnuts
+  give 6 health over 6 seconds and 10 stamina. They grow again like the plants do.
 - **Apple trees.** Seven old apple trees stand in an orchard gone wild beside the camp and in
   the meadow. A few apples hang low enough to pick with `E` and one or two lie in the grass
   below; they grow again like the plants do. Ten bushes bear berries: `E` picks a handful, and the bush bears again after five minutes.
   Ten wild rose bushes bear rose hips, 2 to 4 at a time, and again after six minutes. Plants,
-  mushrooms, the apples of the apple trees, firewood, worms, acorns, feathers and honey that you
+  mushrooms, the apples of the apple trees, walnuts, firewood, worms, acorns, feathers and honey that you
   took come back after 8 minutes,
   once you are 35 m away.
 - **Acorns, feathers, resin and honey.** Acorns lie under the oaks: too bitter to eat raw, but

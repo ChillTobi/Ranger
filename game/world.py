@@ -120,6 +120,7 @@ class World:
         mux, muy = ter.mine["dir"]
         veg.grass_gaps.extend((mux * r, muy * r, 2.6) for r in range(int(ter.mine["gate_r"]) - 3, int(ter.mine["back_r"]) + 2, 2))
         self._plant_apple_trees(veg)
+        self._plant_walnut_trees(veg)
         # the plants to gather stand in small gaps of the grass, where they can be seen
         from .pickups import plant_patches, worm_spots
         for _kind, pts in plant_patches(ter):
@@ -134,7 +135,8 @@ class World:
         # (the mushrooms are small: they too stand in gaps of the grass)
         from .pickups import mushroom_spots
         veg.grass_gaps.extend((x, y, 0.7) for _item, _n, x, y in mushroom_spots(ter, veg))
-        from .pickups import showcase_spots
+        from .pickups import showcase_spots, walnut_spots
+        veg.grass_gaps.extend((x, y, 0.55) for x, y, _n in walnut_spots(veg))
         veg.grass_gaps.extend((x, y, 0.6) for _item, x, y, z in showcase_spots(ter, veg) if z is None)
         yield "Sowing the grass", 0.72
         veg.build_grass(gfx.tex)
@@ -208,6 +210,48 @@ class World:
             proto, mat = veg.add_tree("apple", x, y, scale, yaw, variant)
             limbs = [tuple((mat @ np.array([*q, 1.0]))[:3]) for q in proto.limbs]
             veg.apple_trees.append(dict(x=x, y=y, z=ter.height(x, y), scale=scale, limbs=limbs))
+
+    def _plant_walnut_trees(self, veg):
+        """A few tall walnut trees: two not far from the camp, the others in the meadow and round its
+        edge, each on free ground (nothing is cleared for them)."""
+        import numpy as np
+        from .pickups import plant_patches
+        from .stats import WALNUT_TREES
+        ter = self.terrain
+        rng = np.random.default_rng(cfg.WORLD_SEED + 233)
+        plants = [q for _k, pts in plant_patches(ter) for q in pts]
+        taken = [(c.x, c.y, c.r) for c in veg.colliders]
+        piles = list(self.wood_piles)
+        cx, cy = cfg.CAMP_POS
+        mx, my = cfg.MEADOW_POS
+        spots = []
+        tries = 0
+        while len(spots) < WALNUT_TREES["count"] and tries < 8000:
+            tries += 1
+            a = rng.uniform(0.0, math.tau)
+            if len(spots) < 2:                          # near the camp
+                r = rng.uniform(16.0, 30.0)
+                x, y = cx + math.cos(a) * r, cy + math.sin(a) * r
+            else:                                       # in the meadow and round its edge
+                r = rng.uniform(10.0, 40.0)
+                x, y = mx + math.cos(a) * r, my + math.sin(a) * r
+            if math.hypot(x, y) > 112.0 or ter.height(x, y) < 0.9 or ter.altered_at(x, y, 5.0) or ter.in_river(x, y):
+                continue
+            if ter.mask_at(ter.path_dist, x, y) < 4.0:
+                continue
+            if any(math.hypot(x - qx, y - qy) < qr + 4.0 for qx, qy, qr in taken):     # (crowns may touch)
+                continue
+            if any(math.hypot(x - qx, y - qy) < 6.0 for qx, qy in plants + piles):
+                continue
+            if any(math.hypot(x - t["x"], y - t["y"]) < 11.0 for t in veg.apple_trees):
+                continue
+            if any(math.hypot(x - sx, y - sy) < 12.0 for sx, sy, *_ in spots):
+                continue
+            spots.append((float(x), float(y), float(rng.uniform(0.92, 1.08)), float(rng.uniform(0.0, 360.0)),
+                          len(spots)))
+        for x, y, scale, yaw, variant in spots:
+            veg.add_tree("walnut", x, y, scale, yaw, variant)
+            veg.walnut_trees.append(dict(x=x, y=y, z=ter.height(x, y), scale=scale))
 
     def _build_water(self):
         gfx = self.gfx

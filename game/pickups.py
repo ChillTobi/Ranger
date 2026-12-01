@@ -9,7 +9,7 @@ from . import tower as tw
 from .items import GROUND_POSE, HELD_AS, ITEMS, item_name, make_item
 from .mathutil import heading_vec, mat_chain, mat_rot_x, mat_rot_z, mat_translate
 from .meshgen import Mesh, blob, box, ellipsoid, quad
-from .stats import APPLE_TREES, BEES, MOONSHINE, SHOWCASE, BERRIES, CHEST, REGROW, RESIN, ROSES
+from .stats import APPLE_TREES, BEES, MOONSHINE, SHOWCASE, WALNUT_TREES, BERRIES, CHEST, REGROW, RESIN, ROSES
 
 # Things that lie in the world from the start are many and small: each is one more thing to draw in
 # every frame, so they are drawn only this near (metres from the eye). Dropped things are always drawn.
@@ -18,7 +18,8 @@ CELL = 40.0             # metres: the things of the world hang in cells of the m
 
 # plants are grown larger than their models, so that they stand clear of the grass
 PLANT_SIZE = {"yarrow": 1.75, "dandelion": 1.7, "thistle": 1.55, "wild_garlic": 1.9, "herb": 1.25, "carrot": 1.6,
-              "porcini": 1.35, "chanterelle": 1.4, "fly_amanita": 1.3, "hemp": 1.0, "duckweed": 1.0, "moonshine": 1.7}
+              "porcini": 1.35, "chanterelle": 1.4, "fly_amanita": 1.3, "hemp": 1.0, "duckweed": 1.0, "moonshine": 1.7,
+              "walnut": 1.5}
 PLANTS = ("yarrow", "dandelion", "thistle", "wild_garlic")
 
 
@@ -279,6 +280,36 @@ def moonshine_spots(ter):
             continue
         out.append((float(x), float(y)))
     ter._moonshine = out
+    return out
+
+
+def walnut_spots(veg):
+    """The walnuts in the grass under the walnut trees: [(x, y, how many)], a few handfuls under each,
+    within its crown. (The same every time: the grass leaves room for them before they are laid out.)"""
+    if getattr(veg, "_walnut_spots", None) is not None:
+        return veg._walnut_spots
+    rng = np.random.default_rng(cfg.WORLD_SEED + 237)
+    solid = [c for c in veg.colliders]
+    out = []
+    lo, hi = WALNUT_TREES["piles"]
+    nlo, nhi = WALNUT_TREES["nuts"]
+    for t in veg.walnut_trees:
+        want = int(rng.integers(lo, hi + 1))
+        got = 0
+        for _ in range(60):
+            if got >= want:
+                break
+            a = rng.uniform(0.0, math.tau)
+            r = rng.uniform(1.4, 4.2) * t["scale"]
+            x, y = t["x"] + math.cos(a) * r, t["y"] + math.sin(a) * r
+            if any(math.hypot(x - qx, y - qy) < 1.2 for qx, qy, _n in out):
+                continue
+            if any(abs(c.x - x) < 2.0 and abs(c.y - y) < 2.0 and math.hypot(c.x - x, c.y - y) < c.r + 0.25
+                   for c in solid):
+                continue
+            out.append((float(x), float(y), int(rng.integers(nlo, nhi + 1))))
+            got += 1
+    veg._walnut_spots = out
     return out
 
 
@@ -1003,6 +1034,10 @@ class Pickups:
         # ---- blue moonshine, by the mountain trails
         for k, (x, y) in enumerate(moonshine_spots(ter)):
             at("moonshine", 1, x, y, fid="z%d" % k)
+        # ---- the walnut trees: handfuls of walnuts in the grass beneath them
+        for k, (x, y, n) in enumerate(walnut_spots(world.vegetation)):
+            at("walnut", n, x, y, fid="j%d" % k)
+            self._extra["j%d" % k] = dict(verb="Gather walnuts")
         # ---- the apple trees: apples within reach under the crown, and some fallen into the grass
         for k, (x, y, z, hanging) in enumerate(apple_spots(world.vegetation)):
             fid = "t%d" % k
