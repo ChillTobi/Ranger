@@ -1257,7 +1257,8 @@ class Squirrel(Animal):
 
 
 class Snake(Animal):
-    """An adder, in the warm grass by the rocks. It lies coiled in the sun or slides about near its place.
+    """An adder, in the warm grass of the great meadow beyond the pass. It lies coiled in the sun or slides
+    about near its place.
     Come near and it raises its head and hisses; come nearer and it strikes. Half its bites carry venom
     (FOES["snake"]). Struck, it bites back if it can, else it slides away. Its numbers: stats.ADDER."""
     kind = "snake"
@@ -1275,6 +1276,7 @@ class Snake(Animal):
     respawn_time = 300.0
     shy = False                         # (it does not run from every noise like a deer)
     foe = "snake"
+    free = True                         # it lives on the great meadow beyond the pass, outside the valley's ring
 
     def __init__(self, game, cid, x, y, yaw=0.0):
         super().__init__(game, cid, x, y, yaw)

@@ -1857,8 +1857,9 @@ class Herbalist(Friend):
                                    "meadow still bear. Leave the red caps with the white flecks alone: the fly "
                                    "amanita makes you sick. High up by the mountain paths, they say, a blue flower "
                                    "grows that shines under the moon. I have seldom seen it. "
-                                   "Mind the adders in the warm grass by the rocks: half their bites carry venom. "
-                                   "If you kill one, bring me its skin; for two I give you anti-poison and silver. "
+                                   "Beyond the pass, on the great meadow, adders lie in the warm grass: half their "
+                                   "bites carry venom. If you kill one, bring me its skin; for two I give you "
+                                   "anti-poison and silver. "
                                    "And they say a drowned pedlar's purse lies on the bed of the lake, where it is "
                                    "deepest. I never dived for it.")
 

@@ -762,7 +762,7 @@ FOES = dict(
 )
 
 # ====================================================================== adders
-# In the warm grass by the rocks. Within `warn` metres an adder raises its head and hisses; within `strike`
+# On the great meadow beyond the pass (the far meadow), in the warm grass. Within `warn` metres an adder raises its head and hisses; within `strike`
 # it strikes: it draws back for `windup` seconds, bites for `damage` (and venom half the time, see
 # FOES["snake"]), takes `recover` seconds to draw back and waits `cooldown` before the next strike.
 ADDER = dict(count=7, warn=3.2, strike=1.35, windup=0.32, recover=0.35, cooldown=1.4, damage=6.0)

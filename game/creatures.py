@@ -2,8 +2,6 @@
 import math
 import random
 
-import numpy as np
-
 from panda3d.core import BitMask32
 
 from . import config as cfg
@@ -65,47 +63,28 @@ class Creatures:
         return c
 
     def _adder_places(self):
-        """Where the adders live: the first in the great meadow, in the long grass off the road (where the
-        ranger is likely to meet an adder first); the others beside rocks in the open (warm, out of the deep
-        wood), in the valley, away from the camp, the tower and the paths, and far from each other; where there
-        are not rocks enough, in open grass at the edge of the wood. [(x, y, yaw)]"""
+        """Where the adders live: on the great meadow beyond the pass (the far meadow), in its warm grass,
+        and nowhere before it: it is there the ranger first meets them. Spread over the meadow, off the path,
+        clear of trees and rocks, and away from each other. [(x, y, yaw)]"""
         from .stats import ADDER
         world = self.game.world
         ter = world.terrain
-        rng = random.Random(cfg.WORLD_SEED + 241)
-        places = [(c.x, c.y, c.r) for c in world.vegetation.colliders if c.kind == "rock" and math.hypot(c.x, c.y) < 108.0]
-        rng.shuffle(places)
-        for _ in range(400):                    # (then open grass)
-            a = rng.uniform(0.0, math.tau)
-            r = rng.uniform(20.0, 105.0)
-            places.append((math.cos(a) * r, math.sin(a) * r, 0.0))
-        cx, cy = cfg.CAMP_POS
-        tx, ty = cfg.TOWER_POS
-        out = []
-        mx, my = cfg.MEADOW_POS
         phys = world.physics
-        for _ in range(300):                    # the meadow's own adder
-            a = rng.uniform(0.0, math.tau)
-            r = rng.uniform(9.0, 20.0)
-            x, y = mx + math.cos(a) * r, my + math.sin(a) * r
-            if ter.height(x, y) < 0.8 or ter.mask_at(ter.path_dist, x, y) < 5.0 or ter.altered_at(x, y, 1.0):
-                continue
-            if any(math.hypot(c.x - x, c.y - y) < c.r + 1.0 for c in phys.nearby(x, y, 2.0)):
-                continue
-            out.append((x, y, rng.uniform(0.0, 360.0)))
-            break
-        for px, py, pr in places:
+        rng = random.Random(cfg.WORLD_SEED + 241)
+        mx, my = cfg.FAR_MEADOW
+        out = []
+        for _ in range(4000):
             if len(out) >= ADDER["count"]:
                 break
             a = rng.uniform(0.0, math.tau)
-            x, y = px + math.cos(a) * (pr + 0.6), py + math.sin(a) * (pr + 0.6)
-            if ter.height(x, y) < 0.8 or ter.mask_at(ter.path_dist, x, y) < 3.0 or ter.altered_at(x, y, 1.0):
+            r = 50.0 * math.sqrt(rng.random())
+            x, y = mx + math.cos(a) * r, my + math.sin(a) * r
+            ix, iy = ter._cells(x, y)
+            if ter.far_meadow_mask[iy, ix] < 0.7 or ter.mask_at(ter.path_dist, x, y) < 3.0:
                 continue
-            if float(ter.forest_density(np.array([x]), np.array([y]))[0]) > 0.55:
+            if any(math.hypot(c.x - x, c.y - y) < c.r + 1.0 for c in phys.nearby(x, y, 2.5)):
                 continue
-            if math.hypot(x - cx, y - cy) < 30.0 or math.hypot(x - tx, y - ty) < 25.0:
-                continue
-            if any(math.hypot(x - qx, y - qy) < 24.0 for qx, qy, _a in out):
+            if any(math.hypot(x - qx, y - qy) < 14.0 for qx, qy, _a in out):
                 continue
             out.append((x, y, rng.uniform(0.0, 360.0)))
         return out

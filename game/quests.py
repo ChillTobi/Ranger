@@ -181,7 +181,7 @@ QUESTS = (
                         "breath." % (g.key_label("duck"), g.key_label("jump"))),
     dict(id="adders", title="Adders in the grass",
          known=_f("snake_told", "snake_seen"), done=_f("mira_snakes"),
-         text=lambda g: "Adders lie in the warm grass by the rocks, away from the deep wood. Come close and one "
+         text=lambda g: "Adders lie in the warm grass of the great meadow beyond the pass. Come close and one "
                         "raises its head and hisses; closer, and it strikes: half its bites carry venom. Mira the "
                         "herb woman wants %d adder skins, for anti-poison and silver. You carry %d."
                         % (SNAKE_QUEST["hides"], g.player.inventory.count("snake_hide"))),
