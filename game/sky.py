@@ -139,6 +139,8 @@ class Sky:
         day = smoothstep(-6.0, 6.0, sun_el)
         dusk = math.exp(-(sun_el / 9.0) ** 2)
         self.daylight = day
+        # how much the moon lights the land: 0 by day or while it is down, 1 at night under a high moon
+        self.moonlight = smoothstep(0.0, 12.0, moon_el) * smoothstep(0.5, 0.05, day)
 
         if sun_el > -1.0:
             # a low sun is hidden by the mountains around the valley: its light comes in slowly

@@ -378,6 +378,34 @@ def build_fly_amanita():
     return m
 
 
+def build_moonshine():
+    """Blue moonshine: a low cushion of narrow grey-green leaves with three flowers like stars, five
+    pointed petals each, deep blue at the heart and pale at the tips."""
+    m = Mesh()
+    deep = (0.16, 0.30, 0.86, 1.0)
+    pale = (0.62, 0.80, 1.0, 1.0)
+    for k in range(9):
+        lf = _leaf(0.06, 0.010, (0.34, 0.44, 0.36, 1.0))
+        lf.transform(mat_chain(mat_rot_z(40.0 * k), mat_rot_x(16.0 + 9.0 * (k % 3))))
+        m.add_mesh(lf)
+    for i, (h, turn) in enumerate(((0.075, 0.0), (0.06, 130.0), (0.05, 250.0))):
+        s = _stem(h, (0.30, 0.42, 0.30, 1.0), 0.008)
+        top = (0.004, 0.0, h)
+        for p in range(5):                          # the star: five pointed petals
+            pts = [(0.0, 0.0, 0.0), (0.0085, 0.010, 0.002), (0.0, 0.030, 0.004), (-0.0085, 0.010, 0.002)]
+            pet = Mesh()
+            pet.add(pts, (0, 0, 1), None, [(0, 1, 2), (0, 2, 3)], deep)
+            pet.col[2, :3] = pale[:3]              # (the tip is pale)
+            pet.col[1, :3] = pet.col[3, :3] = [(a + b) * 0.5 for a, b in zip(deep[:3], pale[:3])]
+            pet.double_sided()
+            pet.transform(mat_chain(mat_translate(*top), mat_rot_z(p * 72.0), mat_rot_x(12.0)))
+            s.add_mesh(pet)
+        s.add_mesh(ellipsoid(0.0045, 0.0045, 0.003, 6, 3, (0.92, 0.96, 1.0, 1.0), (top[0], 0.0, h + 0.002)))
+        s.transform(mat_chain(mat_rot_z(turn), mat_translate(0.018 * (i > 0), 0.0, 0.0)))
+        m.add_mesh(s)
+    return m
+
+
 def build_hemp():
     """A stalk of hemp: hand-shaped leaves of seven fingers in pairs up the stem, a green head of seed."""
     m = Mesh()
@@ -506,6 +534,15 @@ def build_potion():
     neck = m.pos[:, 2] > 0.11
     m.col[neck, :3] = (0.55, 0.70, 0.62)
     m.add_mesh(cylinder(0.012, 0.014, 0.022, 7, color=(0.62, 0.48, 0.30, 1.0), z0=0.15))
+    return m
+
+
+def build_moon_potion(color, neck):
+    """A healing draught's bottle filled with something brewed with blue moonshine."""
+    m = build_potion()
+    body = m.pos[:, 2] <= 0.11
+    m.col[body, :3] = color
+    m.col[~body & (m.pos[:, 2] < 0.15), :3] = neck
     return m
 
 
@@ -1458,7 +1495,9 @@ BUILDERS = {
     "knife": build_knife, "axe": build_axe, "axe_shafting": build_axe_shafting, "bow": build_bow, "arrow": build_arrow,
     "apple": build_apple, "bread": build_bread, "herb": build_herb, "mushroom": build_mushroom,
     "porcini": build_porcini, "chanterelle": build_chanterelle, "fly_amanita": build_fly_amanita, "hemp": build_hemp,
-    "duckweed": build_duckweed,
+    "duckweed": build_duckweed, "moonshine": build_moonshine,
+    "moon_draught": lambda: build_moon_potion((0.22, 0.42, 0.92), (0.66, 0.78, 0.96)),
+    "moon_ward": lambda: build_moon_potion((0.86, 0.62, 0.20), (0.62, 0.76, 0.98)),
     "raw_meat": lambda: build_meat(False), "roast_meat": lambda: build_meat(True), "potion": build_potion,
     "pelt": lambda: build_pelt(False), "hide": lambda: build_pelt(True), "antlers": build_antlers,
     "coin": build_coins, "amulet": build_amulet, "arrows": build_arrow_bundle, "pouch": build_pouch,
@@ -1494,7 +1533,8 @@ GROUND_POSE = {
     "wolf_pelt": ((25, 0, 0), 0.012), "blanket_flat": ((0, 0, 0), 0.0),
     "armor": ((0, 0, 0), 0.0), "blanket": ((30, 0, 0), 0.0), "yarrow": ((0, 0, 0), 0.0), "dandelion": ((0, 0, 0), 0.0),
     "porcini": ((0, 0, 0), 0.0), "chanterelle": ((0, 0, 0), 0.0), "fly_amanita": ((0, 0, 0), 0.0),
-    "hemp": ((0, 0, 0), 0.0), "duckweed": ((0, 0, 0), 0.0),
+    "hemp": ((0, 0, 0), 0.0), "duckweed": ((0, 0, 0), 0.0), "moonshine": ((0, 0, 0), 0.0),
+    "moon_draught": ((0, 0, 0), 0.0), "moon_ward": ((0, 0, 0), 0.0),
     "thistle": ((0, 0, 0), 0.0), "wild_garlic": ((0, 0, 0), 0.0), "berries": ((0, 0, 0), 0.0),
     "flare": ((20, 0, 90), 0.014), "burnt_stick": ((20, 0, 90), 0.014), "firestriker": ((0, 90, 0), 0.008),
     "bottle": ((0, 0, 0), 0.0),
@@ -1535,7 +1575,8 @@ ICON_POSE = {
     "armor": ((180, 4, 0), 0, 0.84), "blanket": ((0, 10, 0), -14, 0.86), "yarrow": ((0, 8, 0), 0, 0.84),
     "dandelion": ((0, 12, 0), 0, 0.80),
     "porcini": ((30, 14, 0), 0, 0.72), "chanterelle": ((30, 18, 0), 0, 0.70), "fly_amanita": ((30, 12, 0), 0, 0.78),
-    "hemp": ((0, 8, 0), 0, 0.90), "duckweed": ((0, 60, 0), 0, 0.80), "thistle": ((0, 6, 0), 0, 0.88), "wild_garlic": ((0, 26, 0), 0, 0.82),
+    "hemp": ((0, 8, 0), 0, 0.90), "duckweed": ((0, 60, 0), 0, 0.80), "moonshine": ((0, 40, 0), 0, 0.74),
+    "moon_draught": ((0, 10, 0), 0, 0.80), "moon_ward": ((0, 10, 0), 0, 0.80), "thistle": ((0, 6, 0), 0, 0.88), "wild_garlic": ((0, 26, 0), 0, 0.82),
     "berries": ((0, 40, 0), 0, 0.60),
     "flare": ((-90, 0, 0), -42, 0.92), "burnt_stick": ((-90, 0, 0), -42, 0.92), "firestriker": ((0, 0, 0), 0, 0.66),
     "bottle": ((0, 8, 0), 0, 0.80),

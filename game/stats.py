@@ -93,6 +93,10 @@ ITEMS = {
                     desc="A prickly purple head. Mira may have a use for it."),
     "wild_garlic": dict(name="Wild garlic", plural="Wild garlic", kind="food", stack=20, value=2, heal=6, time=6,
                         stamina=10, desc="Broad leaves that smell from afar. Good for the blood."),
+    "moonshine": dict(name="Blue moonshine", plural="Blue moonshine", kind="stuff", stack=10, value=30,
+                      desc="A small blue flower like a star, found only high in the mountains. In the light of "
+                           "the moon it glows. Rare, and the herb woman knows potions that cannot be made "
+                           "without it."),
     "hemp": dict(name="Hemp", plural="Hemp", kind="stuff", stack=20, value=2,
                  desc="Tall stalks with hand-shaped leaves. The fibres of three of them twist into a rope."),
     "duckweed": dict(name="Duckweed", plural="Duckweed", kind="food", stack=20, value=1, heal=4, time=6, water=3,
@@ -123,6 +127,15 @@ ITEMS = {
     "antidote": dict(name="Anti-poison", plural="Anti-poison", kind="remedy", stack=10, value=14,
                      cures=("poison",),
                      desc="A bitter draught strained through linen. Drives poison out of the blood."),
+    # ---- brewed with blue moonshine
+    "moon_draught": dict(name="Moonlight draught", plural="Moonlight draughts", kind="remedy", stack=10, value=60,
+                         heal_now=50, heal=50, time=10, cures=("bleeding", "poison"),
+                         desc="A healing draught with blue moonshine steeped in it: it shimmers in the bottle. "
+                              "Heals at once, closes every wound and drives out poison."),
+    "moon_ward": dict(name="Starlight ward", plural="Starlight wards", kind="food", stack=10, value=45, stamina=40,
+                      buff=("tough", 0.6, 600.0),
+                      desc="Chanterelles and honey, boiled with blue moonshine. For ten minutes blows hurt far "
+                           "less, and it puts the breath back into you."),
     # ---- fishing
     "rod": dict(name="Fishing rod", plural="Fishing rods", kind="tool", stack=1, value=15,
                 desc="A hazel rod with a line, a float and a hook. It wants bait: worms are best, bread "
@@ -306,7 +319,7 @@ for _item in STICKS:
 
 # the herb bag: so many extra places, for these things only
 HERB_BAG = dict(places=6, holds=("herb", "yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "berries",
-                                 "rose_hip", "porcini", "chanterelle", "fly_amanita", "duckweed", "hemp"))
+                                 "rose_hip", "porcini", "chanterelle", "fly_amanita", "duckweed", "hemp", "moonshine"))
 
 # Where a recipe says "a hide" or "a fur", any of these will do (the first is used up first, so that
 # deer hides are kept for what needs them; a bear's hide is too good for it and is never taken).
@@ -615,6 +628,11 @@ RECIPES = dict(
                       known=True),
     hide_stick=dict(name="Rabbit stick bound with hide", needs=dict(any_stick=1, any_hide=1), gives=("hide_stick", 1),
                     where="craft", known=True),
+    # (Mira teaches these two when she is shown a blue moonshine)
+    moon_draught=dict(name="Moonlight draught", needs=dict(moonshine=1, potion=1, water=1), gives=("moon_draught", 1),
+                      where="pot", teacher="mira"),
+    moon_ward=dict(name="Starlight ward", needs=dict(moonshine=1, chanterelle=2, honey=1, water=1),
+                   gives=("moon_ward", 1), where="pot", teacher="mira"),
     rose_tea=dict(name="Wild rose tea", needs=dict(water=1, rose_hip=2, honey=1), gives=("rose_tea", 1), where="pot",
                   teacher="mira"),
 )
@@ -770,8 +788,14 @@ FISHING = dict(
 # after this many seconds, once the ranger is at least `far` metres away
 REGROW = dict(seconds=480.0, far=35.0,
               items=("yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "herb", "wood", "worm", "carrot",
-                     "acorn", "feather", "honey", "porcini", "chanterelle", "fly_amanita", "hemp", "duckweed"),
+                     "acorn", "feather", "honey", "porcini", "chanterelle", "fly_amanita", "hemp", "duckweed",
+                     "moonshine"),
               apples=True)          # the apples of the apple trees grow again too (not the ones lying elsewhere)
+
+# ====================================================================== blue moonshine
+# a few single flowers beside the mountain trails, high up (at least `above` metres); they glow when the
+# moon is up, seen from as far as `glow_far` metres, and come back like the other plants
+MOONSHINE = dict(count=7, above=22.0, spacing=16.0, glow_far=45.0)
 
 # ====================================================================== apple trees
 # a few old apple trees by the camp and in the meadow; each bears `hang` apples within reach and
@@ -779,7 +803,7 @@ REGROW = dict(seconds=480.0, far=35.0,
 APPLE_TREES = dict(count=7, hang=(3, 5), fallen=(1, 2))
 
 # For looking at the new plants: a row of each of them close to the camp (and a mat of duckweed on
-# the nearest shallow water). Set to False to take them out again.
+# the nearest shallow water, and one blue moonshine). Set to False to take them out again.
 SHOWCASE = True
 
 # ====================================================================== pine resin

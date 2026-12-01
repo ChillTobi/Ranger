@@ -1453,7 +1453,8 @@ class Herbalist(Friend):
                                    "shore, and duckweed on the still water. Acorns lie under the oaks, porcini and "
                                    "chanterelles under the trees, and the old apple trees by the camp and in the "
                                    "meadow still bear. Leave the red caps with the white flecks alone: the fly "
-                                   "amanita makes you sick. "
+                                   "amanita makes you sick. High up by the mountain paths, they say, a blue flower "
+                                   "grows that shines under the moon. I have seldom seen it. "
                                    "And they say a drowned pedlar's purse lies on the bed of the lake, where it is "
                                    "deepest. I never dived for it.")
 
@@ -1475,6 +1476,18 @@ class Herbalist(Friend):
                                        "flowers. Honey I can sell you: or ask the wild bees in the old oaks, but "
                                        "light your pipe first. Smoke makes them gentle.")
             opts.append(("Is there something for a tired man?", tea))
+        if inv.count("moonshine") and not {"moon_draught", "moon_ward"} <= game.recipes:
+            def moon():
+                game.learn("moon_draught", "moon_ward")
+                return self.menu(game, "Blue moonshine! I have held it in my hands twice in my life. It grows only "
+                                       "high up by the mountain paths, and you find it at night, when the moon is "
+                                       "up and it shines like a star fallen into the grass. Two things I know to "
+                                       "make with it. A moonlight draught: steep the flower in a healing draught "
+                                       "with a drop of water over the fire; it heals at once, closes every wound "
+                                       "and drives out poison. And a starlight ward: the flower with two "
+                                       "chanterelles, a piece of honeycomb and water. For a while after it, blows "
+                                       "hardly hurt you. Keep the flowers dry, and do not waste them.")
+            opts.append(("I found a blue flower that shines in the night.", moon))
         if f.get("mira_caps") and "potion" not in game.recipes:
             # (for a game saved before she showed how the draught is brewed)
             def draught():

@@ -9,7 +9,7 @@ from . import tower as tw
 from .items import GROUND_POSE, HELD_AS, ITEMS, item_name, make_item
 from .mathutil import heading_vec, mat_chain, mat_rot_x, mat_rot_z, mat_translate
 from .meshgen import Mesh, blob, box, ellipsoid, quad
-from .stats import APPLE_TREES, BEES, SHOWCASE, BERRIES, CHEST, REGROW, RESIN, ROSES
+from .stats import APPLE_TREES, BEES, MOONSHINE, SHOWCASE, BERRIES, CHEST, REGROW, RESIN, ROSES
 
 # Things that lie in the world from the start are many and small: each is one more thing to draw in
 # every frame, so they are drawn only this near (metres from the eye). Dropped things are always drawn.
@@ -18,7 +18,7 @@ CELL = 40.0             # metres: the things of the world hang in cells of the m
 
 # plants are grown larger than their models, so that they stand clear of the grass
 PLANT_SIZE = {"yarrow": 1.75, "dandelion": 1.7, "thistle": 1.55, "wild_garlic": 1.9, "herb": 1.25, "carrot": 1.6,
-              "porcini": 1.35, "chanterelle": 1.4, "fly_amanita": 1.3, "hemp": 1.0, "duckweed": 1.0}
+              "porcini": 1.35, "chanterelle": 1.4, "fly_amanita": 1.3, "hemp": 1.0, "duckweed": 1.0, "moonshine": 1.7}
 PLANTS = ("yarrow", "dandelion", "thistle", "wild_garlic")
 
 
@@ -200,12 +200,13 @@ def duckweed_spots(ter):
 
 
 SHOWCASE_ITEMS = ("dandelion", "dandelion", "hemp", "hemp", "porcini", "porcini", "chanterelle", "chanterelle",
-                  "fly_amanita", "fly_amanita", "duckweed")
+                  "fly_amanita", "fly_amanita", "duckweed", "moonshine")
 
 
 def showcase_spots(ter, veg):
     """stats.SHOWCASE: [(item, x, y, z or None)]: a few of every new plant on free ground a few metres
-    from the camp, and a mat of duckweed on the shallow water nearest to it."""
+    from the camp (blue moonshine too, though it really grows only in the mountains), and a mat of
+    duckweed on the shallow water nearest to it."""
     if not SHOWCASE:
         return []
     if getattr(ter, "_showcase", None) is not None:
@@ -242,6 +243,42 @@ def showcase_spots(ter, veg):
     if best:
         out.append(("duckweed", float(best[0]), float(best[1]), cfg.WATER_LEVEL + 0.012))
     ter._showcase = out
+    return out
+
+
+def moonshine_spots(ter):
+    """Where blue moonshine grows: [(x, y)], single flowers a few metres off the mountain trails (the climb
+    to the lookout, the high trail to the pass, the trail along the glacier short of the orcs), high up,
+    on ground about as high as the trail beside it, so that it can be reached."""
+    if getattr(ter, "_moonshine", None) is not None:
+        return ter._moonshine
+    rng = np.random.default_rng(cfg.WORLD_SEED + 229)
+    legs = []
+    for trail in (cfg.PASS_CLIMB, cfg.HIGH_TRAIL, cfg.GLACIER_TRAIL[:-1]):
+        legs.extend(zip(trail[:-1], trail[1:]))
+    ox, oy = cfg.ORC_POST
+    out = []
+    tries = 0
+    while len(out) < MOONSHINE["count"] and tries < 4000:
+        tries += 1
+        (ax, ay), (bx, by) = legs[int(rng.integers(len(legs)))]
+        t = rng.random()
+        px, py = ax + (bx - ax) * t, ay + (by - ay) * t
+        ln = math.hypot(bx - ax, by - ay) or 1.0
+        nx, ny = -(by - ay) / ln, (bx - ax) / ln
+        off = rng.uniform(2.6, 6.0) * rng.choice((-1.0, 1.0))
+        x, y = px + nx * off, py + ny * off
+        h = ter.height(x, y)
+        if h < MOONSHINE["above"] or abs(h - ter.height(px, py)) > 1.6 or ter.in_river(x, y):
+            continue
+        if ter.ice_at(x, y) > 0.1:
+            continue
+        if math.hypot(x - ox, y - oy) < cfg.ORC_POST_RADIUS + 12.0:
+            continue
+        if any(math.hypot(x - qx, y - qy) < MOONSHINE["spacing"] for qx, qy in out):
+            continue
+        out.append((float(x), float(y)))
+    ter._moonshine = out
     return out
 
 
@@ -963,6 +1000,9 @@ class Pickups:
         for k, (x, y) in enumerate(duckweed_spots(ter)):
             at("duckweed", 1, x, y, cfg.WATER_LEVEL + 0.012, fid="k%d" % k)
             self._extra["k%d" % k] = dict(verb="Skim off duckweed")
+        # ---- blue moonshine, by the mountain trails
+        for k, (x, y) in enumerate(moonshine_spots(ter)):
+            at("moonshine", 1, x, y, fid="z%d" % k)
         # ---- the apple trees: apples within reach under the crown, and some fallen into the grass
         for k, (x, y, z, hanging) in enumerate(apple_spots(world.vegetation)):
             fid = "t%d" % k
@@ -1029,6 +1069,24 @@ class Pickups:
             self.regrow(eye)
         fx = self.game.effects
         ex, ey, ez = eye
+        # blue moonshine glows in the moonlight
+        moon = getattr(getattr(self.game.gfx, "sky", None), "moonlight", 0.0)
+        if moon > 0.02:
+            far2 = MOONSHINE["glow_far"] ** 2
+            t = self.game.clock
+            life = max(dt, 0.001) * 0.9
+            for p in self.items:
+                if p.item != "moonshine" or (p.pos[0] - ex) ** 2 + (p.pos[1] - ey) ** 2 > far2:
+                    continue
+                k = (hash_of(str(p.fixed_id)) % 100) / 100.0
+                pulse = 0.82 + 0.18 * math.sin(t * 1.3 + k * 6.0)
+                head = (p.pos[0], p.pos[1], p.pos[2] - 0.22 + 0.13)   # (p.pos stands 0.22 above a plant)
+                fx.glow.spawn(head, (0, 0, 0), 0.30, (0.35, 0.58, 1.0, 0.55 * moon * pulse), life)
+                fx.glow.spawn(head, (0, 0, 0), 0.06, (0.75, 0.88, 1.0, 0.9 * moon * pulse), life)
+                rng = self.game.rng
+                if rng.random() < dt * 1.5:             # now and then a mote of light rises from it
+                    mote = (head[0] + rng.uniform(-0.06, 0.06), head[1] + rng.uniform(-0.06, 0.06), head[2])
+                    fx.glow.spawn(mote, (0, 0, 0.12), 0.018, (0.6, 0.8, 1.0, 0.8 * moon), 1.6)
         # bees about their nests (while there is honey in them and somebody is near enough to see them)
         near = self.near(eye)
         for p in near:

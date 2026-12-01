@@ -104,7 +104,7 @@ number, and the two things in the belt pouch.
   in the quiver on the string.
 - **The herb bag.** A herb bag (Mira sells one) adds 6 places for herbs, yarrow, dandelions,
   thistles, wild garlic, hemp, duckweed, mushrooms (porcini, chanterelles and fly amanitas too),
-  berries and rose hips; these go into the bag first. Resin and
+  berries, rose hips and blue moonshine; these go into the bag first. Resin and
   linen do not belong in it.
 - **Food** gives health back over time, each kind its own amount: an apple 10 over 8 seconds,
   a mushroom 7 over 6, raw meat 5 over 8, bread 22 over 16, a healing herb 30 over 12, roast meat
@@ -383,6 +383,14 @@ number, and the two things in the belt pouch.
   the moss under pines, birches and oaks, and fly amanitas (red with white flecks) under birches
   and pines, each a metre or two from the foot of a tree. Do not eat the fly amanita: it poisons.
   Traders still pay 2 silver for one.
+- **Blue moonshine.** A rare blue flower like a star, that grows only high in the mountains: seven
+  single flowers a few metres off the mountain trails (the climb to the lookout, the high trail to
+  the pass and the trail along the glacier). When the moon is up it glows, seen from 45 m away, so
+  the night is the time to look for it. Show one to Mira and she teaches two potions brewed with it:
+  | Potion | Takes (in the pot) | Does |
+  |---|---|---|
+  | Moonlight draught | 1 blue moonshine, 1 healing draught, 1 water | 50 health at once and 50 over 10 s, stops bleeding, cures poison |
+  | Starlight ward | 1 blue moonshine, 2 chanterelles, 1 honey, 1 water | blows hurt 40 % less for 10 minutes, 40 stamina |
 - **Apple trees.** Seven old apple trees stand in an orchard gone wild beside the camp and in
   the meadow. A few apples hang low enough to pick with `E` and one or two lie in the grass
   below; they grow again like the plants do. Ten bushes bear berries: `E` picks a handful, and the bush bears again after five minutes.

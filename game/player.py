@@ -553,7 +553,7 @@ class Player:
             game.sound.play("eat")
             return True
         game.message("%s: %s" % (d["name"], ", ".join(said) if said else "done"))
-        game.sound.play("drink" if item in ("potion", "antidote", "acorn_brew", "rose_tea") else
+        game.sound.play("drink" if item in ("potion", "antidote", "acorn_brew", "rose_tea", "moon_draught", "moon_ward") else
                         ("pickup" if item == "bandage" else "eat"))
         return True
 
