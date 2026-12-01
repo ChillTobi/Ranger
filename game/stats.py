@@ -767,6 +767,10 @@ REGROW = dict(seconds=480.0, far=35.0,
 # has `fallen` lying in the grass under it
 APPLE_TREES = dict(count=7, hang=(3, 5), fallen=(1, 2))
 
+# For looking at the new plants: a row of each of them close to the camp (and a mat of duckweed on
+# the nearest shallow water). Set to False to take them out again.
+SHOWCASE = True
+
 # ====================================================================== pine resin
 # Lumps of resin sit on the trunks of some pines. Each such pine bears one from time to time:
 # after one was taken (or at the start of a game) the next comes after `wait` seconds (a random time

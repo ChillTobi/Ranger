@@ -134,6 +134,8 @@ class World:
         # (the mushrooms are small: they too stand in gaps of the grass)
         from .pickups import mushroom_spots
         veg.grass_gaps.extend((x, y, 0.7) for _item, _n, x, y in mushroom_spots(ter, veg))
+        from .pickups import showcase_spots
+        veg.grass_gaps.extend((x, y, 0.6) for _item, x, y, z in showcase_spots(ter, veg) if z is None)
         yield "Sowing the grass", 0.72
         veg.build_grass(gfx.tex)
         from .waterplants import WaterPlants

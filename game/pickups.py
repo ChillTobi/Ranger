@@ -9,7 +9,7 @@ from . import tower as tw
 from .items import GROUND_POSE, HELD_AS, ITEMS, item_name, make_item
 from .mathutil import heading_vec, mat_chain, mat_rot_x, mat_rot_z, mat_translate
 from .meshgen import Mesh, blob, box, ellipsoid, quad
-from .stats import APPLE_TREES, BEES, BERRIES, CHEST, REGROW, RESIN, ROSES
+from .stats import APPLE_TREES, BEES, SHOWCASE, BERRIES, CHEST, REGROW, RESIN, ROSES
 
 # Things that lie in the world from the start are many and small: each is one more thing to draw in
 # every frame, so they are drawn only this near (metres from the eye). Dropped things are always drawn.
@@ -196,6 +196,52 @@ def duckweed_spots(ter):
             out.append((float(x), float(y)))
             n += 1
     ter._duckweed_spots = out
+    return out
+
+
+SHOWCASE_ITEMS = ("dandelion", "dandelion", "hemp", "hemp", "porcini", "porcini", "chanterelle", "chanterelle",
+                  "fly_amanita", "fly_amanita", "duckweed")
+
+
+def showcase_spots(ter, veg):
+    """stats.SHOWCASE: [(item, x, y, z or None)]: a few of every new plant on free ground a few metres
+    from the camp, and a mat of duckweed on the shallow water nearest to it."""
+    if not SHOWCASE:
+        return []
+    if getattr(ter, "_showcase", None) is not None:
+        return ter._showcase
+    cx, cy = cfg.CAMP_POS
+    out = []
+    a = math.radians(250.0)                         # on the side towards where the ranger sets out
+    k = 0
+    for step in range(600):
+        if k >= len(SHOWCASE_ITEMS):
+            break
+        r = 11.5 + 1.2 * (step // 60)               # round the camp, from this side outwards both ways
+        j = step % 60
+        b = a + 0.06 * ((j + 1) // 2) * (1 if j % 2 else -1)
+        x, y = cx + math.cos(b) * r, cy + math.sin(b) * r
+        if ter.height(x, y) < 0.8 or ter.altered_at(x, y, 0.5) or ter.in_river(x, y):
+            continue
+        if any(math.hypot(c.x - x, c.y - y) < c.r + 0.8 for c in veg.colliders):
+            continue
+        if any(math.hypot(x - q[1], y - q[2]) < 1.1 for q in out):
+            continue
+        out.append((SHOWCASE_ITEMS[k], float(x), float(y), None))
+        k += 1
+    best = None                                     # the nearest shallow water
+    for r in range(5, 90):
+        for j in range(72):
+            b = j * math.tau / 72
+            x, y = cx + math.cos(b) * r, cy + math.sin(b) * r
+            if 0.08 < ter.waters(x, y) - ter.height(x, y) < 0.5 and not ter.in_river(x, y):
+                best = (x, y)
+                break
+        if best:
+            break
+    if best:
+        out.append(("duckweed", float(best[0]), float(best[1]), cfg.WATER_LEVEL + 0.012))
+    ter._showcase = out
     return out
 
 
@@ -925,6 +971,12 @@ class Pickups:
                 self._extra[fid] = dict(verb="Pick an apple", hpr=(float(hash_of(fid) % 360), 0.0, 0.0))
             else:
                 at("apple", 1, x, y, fid=fid)
+        # ---- stats.SHOWCASE: the new plants close to the camp, to look at them
+        verbs = {"hemp": "Cut hemp", "duckweed": "Skim off duckweed"}
+        for k, (item, x, y, z) in enumerate(showcase_spots(ter, world.vegetation)):
+            at(item, 1 if item != "chanterelle" else 2, x, y, z, fid="y%d" % k)
+            if item in verbs:
+                self._extra["y%d" % k] = dict(verb=verbs[item])
         self._spawns = out
         self._by_id = {e[0]: e for e in out}
         return out
