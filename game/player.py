@@ -8,8 +8,8 @@ from . import config as cfg
 from .collision import MAX_SLOPE, segment_capsule
 from .humanoid import Humanoid
 from .inventory import Inventory
-from .items import BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, make_item
-from .stats import (BLUNT, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
+from .items import BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
+from .stats import (BLUNT, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
                     START_PACK, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
@@ -114,6 +114,10 @@ class Player:
         self.arrow_kind = "arrow"       # what goes on the string: "arrow" or "fire_arrow"
         self.arrow_lit = False          # a fire arrow on the string burns once the bow is drawn
         self.bow_ups = set()            # what was done to his bow: "backing", "string" (see BOW_UPGRADES)
+        self.axe_ups = set()            # and to his axe: "shafting" (see AXE_UPGRADES)
+        for n in getattr(self, "_axe_extra", ()):
+            n.removeNode()
+        self._axe_extra = []            # the nodes that show what was done to the axe
         self.view.bow.set_upgrades(self.bow_ups)
         self.body_bow.set_upgrades(self.bow_ups)
         self.strike_flare = False       # flint and steel struck with the other button: for the flare he carries
@@ -172,6 +176,30 @@ class Player:
         for name in self.bow_ups:
             k *= BOW_UPGRADES[name].get(what, 1.0)
         return k
+
+    def upgrades(self, tool):
+        """What was done to a tool ("bow" or "axe")."""
+        return self.axe_ups if tool == "axe" else self.bow_ups
+
+    def axe_factor(self, what):
+        """What the things done to the axe make of one of its numbers (damage, wear)."""
+        k = 1.0
+        for name in self.axe_ups:
+            k *= AXE_UPGRADES[name].get(what, 1.0)
+        return k
+
+    def axe_changed(self):
+        """Something was done to the axe (or a game was loaded): the binding shows on the axe in his
+        hand, seen from his eyes and on his body."""
+        for n in self._axe_extra:
+            n.removeNode()
+        self._axe_extra = []
+        if "shafting" in self.axe_ups:
+            for holder in (self.view.models["axe"], self.body_items["axe"]):
+                self._axe_extra.append(holder.attachNewNode(item_node("axe_shafting")))
+        hud = getattr(self.game, "hud", None)
+        if hud is not None:
+            hud.weapon_changed()
 
     def bow_changed(self):
         """Something was done to the bow (or a game was loaded): it shows on the bow he holds."""
@@ -241,7 +269,8 @@ class Player:
         if w not in self.edge:
             return
         before = self.edge_word(w)
-        self.edge[w] = max(0.0, self.edge[w] - EDGE[w].get(how, 0.0))
+        wear = EDGE[w].get(how, 0.0) * (self.axe_factor("wear") if w == "axe" else 1.0)
+        self.edge[w] = max(0.0, self.edge[w] - wear)
         after = self.edge_word(w)
         if after != before:
             name = WEAPON_NAMES[w].lower()
@@ -1254,6 +1283,8 @@ class Player:
                 if h is not None and (c not in hits or h[0] < hits[c][0]):
                     hits[c] = (h[0], h[1], d)
         dmg = a["dmg"] * (0.6 if self.tired else 1.0) * self.attack_factor() * self.edge_factor()
+        if self.weapon == "axe":
+            dmg *= self.axe_factor("damage")
         if hits:
             self.wear_edge("hit")
             order = sorted(hits.items(), key=lambda kv: kv[1][0])
@@ -1737,7 +1768,7 @@ class Player:
                 "buffs": {k: [v[0], round(v[1], 1)] for k, v in self.buffs.items()},
                 "breath": round(self.breath, 3),
                 "edge": {k: round(v, 3) for k, v in self.edge.items()}, "arrow_kind": self.arrow_kind,
-                "bow_ups": sorted(self.bow_ups), "inventory": self.inventory.to_save()}
+                "bow_ups": sorted(self.bow_ups), "axe_ups": sorted(self.axe_ups), "inventory": self.inventory.to_save()}
 
     def from_save(self, d):
         self.reset(float(d["x"]), float(d["y"]), float(d.get("yaw", 0.0)))
@@ -1762,6 +1793,8 @@ class Player:
         self.arrow_kind = d["arrow_kind"] if d.get("arrow_kind") in ("arrow", "fire_arrow", "blunt_arrow") else "arrow"
         self.bow_ups = set(k for k in d.get("bow_ups", []) if k in BOW_UPGRADES)
         self.bow_changed()
+        self.axe_ups = set(k for k in d.get("axe_ups", []) if k in AXE_UPGRADES)
+        self.axe_changed()
         self.breath = clamp(float(d.get("breath", 1.0)), 0.0, 1.0)
         w = d.get("weapon", "fist")
         self.weapon = w if (w in WEAPON_ORDER and self.has_weapon(w)) else "fist"

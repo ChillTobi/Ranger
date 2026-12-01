@@ -7,7 +7,7 @@ from panda3d.core import TransparencyAttrib
 import math
 
 from .items import ITEMS, item_name
-from .stats import ANY, BOW_UPGRADES, FIRE, RECIPES, STICK
+from .stats import ANY, FIRE, RECIPES, STICK, UPGRADES
 from .ui import GOLD, GREY, PARCH, PARCH_DIM, RED
 
 ROWS = 7
@@ -63,25 +63,31 @@ def _use_up(game, what, n):
         p.inventory.remove(what, n)
 
 
+def tool_of(key):
+    """The tool a recipe that is an upgrade is done to: "bow" or "axe"."""
+    return RECIPES[key].get("tool", "bow")
+
+
 def done(game, key):
-    """Has a thing that is done only once (to the bow) been done already?"""
-    return RECIPES[key].get("upgrade") in game.player.bow_ups
+    """Has a thing that is done only once (to the bow or the axe) been done already?"""
+    return RECIPES[key].get("upgrade") in game.player.upgrades(tool_of(key))
 
 
 def make(game, key, times=1):
     """Use up what a recipe takes and give what it gives, `times` over. Returns (item, how many).
-    A recipe that does something to the bow gives ("bow", 1) and is done once."""
+    A recipe that does something to the bow or the axe gives (that tool, 1) and is done once."""
     p = game.player
     inv = p.inventory
     r = RECIPES[key]
     if r.get("upgrade"):
+        tool = tool_of(key)
         for what, n in r["needs"].items():
             _use_up(game, what, n)
-        p.bow_ups.add(r["upgrade"])
-        p.bow_changed()
+        p.upgrades(tool).add(r["upgrade"])
+        p.axe_changed() if tool == "axe" else p.bow_changed()
         game.flags["made_" + key] = True
         p.pack_changed()
-        return "bow", 1
+        return tool, 1
     item, count = r["gives"]
     for what, n in r["needs"].items():
         _use_up(game, what, n * times)
@@ -97,10 +103,16 @@ def make(game, key, times=1):
     return item, made
 
 
-def upgrade_text(name):
-    """What something done to the bow brings, in a few words."""
-    u = BOW_UPGRADES[name]
+def upgrade_text(name, tool="bow"):
+    """What something done to the bow or the axe brings, in a few words."""
+    u = UPGRADES[tool][name]
     parts = []
+    if tool == "axe":
+        if "damage" in u:
+            parts.append("its blows strike %d %% harder" % round((u["damage"] - 1.0) * 100.0))
+        if "wear" in u:
+            parts.append("its edge wears down %d %% slower" % round((1.0 - u["wear"]) * 100.0))
+        return ", ".join(parts)
     if "damage" in u:
         parts.append("arrows strike %d %% harder" % round((u["damage"] - 1.0) * 100.0))
     if "speed" in u:

@@ -348,6 +348,7 @@ number, and the two things in the belt pouch.
   | Meat bait | 1 raw meat | 2 baits (half a piece each) |
   | Bow: a backing of hide | 1 hide glue, 2 deer hides, 2 tallow | arrows strike 20 % harder and fly 10 % faster |
   | Bow: a reinforced string | 4 hides, 1 tallow, 1 fur | the bow is drawn in 25 % less time, the next arrow is on the string 30 % sooner |
+  | Axe: a bound shaft | 2 leather (deer or goat hides), 2 ropes | the axe strikes 10 % harder and its edge wears down half as fast; the cord binding under the head and the leather grip show on the axe |
   | Blunt arrows | 1 firewood, 1 feather, 1 pine resin, 1 antler | 2 blunt arrows |
   | Rabbit stick | 1 firewood, and a burning fire close by to harden it | 1 rabbit stick (four throws) |
   | Rabbit stick bound with hide | 1 rabbit stick (a worn one is whole again), 1 hide | 1 bound rabbit stick (ten throws) |

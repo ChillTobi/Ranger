@@ -105,6 +105,54 @@ def build_axe():
     return m
 
 
+def build_axe_shafting():
+    """What the bound shaft adds to the axe (laid over build_axe): a binding of hide cord wound
+    tight round the haft below the head, with two strips of rawhide running up under it to the
+    eye, and the whole grip wrapped in a spiral of leather."""
+    m = Mesh()
+    cord = (0.56, 0.44, 0.30, 1.0)
+    cord_dark = (0.44, 0.33, 0.21, 1.0)
+    strip = (0.66, 0.56, 0.40, 1.0)
+
+    def haft(y):                                    # the half widths of the haft there (x, z)
+        return float(np.interp(y, (-0.16, 0.0, 0.18, 0.36, 0.50), (0.0145, 0.013, 0.0125, 0.013, 0.014))), \
+            float(np.interp(y, (-0.16, 0.0, 0.18, 0.36, 0.50), (0.019, 0.017, 0.0165, 0.017, 0.0185)))
+
+    def loop(y0, y1, turns, lift, n=14):
+        """A cord wound round the haft from y0 to y1 (lift: how far it stands off the wood)."""
+        pts = []
+        steps = max(2, int(turns * n))
+        for i in range(steps + 1):
+            t = i / steps
+            a = t * turns * math.tau
+            y = y0 + (y1 - y0) * t
+            rx, rz = haft(y)
+            pts.append((math.cos(a) * (rx + lift), y, math.sin(a) * (rz + lift)))
+        return pts
+
+    # rawhide strips (langets) up both flat sides of the haft into the eye of the head
+    for sx in (-1.0, 1.0):
+        rx, _rz = haft(0.36)
+        m.add_mesh(box(0.003, 0.15, 0.016, (sx * (rx + 0.0012), 0.335, 0.0), strip))
+    # the binding: tight turns of cord over the strips, from the head down a hand's breadth
+    m.add_mesh(tube(loop(0.300, 0.404, 20, 0.0042), 0.0028, segs=4, color=cord))
+    for y in (0.300, 0.404):                        # a darker turn at each end, where the cord is tied off
+        m.add_mesh(tube(loop(y - 0.003, y + 0.003, 1.2, 0.0058), 0.0026, segs=4, color=cord_dark))
+    # the grip: a spiral of leather strap over the whole lower haft, with its edges standing proud
+    y0, y1 = -0.155, 0.10
+    sleeve = []
+    for i in range(9):
+        y = y0 + (y1 - y0) * i / 8
+        rx, rz = haft(y)
+        sleeve.append(((0, y, 0.0), (rx + 0.0032, rz + 0.0032)))
+    m.add_mesh(tube([q[0] for q in sleeve], [q[1] for q in sleeve], segs=10, cap_start=True,
+                    color=(0.33, 0.22, 0.14, 1.0), frame_x=(1, 0, 0)))
+    m.add_mesh(tube(loop(y0 + 0.004, y1 - 0.004, 9, 0.0046, 16), 0.0016, segs=4, color=(0.22, 0.14, 0.09, 1.0)))
+    for y in (y0 + 0.004, y1 - 0.003):              # a turn of cord holds each end of the strap
+        m.add_mesh(tube(loop(y - 0.003, y + 0.003, 2, 0.0052), 0.0022, segs=4, color=cord))
+    return m
+
+
 # the bow bends: grip, two limbs and the nocking point of the string are its joints
 BOW_JOINTS = [("grip", None, (0.0, 0.0, 0.0)), ("upper", "grip", (0.0, 0.0, 0.10)),
               ("lower", "grip", (0.0, 0.0, -0.10)), ("nock", "grip", (0.0, -0.165, 0.0))]
@@ -1407,7 +1455,7 @@ BUILDERS = {
     "thistle": build_thistle, "wild_garlic": build_wild_garlic, "berries": build_berries,
     "flare": lambda: _build_stick(False), "burnt_stick": lambda: _build_stick(True),
     "firestriker": build_firestriker, "steel": build_steel, "flint": build_flint, "bottle": build_bottle,
-    "knife": build_knife, "axe": build_axe, "bow": build_bow, "arrow": build_arrow,
+    "knife": build_knife, "axe": build_axe, "axe_shafting": build_axe_shafting, "bow": build_bow, "arrow": build_arrow,
     "apple": build_apple, "bread": build_bread, "herb": build_herb, "mushroom": build_mushroom,
     "porcini": build_porcini, "chanterelle": build_chanterelle, "fly_amanita": build_fly_amanita, "hemp": build_hemp,
     "duckweed": build_duckweed,

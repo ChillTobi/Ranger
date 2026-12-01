@@ -312,6 +312,7 @@ HERB_BAG = dict(places=6, holds=("herb", "yarrow", "dandelion", "thistle", "wild
 # deer hides are kept for what needs them; a bear's hide is too good for it and is never taken).
 ANY = dict(
     any_hide=dict(name="Hide", plural="Hides", items=("goat_hide", "hide")),
+    leather=dict(name="Leather (a hide)", plural="Leather (hides)", items=("goat_hide", "hide")),
     any_fur=dict(name="Fur", plural="Furs", items=("pelt", "fox_pelt", "wolf_pelt")),
     # (a worn stick is bound first: the binding makes it whole again)
     any_stick=dict(name="Rabbit stick", plural="Rabbit sticks", items=tuple(i for i in STICKS if not stick_left(i)[0])),
@@ -400,6 +401,13 @@ BOW_UPGRADES = dict(
     backing=dict(name="a backing of hide", damage=1.20, speed=1.10),
     string=dict(name="a reinforced string", draw=0.75, nock=0.70),
 )
+# what can be done to the axe, once: damage = its blows strike so much harder, wear = its edge wears
+# down at this part of the pace
+AXE_UPGRADES = dict(
+    shafting=dict(name="a bound shaft", damage=1.10, wear=0.5),
+)
+# (which tool a recipe with an "upgrade" is done to: its "tool", the bow if it names none)
+UPGRADES = dict(bow=BOW_UPGRADES, axe=AXE_UPGRADES)
 # how likely an arrow can be pulled out and used again, by what it struck
 ARROW_KEEP = dict(wood=0.80, stone=0.10, creature=0.95, ground=0.50)
 
@@ -583,6 +591,8 @@ RECIPES = dict(
                      where="craft", known=True),
     bow_string=dict(name="Bow: a reinforced string", needs=dict(any_hide=4, tallow=1, any_fur=1), upgrade="string",
                     where="craft", known=True),
+    axe_shafting=dict(name="Axe: a bound shaft", needs=dict(leather=2, rope=2), upgrade="shafting", tool="axe",
+                      where="craft", known=True),
     # ---- round seven: rope from hides (the bigger the hide, the more), the trap, bait for the fox
     rope_pelt=dict(name="Rope from a rabbit pelt", needs=dict(pelt=1), gives=("rope", 1), where="craft", known=True),
     rope_fox=dict(name="Rope from a fox pelt", needs=dict(fox_pelt=1), gives=("rope", 1), where="craft", known=True),

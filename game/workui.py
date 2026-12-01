@@ -6,9 +6,9 @@ from direct.gui import DirectGuiGlobals as DGG
 from direct.gui.DirectGui import DirectButton, DirectFrame
 from panda3d.core import TransparencyAttrib
 
-from .craftui import done, effect_text, have, make, need_name, upgrade_text
+from .craftui import done, effect_text, have, make, need_name, tool_of, upgrade_text
 from .items import ITEMS, item_name
-from .stats import BOW_UPGRADES, QUIVER, RECIPES
+from .stats import QUIVER, RECIPES, UPGRADES
 from .ui import GOLD, GREY, PARCH, PARCH_DIM, RED, SLOT, SLOT_HI
 
 ROWS = 18
@@ -75,12 +75,12 @@ class WorkScreen:
 
     def times(self, key):
         """How many times over the ranger could make a thing with what he carries. (What is done to
-        the bow is done once, and he must have the bow.)"""
+        the bow or the axe is done once, and he must have that tool.)"""
         if not self.knows(key):
             return 0
         n = min(have(self.game, what) // n for what, n in RECIPES[key]["needs"].items())
         if RECIPES[key].get("upgrade"):
-            return min(n, 1) if (self.game.player.inventory.has("bow") and not done(self.game, key)) else 0
+            return min(n, 1) if (self.game.player.inventory.has(tool_of(key)) and not done(self.game, key)) else 0
         if self.full(key):
             return 0
         item, count = RECIPES[key]["gives"]
@@ -145,11 +145,12 @@ class WorkScreen:
         key = self.shown[self.selected]
         r = RECIPES[key]
         up = r.get("upgrade")
-        item, count = ("bow", 1) if up else r["gives"]
+        tool = tool_of(key)
+        item, count = (tool, 1) if up else r["gives"]
         self.d_name.setText(r["name"])
         if up:
-            does = upgrade_text(up)
-            self.d_gives.setText("Your bow gets %s:\n%s" % (BOW_UPGRADES[up]["name"], does[0].upper() + does[1:]))
+            does = upgrade_text(up, tool)
+            self.d_gives.setText("Your %s gets %s:\n%s" % (tool, UPGRADES[tool][up]["name"], does[0].upper() + does[1:]))
         else:
             if isinstance(count, tuple):
                 many = "%d to %d %s" % (count[0], count[1], item_name(item, 2).lower())
@@ -171,7 +172,8 @@ class WorkScreen:
             label.setText("")
         if up:
             self.d_text.setText("It is done already." if done(g, key) else (
-                "This is done to the bow you carry, once." if g.player.inventory.has("bow") else "You carry no bow."))
+                "This is done to the %s you carry, once." % tool if g.player.inventory.has(tool) else
+                "You carry no %s." % tool))
         elif knows and self.full(key):
             self.d_text.setText("You cannot carry more arrows: the quiver takes %d, the pack %d more." % (
                 QUIVER["holds"], QUIVER["pack"]))
@@ -202,11 +204,12 @@ class WorkScreen:
         key = self.shown[self.selected]
         times = min(times, self.times(key))
         up = RECIPES[key].get("upgrade")
+        tool = tool_of(key)
         if times <= 0:
             if up and done(g, key):
                 self.info.setText("That is done already.")
-            elif up and not g.player.inventory.has("bow"):
-                self.info.setText("You carry no bow.")
+            elif up and not g.player.inventory.has(tool):
+                self.info.setText("You carry no %s." % tool)
             elif self.full(key):
                 self.info.setText("You cannot carry more arrows.")
             else:
@@ -214,8 +217,8 @@ class WorkScreen:
             return
         item, made = make(g, key, times)
         if up:
-            self.info.setText("Done: your bow has %s now." % BOW_UPGRADES[up]["name"])
-            g.message("Your bow has %s now." % BOW_UPGRADES[up]["name"])
+            self.info.setText("Done: your %s has %s now." % (tool, UPGRADES[tool][up]["name"]))
+            g.message("Your %s has %s now." % (tool, UPGRADES[tool][up]["name"]))
         else:
             self.info.setText("You make: %s%s." % (item_name(item, made), " (%d)" % made if made > 1 else ""))
         g.sound.play("pickup", 0.9, pitch=0.9)

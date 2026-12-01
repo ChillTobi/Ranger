@@ -11,7 +11,7 @@ from .inventory import BAG_SLOTS, COLUMNS, QUICK, QUIVER_PLACES, SLOTS, WORN, qu
 from .stats import BELT
 from .craftui import effect_text
 from .items import HELD_AS, ITEMS, item_name
-from .stats import BOW_UPGRADES, FIRE, QUIVER, WATER, WEAR_SLOTS
+from .stats import AXE_UPGRADES, BOW_UPGRADES, FIRE, QUIVER, WATER, WEAR_SLOTS
 from .ui import GOLD, PARCH, PARCH_DIM, SLOT, SLOT_HI
 
 CELL = 0.160
@@ -309,6 +309,8 @@ class InventoryScreen:
             stats.append("Its edge is %s (%d %%)" % (p.edge_word(item), round(p.edge[item] * 100)))
         if item == "bow" and p.bow_ups:
             stats.append("It has " + " and ".join(BOW_UPGRADES[u]["name"] for u in sorted(p.bow_ups)))
+        if item == "axe" and p.axe_ups:
+            stats.append("It has " + " and ".join(AXE_UPGRADES[u]["name"] for u in sorted(p.axe_ups)))
         held = HELD_AS.get(item, item)
         if held == g.player.weapon:
             stats.append("In your hand")
