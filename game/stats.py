@@ -54,6 +54,9 @@ ITEMS = {
                        stamina=30, desc="Hot from the fire. Restores much health and stamina."),
     "potion": dict(name="Healing draught", plural="Healing draughts", kind="food", stack=10, value=15, heal=75,
                    time=10, desc="Bitter and green. Heals grievous wounds."),
+    "snake_hide": dict(name="Adder skin", plural="Adder skins", kind="loot", stack=20, value=6,
+                       desc="The skin of an adder, the dark zigzag still bright on it. The herb woman has a use "
+                            "for them; the traders pay a little."),
     "squirrel_pelt": dict(name="Squirrel pelt", plural="Squirrel pelts", kind="loot", stack=20, value=3,
                           desc="A small red pelt with its bushy tail. Soft, and worth a little silver."),
     "pelt": dict(name="Rabbit pelt", plural="Rabbit pelts", kind="loot", stack=20, value=4,
@@ -487,6 +490,7 @@ SNEAK = dict(
 ANIMALS = dict(
     rabbit=dict(health=8.0, loot=(("raw_meat", 1), ("pelt", 1))),
     squirrel=dict(health=5.0, loot=(("raw_meat", 1), ("squirrel_pelt", 1))),
+    snake=dict(health=10.0, loot=(("raw_meat", 1), ("snake_hide", 1))),
     # (tallow: how often an animal has some, and how many lumps then)
     doe=dict(health=90.0, loot=(("raw_meat", 4), ("hide", 1)), tallow=(0.5, (1, 2))),
     stag=dict(health=115.0, loot=(("raw_meat", 6), ("hide", 1), ("antlers", 1)), tallow=(0.5, (1, 2))),
@@ -754,7 +758,16 @@ FOES = dict(
     orc=dict(crit=(0.12, 1.6), bleed=(0.45, 2.0, 8.0)),             # a spear
     orc_archer=dict(crit=(0.14, 1.6), bleed=(0.30, 1.5, 6.0)),
     scout=dict(crit=(0.16, 1.7), bleed=(0.40, 2.0, 8.0)),          # Rayna's sword
+    snake=dict(poison=(0.50, 1.2, 25.0)),                            # an adder's bite: half of them venomous
 )
+
+# ====================================================================== adders
+# In the warm grass by the rocks. Within `warn` metres an adder raises its head and hisses; within `strike`
+# it strikes: it draws back for `windup` seconds, bites for `damage` (and venom half the time, see
+# FOES["snake"]), takes `recover` seconds to draw back and waits `cooldown` before the next strike.
+ADDER = dict(count=7, warn=3.2, strike=1.35, windup=0.32, recover=0.35, cooldown=1.4, damage=6.0)
+# Mira pays for adders' hides: so many, for anti-poison and silver
+SNAKE_QUEST = dict(hides=2, antidotes=2, coins=20)
 
 # ====================================================================== Rayna, the scout on the meadow road
 # She is friendly until the ranger strikes her, or insults her a second time after she warned him; then

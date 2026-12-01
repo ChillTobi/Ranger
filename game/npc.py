@@ -10,7 +10,7 @@ from .items import BowModel, make_item
 from panda3d.core import LPoint3f, LVector3f
 
 from .mathutil import angle_diff, clamp, damp, heading_to, heading_vec, turn_towards, wrap_angle
-from .stats import FIGHT, FOOTWORK, GARRICK, HELMETS, MIRA, ORC, SCOUT, SNEAK, STRANGER, WEAPONS
+from .stats import FIGHT, FOOTWORK, GARRICK, HELMETS, MIRA, ORC, SCOUT, SNAKE_QUEST, SNEAK, STRANGER, WEAPONS
 
 
 class Person(Creature):
@@ -1848,6 +1848,7 @@ class Herbalist(Friend):
 
         def lore():
             f["purse_told"] = True
+            f["snake_told"] = True
             return self.menu(game, "Starflowers grow where the ground is damp, yarrow and dandelions in the open grass, "
                                    "thistles by the paths, wild garlic under the old trees, wild carrots in the "
                                    "meadow, hemp at the edges of the wood; worms where the earth is wet by the "
@@ -1856,6 +1857,8 @@ class Herbalist(Friend):
                                    "meadow still bear. Leave the red caps with the white flecks alone: the fly "
                                    "amanita makes you sick. High up by the mountain paths, they say, a blue flower "
                                    "grows that shines under the moon. I have seldom seen it. "
+                                   "Mind the adders in the warm grass by the rocks: half their bites carry venom. "
+                                   "If you kill one, bring me its skin; for two I give you anti-poison and silver. "
                                    "And they say a drowned pedlar's purse lies on the bed of the lake, where it is "
                                    "deepest. I never dived for it.")
 
@@ -1877,6 +1880,23 @@ class Herbalist(Friend):
                                        "flowers. Honey I can sell you: or ask the wild bees in the old oaks, but "
                                        "light your pipe first. Smoke makes them gentle.")
             opts.append(("Is there something for a tired man?", tea))
+        want = SNAKE_QUEST["hides"]
+        if inv.count("snake_hide") and not f.get("mira_snakes"):
+            def hides():
+                n = inv.count("snake_hide")
+                if n < want:
+                    f["snake_told"] = True
+                    return self.menu(game, "One adder skin. Good; bring me %s and I pay for them."
+                                     % ("another" if want - n == 1 else "%d more" % (want - n)))
+                inv.remove("snake_hide", want)
+                f["mira_snakes"] = True
+                game.give("antidote", SNAKE_QUEST["antidotes"])
+                game.give("coin", SNAKE_QUEST["coins"])
+                return self.menu(game, "She turns the skins over in her hands, pleased. \"Fine skins. The venom "
+                                       "glands I boil down for my anti-poison; the skins dry nicely for a belt. "
+                                       "Here: two flasks of anti-poison for you, you will want them, and %d "
+                                       "silver.\"" % SNAKE_QUEST["coins"])
+            opts.append(("I have adder skins for you.", hides))
         if inv.count("moonshine") and not {"moon_draught", "moon_ward"} <= game.recipes:
             def moon():
                 game.learn("moon_draught", "moon_ward")

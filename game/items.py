@@ -1468,6 +1468,26 @@ def build_javelin(head=STEEL_DARK):
     return m
 
 
+def build_snake_hide():
+    """An adder's skin, flattened and dried, lying in a loose S; the dark zigzag down its middle."""
+    m = Mesh()
+    n = 24
+    pts, radii = [], []
+    for i in range(n):
+        t = i / (n - 1)
+        pts.append((0.06 * math.sin(t * math.pi * 2.0), -0.26 + 0.52 * t, 0.004))
+        w = 0.040 * math.sin(min(1.0, t * 1.2) * math.pi * 0.95) ** 0.6 + 0.004
+        radii.append((w, 0.003))
+    strip = tube(pts, radii, segs=8, cap_start=True, cap_end=True, color=(0.56, 0.52, 0.38, 1.0),
+                 frame_x=(1.0, 0.0, 0.0))
+    y = strip.pos[:, 1]
+    x = strip.pos[:, 0] - 0.06 * np.sin((y + 0.26) / 0.52 * math.pi * 2.0)
+    dark = np.abs(x - 0.018 * np.sin(y * 70.0)) < 0.010
+    strip.col[dark, :3] = (0.14, 0.12, 0.09)
+    m.add_mesh(strip)
+    return m
+
+
 def build_acorn_brew():
     m = lathe([(0.0, 0.0), (0.026, 0.0), (0.031, 0.014), (0.031, 0.060), (0.020, 0.082), (0.011, 0.092),
                (0.011, 0.110), (0.014, 0.112), (0.014, 0.112), (0.0, 0.112)], 10, (0.20, 0.13, 0.08, 1.0))
@@ -1550,7 +1570,7 @@ BUILDERS = {
     "eagle_feather": build_eagle_feather, "herb_bag": build_herb_bag, "resin": build_resin,
     "resin_bark": build_resin_bark, "feather": build_feather, "wire": build_wire, "fire_arrow": build_fire_arrow,
     "carrot": build_carrot, "carrot_plant": build_carrot_plant, "acorn": build_acorn, "walnut": build_walnut,
-    "sword": build_sword, "javelin": build_javelin,
+    "sword": build_sword, "javelin": build_javelin, "snake_hide": build_snake_hide,
     "javelin_worn": lambda: build_javelin((0.36, 0.35, 0.34, 1.0)),
     "javelin_dull": lambda: build_javelin((0.30, 0.27, 0.24, 1.0)),
     "roast_acorn": lambda: build_acorn((0.30, 0.19, 0.10, 1.0), (0.20, 0.14, 0.08, 1.0)),
@@ -1599,7 +1619,7 @@ GROUND_POSE = {
     "watcher_cloak": ((15, 0, 0), 0.0), "eagle_feather": ((40, 0, 0), 0.0), "herb_bag": ((0, 0, 0), 0.0),
     "resin": ((0, 0, 0), 0.0), "feather": ((40, 0, 0), 0.0), "wire": ((0, 0, 0), 0.0),
     "fire_arrow": ((15, 0, 0), 0.02), "carrot": ((30, 0, 0), 0.0), "acorn": ((0, 0, 0), 0.0), "walnut": ((0, 0, 0), 0.0),
-    "sword": ((0, 0, 0), 0.02), "javelin": ((0, 0, 0), 0.012), "javelin_worn": ((0, 0, 0), 0.012),
+    "sword": ((0, 0, 0), 0.02), "javelin": ((0, 0, 0), 0.012), "snake_hide": ((0, 0, 0), 0.0), "javelin_worn": ((0, 0, 0), 0.012),
     "javelin_dull": ((0, 0, 0), 0.012),
     "roast_acorn": ((0, 0, 0), 0.0), "acorn_brew": ((0, 0, 0), 0.0), "ranger_stew": ((0, 0, 0), 0.0),
     "wood": ((35, 0, 0), 0.0), "pot": ((0, 0, 0), 0.0), "potato": ((0, 0, 0), 0.0), "oat": ((0, 0, 0), 0.0),
@@ -1641,7 +1661,7 @@ ICON_POSE = {
     "watcher_cloak": ((0, 44, 0), 0, 0.88), "eagle_feather": ((0, 86, 0), -38, 0.92), "herb_bag": ((0, 12, 0), 0, 0.80),
     "resin": ((0, 40, 0), 0, 0.62), "feather": ((0, 86, 0), -40, 0.92), "wire": ((0, 50, 0), 0, 0.74),
     "fire_arrow": ((-90, 0, 0), -42, 0.92), "carrot": ((0, 80, 0), -36, 0.88), "acorn": ((0, 50, 0), 0, 0.66), "walnut": ((0, 40, 0), 0, 0.66),
-    "javelin": ((-90, 0, 0), -42, 0.92), "sword": ((-90, 0, 0), -42, 0.92),
+    "javelin": ((-90, 0, 0), -42, 0.92), "sword": ((-90, 0, 0), -42, 0.92), "snake_hide": ((0, 60, 0), 0, 0.90),
     "javelin_worn": ((-90, 0, 0), -42, 0.92), "javelin_dull": ((-90, 0, 0), -42, 0.92),
     "roast_acorn": ((0, 50, 0), 0, 0.66), "acorn_brew": ((0, 10, 0), 0, 0.74), "ranger_stew": ((0, 36, 0), 0, 0.80),
     "wood": ((20, 30, 0), -18, 0.90), "pot": ((0, 14, 0), 0, 0.84), "potato": ((0, 40, 0), 0, 0.72),

@@ -1,11 +1,14 @@
 """Who lives in the valley, and the things they do to each other."""
 import math
+import random
+
+import numpy as np
 
 from panda3d.core import BitMask32
 
 from . import config as cfg
 from . import tower as tw
-from .animals import Goat, Animal, Deer, Rabbit, Squirrel
+from .animals import Goat, Animal, Deer, Rabbit, Snake, Squirrel
 from .beasts import Bear, Fox, Wolf
 from .ducks import Duck, Flock
 from .mathutil import heading_to
@@ -60,6 +63,39 @@ class Creatures:
         self.all.append(c)
         self.by_id[c.id] = c
         return c
+
+    def _adder_places(self):
+        """Where the adders live: beside rocks in the open (warm, out of the deep wood), in the valley, away
+        from the camp, the tower and the paths, and far from each other; where there are not rocks enough,
+        in open grass at the edge of the wood. [(x, y, yaw)]"""
+        from .stats import ADDER
+        world = self.game.world
+        ter = world.terrain
+        rng = random.Random(cfg.WORLD_SEED + 241)
+        places = [(c.x, c.y, c.r) for c in world.vegetation.colliders if c.kind == "rock" and math.hypot(c.x, c.y) < 108.0]
+        rng.shuffle(places)
+        for _ in range(400):                    # (then open grass)
+            a = rng.uniform(0.0, math.tau)
+            r = rng.uniform(20.0, 105.0)
+            places.append((math.cos(a) * r, math.sin(a) * r, 0.0))
+        cx, cy = cfg.CAMP_POS
+        tx, ty = cfg.TOWER_POS
+        out = []
+        for px, py, pr in places:
+            if len(out) >= ADDER["count"]:
+                break
+            a = rng.uniform(0.0, math.tau)
+            x, y = px + math.cos(a) * (pr + 0.6), py + math.sin(a) * (pr + 0.6)
+            if ter.height(x, y) < 0.8 or ter.mask_at(ter.path_dist, x, y) < 3.0 or ter.altered_at(x, y, 1.0):
+                continue
+            if float(ter.forest_density(np.array([x]), np.array([y]))[0]) > 0.55:
+                continue
+            if math.hypot(x - cx, y - cy) < 30.0 or math.hypot(x - tx, y - ty) < 25.0:
+                continue
+            if any(math.hypot(x - qx, y - qy) < 24.0 for qx, qy, _a in out):
+                continue
+            out.append((x, y, rng.uniform(0.0, 360.0)))
+        return out
 
     def _squirrel_trees(self):
         """The trees the squirrels live at: (x, y, radius of the trunk). Every walnut tree, and three oaks far
@@ -146,6 +182,9 @@ class Creatures:
                                       (-62.0, 38.0), (8.0, 78.0), (86.0, 22.0), (-6.0, -52.0), (30.0, -30.0))):
             x, y = self._land(px, py, 0.8)
             self.add(Rabbit(game, "rabbit_%d" % i, x, y, 36.0 * i))
+        # ---- adders: in the warm grass by the rocks
+        for i, (x, y, yaw) in enumerate(self._adder_places()):
+            self.add(Snake(game, "adder_%d" % i, x, y, yaw))
         # ---- squirrels: one at each walnut tree, and a few at oaks across the valley, each keeping to its tree
         for i, (tx, ty, tr) in enumerate(self._squirrel_trees()):
             a = 1.3 + i * 2.1

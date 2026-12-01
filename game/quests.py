@@ -3,7 +3,7 @@ done. The titles stand on the left; a click on one shows on the right what the b
 from direct.gui.DirectGui import DirectFrame
 from panda3d.core import TransparencyAttrib
 
-from .stats import FIRE
+from .stats import FIRE, SNAKE_QUEST
 from .ui import GOLD, GREY, PARCH, PARCH_DIM
 
 # Each quest: an id, a title, and three functions of the game:
@@ -179,6 +179,12 @@ QUESTS = (
          text=lambda g: "Mira says a drowned pedlar's purse lies on the bed of the lake, where it is deepest. "
                         "Swimming, look down and swim forward to dive (%s takes you down, %s up). Mind your "
                         "breath." % (g.key_label("duck"), g.key_label("jump"))),
+    dict(id="adders", title="Adders in the grass",
+         known=_f("snake_told", "snake_seen"), done=_f("mira_snakes"),
+         text=lambda g: "Adders lie in the warm grass by the rocks, away from the deep wood. Come close and one "
+                        "raises its head and hisses; closer, and it strikes: half its bites carry venom. Mira the "
+                        "herb woman wants %d adder skins, for anti-poison and silver. You carry %d."
+                        % (SNAKE_QUEST["hides"], g.player.inventory.count("snake_hide"))),
     dict(id="fish", title="A fish for supper",
          known=_f("has_rod"), done=_f("fish_caught"),
          text=lambda g: "Take the rod in your hands (%s). Standing at the water, the left button casts the line; "

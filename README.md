@@ -258,6 +258,13 @@ number, and the two things in the belt pouch.
   4.2 m high, and waits there until you have gone well away before it comes down. Up the tree it
   can still be shot, and falls. A blunt arrow or a thrown rabbit stick kills one outright. A
   squirrel gives 1 piece of meat and a squirrel pelt (3 silver).
+- **Adders** lie in the warm grass beside rocks, out in the open away from the deep wood: seven
+  of them in the valley. One lies coiled in the sun or slides about near its place. Come within
+  about 3 m and it raises its head and hisses; come within 1.35 m and it strikes: 6 damage, and
+  half its bites carry venom (1.2 health a second for 25 seconds; anti-poison cures it). You can
+  parry a strike. Struck from out of its reach it slides away. It has 10 health. Skinned, an adder
+  gives 1 piece of meat and an adder skin (6 silver). Mira wants two adder skins and pays for them
+  with two anti-poisons and 20 silver (the quest *Adders in the grass*).
 - **Mountain goats** live in the high country behind the lookout. They notice you 1.6 times as
   far off as a deer does, so they are harder to stalk. A goat gives 3 pieces of meat, a hide and
   2 horns (9 silver each).

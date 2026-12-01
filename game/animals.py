@@ -1,4 +1,4 @@
-"""Deer, rabbits and squirrels: skinned models, procedural gaits and a shy, wary mind."""
+"""Deer, rabbits, squirrels and adders: skinned models, procedural gaits and a shy, wary mind."""
 import math
 import random
 
@@ -11,7 +11,7 @@ from .mathutil import (clamp, damp, ease_in_out, four_legs, heading_to, heading_
 from .meshgen import SKINS, Mesh, ellipsoid, tube
 from .skeleton import Skeleton
 from . import config as cfg
-from .stats import GOAT, EDGE, ANIMALS, BLUNT, DEER_HIT, FIRE_ARROW, SNEAK, STALK
+from .stats import ADDER, GOAT, EDGE, ANIMALS, BLUNT, DEER_HIT, FIRE_ARROW, SNEAK, STALK
 
 # ====================================================================== deer model
 DEER_JOINTS = [
@@ -297,11 +297,69 @@ def build_squirrel():
     return m
 
 
+# ====================================================================== adder model
+# a chain of joints from the tail (the root) to the head, along +y; the body bends at each
+SNAKE_N = 10
+SNAKE_LEN = 0.86
+SNAKE_JOINTS = [("s0", None, (0.0, -SNAKE_LEN * 0.5, 0.022))]
+for _i in range(1, SNAKE_N):
+    SNAKE_JOINTS.append(("s%d" % _i, "s%d" % (_i - 1), (0.0, -SNAKE_LEN * 0.5 + _i * SNAKE_LEN / (SNAKE_N - 1) * 0.94,
+                                                      0.022)))
+SNAKE = Skeleton(SNAKE_JOINTS)
+SNAKE_BACK = (0.48, 0.44, 0.30)
+SNAKE_ZIG = (0.12, 0.10, 0.08)
+SNAKE_BELLY = (0.62, 0.58, 0.46)
+
+
+def build_snake():
+    """An adder: a body thick in the middle and tapering to the tail, a broad flat head, a dark zigzag
+    down the back. Each part follows the joints of the chain nearest to it."""
+    m = Mesh()
+    ys = [j[2][1] for j in SNAKE_JOINTS]
+    y0, y1 = -SNAKE_LEN * 0.5 - 0.02, ys[-1] + 0.02
+    n = 26
+    pts, radii = [], []
+    for i in range(n):
+        t = i / (n - 1)
+        y = y0 + (y1 - y0) * t
+        r = 0.024 * (math.sin(min(1.0, t * 1.25) * math.pi * 0.95) ** 0.6) + 0.003
+        pts.append((0.0, y, 0.022))
+        radii.append((r, r * 0.80))
+    body = tube(pts, radii, segs=10, cap_start=True, color=_c(SNAKE_BACK), frame_x=(1.0, 0.0, 0.0))
+    # the zigzag down the back, the paler belly
+    yv = body.pos[:, 1]
+    nx = body.nrm[:, 0]
+    nz = body.nrm[:, 2]
+    zig = 0.55 * np.sin(yv * 72.0)
+    dark = (np.abs(nx - zig) < 0.30) & (nz > 0.15)
+    body.col[dark, :3] = SNAKE_ZIG
+    body.col[nz < -0.35, :3] = SNAKE_BELLY
+    # skinned along the chain: each vertex between the two joints it lies between
+    seg = ys[1] - ys[0]
+    u = np.clip((yv - ys[0]) / seg, 0.0, SNAKE_N - 1.0)
+    a = np.clip(np.floor(u - 0.5), 0, SNAKE_N - 2).astype(np.int64)
+    w = np.clip((u - 0.5) - a, 0.0, 1.0)
+    body.skin[:, 0] = a + 1
+    body.skin[:, 1] = a
+    body.skin[:, 2] = w
+    m.add_mesh(body)
+    head = ellipsoid(0.026, 0.040, 0.016, 10, 6, _c(SNAKE_BACK), (0.0, ys[-1] + 0.040, 0.026))
+    hn = head.nrm[:, 2]
+    head.col[hn < -0.3, :3] = SNAKE_BELLY
+    head.add_mesh(ellipsoid(0.010, 0.016, 0.003, 6, 4, _c(SNAKE_ZIG), (0.0, ys[-1] + 0.036, 0.041)))   # a dark mark
+    for s in (-1.0, 1.0):
+        head.add_mesh(ellipsoid(0.005, 0.005, 0.005, 6, 4, (0.55, 0.16, 0.06, 1.0), (s * 0.018, ys[-1] + 0.056, 0.032)))
+        head.add_mesh(ellipsoid(0.0022, 0.0030, 0.0030, 4, 3, (0.02, 0.02, 0.02, 1.0), (s * 0.0215, ys[-1] + 0.058, 0.033)))
+    head.set_skin(SNAKE_N - 1)
+    m.add_mesh(head)
+    return m
+
+
 _NODES = {}
 
 
 # the builders of the animals' meshes by name (beasts.py adds the wolf and the bear)
-MODELS = {"rabbit": build_rabbit, "squirrel": build_squirrel, "deer": lambda: build_deer(False), "buck": lambda: build_deer(True),
+MODELS = {"rabbit": build_rabbit, "squirrel": build_squirrel, "snake": build_snake, "deer": lambda: build_deer(False), "buck": lambda: build_deer(True),
           "goat": lambda: build_deer(False, goat=True)}
 
 
@@ -1195,4 +1253,167 @@ class Squirrel(Animal):
             _set(pose, SJ["tail0"], 0.0, -45.0 * kd, 0.0)
             _set(pose, SJ["tail1"], 0.0, -30.0 * kd, 0.0)
             _set(pose, SJ["tail2"], 0.0, -10.0 * kd, 0.0)
+        self.apply_pose()
+
+
+class Snake(Animal):
+    """An adder, in the warm grass by the rocks. It lies coiled in the sun or slides about near its place.
+    Come near and it raises its head and hisses; come nearer and it strikes. Half its bites carry venom
+    (FOES["snake"]). Struck, it bites back if it can, else it slides away. Its numbers: stats.ADDER."""
+    kind = "snake"
+    name = "Adder"
+    model = "snake"
+    skeleton = SNAKE
+    radius = 0.12
+    height = 0.10
+    max_health = ANIMALS["snake"]["health"]
+    walk_speed = 0.45
+    flee_speed = 1.3
+    turn_rate = 160.0
+    roam = 5.0
+    reach = 2.0
+    respawn_time = 300.0
+    shy = False                         # (it does not run from every noise like a deer)
+    foe = "snake"
+
+    def __init__(self, game, cid, x, y, yaw=0.0):
+        super().__init__(game, cid, x, y, yaw)
+        self.loot = list(ANIMALS["snake"]["loot"])
+        self.state = "coil"
+        self.timer = self.rng.uniform(5.0, 20.0)
+        self.coil = 1.0                 # 0 stretched out .. 1 coiled up
+        self.rise = 0.0                 # 0 flat .. 1 head raised to strike
+        self.strike_t = -1.0
+        self.bitten = False
+        self.cool = 0.0
+        self.death_side = 1.0
+        self.hiss_t = 0.0
+        self.animate(0.0)
+
+    def loot_verb(self):
+        return "Skin the adder"
+
+    def hit_shapes(self):
+        fx, fy = heading_vec(self.yaw)
+        k = 0.15 + 0.35 * (1.0 - self.coil)
+        z = self.z + 0.04 + 0.05 * self.rise
+        return [("body", (self.x - fx * k, self.y - fy * k, self.z + 0.04), (self.x + fx * k, self.y + fy * k, z), 0.09)]
+
+    def flee_from(self, x, y, strength=1.0):
+        """An adder does not bolt at a noise: it only slides off when it is struck and cannot strike back."""
+        self.alarm = 1.0
+
+    def on_hurt(self, amount, attacker, origin, kind):
+        self.alarm = 1.0
+        if self.threat_dist < ADDER["strike"] + 0.4:
+            self.state = "alert"
+            self.timer = 0.0
+            self.cool = 0.0
+        else:
+            ox, oy = (origin[0], origin[1]) if origin is not None else (self.x + 1.0, self.y)
+            self.heading = heading_to(self.x - ox, self.y - oy)
+            self.state = "slide"
+            self.timer = self.rng.uniform(4.0, 7.0)
+
+    # ------------------------------------------------------------------ thinking
+    def think(self, dt):
+        p = self.game.player
+        px, py, pz = p.feet()
+        d = self.threat_dist
+        self.timer -= dt
+        self.cool = max(0.0, self.cool - dt)
+        st = self.state
+        if st == "strike":
+            self._strike(dt, p)
+            return
+        if d < ADDER["warn"] and abs(pz - self.z) < 1.2 and st not in ("slide",):
+            if st != "alert":
+                self.state = st = "alert"
+                self.game.flags["snake_seen"] = True
+            self.face(px, py, dt, 220.0)
+            self.settle(dt)
+            self.hiss_t -= dt
+            if self.hiss_t <= 0.0:
+                self.hiss_t = self.rng.uniform(1.2, 2.2)
+                self.game.sound.play("sizzle", 0.35, (self.x, self.y, self.z + 0.1), 1.9)
+            if d < ADDER["strike"] and self.cool <= 0.0 and p.alive:
+                self.state = "strike"
+                self.strike_t = 0.0
+                self.bitten = False
+            return
+        if st == "alert":
+            self.state = "coil"
+            self.timer = self.rng.uniform(4.0, 10.0)
+        if st == "slide":
+            self.go(dt, self.flee_speed)
+            if self.timer <= 0.0:
+                self.state = "coil"
+                self.timer = self.rng.uniform(8.0, 20.0)
+        elif st == "crawl":
+            tx, ty = self.target
+            self.heading = heading_to(tx - self.x, ty - self.y)
+            self.go(dt, self.walk_speed)
+            if math.hypot(tx - self.x, ty - self.y) < 0.4 or self.timer <= 0.0:
+                self.state = "coil"
+                self.timer = self.rng.uniform(10.0, 30.0)
+        else:
+            self.settle(dt)
+            if self.timer <= 0.0:
+                self.target = self.pick_roam_target()
+                self.state = "crawl"
+                self.timer = 15.0
+
+    def _strike(self, dt, p):
+        """It draws back its head and lunges: if the ranger is still within reach, it bites."""
+        self.strike_t += dt
+        t = self.strike_t
+        px, py, _pz = p.feet()
+        self.face(px, py, dt, 300.0)
+        self.settle(dt)
+        if not self.bitten and t >= ADDER["windup"]:
+            self.bitten = True
+            self.game.sound.play("sizzle", 0.5, (self.x, self.y, self.z + 0.1), 2.4)
+            if self.threat_dist < ADDER["strike"] + 0.35 and p.alive:
+                result = p.take_hit(ADDER["damage"], self, kind="melee", foe=self.foe)
+                if result == "hit":
+                    self.game.message("The adder bites!")
+        if t >= ADDER["windup"] + ADDER["recover"]:
+            self.state = "alert"
+            self.cool = ADDER["cooldown"]
+
+    # ------------------------------------------------------------------ the body
+    def animate(self, dt):
+        self.anim_time += dt
+        t = self.anim_time
+        pose = self.pose
+        st = self.state if self.alive else "dead"
+        coil_to = 1.0 if st == "coil" else 0.0
+        rise_to = 1.0 if st in ("alert", "strike") else 0.0
+        k = min(1.0, (dt if dt > 0 else 1.0) * 3.0)
+        self.coil += (coil_to - self.coil) * k
+        self.rise += (rise_to - self.rise) * min(1.0, k * 2.0)
+        moving = st in ("crawl", "slide")
+        wave = 0.0 if not moving else 1.0
+        speed = 7.0 if st == "slide" else 4.0
+        lunge = 0.0
+        if st == "strike":
+            f = self.strike_t / ADDER["windup"]
+            lunge = -0.6 if f < 0.75 else (1.0 if f < 1.25 else max(0.0, 1.0 - (f - 1.25) * 2.0))
+        for i in range(SNAKE_N):
+            u = i / (SNAKE_N - 1)
+            # coiled: every joint turns alike, a loop; moving: a wave running from head to tail; raised:
+            # the front of the body lifts in an S, ready to strike
+            # (the coil tightens towards the head, a spiral, and the head rests up on top of it)
+            h = self.coil * (30.0 + 26.0 * u) + wave * 34.0 * math.sin(t * speed - u * 7.5) * (0.4 + 0.6 * u)
+            front = max(0.0, (u - 0.55) / 0.45)
+            p_ = -self.rise * (40.0 * front if u < 0.85 else -30.0) - lunge * 25.0 * front
+            p_ -= self.coil * (9.0 if u > 0.6 else 0.0)
+            if self.rise > 0.01 and u >= 0.55:
+                h += self.rise * 25.0 * math.sin(u * 9.0)
+            if not self.alive:
+                h = 12.0 * math.sin(u * 5.0 + self.seed % 3)
+                p_ = 0.0
+            roll = 170.0 * ease_in_out(self.death_anim) * self.death_side if (i == 0 and not self.alive) else 0.0
+            _set(pose, i, h if i > 0 else 0.0, p_ if i > 0 else 0.0, roll)       # (dead: belly up)
+        self.root_shift.set(0.0, 0.0, 0.0)
         self.apply_pose()
