@@ -655,10 +655,14 @@ number, and the two things in the belt pouch.
   where an arrow struck. Birds sing by day, crickets and an owl by night. The bear growls when it
   comes for you, the wolves growl before they attack, the eagles cry, a wolf howls at night. The
   fall and the river are heard from near by. When another program is in front, the game is silent.
-- **Voices.** Garrick and Mira speak everything they say: greetings, advice, recipes, and a line
-  when they lay out their wares (written under the title of the trade window too). Garrick greets
-  in one of three ways, Mira in one of three by the lake and two at the camp, never the same twice
-  in a row. Leaving the talk cuts them short. Oswin and the stranger do not speak yet.
+- **Voices.** Garrick, Mira, Oswin and Lilly speak everything they say: greetings, advice, tales,
+  recipes, and a line when Garrick or Mira lay out their wares (written under the title of the
+  trade window too). Each greets in a few ways, never the same twice in a row: Mira by the lake or
+  at the camp, Lilly by what she is doing. In a contest Lilly calls out (the score is written in
+  front of her words, not spoken). Where Oswin names one of your keys, that sentence is only
+  written. Rayna and Nareen, the scouts on the meadow road, speak too, in tough voices: where
+  the text tells what they do and quotes what they say, only the words in quotes are spoken (Nareen's
+  silent nod stays silent). Leaving the talk cuts them short. The stranger does not speak yet.
 - **Steps.** Footfalls are made of the heel, the sole rolling over and the toe pushing off, with
   grass and twigs giving way or grit on the stone. Sneaking has footfalls of its own: the foot is
   set down slowly, a soft rustle instead of a step.
@@ -840,7 +844,7 @@ Two of the scripts need a word:
   into the engine is left out.
 - `test_audio.py` loads the real sound library and plays through it, but holds the output volume
   at zero. Nothing is heard while the tests run.
-- `test_voices.py` talks to Garrick and Mira with the real sound library (silent too): every line
+- `test_voices.py` talks to Garrick, Mira, Oswin, Lilly and the scouts with the real sound library (silent too): every line
   has its file, greetings, advice and trade lines are spoken, leaving cuts them short, the setting
   rules it; and sneaking plays the soft footfalls.
 
@@ -864,13 +868,16 @@ engine, which the game itself does not need:
 
 A missing voice model is downloaded into `cache/piper` (60 to 110 MB each). Garrick speaks with
 `en_GB-northern_english_male-medium`, a little slower and lower than the model's own voice, Mira
-with `en_GB-cori-high`, a little slower (`SPEAKERS` in `voices.py`). The game plays a file only while its words still match the line in
+with `en_GB-cori-high`, a little slower, Oswin with `en_GB-alan-medium`, slower and lower, Lilly with
+`en_GB-jenny_dioco-medium`, a little higher, Rayna with `en_GB-alba-medium` and Nareen with
+`en_US-hfc_female-medium`, both lower, clipped and steady (`SPEAKERS` in `voices.py`). Lines that contain numbers
+from `stats.py` (Lilly's tanning and prize) are written with those numbers, so changing one there
+makes the line silent until the script has been run again. The game plays a file only while its words still match the line in
 `voices.py`; a changed line is silent until the script has been run again.
 
 ## Not in the game yet
 - Music, apart from a few notes of a lute at the start and when the tower is free.
-- Voices for Oswin and the stranger (he sings, without words), and no voice for the ranger's own
-  answers. Of the animals, only the bear, the eagles, the wolves and the ducks have a voice.
+- A voice for the stranger (he sings, without words), and none for the ranger's own answers. Of the animals, only the bear, the eagles, the wolves and the ducks have a voice.
 - Setting things other than fire places, flares and arrows on fire.
 - Enemies do not bleed from each other, tend their wounds or cook; traders do not restock.
 - People in the land beyond the far meadow.
