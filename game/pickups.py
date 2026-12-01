@@ -1169,7 +1169,8 @@ class Pickups:
         for d in data.get("loose", ()):
             pos = d["pos"]
             if d.get("stuck"):
-                item = d.get("item") if d.get("item") in ("blunt_arrow", "javelin") else "arrow"
+                item = d.get("item") if d.get("item") in ("blunt_arrow", "javelin", "javelin_worn", "javelin_dull") \
+                    else "arrow"
                 node = make_item(self.gfx, item, self.root)
                 node.setPos(*pos)
                 node.setHpr(*d.get("hpr", (0, 0, 0)))

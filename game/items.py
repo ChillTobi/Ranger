@@ -21,7 +21,7 @@ WEAPON_NAMES = {"fist": "Fists", "knife": "Hunting knife", "axe": "Woodsman's ax
                 "stick": "Rabbit stick", "spear": "Throwing spear"}
 # what lies in the pack for each thing that can be taken in the hands (where the names differ)
 HELD_AS = {"flare": "flare", "burnt_stick": "flare", "firestriker": "striker", "rod": "rod", "pipe": "pipe",
-           "javelin": "spear"}
+           "javelin": "spear", "javelin_worn": "spear", "javelin_dull": "spear"}
 ROD_LENGTH = 1.75
 
 STEEL = (0.74, 0.76, 0.80, 1.0)
@@ -1453,16 +1453,16 @@ def build_sword():
     return m
 
 
-def build_javelin():
+def build_javelin(head=STEEL_DARK):
     """A short throwing spear. Laid out like an arrow (its head at ARROW_LENGTH along +Y), so that it
-    flies and sticks like one; the shaft runs on back past the origin."""
+    flies and sticks like one; the shaft runs on back past the origin. (A worn or blunt one: a duller head.)"""
     m = Mesh()
     L = ARROW_LENGTH
     m.add_mesh(tube([(0, -0.48, 0), (0, L - 0.10, 0)], [0.0105, 0.0115], segs=7, cap_start=True,
                     color=(0.62, 0.50, 0.34, 1.0)))
     m.add_mesh(tube([(0, -0.02, 0), (0, 0.10, 0)], [0.0135, 0.0135], segs=7, color=LEATHER))        # the grip
     m.add_mesh(tube([(0, L - 0.12, 0), (0, L - 0.09, 0), (0, L - 0.07, 0), (0, L, 0)],
-                    [0.012, 0.012, 0.020, 0.0008], segs=6, color=STEEL_DARK))
+                    [0.012, 0.012, 0.020, 0.0008], segs=6, color=head))
     return m
 
 
@@ -1549,6 +1549,8 @@ BUILDERS = {
     "resin_bark": build_resin_bark, "feather": build_feather, "wire": build_wire, "fire_arrow": build_fire_arrow,
     "carrot": build_carrot, "carrot_plant": build_carrot_plant, "acorn": build_acorn, "walnut": build_walnut,
     "sword": build_sword, "javelin": build_javelin,
+    "javelin_worn": lambda: build_javelin((0.36, 0.35, 0.34, 1.0)),
+    "javelin_dull": lambda: build_javelin((0.30, 0.27, 0.24, 1.0)),
     "roast_acorn": lambda: build_acorn((0.30, 0.19, 0.10, 1.0), (0.20, 0.14, 0.08, 1.0)),
     "acorn_brew": build_acorn_brew, "ranger_stew": build_ranger_stew, "carving": build_carving,
     "wood": build_wood, "pot": build_pot, "potato": build_potato, "oat": build_oat, "cloth": build_cloth,
@@ -1594,7 +1596,8 @@ GROUND_POSE = {
     "watcher_cloak": ((15, 0, 0), 0.0), "eagle_feather": ((40, 0, 0), 0.0), "herb_bag": ((0, 0, 0), 0.0),
     "resin": ((0, 0, 0), 0.0), "feather": ((40, 0, 0), 0.0), "wire": ((0, 0, 0), 0.0),
     "fire_arrow": ((15, 0, 0), 0.02), "carrot": ((30, 0, 0), 0.0), "acorn": ((0, 0, 0), 0.0), "walnut": ((0, 0, 0), 0.0),
-    "sword": ((0, 0, 0), 0.02), "javelin": ((0, 0, 0), 0.012),
+    "sword": ((0, 0, 0), 0.02), "javelin": ((0, 0, 0), 0.012), "javelin_worn": ((0, 0, 0), 0.012),
+    "javelin_dull": ((0, 0, 0), 0.012),
     "roast_acorn": ((0, 0, 0), 0.0), "acorn_brew": ((0, 0, 0), 0.0), "ranger_stew": ((0, 0, 0), 0.0),
     "wood": ((35, 0, 0), 0.0), "pot": ((0, 0, 0), 0.0), "potato": ((0, 0, 0), 0.0), "oat": ((0, 0, 0), 0.0),
     "cloth": ((20, 0, 0), 0.0), "stew": ((0, 0, 0), 0.0), "porridge": ((0, 0, 0), 0.0), "bandage": ((30, 0, 0), 0.0),
@@ -1636,6 +1639,7 @@ ICON_POSE = {
     "resin": ((0, 40, 0), 0, 0.62), "feather": ((0, 86, 0), -40, 0.92), "wire": ((0, 50, 0), 0, 0.74),
     "fire_arrow": ((-90, 0, 0), -42, 0.92), "carrot": ((0, 80, 0), -36, 0.88), "acorn": ((0, 50, 0), 0, 0.66), "walnut": ((0, 40, 0), 0, 0.66),
     "javelin": ((-90, 0, 0), -42, 0.92), "sword": ((-90, 0, 0), -42, 0.92),
+    "javelin_worn": ((-90, 0, 0), -42, 0.92), "javelin_dull": ((-90, 0, 0), -42, 0.92),
     "roast_acorn": ((0, 50, 0), 0, 0.66), "acorn_brew": ((0, 10, 0), 0, 0.74), "ranger_stew": ((0, 36, 0), 0, 0.80),
     "wood": ((20, 30, 0), -18, 0.90), "pot": ((0, 14, 0), 0, 0.84), "potato": ((0, 40, 0), 0, 0.72),
     "oat": ((0, 14, 0), 0, 0.74), "cloth": ((20, 42, 0), 0, 0.82), "stew": ((0, 36, 0), 0, 0.80),

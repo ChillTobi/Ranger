@@ -6,7 +6,7 @@ from panda3d.core import LPoint3f
 from . import config as cfg
 from .items import ARROW_LENGTH, make_item
 from .mathutil import heading_vec
-from .stats import ARROW_KEEP, BLOOD, BLUNT, CRIT, FIRE_ARROW, KNOCK, NOISE, SNEAK_HIT, STICK
+from .stats import ARROW_KEEP, BLOOD, BLUNT, CRIT, FIRE_ARROW, KNOCK, NOISE, SNEAK_HIT, STICK, spear_after
 
 GRAVITY = 9.81
 
@@ -291,18 +291,25 @@ class Projectiles:
         game.pickups.add(a.item, 1, (x, y, z), hpr=(game.rng.uniform(0.0, 360.0), 0.0, 0.0))
 
     def _javelin_hit(self, a, what, pos, d):
-        """Rayna's throwing spear has struck. It wounds the ranger and falls beside him; in the ground or a
-        tree it sticks and can be pulled out; in the water it is gone."""
+        """A throwing spear (Rayna's or the ranger's) has struck. It wounds whom it strikes and falls by them;
+        in the ground or a tree it sticks, in the straw of the practice target too; from stone it glances
+        off and falls, its point blunted more often than not (and now and then the spear breaks there); in
+        shallow water it lies on the bottom, in deep water it is gone. See SPEAR and spear_after."""
         game = self.game
         fx = game.effects
         kind, target, zone = what
         back = (-d[0], -d[1], -d[2])
+        by_player = a.owner is game.player
+        item = getattr(a, "item", None) or "javelin"
         if kind == "player":
             a.node.removeNode()
             game.player.take_hit(a.damage, a.owner, kind="arrow", foe=getattr(a.owner, "foe", None))
-            game.pickups.drop("javelin", 1, game.player.feet())
+            game.pickups.drop(item, 1, game.player.feet())
             return
-        by_player = a.owner is game.player
+        if kind == "target":
+            a.item = item
+            game.butt.struck(a, target, pos, d, by_player)
+            return
         if kind == "creature":
             c = target
             if c.alive:
@@ -320,33 +327,44 @@ class Projectiles:
                 if by_player:
                     game.on_player_hit(c, killed, note)
             a.node.removeNode()
-            game.pickups.drop("javelin", 1, (c.x, c.y, c.z))
-            return
-        if kind == "target":
-            a.node.removeNode()
-            game.pickups.drop("javelin", 1, pos)
+            game.pickups.drop(spear_after(item, "creature", game.rng), 1, (c.x, c.y, c.z))
             return
         if target == "water":
-            # it floats a moment, then sinks where the water is deep; in the shallows it can be picked up
             fx.burst("splash", pos)
             game.sound.play("splash", 0.8, pos, 1.1)
             a.node.removeNode()
             ter = game.world.terrain
             if ter.height(pos[0], pos[1]) > cfg.WATER_LEVEL - 0.6:
-                game.pickups.add("javelin", 1, (pos[0], pos[1], ter.height(pos[0], pos[1]) + 0.02),
+                game.pickups.add(item, 1, (pos[0], pos[1], ter.height(pos[0], pos[1]) + 0.02),
                                  hpr=(game.rng.uniform(0.0, 360.0), 0.0, 0.0))
             return
+        stone = target in ("stone", "rock")
         game.sound.play({"stone": "arrow_stone", "rock": "arrow_stone", "tree": "arrow_wood"}.get(target, "arrow_ground"),
                         1.1, pos, 0.8)
         game.creatures.alarm_animals(pos[0], pos[1], NOISE["arrow_animals"], a.origin[0], a.origin[1], None)
         if by_player:
             game.creatures.hear_noise(pos[0], pos[1], pos[2], NOISE["arrow_people"])
-        fx.burst("spark" if target in ("stone", "rock") else ("wood" if target == "tree" else "dust"), pos, back)
-        depth = 0.06 if target in ("stone", "rock") else 0.22
+        fx.burst("spark" if stone else ("wood" if target == "tree" else "dust"), pos, back)
+        after = spear_after(item, "stone" if stone else ("tree" if target == "tree" else "ground"), game.rng)
+        if by_player and after != item:
+            game.message("The spear breaks on the stone." if after is None else
+                         "The point of the spear is %s on the %s." % ("worn" if after == "javelin_worn" else "blunted",
+                                                                     "stone" if stone else "wood" if target == "tree"
+                                                                     else "ground"))
+        if after is None:
+            fx.burst("wood", pos, back, 0.9)    # splinters, and nothing left worth picking up
+            a.node.removeNode()
+            return
+        if stone:
+            # it glances off and falls a little way back
+            a.node.removeNode()
+            game.pickups.drop(after, 1, (pos[0] + back[0] * 0.6, pos[1] + back[1] * 0.6, pos[2]))
+            return
+        depth = 0.22
         a.x, a.y, a.z = pos[0] + d[0] * depth, pos[1] + d[1] * depth, pos[2] + d[2] * depth
         self._orient(a)
         grab = (pos[0] + back[0] * 0.4, pos[1] + back[1] * 0.4, pos[2] + back[2] * 0.4)
-        game.pickups.add_stuck_arrow(a.node, grab, item="javelin")
+        game.pickups.add_stuck_arrow(a.node, grab, item=after)
 
     def _blunt_hit(self, a, what, pos, d):
         """A blunt arrow has struck: it does not stick; it falls where it struck (it may break, but on stone

@@ -9,7 +9,7 @@ from .collision import MAX_SLOPE, segment_capsule
 from .humanoid import Humanoid
 from .inventory import Inventory
 from .items import BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
-from .stats import (BLUNT, SPEAR, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
+from .stats import (BLUNT, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
                     START_PACK, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
@@ -255,6 +255,9 @@ class Player:
     def edge_factor(self, weapon=None):
         """What the blade in the hand still does of its damage."""
         w = weapon or self.weapon
+        if w == "spear":
+            item = self.spear_item()
+            return SPEAR["edge"][SPEARS.index(item)] if item else 1.0
         if w not in self.edge:
             return 1.0
         return EDGE["dull_damage"] + (1.0 - EDGE["dull_damage"]) * self.edge[w]
@@ -266,6 +269,9 @@ class Player:
     def wear_edge(self, how, weapon=None):
         """A blow has landed (how: hit, hard), or an animal was skinned (skin): the blade loses of its edge."""
         w = weapon or self.weapon
+        if w == "spear":
+            self._wear_spear("thrust" if how == "hit" else "hard")
+            return
         if w not in self.edge:
             return
         before = self.edge_word(w)
@@ -279,22 +285,44 @@ class Player:
             self.game.hud.weapon_changed()
 
     def sharpen(self):
-        """Draw the whetstone along the knife and the axe."""
+        """Draw the whetstone along the knife and the axe, and the points of the throwing spears."""
         game = self.game
-        mine = [w for w in self.edge if self.inventory.has(w)]
-        if not mine:
+        inv = self.inventory
+        mine = [w for w in self.edge if inv.has(w)]
+        dull_spears = sum(inv.count(item) for item in SPEARS[1:])
+        if not mine and not inv.has(SPEARS[0]) and not dull_spears:
             game.message("You have no blade to sharpen.")
             return False
-        if all(self.edge[w] >= 0.999 for w in mine):
+        if all(self.edge[w] >= 0.999 for w in mine) and not dull_spears:
             game.message("Your blades are as keen as they get.")
             return False
         for w in mine:
             self.edge[w] = 1.0
+        for item in SPEARS[1:]:                 # the points of the throwing spears too
+            n = inv.count(item)
+            if n:
+                inv.remove(item, n)
+                inv.add(SPEARS[0], n)
+        names = ["the " + w for w in mine] + (["the spears"] if dull_spears else [])
         game.sound.play("whet")
-        game.message("You draw the stone along the edge: %s keen again." % (
-            "the knife and the axe are" if len(mine) == 2 else "the %s is" % mine[0]))
+        game.message("You draw the stone along the edge: %s %s keen again." % (
+            " and ".join(names) if len(names) < 3 else ", ".join(names[:-1]) + " and " + names[-1],
+            "is" if len(names) == 1 and names[0] != "the spears" else "are"))
         game.hud.weapon_changed()
         return True
+
+    def _wear_spear(self, how):
+        """A thrust has landed (or met a guard or iron): now and then the point of the spear in the hand
+        gets duller (see SPEAR["wear"])."""
+        item = self.spear_item()
+        if item is None or item == SPEARS[-1] or self.rng.random() >= SPEAR["wear"][how]:
+            return
+        nxt = SPEARS[SPEARS.index(item) + 1]
+        self.inventory.remove(item, 1)
+        self.inventory.add(nxt, 1)
+        self.game.message("The point of your spear is %s." % ("worn" if nxt == "javelin_worn" else "blunt now. A whetstone "
+                                                                                                  "would set it right"))
+        self.game.hud.weapon_changed()
 
     def has_weapon(self, w):
         if w == "flare":
@@ -306,8 +334,15 @@ class Player:
         if w == "stick":
             return self.stick_item() is not None
         if w == "spear":
-            return self.inventory.has("javelin")
+            return self.spear_item() is not None
         return w == "fist" or self.inventory.has(w)
+
+    def spear_item(self):
+        """The throwing spear taken in the hand: the keenest he carries (None: he has none)."""
+        for item in SPEARS:
+            if self.inventory.has(item):
+                return item
+        return None
 
     def stick_item(self):
         """The rabbit stick that is taken in the hand: the most worn one he carries (None: he has none)."""
@@ -1160,9 +1195,10 @@ class Player:
     def _throw_spear(self, aim):
         """The spear leaves the hand, on to the point under the crosshair."""
         game = self.game
-        if not self.inventory.has("javelin"):
+        item = self.spear_item()
+        if item is None:
             return
-        self.inventory.remove("javelin", 1)
+        self.inventory.remove(item, 1)
         self.use_stamina(SPEAR["stam"])
         lo, hi = SPEAR["spread"]
         spread = lo + (hi - lo) * aim + min(self.speed, 7.0) * 0.25 + (2.0 if not self.on_ground else 0.0)
@@ -1185,7 +1221,9 @@ class Player:
         speed = SPEAR["speed"][0] + (SPEAR["speed"][1] - SPEAR["speed"][0]) * aim
         dz += 0.5 * 9.81 * far / (speed * speed)        # (what it falls on its way there, made up for)
         damage = SPEAR["damage"][0] + (SPEAR["damage"][1] - SPEAR["damage"][0]) * aim
-        game.projectiles.shoot((ox, oy, oz), (dx, dy, dz), speed, damage * self.attack_factor(), self, kind="javelin")
+        damage *= SPEAR["edge"][SPEARS.index(item)] * self.attack_factor()
+        a = game.projectiles.shoot((ox, oy, oz), (dx, dy, dz), speed, damage, self, kind="javelin")
+        a.item = item                           # (it lands as what it was: keen, worn or blunt)
         self.view.spear_out = True
         self.body_items["spear"].hide()
         self.view.punch(0.4)

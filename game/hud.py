@@ -10,7 +10,7 @@ from . import config as cfg
 from .icons import icon_look, icon_pose
 from .inventory import QUICK
 from .items import ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_name
-from .stats import STICKS, stick_left
+from .stats import SPEARS, STICKS, stick_left
 from .mathutil import clamp, damp
 from .sky import clock_text, time_name
 from .texgen import make_texture
@@ -389,8 +389,9 @@ class Hud:
             item = p.flare_key() if w == "flare" else HOT_ITEM.get(w)
             have = p.has_weapon(w)
             count = more = ""
-            if w == "spear" and have:           # how many throwing spears he carries
-                n = inv.count("javelin")
+            if w == "spear" and have:           # the spear in the hand (keen, worn or blunt), and how many he carries
+                item = p.spear_item()
+                n = sum(inv.count(s_) for s_ in SPEARS)
                 count = str(n) if n > 1 else ""
             if w == "stick":                    # the rabbit stick in the hand: the throws left in it, and the others
                 item = p.stick_item() or "rabbit_stick"

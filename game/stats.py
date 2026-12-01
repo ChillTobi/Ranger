@@ -136,6 +136,12 @@ ITEMS = {
                       buff=("tough", 0.6, 600.0),
                       desc="Chanterelles and honey, boiled with blue moonshine. For ten minutes blows hurt far "
                            "less, and it puts the breath back into you."),
+    "javelin_worn": dict(name="Throwing spear (worn)", plural="Throwing spears (worn)", kind="weapon", stack=5,
+                         value=9, desc="A throwing spear whose point has seen stone and bone. It still strikes, "
+                                       "a little less hard. A whetstone makes it keen again."),
+    "javelin_dull": dict(name="Throwing spear (blunt)", plural="Throwing spears (blunt)", kind="weapon", stack=5,
+                         value=6, desc="A throwing spear with a blunted point: it strikes much less hard. A "
+                                       "whetstone makes it keen again."),
     "javelin": dict(name="Throwing spear", plural="Throwing spears", kind="weapon", stack=5, value=12,
                     desc="A short spear of ash with a narrow iron head, balanced to be thrown. The left button "
                          "thrusts with it; hold the right one to aim, and let go to throw (a left click while "
@@ -182,7 +188,8 @@ ITEMS = {
                                "more often."),
     # ---- tools and supplies
     "whetstone": dict(name="Whetstone", plural="Whetstones", kind="tool", stack=1, value=8,
-                      desc="A flat grey stone. Use it and the knife and the axe are keen again."),
+                      desc="A flat grey stone. Use it and the knife, the axe and the throwing spears are keen "
+                           "again."),
     "herb_bag": dict(name="Herb bag", plural="Herb bags", kind="bag", stack=1, value=20,
                      desc="A linen bag for the belt with six small pockets. It holds herbs, mushrooms and "
                           "berries, so that they do not fill the pack."),
@@ -298,7 +305,27 @@ STICK = dict(throws=4, bound=10, fire_reach=3.0, aim_time=0.7, speed=(17.0, 25.0
 # degrees, from a quick throw to a full one. It sticks where it lands, or falls by what it struck, and
 # can be picked up again.
 SPEAR = dict(aim_time=0.8, speed=(17.0, 26.0), damage=(22.0, 42.0), spread=(5.0, 0.9), stam=12.0, throw_time=0.55,
-             release=0.30, aim_at=20.0)
+             release=0.30, aim_at=20.0,
+             # its point: keen, worn, blunt (SPEARS); what each still does of the damage
+             edge=(1.0, 0.85, 0.65),
+             # how likely a point gets one step duller: a thrust that lands, one that is warded off or meets
+             # iron, and a throw that strikes stone, wood, the ground or a body (straw and water do nothing)
+             wear=dict(thrust=0.04, hard=0.15, stone=0.45, tree=0.06, ground=0.03, creature=0.05),
+             # and how likely a throw that strikes stone breaks it, by the state of its point (a spear is
+             # stout ash: nothing else breaks it)
+             break_stone=(0.0, 0.02, 0.06))
+SPEARS = ("javelin", "javelin_worn", "javelin_dull")       # keen, worn, blunt
+
+
+def spear_after(item, what, rng):
+    """A throwing spear after it struck something (SPEAR["wear"]): the same, one step duller, or None if
+    it broke on stone."""
+    k = SPEARS.index(item) if item in SPEARS else 0
+    if what == "stone" and rng.random() < SPEAR["break_stone"][k]:
+        return None
+    if k < len(SPEARS) - 1 and rng.random() < SPEAR["wear"].get(what, 0.0):
+        k += 1
+    return SPEARS[k]
 
 
 def stick_id(bound, left):
