@@ -127,6 +127,7 @@ LOOKS = {
                   sleeves=(0.13, 0.17, 0.32), trousers=(0.36, 0.25, 0.15), boots=(0.07, 0.07, 0.07),
                   belt=(0.20, 0.13, 0.08), long_hair=True, build=0.92, eyes=(0.22, 0.42, 0.78),
                   gloves=(0.36, 0.24, 0.14), armor=(0.25, 0.16, 0.10), scar=True, bedroll=(0.45, 0.40, 0.33),
+                  eye_size=1.25,
                   knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10), scarf=(0.20, 0.36, 0.64), detail=True,
                   seed=11),
     "bandit": dict(skin=(0.78, 0.60, 0.48), hair=(0.12, 0.10, 0.09), tunic=(0.22, 0.20, 0.19),

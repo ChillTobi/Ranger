@@ -59,9 +59,10 @@ def detailed_head(look, cz):
     p[:, 1] += 0.012 * below
     n = skull.nrm.astype(np.float64)
     out = np.zeros(len(p))
+    e = look.get("eye_size", 1.0)
     for s in (-1.0, 1.0):
         out += 0.0075 * _bump(p, (s * 0.056, 0.080, cz - 0.004), 0.020)       # cheekbones
-        out -= 0.0060 * _bump(p, (s * 0.036, 0.098, cz + 0.020), 0.014)       # the sockets of the eyes
+        out -= 0.0060 * _bump(p, (s * 0.036, 0.098, cz + 0.020), 0.014 * e)   # the sockets of the eyes
         out += 0.0035 * _bump(p, (s * 0.036, 0.102, cz + 0.046), 0.016)       # the brow
         out -= 0.0040 * _bump(p, (s * 0.075, 0.060, cz - 0.040), 0.020)       # under the cheekbones
     out += 0.0080 * _bump(p, (0.0, 0.098, cz - 0.104), 0.020)                  # the chin
@@ -77,32 +78,36 @@ def detailed_head(look, cz):
     skull.smooth_shade(weld=True)
     m.add_mesh(skull)
 
-    # ---- the eyes: the white, the coloured ring, the pupil and a glint; the lids and the lashes
+    # ---- the eyes: the white, the coloured ring, the pupil and a glint; the lids and the lashes (all of it
+    # sized by the look's eye_size)
+    e = look.get("eye_size", 1.0)
     for s in (-1.0, 1.0):
         ex, ey, ez = s * 0.036, 0.0975, cz + 0.021
-        m.add_mesh(ellipsoid(0.0128, 0.0090, 0.0098, 12, 8, _c((0.93, 0.91, 0.88), kind="plain"), (ex, ey, ez)))
-        iris = disc(0.0064, 14, 0.0, _c(eyes, kind="plain"))
-        iris.col[:, :3] *= 1.0                      # (the rim is darker: drawn below)
-        ring = disc(0.0070, 14, -0.0003, _c(eyes, 0.55, kind="plain"))
-        pupil = disc(0.0027, 10, 0.0004, (0.03, 0.03, 0.04, 1.0))
-        glint = disc(0.0012, 6, 0.0007, (1.0, 1.0, 1.0, 1.0))
-        glint.translate(s * 0.0018 + 0.0012, 0.0018, 0.0)
+        m.add_mesh(ellipsoid(0.0128 * e, 0.0090 * e, 0.0098 * e, 14, 10, _c((0.93, 0.91, 0.88), kind="plain"),
+                             (ex, ey, ez)))
+        iris = disc(0.0064 * e, 16, 0.0, _c(eyes, kind="plain"))
+        ring = disc(0.0070 * e, 16, -0.0003, _c(eyes, 0.55, kind="plain"))       # (the rim of the iris, darker)
+        pupil = disc(0.0027 * e, 12, 0.0004, (0.03, 0.03, 0.04, 1.0))
+        glint = disc(0.0012 * e, 6, 0.0007, (1.0, 1.0, 1.0, 1.0))
+        glint.translate((s * 0.0018 + 0.0012) * e, 0.0018 * e, 0.0)
         for part in (ring, iris, pupil, glint):
-            part.transform(mat_chain(mat_translate(ex, ey + 0.0086, ez), mat_rot_x(-90.0)))
+            part.transform(mat_chain(mat_translate(ex, ey + 0.0088 * e, ez), mat_rot_x(-90.0)))
             m.add_mesh(part)
         # the upper lid covers the top of the eye; the lower one is a soft rim under it
-        lid = ellipsoid(0.0142, 0.0104, 0.0112, 14, 9, _c(skin, 0.97, kind="skin"), (ex, ey + 0.0004, ez + 0.0004))
+        lid = ellipsoid(0.0142 * e, 0.0104 * e, 0.0112 * e, 16, 10, _c(skin, 0.97, kind="skin"),
+                        (ex, ey + 0.0004 * e, ez + 0.0004 * e))
         cen = lid.pos[lid.tri].mean(axis=1)
-        lid.tri = lid.tri[(cen[:, 2] > ez + 0.0034) & (cen[:, 1] > ey - 0.004)]
+        lid.tri = lid.tri[(cen[:, 2] > ez + 0.0034 * e) & (cen[:, 1] > ey - 0.004 * e)]
         m.add_mesh(lid)
-        arc = [(ex + s * 0.0125 * math.cos(a), ey + 0.0072 + 0.0028 * math.sin(a), ez + 0.0040 + 0.0042 * math.sin(a))
-               for a in np.linspace(0.15, math.pi - 0.15, 9)]
-        m.add_mesh(tube(arc, 0.0008, segs=4, color=(0.12, 0.09, 0.06, 1.0)))             # the lashes
-        low = [(ex + s * 0.0118 * math.cos(a), ey + 0.0066 + 0.0020 * math.sin(a), ez - 0.0060 - 0.0016 * math.sin(a))
-               for a in np.linspace(0.3, math.pi - 0.3, 7)]
+        arc = [(ex + s * 0.0125 * e * math.cos(a), ey + (0.0072 + 0.0028 * math.sin(a)) * e,
+                ez + (0.0040 + 0.0042 * math.sin(a)) * e) for a in np.linspace(0.15, math.pi - 0.15, 9)]
+        m.add_mesh(tube(arc, 0.0008 * e, segs=4, color=(0.12, 0.09, 0.06, 1.0)))         # the lashes
+        low = [(ex + s * 0.0118 * e * math.cos(a), ey + (0.0066 + 0.0020 * math.sin(a)) * e,
+                ez - (0.0060 + 0.0016 * math.sin(a)) * e) for a in np.linspace(0.3, math.pi - 0.3, 7)]
         m.add_mesh(tube(low, 0.0014, segs=4, color=_c(skin, 0.93, kind="skin")))
         # the brow: an arch of hair, thicker at its inner end
-        bpts = [(s * (0.016 + 0.034 * t), 0.106 - 0.012 * t * t, cz + 0.040 + 0.010 * math.sin(t * math.pi * 0.85))
+        bpts = [(s * (0.016 + 0.034 * t), 0.106 - 0.012 * t * t,
+                 cz + 0.040 + 0.010 * (e - 1.0) + 0.010 * math.sin(t * math.pi * 0.85))
                 for t in np.linspace(0.0, 1.0, 6)]
         m.add_mesh(tube(bpts, [0.0034, 0.0034, 0.0030, 0.0026, 0.0020, 0.0012], segs=5,
                         color=_c(hair, 0.62, kind="hair")))
