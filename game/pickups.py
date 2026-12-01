@@ -19,6 +19,7 @@ CELL = 40.0             # metres: the things of the world hang in cells of the m
 # plants are grown larger than their models, so that they stand clear of the grass
 PLANT_SIZE = {"yarrow": 1.75, "blowball": 1.7, "thistle": 1.55, "wild_garlic": 1.9, "herb": 1.25, "carrot": 1.6}
 PLANTS = ("yarrow", "blowball", "thistle", "wild_garlic")
+FOREST_WOOD = 60          # more dry branches in the forest (see Pickups._forest_wood)
 
 
 def plant_patches(ter):
@@ -89,6 +90,79 @@ def worm_spots(ter):
     return out
 
 
+def beyond_patches(ter):
+    """Plants to gather beyond the far meadow, in patches like those of the valley: yarrow and blowballs
+    in the open meadow, thistles beside the trail, wild garlic under the trees, wild carrots in the
+    meadow by the fields. [(kind, [(x, y), ...])]"""
+    if getattr(ter, "_beyond_patches", None) is not None:
+        return ter._beyond_patches
+    rng = np.random.default_rng(cfg.WORLD_SEED + 173)
+    bx0, bx1, by0, by1 = cfg.BEYOND_EAST
+    want = (("yarrow", 3), ("blowball", 3), ("thistle", 2), ("wild_garlic", 3), ("carrot", 2))
+    out = []
+    centres = []
+    for kind, n in want:
+        tries = 0
+        made = 0
+        while made < n and tries < 3000:
+            tries += 1
+            x, y = float(rng.uniform(bx0 + 22.0, bx1 - 14.0)), float(rng.uniform(by0 + 16.0, by1 - 10.0))
+            if ter.in_great_river(x, y) or ter.river["bank"][ter._cell(x, y)[1]][ter._cell(x, y)[0]] > 0.02:
+                continue
+            gx, gy = ter.gradient(x, y)
+            if gx * gx + gy * gy > 0.25 or ter.grain_at(x, y) > 0.05:
+                continue
+            pd = ter.mask_at(ter.path_dist, x, y)
+            opn = float(ter.beyond_open(x, y))
+            forest = float(ter.forest_density(np.array([x]), np.array([y]))[0])
+            if kind in ("yarrow", "blowball") and not (opn > 0.7 and pd > 4.0 and x < 500.0):
+                continue
+            if kind == "thistle" and not 2.4 < pd < 4.5:
+                continue
+            if kind == "wild_garlic" and not (forest > 0.5 and opn < 0.1 and pd > 4.0):
+                continue
+            if kind == "carrot" and not (x > 580.0 and opn > 0.8 and pd > 4.0):
+                continue
+            if any(math.hypot(x - cx, y - cy) < 12.0 for cx, cy in centres):
+                continue
+            pts = []
+            guard = 0
+            while len(pts) < 4 and guard < 60:
+                guard += 1
+                a = rng.uniform(0.0, math.tau)
+                r = 1.25 * math.sqrt(rng.random())
+                px, py = x + math.cos(a) * r, y + math.sin(a) * r
+                if all(math.hypot(px - qx, py - qy) > 0.5 for qx, qy in pts):
+                    pts.append((float(px), float(py)))
+            out.append((kind, pts))
+            centres.append((x, y))
+            made += 1
+    ter._beyond_patches = out
+    return out
+
+
+def beyond_worms(ter):
+    """Damp earth on the banks of the great river, near the bridge, where worms can be dug out."""
+    if getattr(ter, "_beyond_worms", None) is not None:
+        return ter._beyond_worms
+    sec = ter.great["section"]
+    out = []
+    for y0 in (-78.0, -56.0, -16.0, 6.0, 24.0):
+        i = int(np.argmin(np.abs(sec["y"] - y0)))
+        cx, cy = float(sec["x"][i]), float(sec["y"][i])
+        for side in ((1.0, -1.0) if len(out) % 2 else (-1.0, 1.0)):
+            d = 9.0
+            while d < 16.0 and ter.height(cx + side * d, cy) < float(sec["z"][i]) + 0.25:
+                d += 0.25
+            x = cx + side * (d + 0.4)
+            gx, gy = ter.gradient(x, cy)
+            if gx * gx + gy * gy < 0.5:
+                out.append((x, cy))
+                break
+    ter._beyond_worms = out
+    return out
+
+
 class Pickup:
     reach = 2.5
 
@@ -109,6 +183,15 @@ class Pickup:
         return self.pos
 
     def prompt(self, game):
+        return self._prompt() + self._full(game)
+
+    def _full(self, game):
+        """A word when the pack has no room for it (arrows go to the quiver: they are left out)."""
+        if self.item in ITEMS and ITEMS[self.item]["kind"] != "ammo" and not game.player.inventory.fits(self.item):
+            return " (no room in your pack)"
+        return ""
+
+    def _prompt(self):
         if self.verb:
             return self.verb
         if self.stuck:
@@ -750,9 +833,119 @@ class Pickups:
                                         ("ice_flares", "flare", 2, "flares"), ("ice_arrows", "arrow", 10, "arrows"),
                                         ("ice_cloth", "cloth", 2, "cloth")):
             out.append((fid, item, count, finds[where]))
+        self._beyond_spawns(out, at, trunks)
         self._spawns = out
         self._by_id = {e[0]: e for e in out}
         return out
+
+    def _beyond_spawns(self, out, at, trunks):
+        """What lies about beyond the far meadow (after everything else, with ids of its own): plants in
+        patches, worms on the river's banks, dry branches, mushrooms and herbs in the forest, acorns
+        under the oaks, resin on the pines, feathers by the water."""
+        world = self.game.world
+        ter = world.terrain
+        phys = world.physics
+        rng = np.random.default_rng(cfg.WORLD_SEED + 179)
+        bx0, bx1, by0, by1 = cfg.BEYOND_EAST
+        n = 0
+        for kind, pts in beyond_patches(ter):
+            for x, y in pts:
+                at(kind, 1, x, y, fid="bp%d" % n)
+                if kind == "carrot":
+                    self._extra["bp%d" % n] = dict(model="carrot_plant", verb="Dig up a wild carrot")
+                n += 1
+        for k, (x, y) in enumerate(beyond_worms(ter)):
+            at("worm", 2 + k % 2, x, y, fid="bk%d" % k)
+
+        def free(x, y, r=0.4):
+            return not any(math.hypot(c.x - x, c.y - y) < c.r + r for c in phys.nearby(x, y, r + 1.0))
+
+        def forest_floor(x, y):
+            gx, gy = ter.gradient(x, y)
+            return (gx * gx + gy * gy < 0.3 and not ter.in_river(x, y) and ter.mask_at(ter.path_dist, x, y) > 2.2
+                    and ter.beyond_open(x, y) < 0.2 and float(ter.forest_density(np.array([x]), np.array([y]))[0]) > 0.4)
+
+        spots = []
+        tries = 0
+        while len(spots) < 34 and tries < 6000:
+            tries += 1
+            x, y = float(rng.uniform(bx0 + 24.0, bx1 - 10.0)), float(rng.uniform(by0 + 12.0, by1 - 6.0))
+            if not forest_floor(x, y) or not free(x, y) or any(math.hypot(x - sx, y - sy) < 7.0 for sx, sy in spots):
+                continue
+            spots.append((x, y))
+        for k, (x, y) in enumerate(spots):
+            if k < 22:
+                at("wood", 1 + (k % 3 == 0), x, y, fid="bw%d" % k)
+            else:
+                at("mushroom" if k % 3 else "herb", 1 + (k % 4 == 0), x, y, fid="bm%d" % k)
+        trees = [(x, y, kind) for x, y, kind in world.vegetation.tree_positions
+                 if bx0 + 20.0 < x < bx1 - 6.0 and by0 + 8.0 < y < by1 - 4.0]
+        oaks = [(x, y) for x, y, kind in trees if kind == "oak"]
+        got = []
+        for i in rng.permutation(len(oaks)):
+            if len(got) >= 7:
+                break
+            ox, oy = oaks[int(i)]
+            a = rng.uniform(0.0, math.tau)
+            x, y = ox + math.cos(a) * 1.8, oy + math.sin(a) * 1.8
+            if any(math.hypot(x - qx, y - qy) < 14.0 for qx, qy in got) or not free(x, y, 0.3) or ter.in_river(x, y):
+                continue
+            got.append((x, y))
+            at("acorn", 3 + len(got) % 3, x, y, fid="ba%d" % (len(got) - 1))
+            self._extra["ba%d" % (len(got) - 1)] = dict(verb="Gather acorns")
+        pines = [(x, y) for x, y, kind in trees if kind == "pine"]
+        got = []
+        for i in rng.permutation(len(pines)):
+            if len(got) >= 10:
+                break
+            px, py = pines[int(i)]
+            c = trunks.get((round(px, 2), round(py, 2)))
+            if c is None or any(math.hypot(px - qx, py - qy) < 9.0 for qx, qy in got):
+                continue
+            got.append((px, py))
+            a = rng.uniform(0.0, math.tau)
+            rr = c.r * 0.80 + 0.012
+            z = ter.height(px, py) + rng.uniform(1.05, 1.45)
+            fid = "br%d" % (len(got) - 1)
+            out.append((fid, "resin", 1 + (len(got) % 4 == 0), (px + math.cos(a) * rr, py + math.sin(a) * rr, z)))
+            self._extra[fid] = dict(model="resin_bark", verb="Scrape off the resin", hpr=(math.degrees(a) - 90.0, 0.0, 0.0))
+        for k, (x, y) in enumerate(beyond_worms(ter)[::2]):     # (ducks and geese pass along the river)
+            at("feather", 1 + k % 2, x + 1.5, y + 2.0, fid="bq%d" % k)
+        self._forest_wood(out, at)
+
+    def _forest_wood(self, out, at):
+        """More dry branches (the user's wish): only in the forest, wherever the ranger can go (a place
+        counts as forest where three trees or more stand within 6 m, inside a wood, not at its edge). After everything else, with ids of
+        their own."""
+        world = self.game.world
+        ter = world.terrain
+        phys = world.physics
+        rng = np.random.default_rng(cfg.WORLD_SEED + 223)
+        have = [(e[3][0], e[3][1]) for e in out if e[1] == "wood"]
+        spots = []
+        tries = 0
+        while len(spots) < FOREST_WOOD and tries < 20000:
+            tries += 1
+            x, y = float(rng.uniform(-117.0, 660.0)), float(rng.uniform(-117.0, 117.0))
+            if math.hypot(x, y) > 117.0 and phys.roam(x, y) != (x, y):
+                continue
+            if math.hypot(x, y) < 117.0 and ter.altered_at(x, y, 1.0):
+                continue
+            gx, gy = ter.gradient(x, y)
+            if gx * gx + gy * gy > 0.12 or ter.in_river(x, y) or ter.height(x, y) < 0.8 or ter.mask_at(ter.path_dist, x, y) < 2.2:
+                continue
+            if any(math.hypot(x - sx, y - sy) < 6.0 for sx, sy in spots + have):
+                continue
+            near = phys.nearby(x, y, 6.0)
+            if any(math.hypot(c.x - x, c.y - y) < c.r + 0.4 for c in near):
+                continue
+            if sum(1 for c in near if c.kind == "tree" and math.hypot(c.x - x, c.y - y) < 6.0) < 3:
+                continue
+            if float(ter.forest_density(np.array([x]), np.array([y]))[0]) < 0.35:
+                continue                                # (not at the edge of a wood: inside it)
+            spots.append((x, y))
+        for k, (x, y) in enumerate(spots):
+            at("wood", 1 + (k % 3 == 0), x, y, fid="fw%d" % k)
 
     def spawn_world(self, taken=()):
         """Put out everything that lies around in the world, but for what was taken (a list of ids,

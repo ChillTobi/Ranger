@@ -12,8 +12,8 @@ from . import config as cfg
 from .texgen import make_texture
 from .ui import GOLD, PARCH_DIM
 
-X0, X1 = -150.0, 410.0      # the map shows this much of the land from west to east ...
-Y0, Y1 = -150.0, 150.0      # ... and from south to north (north at the top)
+X0, X1 = -150.0, 668.0      # the map shows this much of the land from west to east ...
+Y0, Y1 = -150.0, 204.0      # ... and from south to north (north at the top: the glacier over the north)
 HEIGHT = 1.50               # of the map on the screen
 K = HEIGHT / (Y1 - Y0)      # screen units to the metre
 WIDTH = (X1 - X0) * K
@@ -22,6 +22,20 @@ CENTRE = (0.0, -0.03)       # where its middle lies on the screen
 MAX_MARKS = 12
 NEAR = 7.0                  # a click this close (m) to a mark takes the mark away
 INK = (0.20, 0.14, 0.09, 1.0)
+GLOW = (1.0, 0.97, 0.80, 0.95)  # the light under a waypoint's name
+
+
+def _glow_image(w=128, h=40):
+    """A soft light, wider than high, fading out at every edge (under a waypoint's name)."""
+    u = (np.arange(w) + 0.5) / w * 2.0 - 1.0
+    v = (np.arange(h) + 0.5) / h * 2.0 - 1.0
+    U, V = np.meshgrid(u, v)
+    du = np.clip((np.abs(U) - 0.62) / 0.38, 0.0, 1.0)         # (a long middle, round ends)
+    d = np.sqrt(du * du + V * V)
+    a = np.clip(1.0 - d, 0.0, 1.0)
+    img = np.ones((h, w, 4), dtype=np.float32)
+    img[:, :, 3] = a * a * (3.0 - 2.0 * a)
+    return img
 
 
 def to_map(x, y):
@@ -47,7 +61,9 @@ def paint_map(world, n=560):
     ys = np.linspace(Y0, Y1, n)
     X, Y = np.meshgrid(xs, ys)                              # row 0: the south
     H = ter.heights(X.ravel(), Y.ravel()).reshape(n, m)
-    forest = np.clip(ter.forest_density(X, Y), 0.0, 1.0) * (np.hypot(X, Y) < 200.0)
+    ix, iy = ter._cells(X, Y)
+    # the forest of the valley, and the one beyond the far meadow
+    forest = np.clip(ter.forest_density(X, Y), 0.0, 1.0) * np.maximum(np.hypot(X, Y) < 200.0, ter.beyond_mask[iy, ix] > 0.5)
     path = ter.mask(ter.mask_path, X, Y)
     rock = ter.mask(ter.mask_rock, X, Y)
     sand = ter.mask(ter.mask_sand, X, Y)
@@ -71,11 +87,11 @@ def paint_map(world, n=560):
     shade = np.clip(1.0 + 0.40 * (gx - gy), 0.62, 1.30)
     img = img * shade[:, :, None]
     # snow on the heights, and the glacier
-    ix, iy = ter._cells(X, Y)
     snow = np.clip(ter.snow_map[iy, ix], 0.0, 1.0)[:, :, None]
     ice = np.clip(ter.ice_map[iy, ix], 0.0, 1.0)[:, :, None]
     img = img + (np.array([0.90, 0.90, 0.88]) * shade[:, :, None] ** 0.6 - img) * snow * 0.85
     img = img + (np.array([0.70, 0.84, 0.90]) * shade[:, :, None] ** 0.4 - img) * ice
+    img = img + (np.array([0.80, 0.68, 0.38]) * shade[:, :, None] - img) * ter.grain_at(X, Y)[:, :, None] * 0.9    # the grain
     img = img + (track - img) * np.clip(path * 1.4, 0.0, 1.0)[:, :, None]
     # the lake, darker where it is deep, with a dark line along its shore
     wet = H < cfg.WATER_LEVEL
@@ -89,6 +105,10 @@ def paint_map(world, n=560):
     # the river, from its spring in the mountains to the lake
     river = world.terrain.river_mask(X, Y) & ~wet
     img[river] = water * 0.92 + 0.05
+    # the bridge over the great river
+    br = world.bridge
+    s, t = br.local(X, Y)
+    img[(s > br.s0) & (s < br.s1) & (np.abs(t) < br.half_w + 1.2)] = (0.42, 0.30, 0.18)
     # every tree of the forest as a small dark dot
     seen = set()
     for cell in world.physics.grid.values():
@@ -103,9 +123,10 @@ def paint_map(world, n=560):
     lx, ly = cfg.LOOKOUT_POS
     known = np.clip(path * 1.6, 0.0, 1.0) + (np.hypot(X - lx, Y - ly) < cfg.LOOKOUT_RADIUS) + river
     # ... and for the high country east of the valley, as far as the ranger can walk there
-    hx0, hx1, hy0, hy1 = cfg.HIGH_EAST
-    inside = np.minimum(np.minimum(X - (hx0 - 4.0), (hx1 + 8.0) - X), np.minimum(Y - (hy0 - 4.0), (hy1 + 8.0) - Y))
-    known = known + np.clip(inside / 30.0, 0.0, 1.0)
+    known = known + np.clip(ice[:, :, 0] * 1.5, 0.0, 1.0)              # (the glacier is seen from afar: it is on the map)
+    for hx0, hx1, hy0, hy1 in (cfg.HIGH_EAST, cfg.BEYOND_EAST, cfg.NORTH_ROAM):
+        inside = np.minimum(np.minimum(X - (hx0 - 4.0), (hx1 + 8.0) - X), np.minimum(Y - (hy0 - 4.0), (hy1 + 8.0) - Y))
+        known = known + np.clip(inside / 30.0, 0.0, 1.0)
     out = (np.clip((dist - cfg.PLAY_RADIUS) / 14.0, 0.0, 1.0) * (1.0 - np.clip(known, 0.0, 1.0)))[:, :, None]
     img = img + (paper * shade[:, :, None] ** 0.5 - img) * out
     # the tower and the camp
@@ -164,7 +185,7 @@ class MapScreen:
         wide = WIDTH * 0.5
         cx, cz = CENTRE
         th.panel(self.root, (cx - wide - 0.035, cx + wide + 0.035, cz - half - 0.105, cz + half + 0.13))
-        th.label(self.root, "The valley and the pass", (cx - wide, cz + half + 0.035), 0.070, GOLD, title=True)
+        th.label(self.root, "The valley and the trail east", (cx - wide, cz + half + 0.035), 0.070, GOLD, title=True)
         self.count = th.label(self.root, "", (cx + wide, cz + half + 0.045), 0.038, PARCH_DIM, "right")
         self.hint = th.label(self.root, "", (cx, cz - half - 0.072), 0.036, PARCH_DIM, "center")
         cm = CardMaker("map_card")
@@ -184,11 +205,31 @@ class MapScreen:
         for text, (wx, wy), dz, flags in (("Lookout", cfg.LOOKOUT_POS, 0.040, ("seen_lookout", "pass_told")),
                                           ("Top of the pass", cfg.HIGH_TOP, -0.060, ("seen_top",)),
                                           ("Glacier", gl, -0.010, ("seen_top",)),
-                                          ("Far meadow", cfg.FAR_MEADOW, 0.040, ("seen_far",))):
+                                          ("Far meadow", cfg.FAR_MEADOW, 0.040, ("seen_far",)),
+                                          ("Great river", (548.0, 6.0), 0.0, ("seen_river",)),
+                                          ("Fields", cfg.FIELDS["centre"], 0.040, ("seen_fields",))):
             sx, sz = to_map(wx, wy)
             label = th.label(self.root, text, (sx, sz + dz), 0.034, INK, "center", shadow=False)
             label.hide()
             self.found.append((label, flags))
+        # the waypoints for fast travel: the name at the waystone with a light glow under it (once it is known)
+        self.waypoints = []
+        glow_tex = make_texture("waypoint_glow", _glow_image(), repeat=False, mipmap=False)
+        for w in game.waypoints.all:
+            sx, sz = to_map(w.x, w.y)
+            grp = self.root.attachNewNode("waypoint_" + w.id)
+            lab = th.label(grp, w.name, (sx, sz - 0.011), 0.032, INK, "center", shadow=False, mayChange=False)
+            lo, hi = lab.getTightBounds(self.root)
+            x0, x1, z0, z1 = lo[0] - 0.012, hi[0] + 0.012, lo[2] - 0.010, hi[2] + 0.010     # (where a click counts)
+            cm = CardMaker("waypoint_glow")
+            cm.setFrame(x0 - 0.035, x1 + 0.035, z0 - 0.022, z1 + 0.022)
+            glow = grp.attachNewNode(cm.generate())
+            glow.setTexture(glow_tex)
+            glow.setColor(*GLOW)
+            glow.setTransparency(TransparencyAttrib.MAlpha)
+            lab.reparentTo(grp)                 # (the name over its glow)
+            grp.hide()
+            self.waypoints.append((w, grp, (x0, x1, z0, z1)))
         th.label(self.root, "N", (cx + wide - 0.055, cz + half - 0.075), 0.050, INK, "center", shadow=False)
         DirectFrame(parent=self.root, frameColor=INK, frameSize=(-0.003, 0.003, 0.0, 0.07),
                     pos=(cx + wide - 0.055, 0, cz + half - 0.165))
@@ -221,7 +262,8 @@ class MapScreen:
         # (the map is wide: on a narrow screen it is drawn smaller, so that all of it can be seen)
         self.shrink = min(1.0, (2.0 * g.getAspectRatio() - 0.06) / (WIDTH + 0.07))
         self.root.setScale(self.shrink)
-        self.hint.setText("Click: set a mark, or take one away      %s or Esc: close" % g.key_label("map"))
+        self.hint.setText("Click: set a mark, or take one away      Click a glowing name: travel there      %s or Esc: close"
+                          % g.key_label("map"))
         self.refresh()
 
     def close(self):
@@ -244,6 +286,12 @@ class MapScreen:
                 label.show()
             else:
                 label.hide()
+        for w, grp, _box in self.waypoints:
+            if g.waypoints.known(w):
+                grp.show()
+                grp.reparentTo(self.root)       # (over the marks)
+            else:
+                grp.hide()
         self.me.reparentTo(self.root)           # the ranger is drawn over the marks
         n = len(g.marks)
         self.count.setText("%d mark%s" % (n, "" if n == 1 else "s") if n else "no marks yet")
@@ -288,6 +336,11 @@ class MapScreen:
     def click(self, sx, sz, remove_only=False):
         """A click at a point of the screen: take away the mark that is there, or set a new one."""
         g = self.game
+        if not remove_only:
+            for w, grp, (x0, x1, z0, z1) in self.waypoints:
+                if not grp.isHidden() and x0 <= sx <= x1 and z0 <= sz <= z1:
+                    g.waypoints.ask(w.id)       # a waypoint: travel there?
+                    return
         x, y = to_world(sx, sz)
         old = self.mark_near(x, y)
         if old is not None:
@@ -295,8 +348,8 @@ class MapScreen:
             g.sound.play("ui_click", pitch=0.85)
         elif remove_only:
             return
-        elif math.hypot(x, y) > cfg.PLAY_RADIUS + 4.0 and not (
-                cfg.HIGH_EAST[0] <= x <= cfg.HIGH_EAST[1] and cfg.HIGH_EAST[2] <= y <= cfg.HIGH_EAST[3]):
+        elif math.hypot(x, y) > cfg.PLAY_RADIUS + 4.0 and not any(
+                bx0 <= x <= bx1 and by0 <= y <= by1 for bx0, bx1, by0, by1 in (cfg.HIGH_EAST, cfg.BEYOND_EAST, cfg.NORTH_ROAM)):
             g.message("That lies beyond the cliffs.")
             return
         elif len(g.marks) >= MAX_MARKS:

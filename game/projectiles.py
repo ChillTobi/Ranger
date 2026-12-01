@@ -52,6 +52,9 @@ class Projectiles:
             a.damage += FIRE_ARROW["damage"]
         self._orient(a)
         self.flying.append(a)
+        contest = getattr(self.game, "contest", None)
+        if contest is not None and contest.on:
+            contest.shot(a)
         return a
 
     def throw_stick(self, origin, direction, speed, owner, item, bound):
@@ -439,4 +442,8 @@ class Projectiles:
         a.x, a.y, a.z = pos[0] + d[0] * depth, pos[1] + d[1] * depth, pos[2] + d[2] * depth
         self._orient(a)
         grab = (pos[0] + back[0] * 0.3, pos[1] + back[1] * 0.3, pos[2] + back[2] * 0.3)
+        keep = getattr(a.owner, "keep_arrow", None)
+        if keep is not None:
+            keep(a.node)                        # (Lilly fetches her own)
+            return
         game.pickups.add_stuck_arrow(a.node, grab)

@@ -23,7 +23,20 @@ UPPER = dict(half=0.85, bed=1.45, depth=0.38, bank=1.6, drop=0.02, steepest=0.68
 FORD = dict(half=1.3, depth=0.13, bank=0.9, flat=2.4)       # flat: the trail is level this far either side
 LOWER = dict(half=1.25, depth=0.34, bank=2.2, drop=0.006)
 POND = dict(radius=4.6, depth=0.95, wall=1.7)
+# the great river beyond the far meadow: half its width, depth in the middle, width of its banks
+GREAT = dict(half=9.0, depth=2.6, bank=6.0)
 NO_WATER = -1.0e9
+# The stream's ripples drift at this many metres a second along uv.y; uv.y counts, for each place, the
+# time the water takes to get there times FLOW_V (see the stream shader). How fast the water runs at a
+# place: 0.25 + 2.6 x its "speed" (vertex colour green).
+FLOW_V = 0.8
+
+
+def _flow_coord(ss, speed):
+    """uv.y along a course: metres at FLOW_V for every second the water takes."""
+    v = 0.25 + 2.6 * np.asarray(speed, dtype=np.float64)
+    vm = (v[1:] + v[:-1]) * 0.5
+    return np.concatenate([[0.0], np.cumsum(np.diff(ss) * FLOW_V / vm)]) + float(ss[0]) * FLOW_V / v[0]
 
 
 def polyline(pts, step=0.5):
@@ -231,6 +244,84 @@ def carve(X, Y, h, sample, bench, ford_i):
                 crossing=crossing)
 
 
+# ====================================================================== the great river
+def great_line():
+    """The course of the great river (from the north down to the south), its corners rounded."""
+    return _smooth_line(cfg.GREAT_RIVER, 3)
+
+
+def great_level(ys):
+    """How high its water stands abeam of a place (it runs from north to south: the level goes by y)."""
+    north, south = cfg.GREAT_RIVER_LEVEL
+    return np.interp(np.asarray(ys, dtype=np.float64), [-212.0, 212.0], [south, north])
+
+
+def _segments_nearest(X, Y, pts):
+    """Distance from each place to a polyline."""
+    d = np.full(X.shape, 1e9)
+    for (ax, ay), (bx, by) in zip(pts[:-1], pts[1:]):
+        vx, vy = bx - ax, by - ay
+        t = np.clip(((X - ax) * vx + (Y - ay) * vy) / (vx * vx + vy * vy), 0.0, 1.0)
+        d = np.minimum(d, np.hypot(X - ax - vx * t, Y - ay - vy * t))
+    return d
+
+
+def carve_great(X, Y, h, sample, trail):
+    """Cut the great river into the land `h` (in place); `trail` are the samples (x, y, z) of the trail
+    beyond the far meadow, which it crosses on a bridge. Returns its water, bed and bank (as carve does),
+    the section to draw and where the bridge stands."""
+    g = GREAT
+    water = np.full(h.shape, NO_WATER, dtype=np.float32)
+    bed_w = np.zeros(h.shape, dtype=np.float32)
+    bank_w = np.zeros(h.shape, dtype=np.float32)
+    pts = great_line()
+    pad = g["half"] + g["bank"] + 2.0
+    box = (X > min(p[0] for p in pts) - pad) & (X < max(p[0] for p in pts) + pad)
+    gx, gy = X[box], Y[box]
+    d = _segments_nearest(gx, gy, pts)
+    near = d < pad
+    gx, gy, d = gx[near], gy[near], d[near]
+    idx = np.nonzero(box)
+    ii, jj = idx[0][near], idx[1][near]
+    lvl = great_level(gy)
+    hb = h[ii, jj]
+    bed = lvl - g["depth"] * (1.0 - np.clip(d / g["half"], 0.0, 1.0) ** 2)
+    edge = lvl + 0.05
+    t = np.clip((d - g["half"]) / g["bank"], 0.0, 1.0)
+    banked = edge + (hb - edge) * (t * t * (3.0 - 2.0 * t))
+    h[ii, jj] = np.where(d < g["half"], np.minimum(hb, bed), np.where((d < g["half"] + g["bank"]) & (hb > edge), banked, hb))
+    water[ii, jj] = np.where(d < g["half"] + 0.35, lvl, NO_WATER)
+    bed_w[ii, jj] = 1.0 - np_smoothstep(g["half"] - 0.2, g["half"] + 0.7, d)
+    bank_w[ii, jj] = 1.0 - np_smoothstep(g["half"], g["half"] + g["bank"], d)
+    cx, cy, ss = polyline(pts, 1.0)
+    section = dict(kind="great", x=cx, y=cy, z=great_level(cy), s=ss, half=g["half"])
+
+    # ---- the bridge: where the trail crosses the river, from where the land comes up to the trail
+    # on one side to where it does on the other
+    px, py, pz = trail
+    dd = _segments_nearest(px, py, pts)
+    k = int(np.argmin(dd))
+    k0, k1 = max(k - 4, 0), min(k + 4, len(px) - 1)
+    tx, ty = px[k1] - px[k0], py[k1] - py[k0]
+    ln = math.hypot(tx, ty)
+    tx, ty = tx / ln, ty / ln
+    bx, by = float(px[k]), float(py[k])
+    ends = []
+    for side in (-1.0, 1.0):
+        s = 0.0
+        while s < 40.0:
+            s += 0.25
+            x, y = bx + tx * s * side, by + ty * s * side
+            j = int(np.argmin((px - x) ** 2 + (py - y) ** 2))
+            if float(sample(h, x, y)) >= float(pz[j]) - 0.05:
+                break
+        ends.append((s * side, float(pz[j])))
+    (s0, z0), (s1, z1) = ends
+    bridge = dict(x=bx, y=by, dir=(tx, ty), s0=s0 - 0.6, s1=s1 + 0.6, z0=z0, z1=z1,
+                  water=float(great_level(by)), bed=float(great_level(by)) - g["depth"])
+    return dict(water=water, bed=bed_w, bank=bank_w, section=section, bridge=bridge, line=pts)
+
+
 # ====================================================================== the water to look at
 class River:
     """The flowing water: ribbons along the courses, the sheet of the fall and the pond."""
@@ -258,7 +349,11 @@ class River:
         self.mist_t = 0.0
         # where it is heard: the fall, and the stream along its lower course
         low = [s for s in info["sections"] if s["kind"] == "lower"][0]
-        self.brook = np.stack([low["x"], low["y"], low["z"]], axis=1)
+        heard = [np.stack([low["x"], low["y"], low["z"]], axis=1)]
+        for s in info["sections"]:
+            if s["kind"] == "great":                        # (and the great river, along all its course)
+                heard.append(np.stack([s["x"][::2], s["y"][::2], s["z"][::2]], axis=1))
+        self.brook = np.concatenate(heard)
         self.fall_pos = (info["plunge"][0], info["plunge"][1], info["plunge"][2] + 1.2)
 
     # ------------------------------------------------------------------ meshes
@@ -279,12 +374,13 @@ class River:
         pos = np.zeros((n, 4, 3), dtype=np.float32)
         uv = np.zeros((n, 4, 2), dtype=np.float32)
         col = np.zeros((n, 4, 4), dtype=np.float32)
+        flow = _flow_coord(ss, speed)
         for j in range(4):
             pos[:, j, 0] = cx + nx * offs[j]
             pos[:, j, 1] = cy + ny * offs[j]
             pos[:, j, 2] = cz + 0.03
             uv[:, j, 0] = us[j]
-            uv[:, j, 1] = ss
+            uv[:, j, 1] = flow
             col[:, j, 0] = foam
             col[:, j, 1] = speed
             col[:, j, 3] = alphas[j]
@@ -316,7 +412,8 @@ class River:
                 x = pcx + math.cos(a) * R * rr
                 y = pcy + math.sin(a) * R * rr
                 pos.append((x, y, zp + 0.012))
-                uv.append((x * 0.28, y * 0.28))
+                k = 0.28 * FLOW_V / (0.25 + 2.6 * 0.06)          # (it drifts as it did before FLOW_V)
+                uv.append((x * k, y * k))
                 dq = math.hypot(x - qx, y - qy)
                 col.append((float(np.clip(1.15 * math.exp(-(dq / 1.7) ** 2), 0.0, 1.0)), 0.06, 0.0,
                             0.0 if ri == len(rings) - 1 else 1.0))
@@ -356,7 +453,7 @@ class River:
             prev = (cxp, cyp, z)
             for j, (o, u, al) in enumerate(((-1.0, 0.0, 0.0), (-0.6, 0.3, 1.0), (0.6, 0.7, 1.0), (1.0, 1.0, 0.0))):
                 pos.append((cxp + tx * o * width, cyp + ty * o * width, z + 0.02))
-                uv.append((u, 40.0 + run))
+                uv.append((u, (40.0 + run) * FLOW_V / 2.85))     # (it falls at the fastest speed, 2.85 m/s)
                 col.append((1.0, 1.0, 1.0, al if 0 < i else 0.0))
         tri = []
         for i in range(rows):

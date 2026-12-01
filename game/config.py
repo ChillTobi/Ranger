@@ -13,10 +13,13 @@ SETTINGS_FILE = os.path.join(BASE_DIR, "settings.json")
 # ---------------------------------------------------------------- world
 WORLD_SEED = 1407
 WORLD_SIZE = 416.0          # the valley and its ring of mountains span -208 .. +208 m ...
-WORLD_EAST = 208.0          # ... and the land goes on this much further east: the high country
+WORLD_EAST = 468.0          # ... and the land goes on this much further east: the high country, the land
+OLD_EAST = 208.0            # beyond the far meadow (before that came, it ended at OLD_EAST; what was
+                            # placed on the land with dice of its own east of the core still is, as before)
 PLAY_RADIUS = 131.0         # the valley: animals and people stay inside this circle (a cliff rings it)
 ROAM_RADIUS = 190.0         # the ranger can go as far as this, wherever the mountains let him climb,
-HIGH_EAST = (120.0, 404.0, -176.0, 22.0)    # and in the east anywhere between these: x from, to, y from, to
+HIGH_EAST = (120.0, 404.0, -176.0, 22.0)    # and in the east anywhere between these: x from, to, y from, to,
+BEYOND_EAST = (396.0, 664.0, -110.0, 36.0)  # and beyond the far meadow anywhere between these (and see NORTH_ROAM)
 WATER_LEVEL = 0.0
 
 LAKE_CENTER = (28.0, 18.0)
@@ -79,6 +82,45 @@ DESCENT = [ORC_POST, (310.0, -72.0), (326.0, -64.0), (342.0, -56.0), (358.0, -48
            (410.0, -35.0)]
 FAR_MEADOW = (390.0, -36.0)
 FAR_MEADOW_HEIGHT = 46.0
+# The land beyond the far meadow (the user's wish after 0.12): the meadow is wider and goes on
+# eastwards, falling gently, and ends in a forest; the trail goes on through it, crosses a great river
+# on a wooden bridge, goes on a little way through the forest again and ends in open land: a meadow
+# and a field of grain. Mountains close the valley in the north and the south; the river comes down
+# out of them and goes away into them.
+BEYOND_TRAIL = [(410.0, -35.0), (428.0, -33.5), (446.0, -34.5), (464.0, -37.0), (482.0, -39.0), (500.0, -38.5),
+                (516.0, -36.5), (526.0, -36.0), (554.0, -36.0), (566.0, -37.0), (584.0, -39.0), (600.0, -38.0),
+                (614.0, -36.0)]
+# the floor of the valley along it: (x, height); the hills on either side, and how wide the floor is
+BEYOND_FLOOR = [(396.0, 46.0), (440.0, 44.5), (472.0, 41.5), (500.0, 38.5), (522.0, 35.4), (558.0, 35.4),
+                (590.0, 36.6), (640.0, 38.0), (656.0, 41.0), (676.0, 56.0)]
+BEYOND_AXIS = -36.0         # y of the middle of the valley
+BEYOND_HALF = [(396.0, 50.0), (470.0, 52.0), (505.0, 38.0), (540.0, 28.0), (620.0, 54.0), (676.0, 40.0)]
+BEYOND_HILLS = 30.0         # how high the hills rise over the floor
+# the open meadow (round the old one and on east of it) and the open land at the trail's end
+OPEN_MEADOW = dict(x=(366.0, 478.0), half=30.0)
+FIELDS = dict(centre=(624.0, -34.0), radius=(38.0, 44.0))
+GRAIN = dict(x=(600.0, 646.0), y=(-72.0, -44.0))       # the field of grain, south of the trail's end
+GREAT_RIVER = [(606.0, 212.0), (592.0, 160.0), (568.0, 112.0), (550.0, 62.0), (541.0, 14.0), (540.0, -36.0),
+               (543.0, -84.0), (555.0, -128.0), (576.0, -170.0), (590.0, -212.0)]
+GREAT_RIVER_LEVEL = (32.0, 28.0)        # the water at its northern and southern end
+# the ranges north and south of the trail end at the river: their cliff stands this far west of its
+# middle, rises over this many metres, and the ranges have fallen to this part of their height there
+CLIFFS = dict(foot=17.0, width=5.0, fall=0.62)
+# a path leaves the trail on the far meadow and climbs north into the mountains, to a high place where
+# it ends for now
+NORTH_PATH = [(446.0, -34.5), (447.0, -14.0), (451.0, 6.0), (457.0, 24.0), (463.0, 40.0), (470.0, 55.0),
+              (476.0, 68.0)]
+NORTH_END_RADIUS = 5.5
+NORTH_ROAM = (432.0, 494.0, 30.0, 80.0)     # the ranger may go up there: x from, to, y from, to
+# The glacier reaches over the mountains north of the valley and on east (the user's wish): an ice sheet
+# outside this radius from the middle of the valley, west as far as `west` and east as far as `east`,
+# north of `south` (y); its surface lies at `level` at y = 60 and rises by `rise` per metre northwards.
+ICE_CAP = dict(radius=168.0, west=-84.0, east=300.0, south=58.0, level=74.0, rise=0.10)
+# Waypoints for fast travel (the user's wish): a waystone at each; the camp's is known from the start, the
+# others once the ranger has come within `found` metres of them. (id, name, where the stone is wanted)
+WAYPOINTS = (("camp", "The camp", (-25.0, -71.0)), ("bridge", "The bridge", (519.0, -31.0)))
+TRAVEL = dict(hours=3.0, weary=300.0, weary_factor=0.5, found=7.0, here=25.0)   # weary: seconds of slow stamina
+BRIDGE = dict(width=3.0, rail=1.05)    # the wooden bridge where the trail crosses it
 # the old mine behind the tower: a tunnel into the cliff in this direction (degrees from east), so
 # long, and at its end so far under water
 MINE_ANGLE = 128.0
@@ -191,6 +233,7 @@ DEFAULT_SETTINGS = {
     "show_fps": False,
     "volume": 0.8,
     "ambience": 0.6,
+    "voices": 0.9,
     "window_size": [1600, 900],
     "keys": dict(DEFAULT_KEYS),
 }
@@ -247,6 +290,7 @@ class Settings:
             v["day_length"] = 24
         v["volume"] = min(max(v["volume"], 0.0), 1.0)
         v["ambience"] = min(max(v["ambience"], 0.0), 1.0)
+        v["voices"] = min(max(v["voices"], 0.0), 1.0)
 
     def save(self):
         try:

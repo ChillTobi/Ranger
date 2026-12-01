@@ -6,11 +6,12 @@ import random
 from . import tower as tw
 from .creature import Creature
 from .humanoid import Humanoid, skin_table
-from .items import BowModel, make_item
+from .items import BOW_DRAW_BODY, BowModel, make_item
 from panda3d.core import LPoint3f, LVector3f
 
 from .mathutil import angle_diff, clamp, damp, heading_to, heading_vec, turn_towards, wrap_angle
-from .stats import FIGHT, FOOTWORK, GARRICK, HELMETS, MIRA, ORC, SNEAK, STRANGER, WEAPONS
+from . import voices
+from .stats import FIGHT, FOOTWORK, GARRICK, HELMETS, MIRA, ORC, OSWIN, SNEAK, SNORE, STRANGER, WEAPONS
 
 
 class Person(Creature):
@@ -46,7 +47,7 @@ class Person(Creature):
     def give_weapon(self, kind):
         self.weapon = kind
         if kind == "bow":
-            self.bow = BowModel(self.game.gfx)
+            self.bow = BowModel(self.game.gfx, length=BOW_DRAW_BODY)
             self.body.hold("l", self.bow.node, hpr=(0, -90, 0))
             self.body.stance = "bow"
         elif kind:
@@ -946,7 +947,94 @@ class Friend(Person):
         return None                    # friends are never struck
 
     def prompt(self, game):
-        return "Talk to " + self.name
+        return None if getattr(self, "away", False) else "Talk to " + self.name
+
+    # ------------------------------------------------------------------ about the camp
+    def go(self, dt, tx, ty, speed=None):
+        """A step towards (tx, ty): round the camp fire rather than through it, and a step to the side when
+        something stands in the way. Returns the distance that was left before the step."""
+        far = math.hypot(tx - self.x, ty - self.y)
+        if far < 0.2:
+            self.settle(dt)
+            return far
+        gx, gy = tx, ty
+        fx, fy, _fz = self.game.world.fires[0].pos
+        ax, ay = tx - self.x, ty - self.y
+        if math.hypot(fx - self.x, fy - self.y) < 14.0:
+            u = clamp(((fx - self.x) * ax + (fy - self.y) * ay) / max(ax * ax + ay * ay, 1e-6), 0.0, 1.0)
+            cx, cy = self.x + ax * u, self.y + ay * u
+            off = math.hypot(cx - fx, cy - fy)
+            if off < 1.25 and 0.02 < u < 0.98:
+                if off < 0.05:                      # (straight through the middle: either side will do)
+                    cx, cy, off = fx - ay / far * 0.05, fy + ax / far * 0.05, 0.05
+                k = 1.45 / off
+                gx, gy = fx + (cx - fx) * k, fy + (cy - fy) * k
+        self.yaw = turn_towards(self.yaw, heading_to(gx - self.x, gy - self.y), 220.0 * dt)
+        sp = speed or self.walk_speed
+        x0, y0 = self.x, self.y
+        self.walk(dt, self.yaw, sp if far > 0.5 else min(sp, 0.6))
+        moved = math.hypot(self.x - x0, self.y - y0)
+        st = getattr(self, "stuck_t", 0.0)
+        st = st + dt if moved < 0.3 * sp * dt else max(0.0, st - dt * 0.5)
+        if st > 1.5:
+            side = 1.0 if int(self.game.clock * 0.5) % 2 else -1.0
+            self.walk(dt, wrap_angle(self.yaw + 80.0 * side), sp)
+            if st > 6.0:                            # (nothing helps: he is put there)
+                self.x, self.y = tx, ty
+                st = 0.0
+        self.stuck_t = st
+        return far
+
+    def to_tent(self, dt, door):
+        """On the way into the tent for the night: up from the seat, to its door, and in. True once inside."""
+        b = self.body
+        b.action = None
+        b.look_h = 0.0
+        if b.sit > 0.05:
+            b.sit = damp(b.sit, 0.0, 6.0, dt)
+            if b.sit > 0.3:
+                self.settle(dt)
+                return False
+        if self.talking:
+            px, py, _pz = self.game.player.feet()
+            self.face(px, py, dt, 220.0)
+            self.settle(dt)
+            return False
+        if self.go(dt, door[0], door[1]) > 0.35:
+            return False
+        self.into_tent(door)
+        return True
+
+    def into_tent(self, door):
+        """Gone in: neither seen nor spoken to until the morning."""
+        self.away = True
+        self.node.hide()
+        self.x, self.y = door[0], door[1]
+        self.speed = 0.0
+        self.body.sit = 0.0
+        self.body.action = None
+        self.snore_t = self.rng.uniform(2.0, SNORE["every"][1])
+
+    def out_of_tent(self, door):
+        """Up again in the morning: out of the tent's door."""
+        self.away = False
+        self.node.show()
+        self.x, self.y = door[0], door[1]
+        self.z = self.game.world.physics.ground(self.x, self.y, door[2] + 0.3)
+        self.yaw = heading_to(self.game.world.fires[0].pos[0] - self.x, self.game.world.fires[0].pos[1] - self.y)
+        self.stuck_t = 0.0
+        self.place()
+
+    def snore(self, dt, tent):
+        """Asleep in the tent: now and then a snore comes out of it."""
+        self.snore_t = getattr(self, "snore_t", 5.0) - dt
+        if self.snore_t > 0.0:
+            return
+        self.snore_t = self.rng.uniform(*SNORE["every"])
+        ear = self.game.sound.ear
+        if math.hypot(tent[0] - ear[0], tent[1] - ear[1]) < SNORE["reach"]:
+            self.game.sound.play("snore", 1.0, (tent[0], tent[1], tent[2] + 0.5), pitch=self.rng.uniform(0.92, 1.06))
+            self.game.flags["snore_heard"] = True
 
     def focus(self):
         return self.x, self.y, self.z + 1.35
@@ -1001,26 +1089,7 @@ class Friend(Person):
 class Hunter(Friend):
     def __init__(self, game, cid, x, y, yaw=0.0):
         super().__init__(game, cid, x, y, yaw, look="hunter", name="Garrick", roam=3.0)
-        self.tips = [
-            "Go low and slow. A crouching ranger is heard late and seen later.",
-            "Hold the bow drawn for a hard, true shot. A snapped arrow flies weak and wide.",
-            "Catch a blow on your blade in the last moment and the man behind it stumbles.",
-            "Roast your meat on my fire. Raw, it does you little good.",
-            "Deer bolt long before you reach them. Keep the wind in your face and your knees bent.",
-            "Arrows that miss are not lost. Look where they struck and pull them out.",
-            "Sleep by a fire. A night in the cold gives you back half of what a warm one does.",
-            "Dry branches lie all over the forest floor. Three make a fire; flint and steel light it.",
-            "A wound that bleeds wants a bandage, and a cut-throat's knife is seldom clean. Ask Mira.",
-            "Wolves growl before they bite: back away when they do, or have fire with you. The bear gives no "
-            "warning: it tires, though, if you run.",
-            "A blade wants a whetstone now and then. I sell one. A dull knife gives half the meat and seldom a hide.",
-            "There are trout in the lake. A rod and a worm, and patience.",
-            "Make yourself a rabbit stick: a straight branch, cut flat with a light bend, and hardened in the fire. "
-            "Thrown low, it takes a rabbit's legs from under it. A man it hits in the back of the head sleeps a while, "
-            "unless he wears a helmet.",
-            "Ducks keep to the far end of the lake, and they are up and away before you are in bowshot: go low, "
-            "or lay a trap by the water with bread in it. A fox you will see at dusk, if at all. Its pelt sells.",
-        ]
+        self.tips = voices.lines("garrick", "tip")
         self.tip_i = 0
         # his evening: the pot, then the log beside Mira (the hours are in stats.py, GARRICK)
         camp = game.world.camp
@@ -1030,18 +1099,23 @@ class Hunter(Friend):
         self.bowl = make_item(game.gfx, "bowl")
         self.spoon = make_item(game.gfx, "spoon")
         self.in_hands = None
-        self.doing = "day"                  # day, cook, eat, rest: what he is doing now (or walking to)
+        self.doing = "day"                  # day, cook, eat, rest, bed: what he is doing now (or walking to)
         self.work_t = 0.0
+        self.door = camp.tent3_door         # his own tent, beyond the path
+        self.tent = camp.tent3_pos
+        self.away = False                   # asleep in the tent
         self._snap = True
 
     def due(self):
         """What he should be doing at this hour."""
         h = self.game.world.sky.hour
+        if h >= GARRICK["sleep"] or h < GARRICK["wake"]:
+            return "bed"
         if GARRICK["cook"] <= h < GARRICK["eat"]:
             return "cook"
         if GARRICK["eat"] <= h < GARRICK["rest"]:
             return "eat"
-        if GARRICK["rest"] <= h < GARRICK["up"]:
+        if GARRICK["rest"] <= h < GARRICK["sleep"]:
             return "rest"
         return "day"
 
@@ -1073,6 +1147,18 @@ class Hunter(Friend):
         want = self.due()
         self.doing = want
         b = self.body
+        if want == "bed":
+            self._things(None)
+            self._pot(False)
+            self.into_tent(self.door)
+            self.state = "idle"
+            self.place()
+            return
+        if self.away:
+            self.out_of_tent(self.door)
+        if want == "day":
+            self.x, self.y = self.home
+            self.z = self.game.world.physics.ground(self.x, self.y, self.cook_spot[2] + 0.3)
         if want == "cook":
             self.x, self.y, self.z, self.yaw = self.cook_spot
         elif want in ("eat", "rest"):
@@ -1089,6 +1175,18 @@ class Hunter(Friend):
             self.snap()
         want = self.due()
         b = self.body
+        if self.away:
+            if want == "bed":
+                self.snore(dt, self.tent)
+                return
+            self.out_of_tent(self.door)                 # morning (the day's own start takes the pot down)
+        if want == "bed":
+            if self.doing != "bed":
+                self.doing = "bed"
+                self._things(None)
+                self._pot(False)                        # (he takes the camp's pot down for the night)
+            self.to_tent(dt, self.door)
+            return
         if want == "day":
             if self.doing != "day":
                 self.doing = "day"
@@ -1166,22 +1264,19 @@ class Hunter(Friend):
 
             def gift():
                 game.give("arrow", 12)
-                return self.menu(game, "Bring me pelts and hides and I'll pay in silver, or fletch you more arrows. "
-                                       "And roast your kills on my fire whenever you like.")
-            return ("Well met, ranger. Garrick's the name. These woods were quiet once. Now cut-throats sit in the "
-                    "old watchtower north of the lake, and honest folk keep to the south shore.",
-                    [("Go on.", lambda: ("Take these arrows. You'll want them more than I do.",
-                                         [("My thanks.", gift)]))])
+                return self.menu(game, voices.line("garrick", "after_gift"))
+            return (voices.line("garrick", "met"),
+                    [("Go on.", lambda: (voices.line("garrick", "gift"), [("My thanks.", gift)]))])
         if game.creatures.hostiles_left() == 0 and not f.get("tower_reward"):
             f["tower_reward"] = True
 
             def reward():
                 game.give("coin", 40)
                 game.give("arrow", 15)
-                return self.menu(game, "Now then. What else do you need?")
-            return ("The tower is quiet? You did that alone? Hah! The valley owes you, ranger. Here, it's little "
-                    "enough.", [("It was nothing.", reward)])
-        return self.menu(game, "Back again, ranger. What do you need?")
+                return self.menu(game, voices.line("garrick", "after_tower"))
+            return voices.line("garrick", "tower"), [("It was nothing.", reward)]
+        self.greeted = voices.pick("garrick", "back", getattr(self, "greeted", None))
+        return self.menu(game, voices.line("garrick", self.greeted))
 
     def menu(self, game, text):
         def trade():
@@ -1195,19 +1290,11 @@ class Hunter(Friend):
 
         def cook():
             game.learn("stew", "porridge")
-            return self.menu(game, "A ranger who cannot cook is half a ranger. You need a pot over a fire; I have one "
-                                   "to sell. Meat with wild garlic and potatoes: a drop of water, two pieces of meat, "
-                                   "one of wild garlic, two potatoes. It puts strength into your arm. And porridge: two "
-                                   "berries, a measure of oats, a drop of water. That keeps you on your feet all day.")
+            return self.menu(game, voices.line("garrick", "cook"))
 
         def way_up():
             game.flags["pass_told"] = True
-            return self.menu(game, "There is an old trail. Follow the meadow path to its end and keep on east, to the "
-                                   "cliff: a cairn marks where it climbs. It leads along the mountain to a shelf of "
-                                   "rock high in the south-east. Some nights, down by the lake, I see a fire burning "
-                                   "up there. I never went to ask whose it is. You cross the river on the way, "
-                                   "under the fall, and once more up on the climb. And mind the cliff north-east "
-                                   "of the lake: a bear has its cave in it.")
+            return self.menu(game, voices.line("garrick", "way_up"))
         opts = [("Show me what you have to trade.", trade)]
         if not {"stew", "porridge"} <= game.recipes:
             opts.append(("Can you teach me to cook?", cook))
@@ -1227,10 +1314,11 @@ class Herbalist(Friend):
         self.lake = (x, y, yaw)
         self.seat = camp.log_seat           # (x, y, z, the way she faces)
         self.tent = camp.tent2_pos
+        self.door = camp.tent2_door
         # the way along the foot paths, from the lake to the fire
         self.route = [(22.5, -39.5), (8.0, -44.6), (-8.5, -40.6), (-13.0, -49.0), (-17.0, -56.0),
                       (self.seat[0] + 1.0, self.seat[1] + 2.2)]
-        self.where = "lake"                 # lake, to_camp, camp, tent, to_lake
+        self.where = "lake"                 # lake, to_camp, camp, to_tent, tent, to_seat, to_lake
         self.leg = 0
         self.stuck_t = 0.0
         self.away = False                   # asleep in the tent: neither seen nor spoken to
@@ -1265,12 +1353,10 @@ class Herbalist(Friend):
         self._snap = False
         want = self.due()
         b = self.body
-        self.away = want == "tent"
-        if self.away:
-            self.node.hide()
-            self.x, self.y = self.tent[0], self.tent[1]
-        else:
-            self.node.show()
+        if want == "tent":
+            self.into_tent(self.door)
+        elif self.away:
+            self.out_of_tent(self.door)
         self.where = want
         self.leg = 0
         self.stuck_t = 0.0
@@ -1335,9 +1421,25 @@ class Herbalist(Friend):
         w = self.where
         px, py, _pz = p.feet()
         if w == "tent":
+            if want != "tent":                          # morning: out of the tent, and to the fire
+                self.out_of_tent(self.door)
+                self.where = "to_seat"
+            return
+        if w == "to_tent":
             if want != "tent":
-                self.away = False
-                self.node.show()
+                self.where = "to_seat"
+            elif self.to_tent(dt, self.door):
+                self.where = "tent"
+            return
+        if w == "to_seat":
+            if want == "lake":
+                self.where = "to_lake"
+                self.leg = 0
+                self.stuck_t = 0.0
+            elif self.talking:
+                self.face(px, py, dt, 220.0)
+                self.settle(dt)
+            elif self.go(dt, self.seat[0], self.seat[1], MIRA["walk"] * 0.7) < 0.35:
                 self.where = "camp"
                 self._sit_down()
             return
@@ -1370,10 +1472,8 @@ class Herbalist(Friend):
             else:
                 self._flute(False)
             if want == "tent":
-                self.where = "tent"
-                self.away = True
-                self.node.hide()
-                b.sit = 0.0
+                self._flute(False)
+                self.where = "to_tent"
             elif want == "lake":
                 self.where = "to_lake"
                 self.leg = 0
@@ -1418,13 +1518,11 @@ class Herbalist(Friend):
 
             def gift():
                 game.give("herb", 2)
-                return self.menu(game, "If you find brown-capped mushrooms, bring them. I brew them into something "
-                                       "stronger than any leaf.")
-            return ("Oh! A ranger. I am Mira. I gather what grows by the water. The white starflower closes "
-                    "wounds. Here, take a few.", [("Thank you.", gift)])
-        if self.where == "camp":
-            return self.menu(game, "The fire is good after a day by the water. What can I do for you?")
-        return self.menu(game, "The lake is kind today. What can I do for you?")
+                return self.menu(game, voices.line("mira", "after_gift"))
+            return voices.line("mira", "met"), [("Thank you.", gift)]
+        place = "camp" if self.where == "camp" else "lake"
+        self.greeted = voices.pick("mira", place, getattr(self, "greeted", None))
+        return self.menu(game, voices.line("mira", self.greeted))
 
     def menu(self, game, text):
         inv = game.player.inventory
@@ -1436,9 +1534,7 @@ class Herbalist(Friend):
                 f["mira_caps"] = True
                 game.give("potion", 1)
                 game.learn("potion")
-                return self.menu(game, "There. Bitter, but it will put you back on your feet. And now you have seen "
-                                       "how it is done: four caps and a drop of water, simmered in a pot. Bring more "
-                                       "whenever you like: I pay for them.")
+                return self.menu(game, voices.line("mira", "brew"))
             opts.append(("Here are four brown caps for you.", brew))
 
         def trade():
@@ -1447,35 +1543,23 @@ class Herbalist(Friend):
 
         def lore():
             f["purse_told"] = True
-            return self.menu(game, "Starflowers grow where the ground is damp, yarrow and blowballs in the open grass, "
-                                   "thistles by the paths, wild garlic under the old trees, wild carrots in the "
-                                   "meadow; worms where the earth is wet by the shore. Acorns lie under the oaks. "
-                                   "And they say a drowned pedlar's purse lies on the bed of the lake, where it is "
-                                   "deepest. I never dived for it.")
+            return self.menu(game, voices.line("mira", "lore"))
 
         def remedies():
             game.learn("bandage", "antidote", "acorn_brew")
-            return self.menu(game, "Gladly. A bandage: a strip of linen, yarrow, and the down of a blowball. It stops "
-                                   "the bleeding and heals. Against poison: linen, a drop of water, a thistle, yarrow "
-                                   "and a blowball, boiled in a pot and strained. And oak brew: three handfuls of "
-                                   "acorns boiled in water until it is black. It closes a wound, and for a while no "
-                                   "blow opens a new one. I sell linen, if you have none.")
+            return self.menu(game, voices.line("mira", "remedies"))
         if not {"bandage", "antidote", "acorn_brew"} <= game.recipes:
             opts.append(("Can you teach me a remedy?", remedies))
         elif "rose_tea" not in game.recipes:
             def tea():
                 game.learn("rose_tea")
-                return self.menu(game, "Wild rose tea. Two handfuls of rose hips in a pot of hot water, and a piece "
-                                       "of honeycomb. It warms you at once and puts the breath back into you. The "
-                                       "roses grow by the paths and the water; you know them by their pink "
-                                       "flowers. Honey I can sell you: or ask the wild bees in the old oaks, but "
-                                       "light your pipe first. Smoke makes them gentle.")
+                return self.menu(game, voices.line("mira", "tea"))
             opts.append(("Is there something for a tired man?", tea))
         if f.get("mira_caps") and "potion" not in game.recipes:
             # (for a game saved before she showed how the draught is brewed)
             def draught():
                 game.learn("potion")
-                return self.menu(game, "Four brown caps and a drop of water, simmered in a pot. That is all.")
+                return self.menu(game, voices.line("mira", "draught"))
             opts.append(("How do you brew the healing draught?", draught))
         opts += [("Show me what you have to trade.", trade), ("What grows here?", lore), ("Farewell.", None)]
         return text, opts
@@ -1497,6 +1581,11 @@ class Elder(Friend):
         self.body.hold("l", make_item(game.gfx, "carving"), hpr=(0, -90, 0), pos=(0.0, 0.03, 0.0))
         self.carve_t = 0.0
         self.wisp_t = 0.0
+        self.door = game.world.camp.tent2_door      # (the tent he shares with Mira)
+        self.tent = game.world.camp.tent2_pos
+        self.away = False
+        self.where = "seat"                         # seat, to_bed, bed, to_seat
+        self._snap = True
         self.tales = [
             "Wolves growl before they bite. Back away and they let you go. Stand your ground and you had better "
             "have fire with you: a burning flare, a camp fire at your back. They will not come near that.",
@@ -1527,13 +1616,57 @@ class Elder(Friend):
         self.tale_i = 0
         self.place()
 
+    def due(self):
+        h = self.game.world.sky.hour
+        return "bed" if h >= OSWIN["sleep"] or h < OSWIN["wake"] else "seat"
+
+    def snap(self):
+        """Put him where he should be right now (a new game, a loaded one, after the ranger has slept)."""
+        self._snap = False
+        if self.due() == "bed":
+            self.into_tent(self.door)
+            self.where = "bed"
+            return
+        if self.away:
+            self.out_of_tent(self.door)
+        self.where = "seat"
+        self.x, self.y, self.z = self.seat[0], self.seat[1], self.seat[2]
+        self.yaw = self.seat[3]
+        self.body.sit = 1.0
+        self.place()
+
     def think(self, dt):
+        if self._snap:
+            self.snap()
         p = self.game.player
         px, py, _pz = p.feet()
         b = self.body
+        want = self.due()
+        if self.where == "bed":
+            if want == "bed":
+                self.snore(dt, self.tent)
+                return
+            self.out_of_tent(self.door)                 # morning: out, and back to his stump
+            self.where = "to_seat"
+        if self.where in ("seat", "to_bed") and want == "bed":
+            self.where = "to_bed"
+            if self.to_tent(dt, self.door):
+                self.where = "bed"
+            return
+        if self.where == "to_seat":
+            b.action = None
+            b.look_h = 0.0
+            if self.talking:
+                self.face(px, py, dt, 220.0)
+                self.settle(dt)
+                return
+            if self.go(dt, self.seat[0], self.seat[1], 0.8) > 0.3:
+                return
+            self.where = "seat"
         self.x, self.y, self.z = self.seat[0], self.seat[1], self.seat[2]
         self.speed = 0.0
-        b.sit = 1.0
+        self.yaw = turn_towards(self.yaw, self.seat[3], 200.0 * dt)
+        b.sit = damp(b.sit, 1.0, 6.0, dt)
         turn = angle_diff(heading_to(px - self.x, py - self.y), self.yaw)
         b.look_h = damp(b.look_h, clamp(turn, -70.0, 70.0) if self.talking else 0.0, 5.0, dt)
         if self.talking:
@@ -1585,6 +1718,7 @@ class Elder(Friend):
         self.x, self.y, self.z = self.seat[0], self.seat[1], self.seat[2]
         self.yaw = self.seat[3]
         self.place()
+        self._snap = True
 
     def dialogue(self, game):
         f = game.flags

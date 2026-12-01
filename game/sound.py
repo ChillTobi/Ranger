@@ -20,6 +20,7 @@ AIR = "ambience"        # ruled by the setting "Forest, wind and water"
 # ranger's own ears), and the setting that rules it
 SHOTS = {
     "step_grass": (-25.0, 40.0, FX), "step_stone": (-24.0, 44.0, FX), "step_water": (-23.0, 46.0, FX),
+    "step_grass_soft": (-35.0, 16.0, FX), "step_stone_soft": (-35.0, 16.0, FX), "step_water_soft": (-32.0, 22.0, FX),
     "land": (-25.0, 28.0, FX), "jump": (-33.0, 16.0, FX),
     "swing_light": (-28.0, 22.0, FX), "swing_heavy": (-25.0, 26.0, FX),
     "hit_flesh": (-19.0, 45.0, FX), "hit_wood": (-18.0, 55.0, FX), "hit_stone": (-17.0, 55.0, FX),
@@ -38,10 +39,12 @@ SHOTS = {
     "owl": (-19.0, 240.0, AIR),
     "growl": (-17.0, 95.0, FX), "eagle": (-19.0, 430.0, AIR), "howl": (-18.0, 430.0, AIR),
     "quack": (-22.0, 110.0, AIR), "flutter": (-22.0, 70.0, FX), "song": (-24.0, 60.0, FX),
+    "snore": (-27.0, 16.0, FX),
 }
 # the loops lie well under the single sounds: a bed for them, not a rival
 LOOPS = {"wind": -33.0, "crickets": -34.0, "lake": -30.0, "fire": -22.0, "underwater": -25.0, "waterfall": -21.0,
          "brook": -27.0}
+SPEECH = (-17.0, 35.0)  # a spoken line: how loud (dB, as SHOTS) and how far it carries; ruled by "Voices"
 SIDE = 0.56             # a sound straight to one side is played 50 degrees to that side, see _place()
 FIRE_REACH = 28.0
 FALL_REACH = 70.0       # the waterfall is heard from the meadow
@@ -87,6 +90,8 @@ class Sound:
         self.voices = {}                # (name, take, placed in the world) -> [AudioSound, ...]
         self.last_take = {}
         self.loops = {}                 # key -> [AudioSound, strength now]
+        self.speech = None              # the line someone is speaking: AudioSound
+        self.spoken = {}                # who -> {line: entry of voices/index.json}, see voices.py
         self.active = False
         mgrs = getattr(game, "sfxManagerList", None)
         self.mgr = mgrs[0] if (mgrs and mgrs[0].isValid()) else None
@@ -109,6 +114,8 @@ class Sound:
                 entry = self.index[name]
                 for take in range(len(entry["files"])):
                     self._voice(name, take, SHOTS[name][1] > 0.0)
+            from . import voices
+            self.spoken = voices.load_index()
             self.active = True
         except Exception as exc:                    # no sound is no reason not to play
             print("[sound] off: %r" % (exc,))
@@ -196,10 +203,43 @@ class Sound:
                     if v.status() == AudioSound.PLAYING:
                         v.stop()
 
+    # ------------------------------------------------------------------ spoken lines
+    def say(self, who, key, pos):
+        """Someone speaks a line of voices.py from pos (his mouth). What he was saying before is cut
+        off. Lines that have no sound file (yet) stay silent."""
+        self.hush()
+        target, reach = SPEECH
+        ex, ey, ez = self.ear
+        d = math.sqrt((pos[0] - ex) ** 2 + (pos[1] - ey) ** 2 + (pos[2] - ez) ** 2)
+        strength = self.muffle * carry(d, reach)
+        name = "voice:%s/%s" % (who, key)
+        self.log.append((name, strength, pos))
+        del self.log[:-400]
+        entry = self.spoken.get(who, {}).get(key)
+        if not self.active or entry is None or strength < 0.004:
+            return
+        from . import voices
+        v = self.mgr.getSound(Filename.fromOsSpecific(os.path.join(voices.FOLDER, entry["file"])), True)
+        v.setVolume(min(1.0, strength * gain_for(target, entry["db"])) * self.game.settings["voices"])
+        x, y, z = self._place(pos)
+        v.set3dAttributes(x, y, z, 0.0, 0.0, 0.0)
+        v.play()
+        self.speech = v
+
+    def hush(self):
+        """Whoever was speaking stops (the talk is over)."""
+        if self.speech is not None:
+            self.speech.stop()
+            self.speech = None
+
+    def speaking(self):
+        return self.speech is not None and self.speech.status() == AudioSound.PLAYING
+
     def reset(self):
         """A new game or a loaded one: nothing of the old one rings on (but the click of the button
         that started it is left alone)."""
         self.later = []
+        self.hush()
         for (name, _take, _placed), pool in self.voices.items():
             if name.startswith("ui_"):
                 continue
@@ -213,8 +253,9 @@ class Sound:
             self.drum_time = self.time
             self.play("drum", vary=0.02)
 
-    def step(self, surface, volume, pos=None, pitch=1.0):
-        self.play("step_" + surface, volume, pos, pitch, 0.08)
+    def step(self, surface, volume, pos=None, pitch=1.0, soft=False):
+        """A footfall on grass, stone or water; soft: set down slowly, when sneaking."""
+        self.play("step_" + surface + ("_soft" if soft else ""), volume, pos, pitch, 0.08)
 
     def surface(self, x, y, z):
         """What the feet meet at this place: grass, stone or water."""

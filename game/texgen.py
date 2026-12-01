@@ -661,6 +661,46 @@ def _reeds(size, seed):
     return fill_transparent(img)
 
 
+def grain_texture(size=256, seed=151):
+    """Ripe grain: thin straw-coloured stalks, each with an ear of corn and its whiskers."""
+    img = np.zeros((size, size, 4), dtype=np.float32)
+    rng = np.random.default_rng(seed)
+    straw = _rgb(200, 172, 96)
+    dark = _rgb(128, 108, 52)
+    ear = _rgb(218, 184, 104)
+    for k in range(14):
+        x0 = size * (0.5 + rng.normal(0, 0.15))
+        h = size * rng.uniform(0.70, 0.84)
+        lean = rng.normal(0, 0.05) * size
+        pts = [(x0 + lean * (s / 6) ** 2, -2 + h * s / 6) for s in range(7)]
+        tone = rng.uniform(0.86, 1.08)
+        stamp_curve(img, pts, size * 0.011, size * 0.008, dark * tone, straw * tone)
+        if rng.random() < 0.6:                              # a leaf hanging from the stalk
+            t = rng.uniform(0.25, 0.5)
+            lx, ly = x0 + lean * t * t, h * t
+            side = 1.0 if rng.random() < 0.5 else -1.0
+            stamp_stroke(img, lx, ly, lx + side * size * 0.09, ly - size * 0.05, size * 0.012, 1.0, dark * tone, straw * 0.9)
+        # the ear: grains in two rows along the top of the stalk, whiskers up from it
+        (px, py), (tx, ty) = pts[-2], pts[-1]
+        ang = math.atan2(ty - py, tx - px)
+        ux, uy = math.cos(ang), math.sin(ang)
+        ln = size * rng.uniform(0.13, 0.17)
+        for j in range(8):
+            t = j / 7.0
+            for side in (-1.0, 1.0):
+                gx = tx + ux * ln * t - uy * side * size * 0.010
+                gy = ty + uy * ln * t + ux * side * size * 0.010
+                stamp_ellipse(img, gx, gy, size * 0.012, size * 0.024 * (1.0 - 0.35 * t), ang - math.pi / 2 - side * 0.45,
+                              ear * tone * rng.uniform(0.9, 1.08), False, 1.0, 1.0, 0.3)
+            if j % 2 == 0:
+                bx, by = tx + ux * ln * t, ty + uy * ln * t
+                for side in (-1.0, 1.0):
+                    a = ang + side * 0.35
+                    stamp_stroke(img, bx, by, bx + math.cos(a) * size * 0.11, by + math.sin(a) * size * 0.11, 1.4, 0.5,
+                                 ear * tone, straw * 1.08, False, 0.8)
+    return fill_transparent(img)
+
+
 # atlas cells: name -> (column, row); rows count from the bottom
 LEAF_CELLS = {"oak": (0, 1), "birch": (1, 1), "bush": (0, 0), "fern": (1, 0)}
 GRASS_CELLS = {"grass": (0, 0), "grass2": (1, 0), "flower": (0, 1), "reed": (1, 1)}
@@ -723,6 +763,7 @@ SPECS = [
     ("leaves", leaf_atlas, dict(repeat=False, aniso=4)),
     ("pine", pine_texture, dict(repeat_u=True, repeat_v=False, aniso=4)),
     ("grass_atlas", grass_atlas, dict(repeat=False, aniso=4)),
+    ("grain", grain_texture, dict(repeat=False, aniso=4)),
     ("dot", soft_dot, dict(repeat=False, aniso=0)),
     ("vignette", vignette, dict(repeat=False, mipmap=False)),
 ]

@@ -450,13 +450,12 @@ class Fox(Beast):
                 else:
                     # by day it stays near the den, by night it goes the round of its ground
                     far = self.roam if by_night else 7.0
-                    phys = self.game.world.physics
                     self.target = self.home
                     for _ in range(8):
                         a = self.rng.uniform(0.0, math.tau)
                         r = self.rng.uniform(3.0, far)
                         x, y = self.home[0] + math.cos(a) * r, self.home[1] + math.sin(a) * r
-                        if not phys.blocked_for_animals(x, y):
+                        if not self.blocked(x, y):
                             self.target = (x, y)
                             break
                     self.state = "walk"
@@ -487,6 +486,7 @@ class Wolf(Beast):
     FIGHT = ("chase", "bite", "back", "circle")             # the states of a wolf that is at him
     # places the wolves give a wide berth: the camp, the tower, the herb woman's shore
     SHUN = (cfg.CAMP_POS, cfg.TOWER_POS, (21.0, -27.0))
+    pack = "valley"                             # which pack it belongs to (see beyond.py)
 
     def __init__(self, game, cid, x, y, yaw=0.0, leader=None):
         self.leader = leader
@@ -528,20 +528,19 @@ class Wolf(Beast):
 
     def _pick(self):
         """A place to prowl to: far enough to be a walk, not in the water, not near people."""
-        phys = self.game.world.physics
         if self.leader is not None and self.leader.alive and self.leader.target is not None:
             lx, ly = self.leader.target                 # the second wolf keeps to the first
             for _ in range(6):
                 a = self.rng.uniform(0.0, math.tau)
                 x, y = lx + math.cos(a) * 7.0, ly + math.sin(a) * 7.0
-                if not phys.blocked_for_animals(x, y) and not self.shunned(x, y):
+                if not self.blocked(x, y) and not self.shunned(x, y):
                     return x, y
         for _ in range(40):
             a = self.rng.uniform(0.0, math.tau)
             d = 112.0 * math.sqrt(self.rng.random())
             x, y = math.cos(a) * d, math.sin(a) * d
             far = math.hypot(x - self.x, y - self.y)
-            if (30.0 < far < 110.0 and not phys.blocked_for_animals(x, y) and not self.shunned(x, y)
+            if (30.0 < far < 110.0 and not self.blocked(x, y) and not self.shunned(x, y)
                     and self.clear_way(x, y)):
                 return x, y
         return self.home
@@ -550,7 +549,6 @@ class Wolf(Beast):
         """Is the straight way from here to (x, y) open land: no place of people on it, no water?
         (A wolf steers round a tree, but it finds no way round the camp: where the berths of two
         places meet there is none.)"""
-        phys = self.game.world.physics
         dx, dy = x - self.x, y - self.y
         far = math.hypot(dx, dy)
         n = max(1, int(far / 4.0))
@@ -558,7 +556,7 @@ class Wolf(Beast):
             t = i / n
             px, py = self.x + dx * t, self.y + dy * t
             # (near where it stands the wolf may be as close to people as it is)
-            if self.shunned(px, py, 6.0 if far * t > 12.0 else 0.0) or phys.blocked_for_animals(px, py):
+            if self.shunned(px, py, 6.0 if far * t > 12.0 else 0.0) or self.blocked(px, py):
                 return False
         return True
 
@@ -594,7 +592,7 @@ class Wolf(Beast):
             h = wrap_angle(self.heading + off)
             fx, fy = heading_vec(h)
             if (not self.shunned(self.x + fx * look, self.y + fy * look)
-                    and not self.game.world.physics.blocked_for_animals(self.x + fx * 3.0, self.y + fy * 3.0)):
+                    and not self.blocked(self.x + fx * 3.0, self.y + fy * 3.0)):
                 self.heading = h
                 return
 
@@ -617,7 +615,7 @@ class Wolf(Beast):
         return any(f.lit and (f.pos[0] - p.x) ** 2 + (f.pos[1] - p.y) ** 2 < r2 for f in game.world.fires)
 
     def _others(self):
-        return [c for c in self.game.creatures.all if c.kind == "wolf" and c is not self and c.alive]
+        return [c for c in self.game.creatures.all if c.kind == "wolf" and c is not self and c.alive and c.pack == self.pack]
 
     def _warn(self):
         game = self.game

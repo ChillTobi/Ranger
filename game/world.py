@@ -15,7 +15,7 @@ from .terrain import Terrain
 from .tower import Tower
 from .vegetation import Vegetation
 
-
+BEYOND_SEEN = 240.0         # the land beyond the far meadow is drawn while the eye is east of this x
 class World:
     def __init__(self, gfx, progress=None):
         self.gfx = gfx
@@ -126,19 +126,39 @@ class World:
             cy = sum(q[1] for q in pts) / len(pts)
             veg.grass_gaps.append((cx, cy, 1.9))
         veg.grass_gaps.extend((x, y, 1.1) for x, y in worm_spots(ter))
+        from .pickups import beyond_patches, beyond_worms
+        for _kind, pts in beyond_patches(ter):
+            veg.grass_gaps.append((sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts), 1.9))
+        veg.grass_gaps.extend((x, y, 1.1) for x, y in beyond_worms(ter))
         veg.build_highland()
+        veg.build_beyond()
         veg.build_undergrowth()
         veg.build_rocks(self.root, gfx.tex)
         veg.finish_trees(gfx.tex)
         yield "Sowing the grass", 0.72
         veg.build_grass(gfx.tex)
+        veg.build_grain(gfx.tex)
+        # the bridge over the great river beyond the far meadow
+        from .bridge import Bridge
+        self.bridge = Bridge(gfx, ter, self.root)
+        veg.colliders.extend(self.bridge.colliders)
+        from .beyond import BeyondLand
+        self.beyond_land = BeyondLand(gfx, ter, self.root)
+        veg.colliders.extend(self.beyond_land.colliders)
+        # what lies beyond the far meadow is drawn only while the eye is not far away in the west
+        holder = self.beyond_holder = self.root.attachNewNode("beyond")
+        veg.grain_root.reparentTo(holder)
+        self.bridge.node.reparentTo(holder)
+        self.beyond_land.node.reparentTo(holder)
+        self.beyond_nodes = veg.beyond_nodes + [ter.beyond_node, holder]
+        self.beyond_shown = True
         from .waterplants import WaterPlants
         self.water_plants = WaterPlants(gfx, self.terrain, self.root, veg)
         yield "Waking the forest", 0.85
         from .landmarks import CaveRoof
         self.cave_roofs = [CaveRoof(ter, c) for c in ter.caves]
         self.cave_roof = self.cave_roofs[0]
-        self.physics = Physics(self.terrain, veg.colliders, [self.tower] + self.cave_roofs + [lm.ice_bridge])
+        self.physics = Physics(self.terrain, veg.colliders, [self.tower] + self.cave_roofs + [lm.ice_bridge, self.bridge])
         # the bear's cave lies beyond the valley's ring: animals may go there all the same
         self.physics.dens = [(ux * r, uy * r, 6.0) for r in range(int(ter.cave["gate_r"]) - 4, int(cfg.CAVE_BACK_R) + 4, 4)]
 
@@ -147,6 +167,14 @@ class World:
             fire.update(dt)
         # the shaders know two fire lights: they go to the two burning fires nearest to the eye
         cam = self.gfx.base.camera.getPos(self.gfx.render)
+        show = cam[0] > BEYOND_SEEN
+        if show != self.beyond_shown:
+            self.beyond_shown = show
+            for node in self.beyond_nodes:
+                if show:
+                    node.show()
+                else:
+                    node.hide()
         lit = sorted((f for f in self.fires + self.lights if f.lit),
                      key=lambda f: (f.pos[0] - cam[0]) ** 2 + (f.pos[1] - cam[1]) ** 2)
         for slot in (1, 2):

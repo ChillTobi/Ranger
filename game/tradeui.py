@@ -13,7 +13,7 @@ from panda3d.core import TransparencyAttrib
 
 from .inventory import BAG_SLOTS, COLUMNS, Inventory, SLOTS
 from .items import ITEMS, item_name
-from .stats import HERB_BAG, TRADE
+from .stats import HERB_BAG, TANNING, TRADE
 from .ui import GOLD, PARCH, PARCH_DIM, RED, SLOT, SLOT_HI
 
 CELL = 0.172
@@ -36,6 +36,7 @@ class Exchange:
         th.panel(self.root, (-1.32, 1.32, -0.80, 0.64))
         th.label(self.root, "Your pack", (MY_X, 0.50), 0.070, GOLD, title=True)
         self.their_title = th.label(self.root, "", (THEIR_X, 0.50), 0.070, GOLD, title=True)
+        self.words = th.label(self.root, "", (THEIR_X, 0.445), 0.030, PARCH_DIM)     # what the trader says
         self.bag_title = th.label(self.root, "Herb bag", (MY_X, BAG_Y + BAG_SIZE * 0.5 + 0.010), 0.028, PARCH_DIM)
         self.sides = {}
         layout = (("mine", MY_X, TOP, COLUMNS, SLOTS, CELL, SIZE), ("bag", MY_X, BAG_Y + BAG_SIZE * 0.5, BAG_SLOTS,
@@ -80,13 +81,15 @@ class Exchange:
     # ------------------------------------------------------------------ open / close
     def open(self, mode, title, theirs, on_done, prices=None):
         """mode "trade": things cost silver and the whole is accepted or cancelled.
-        mode "take": a chest; things change sides freely and the result stays."""
+        mode "take": a chest; things change sides freely and the result stays.
+        mode "pit": the tanning pit; hides and acorns go in, and are laid in with Accept."""
         g = self.game
         inv = g.player.inventory
         self.mode = mode
         self.on_done = on_done
         self.prices = dict(prices or {})
         self.their_title.setText(title)
+        self.words.setText("")
         self.theirs = [[i, c] for i, c in theirs if c > 0]
         self.mine = []
         self.has_bag = inv.bag_owned
@@ -96,14 +99,21 @@ class Exchange:
             self._put(self.mine, s[0], s[1])
         self.start = {i: c for i, c in self.mine}
         self.coins = inv.count("coin")
-        self.b_ok["text"] = "Accept" if mode == "trade" else "Take all"
-        self.b_no["text"] = "Cancel" if mode == "trade" else "Done"
-        self.hint.setText("Click: one piece      right click: five      Esc: cancel" if mode == "trade"
-                          else "Click: move it across      Esc: done")
+        self.b_ok["text"] = {"trade": "Accept", "pit": "Lay them in"}.get(mode, "Take all")
+        self.b_no["text"] = "Done" if mode == "take" else "Cancel"
+        self.hint.setText("Click: move it across      Esc: done" if mode == "take"
+                          else "Click: one piece      right click: five      Esc: cancel")
+        if mode == "pit":
+            self.words.setText("Needs: 1 to %d hides, %d acorns, %d drinks of water from your bottle" % (
+                TANNING["hides"], TANNING["acorns"], TANNING["water"]))
         self.is_open = True
         self.dim.show()
         self.root.show()
         self.refresh()
+
+    def set_words(self, text):
+        """The trader's words as he lays out his wares, under his title."""
+        self.words.setText('"%s"' % text)
 
     def close(self):
         self.is_open = False
@@ -177,6 +187,19 @@ class Exchange:
             n = have
         else:
             n = min(5 if many else 1, have)
+        if self.mode == "pit" and own:
+            # only hides and acorns go into the pit, and no more of them than it takes
+            if item == "acorn":
+                n = min(n, TANNING["acorns"] - self._in_pit("acorn"))
+            elif item in TANNING["leather"]:
+                n = min(n, TANNING["hides"] - self._in_pit(None))
+            else:
+                self.info.setText("Only hides and acorns go into the tanning pit.")
+                return
+            if n <= 0:
+                self.info.setText("The pit takes %d hides and %d acorns at a time." % (TANNING["hides"],
+                                                                                      TANNING["acorns"]))
+                return
         if not any(s[0] == item for s in dst):
             full = len(dst) >= THEIR_SLOTS if own else not self._room_for(item)
             if full:
@@ -188,6 +211,12 @@ class Exchange:
         self._put(dst, item, n)
         self.game.sound.play("coins" if item == "coin" else "pickup", 0.8)
         self.refresh()
+
+    def _in_pit(self, item):
+        """How many acorns (item "acorn") or hides (None) lie on the pit's side."""
+        if item is not None:
+            return sum(c for i, c in self.theirs if i == item)
+        return sum(c for i, c in self.theirs if i in TANNING["leather"])
 
     def _room_for(self, item):
         """Is there a cell on the ranger's side for one more kind of thing?"""
@@ -230,6 +259,20 @@ class Exchange:
 
     def accept(self):
         g = self.game
+        if self.mode == "pit":
+            bottle = g.player.bottle
+            if self._in_pit(None) < 1:
+                self.info.setText("Put at least one hide in.")
+            elif self._in_pit("acorn") < TANNING["acorns"]:
+                self.info.setText("It needs %d acorns. They lie under the oaks." % TANNING["acorns"])
+            elif bottle < TANNING["water"]:
+                self.info.setText("Your bottle holds %d drinks; it needs %d. Fill it at the lake or the river."
+                                  % (bottle, TANNING["water"]))
+            else:
+                self._apply()
+                return
+            g.sound.play("ui_click", pitch=0.7)
+            return
         if self.mode == "take":
             self.take_all()
             if not self._fits():
@@ -310,7 +353,16 @@ class Exchange:
                     count.setText(str(n) if (n > 1 or ITEMS[item]["stack"] > 1) else "")
                 else:
                     count.setText("")
-        if self.mode == "trade":
+        if self.mode == "pit":
+            from .tanning import leather_for
+            hides = {i: c for i, c in self.theirs if i in TANNING["leather"]}
+            n = leather_for(hides)
+            bottle = g.player.bottle
+            self.money.setText("Hides %d of %d (%d piece%s of leather)      Acorns %d of %d\nWater: %d drinks in "
+                               "your bottle, %d needed" % (sum(hides.values()), TANNING["hides"], n, "" if n == 1 else "s",
+                                                     self._in_pit("acorn"), TANNING["acorns"], bottle, TANNING["water"]))
+            self.money["fg"] = RED if bottle < TANNING["water"] else PARCH_DIM
+        elif self.mode == "trade":
             cost = self.cost()
             after = self.coins - cost
             word = "you pay %d" % cost if cost > 0 else ("you are paid %d" % -cost if cost < 0 else "nothing yet")
@@ -335,4 +387,7 @@ class Exchange:
             else:
                 pay = self.pays(item)
                 text += "      brings %d silver" % pay if pay > 0 else "      is worth nothing here"
+        elif self.mode == "pit" and item in TANNING["leather"]:
+            k = TANNING["leather"][item]
+            text += "      gives %d piece%s of leather" % (k, "" if k == 1 else "s")
         self.info.setText(text)

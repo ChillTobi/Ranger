@@ -517,7 +517,7 @@ class Vegetation:
         """Add a ready-made world space mesh to a chunk bucket ('trunk', 'leaves' or 'pine')."""
         ter = self.terrain
         csize = ter.size / self.CHUNKS
-        key = (min(max(int((x + ter.half) / csize), 0), self.CHUNKS - 1),
+        key = (int((x + ter.half) / csize) if x > ter.half else min(max(int((x + ter.half) / csize), 0), self.CHUNKS - 1),
                min(max(int((y + ter.half) / csize), 0), self.CHUNKS - 1))
         bucket = self._tree_inst.setdefault(key, {"trunk": [], "leaves": [], "pine": []})
         bucket[part].append(mesh)
@@ -525,7 +525,8 @@ class Vegetation:
     # ------------------------------------------------------------------ the high country
     def above_tree_line(self, x, y, h):
         """Where no tree stands: above the tree line (every tree has a line of its own between the
-        two heights, so that the wood thins out upwards), and round the glacier."""
+        two heights, so that the wood thins out upwards), and round the glacier. (The ice sheet over the
+        mountains north of the valley lies thin on them: trees stand up to 8 m from it.)"""
         ter = self.terrain
         k = np.arange(len(x))
         own = TREE_LINE[0] + (TREE_LINE[1] - TREE_LINE[0]) * (((k * 2654435761) % 1000) / 1000.0)
@@ -533,7 +534,10 @@ class Vegetation:
         for r in (8.0, 16.0, 24.0, GLACIER_BARE):
             for a in range(8):
                 ix, iy = ter._cells(x + math.cos(a * math.tau / 8.0) * r, y + math.sin(a * math.tau / 8.0) * r)
-                bare |= ter.ice_map[iy, ix] > 0.05
+                ice = ter.ice_map[iy, ix] > 0.05
+                if r > 8.0:
+                    ice &= ter.cap_mask[iy, ix] < 0.01
+                bare |= ice
         return bare
 
     def build_highland(self):
@@ -543,7 +547,7 @@ class Vegetation:
         ter = self.terrain
         rng = np.random.default_rng(cfg.WORLD_SEED + 113)
         cell = 5.2
-        x0, x1 = ter.half, ter.x1 - 2.0
+        x0, x1 = ter.half, ter.half + cfg.OLD_EAST - 2.0      # (as far as the land went then: the same dice)
         nxc = int((x1 - x0) / cell)
         nyc = int(ter.size / cell)
         gx, gy = np.meshgrid(np.arange(nxc), np.arange(nyc))
@@ -562,6 +566,7 @@ class Vegetation:
         prob = 0.34 * np_smoothstep(TREE_LINE[1], TREE_LINE[0] - 4.0, h) * (1.0 - snow) + 0.42 * meadow
         ok = (slope < 0.9) & (ice < 0.05) & (pdist > 3.4) & ~open_ground & (rng.random(len(x)) < prob)
         ok &= ~self.above_tree_line(x, y, h)
+        ok &= ter.beyond_open(x, y) < 0.25          # (the far meadow is wider since the land beyond it came)
         for px_, py_, rad in ((ter.high_top[0], ter.high_top[1], cfg.HIGH_TOP_RADIUS + 3.0),
                               (ter.orc_post[0], ter.orc_post[1], cfg.ORC_POST_RADIUS + 3.0)):
             ok &= np.hypot(x - px_, y - py_) > rad
@@ -573,6 +578,66 @@ class Vegetation:
             self.add_tree("pine", float(x[i]), float(y[i]), float(scale[i]), float(yaw[i]), int(var[i]))
             n += 1
         self.highland_trees = n
+
+    def build_beyond(self):
+        """The forest beyond the far meadow: oaks, birches and pines in the valley, pines on the hills;
+        none on the open meadow, the fields, the trail, the river and its banks. (Call between
+        build_trees and finish_trees; it has dice of its own.) Also bushes and ferns under the trees."""
+        ter = self.terrain
+        rng = np.random.default_rng(cfg.WORLD_SEED + 151)
+        cell = 4.6
+        x0, x1 = ter.half + cfg.OLD_EAST - 2.0, ter.x1 - 2.0
+        nxc = int((x1 - x0) / cell)
+        nyc = int(ter.size / cell)
+        gx, gy = np.meshgrid(np.arange(nxc), np.arange(nyc))
+        x = (x0 + (gx + rng.random((nyc, nxc))) * cell).reshape(-1)
+        y = (-ter.half + 2.0 + (gy + rng.random((nyc, nxc))) * cell).reshape(-1)
+        h = ter.heights(x, y)
+        slope = ter.slopes(x, y)
+        ix, iy = ter._cells(x, y)
+        wet = ter.river["bank"][iy, ix]
+        pdist = ter.mask(ter.path_dist, x, y)
+        dens = ter.forest_density(x, y)
+        floor = np_smoothstep(58.0, 46.0, h)                # the valley's floor and the foot of the hills
+        prob = (0.16 + 0.70 * dens) * floor + 0.40 * (1.0 - floor) * np_smoothstep(TREE_LINE[1] + 6.0, TREE_LINE[0], h)
+        ok = (slope < 0.9) & (wet < 0.02) & (pdist > 3.2) & (rng.random(len(x)) < prob)
+        ok &= ter.beyond_open(x, y) < 0.2
+        ok &= ter.waters(x, y) < h - 0.3
+        ok &= ~self.above_tree_line(x, y, h)
+        b = ter.bridge
+        ok &= np.hypot(x - b["x"], y - b["y"]) > 20.0
+        u = rng.random(len(x))
+        tn = ter.noise.fbm(x / 52.0 + 77.0, y / 52.0 - 41.0, 3)
+        p_pine = np.clip(0.30 + 0.9 * tn + (1.0 - floor) * 0.8, 0.0, 0.95)
+        kind = np.where(u < p_pine, "pine", np.where(rng.random(len(x)) < 0.35, "birch", "oak"))
+        scale = rng.uniform(0.75, 1.15, len(x))
+        yaw = rng.random(len(x)) * 360.0
+        var = rng.integers(0, 6, len(x))
+        n = 0
+        for i in np.nonzero(ok)[0]:
+            self.add_tree(str(kind[i]), float(x[i]), float(y[i]), float(scale[i]), float(yaw[i]), int(var[i]))
+            n += 1
+        self.beyond_trees = n
+        # bushes and ferns under them, in the valley only (where the ranger walks)
+        ferns = [make_fern(rng, s) for s in (0.8, 1.0, 1.2, 0.9)]
+        bushes = [make_bush(rng, s) for s in (0.9, 1.15, 1.4)]
+        bx0, bx1, by0, by1 = cfg.BEYOND_EAST
+        m = 2600
+        x = rng.uniform(x0, bx1, m)
+        y = rng.uniform(by0, by1, m)
+        h = ter.heights(x, y)
+        ix, iy = ter._cells(x, y)
+        ok = (ter.slopes(x, y) < 0.7) & (ter.mask(ter.path_dist, x, y) > 1.8) & (ter.river["bank"][iy, ix] < 0.05)
+        ok &= (rng.random(m) < 0.1 + 0.75 * ter.forest_density(x, y)) & (ter.beyond_open(x, y) < 0.3)
+        ok &= np.hypot(x - b["x"], y - b["y"]) > 18.0
+        for i in np.nonzero(ok)[0]:
+            if rng.random() < 0.68:
+                proto, s = ferns[rng.integers(len(ferns))], rng.uniform(0.8, 1.35)
+            else:
+                proto, s = bushes[rng.integers(len(bushes))], rng.uniform(0.8, 1.3)
+            mat = mat_chain(mat_translate(float(x[i]), float(y[i]), float(h[i]) - 0.03), mat_rot_z(rng.random() * 360.0),
+                            mat_scale(s))
+            self.add_mesh("leaves", proto.transformed(mat), float(x[i]), float(y[i]))
 
     # ------------------------------------------------------------------ undergrowth
     def build_undergrowth(self):
@@ -722,12 +787,18 @@ class Vegetation:
         for node in (leaves, pines):
             node.setTransparency(TransparencyAttrib.MMultisample)
         tris = 0
+        # what grows beyond the far meadow hangs under nodes of its own: they are hidden while the eye
+        # is far away in the west (see World.update)
+        far = {parent: parent.attachNewNode("beyond") for parent in (trunks, leaves, pines)}
+        self.beyond_nodes = list(far.values())
+        ter = self.terrain
+        first = int(round((cfg.OLD_EAST + 2.0 * ter.half) / (ter.size / self.CHUNKS)))   # (the chunks east of x = 416)
         for key, bucket in self._tree_inst.items():
             for part, parent in (("trunk", trunks), ("leaves", leaves), ("pine", pines)):
                 if bucket[part]:
                     mesh = Mesh.merged(bucket[part])
                     tris += mesh.tri_count
-                    parent.attachNewNode(mesh.to_node("%s_%d_%d" % (part, key[0], key[1])))
+                    (far[parent] if key[0] >= first else parent).attachNewNode(mesh.to_node("%s_%d_%d" % (part, key[0], key[1])))
         self._tree_inst = None
         self.tree_tris = tris
 
@@ -752,10 +823,18 @@ class Vegetation:
         total = 0
         pieces = [(cx, cy, False) for cy in range(n) for cx in range(n)]
         fmx, fmy, _fmz = ter.far_meadow
+        old_end = int((ter.half + cfg.OLD_EAST + ter.half) / cell)     # (as far as the land went then: the same dice)
         for cy in range(n):
-            for cx in range(n, int((ter.x1 + ter.half) / cell)):
+            for cx in range(n, old_end):
                 if math.hypot(cx * cell - ter.half + cell * 0.5 - fmx, cy * cell - ter.half + cell * 0.5 - fmy) < 50.0:
                     pieces.append((cx, cy, True))
+        # beyond the far meadow: wherever the ranger can walk there (dealt after all the others)
+        bx0, bx1, by0, by1 = cfg.BEYOND_EAST
+        for cy in range(n):
+            for cx in range(old_end, int((ter.x1 + ter.half) / cell)):
+                ccx, ccy = cx * cell - ter.half + cell * 0.5, cy * cell - ter.half + cell * 0.5
+                if bx0 - 8.0 < ccx < bx1 + 8.0 and by0 - 8.0 < ccy < by1 + 8.0:
+                    pieces.append((cx, cy, "beyond"))
         for cx, cy, far in pieces:
             x0 = cx * cell - ter.half
             y0 = cy * cell - ter.half
@@ -773,11 +852,15 @@ class Vegetation:
             path = ter.mask(ter.mask_path, x, y)
             u = rng.random(len(x))
             meadow = np_smoothstep(40.0, 20.0, np.hypot(x - mx, y - my))
-            if far:
+            if far == "beyond":
+                meadow = ter.beyond_open(x, y)
+            elif far:
                 meadow = np_smoothstep(46.0, 24.0, np.hypot(x - fmx, y - fmy))
             is_reed = (h > -0.45) & (h < 0.42) & (u < 0.34) & (path < 0.2)
             is_grass = (h > 0.30) & (path < 0.35) & (u < grass * (0.60 + 0.4 * meadow) + dirt * 0.10 + sand * 0.05)
             keep = (is_reed | is_grass) & (ter.waters(x, y) < h + 0.03)         # none in the river
+            if far == "beyond":
+                keep &= ter.grain_at(x, y) < 0.3                                # (the grain stands there)
             for kx, ky, kr in self._keepout:
                 keep &= np.hypot(x - kx, y - ky) > kr * 0.45
             for kx, ky, kr in self.grass_gaps:
@@ -854,6 +937,79 @@ class Vegetation:
             total += m
         self.grass_count = total
         self.apply_grass_setting()
+
+    def build_grain(self, tex):
+        """The field of grain where the trail beyond the far meadow ends: ripe stalks in crossed cards
+        that sway in the wind (the foliage shader: unlike grass it does not sink away in the distance)."""
+        from panda3d.core import TransparencyAttrib
+        ter = self.terrain
+        rng = np.random.default_rng(cfg.WORLD_SEED + 167)
+        g = cfg.GRAIN
+        root = self.root.attachNewNode("grain")
+        root.setShader(self.gfx.shaders.get("foliage"))
+        root.setTexture(tex.grain)
+        root.setTwoSided(True)
+        root.setTransparency(TransparencyAttrib.MMultisample)
+        root.hide(BitMask32(cfg.MASK_SHADOW | cfg.MASK_REFLECT))
+        self.grain_root = root
+        spacing = 0.34
+        piece = 12.0
+        total = 0
+        x = g["x"][0] - 1.0
+        while x < g["x"][1] + 1.0:
+            y = g["y"][0] - 1.0
+            while y < g["y"][1] + 1.0:
+                k = int(piece / spacing)
+                gx, gy = np.meshgrid(np.arange(k), np.arange(k))
+                px = (x + (gx + rng.random((k, k))) * spacing).reshape(-1)
+                py = (y + (gy + rng.random((k, k))) * spacing).reshape(-1)
+                keep = (ter.grain_at(px, py) > 0.5) & (ter.mask(ter.mask_path, px, py) < 0.3)
+                if keep.any():
+                    px, py = px[keep], py[keep]
+                    total += self._grain_piece(root, rng, px, py, x + piece * 0.5, y + piece * 0.5)
+                y += piece
+            x += piece
+        self.grain_count = total
+
+    def _grain_piece(self, root, rng, x, y, ccx, ccy):
+        ter = self.terrain
+        m = len(x)
+        h = ter.heights(x, y)
+        height = rng.uniform(0.85, 1.12, m)
+        width = rng.uniform(0.42, 0.58, m)
+        yaw = rng.random(m) * math.pi
+        tone = rng.uniform(0.84, 1.08, m)
+        pos = np.zeros((m, 2, 4, 3))
+        for q in range(2):
+            a = yaw + q * (math.pi * 0.5 + 0.2)
+            dx, dy = np.cos(a) * width * 0.5, np.sin(a) * width * 0.5
+            lean_x, lean_y = rng.normal(0, 0.05, m) * height, rng.normal(0, 0.05, m) * height
+            pos[:, q, 0] = np.stack([x - dx, y - dy, h - 0.04], axis=1)
+            pos[:, q, 1] = np.stack([x + dx, y + dy, h - 0.04], axis=1)
+            pos[:, q, 2] = np.stack([x + dx + lean_x, y + dy + lean_y, h + height], axis=1)
+            pos[:, q, 3] = np.stack([x - dx + lean_x, y - dy + lean_y, h + height], axis=1)
+        uv = np.zeros((m, 2, 4, 2))
+        uv[:, :, 1, 0] = uv[:, :, 2, 0] = 1.0
+        uv[:, :, 2, 1] = uv[:, :, 3, 1] = 1.0
+        col = np.ones((m, 2, 4, 4))
+        col[:, :, :, 0] = tone[:, None, None] * 1.02
+        col[:, :, :, 1] = tone[:, None, None]
+        col[:, :, :, 2] = tone[:, None, None] * 0.92
+        col[:, :, 0:2, :3] *= 0.78                      # darker at the foot
+        col[:, :, 0:2, 3] = 0.0                         # (alpha: how far it sways in the wind)
+        col[:, :, 2:4, 3] = 0.2
+        nrm = np.broadcast_to(np.array([0.0, 0.0, 1.0]), (m * 8, 3))
+        base = np.arange(m * 2) * 4
+        tri = np.concatenate([np.stack([base, base + 1, base + 2], axis=1), np.stack([base, base + 2, base + 3], axis=1)])
+        mesh = Mesh()
+        mesh.add(pos.reshape(-1, 3), nrm, uv.reshape(-1, 2), tri, col.reshape(-1, 4))
+        lod = LODNode("grain_%d_%d" % (int(ccx), int(ccy)))
+        lod_np = root.attachNewNode(lod)
+        z = float(h.mean())
+        lod_np.setPos(ccx, ccy, z)
+        lod_np.attachNewNode(mesh.to_node("g")).setPos(-ccx, -ccy, -z)
+        lod.addSwitch(260.0, 0.0)
+        return m
 
     def apply_grass_setting(self):
         from panda3d.core import LVecBase4f

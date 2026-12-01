@@ -5,6 +5,7 @@ from panda3d.core import PGButton, TransparencyAttrib
 
 from . import config as cfg
 from . import savegame
+from . import voices
 from .sky import clock_text, time_name
 from .ui import GOLD, GREY, PARCH, PARCH_DIM
 
@@ -135,6 +136,7 @@ class Menu:
         choice("Graphics", "vsync", "Vertical sync", " (after restart)")
         slider("Sound", "volume", "Sounds", 0.0, 1.0, "%d %%", 100.0)
         slider("Sound", "ambience", "Forest, wind and water", 0.0, 1.0, "%d %%", 100.0)
+        slider("Sound", "voices", "Voices", 0.0, 1.0, "%d %%", 100.0)
 
         # the key page: two columns of actions
         kp = self.pages["Keys"]
@@ -475,6 +477,7 @@ class DialogueBox:
         text, options = node
         self.name.setText(self.npc.name)
         self.text.setText(text)
+        self.speak(text)
         self.options = options[:5]
         n = len(self.options)
         for i, b in enumerate(self.buttons):
@@ -500,10 +503,22 @@ class DialogueBox:
         else:
             self._show(nxt)
 
+    def speak(self, text):
+        """If these words are one of the spoken lines (voices.py), the one talking says them aloud;
+        whatever he said before stops."""
+        snd = self.game.sound
+        who = getattr(self.npc, "id", None)
+        key = voices.key_for(who, text)
+        if key is None or not hasattr(self.npc, "eye"):
+            snd.hush()
+        else:
+            snd.say(who, key, self.npc.eye())
+
     def hide(self):
         if self.npc is not None:
             self.npc.talking = False
             self.npc = None
+            self.game.sound.hush()
         self.is_open = False
         self.root.hide()
 

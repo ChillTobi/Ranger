@@ -389,6 +389,8 @@ class Hud:
             item = p.flare_key() if w == "flare" else HOT_ITEM.get(w)
             have = p.has_weapon(w)
             count = more = ""
+            if w == "flare" and have and item == "flare" and inv.count("flare") > 1:
+                count = str(inv.count("flare"))     # (flares stack: how many)
             if w == "stick":                    # the rabbit stick in the hand: the throws left in it, and the others
                 item = p.stick_item() or "rabbit_stick"
                 if have:

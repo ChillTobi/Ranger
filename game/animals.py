@@ -320,17 +320,20 @@ class Animal(Creature):
 
     def steer_clear(self, speed):
         """Turn away from water, cliffs and walls ahead."""
-        phys = self.game.world.physics
         look = 1.6 + speed * 0.45
         fx, fy = heading_vec(self.heading)
-        if not phys.blocked_for_animals(self.x + fx * look, self.y + fy * look):
+        if not self.blocked(self.x + fx * look, self.y + fy * look):
             return
         for off in (35.0, -35.0, 75.0, -75.0, 125.0, -125.0, 180.0):
             h = wrap_angle(self.heading + off)
             fx, fy = heading_vec(h)
-            if not phys.blocked_for_animals(self.x + fx * look, self.y + fy * look):
+            if not self.blocked(self.x + fx * look, self.y + fy * look):
                 self.heading = h
                 return
+
+    def blocked(self, x, y):
+        """Where it will not go (water, cliffs, the tower, outside the valley's ring)."""
+        return self.game.world.physics.blocked_for_animals(x, y)
 
     def go(self, dt, speed):
         if self.slow_t > 0.0:
@@ -340,13 +343,12 @@ class Animal(Creature):
         self.walk(dt, self.yaw, speed)
 
     def pick_roam_target(self):
-        phys = self.game.world.physics
         for _ in range(8):
             a = self.rng.uniform(0.0, math.tau)
             d = self.rng.uniform(4.0, self.roam)
             x = self.home[0] + math.cos(a) * d
             y = self.home[1] + math.sin(a) * d
-            if not phys.blocked_for_animals(x, y):
+            if not self.blocked(x, y):
                 return x, y
         return self.home
 

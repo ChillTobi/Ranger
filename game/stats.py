@@ -56,7 +56,7 @@ ITEMS = {
                    desc="A silver disc with a green stone, cold to the touch. Worn, it wards off half of the "
                         "bleeding wounds and the poison that blows would bring."),
     # ---- things added later
-    "flare": dict(name="Flare", plural="Flares", kind="weapon", stack=1, value=6,
+    "flare": dict(name="Flare", plural="Flares", kind="weapon", stack=5, value=6,
                   desc="A stick with a head of pitch-soaked rag. Lit with flint and steel (the right mouse "
                        "button) or at a fire, it gives light for three minutes in all, and burns whoever it "
                        "strikes. It can be stuck into a flare holder."),
@@ -226,6 +226,9 @@ ITEMS = {
                        desc="A dull grey lump, heavy for its size. What the old mine was dug for."),
     "gold_nugget": dict(name="Gold nugget", plural="Gold nuggets", kind="loot", stack=10, value=70,
                         desc="A lump of gold the size of a thumb. Somebody died without it."),
+    "leather": dict(name="Leather", plural="Leather", kind="loot", stack=30, value=5,
+                    desc="A piece of tanned leather, soft and strong: a hide that has lain in the tanning pit with "
+                         "bark and acorns. Garrick pays for it."),
     "ranger_stew": dict(name="Ranger's stew", plural="Ranger's stew", kind="food", stack=10, value=12, heal=35,
                         time=6, buff=("tough", 0.8, 240.0),
                         desc="Meat with carrots and wild garlic. With it in your belly, blows hurt less for "
@@ -736,6 +739,7 @@ FISHING = dict(
     strike=1.4,                 # seconds to pull once the float went under
     crumbs_per_bread=4,
     fish=16,                    # how many fish swim in the lake
+    river_fish=10,              # and in the great river beyond the far meadow
 )
 
 # ====================================================================== things that grow again
@@ -772,14 +776,33 @@ CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1)
 # (hours of the day; the sun rises at 6 and sets at 20)
 MIRA = dict(
     to_camp=18.0,               # the hour she is back at the camp (she leaves the lake early enough for that)
-    sleep=22.5,                 # she goes into the tent
-    wake=5.5,                   # she comes out again and sits by the fire
+    sleep=20.0,                 # she goes into the tent
+    wake=6.5,                   # she comes out again and sits by the fire
     to_lake=8.0,                # in the morning she leaves the camp for the lake
     walk=1.7,                   # m/s on the way
 )
 # Garrick's evening: he hangs the camp's pot over the fire and cooks, then sits down on the log next
-# to Mira and eats; later he gets up again and keeps his watch
-GARRICK = dict(cook=18.5, eat=19.25, rest=20.5, up=22.5)
+# to Mira and eats; at `sleep` he goes into his tent, at `wake` he comes out again
+GARRICK = dict(cook=18.5, eat=19.25, rest=20.5, sleep=22.0, wake=6.5)
+# Oswin goes into his tent (the one he shares with Mira) at `sleep`; Lilly into hers at hers. Both men
+# snore now and then while they sleep (every so many seconds; heard from so many metres)
+OSWIN = dict(sleep=23.0, wake=6.5)
+LILLY = dict(sleep=21.0, wake=6.5,
+             fire=19.0,                                         # from then on she sits on her stump at the fire
+             practice=((8.0, 9.5), (12.5, 14.0), (16.0, 17.5)),   # hours she shoots at the target; else the frame
+             volley=3, pause=(3.0, 5.0),                        # arrows before she fetches them; seconds between
+             draw=1.1, speed=46.0)                              # seconds to full draw; her arrows' speed, m/s
+SNORE = dict(every=(6.0, 15.0), reach=16.0)
+# A shooting contest with Lilly at the practice target: so many arrows each from the peg, which stands
+# `distance` metres in front of the target; her arrows stray about `spread` metres from where she aims
+# (the middle); the winner of the day gets `prize` silver from her (once a day). `range`: how near the
+# peg he has to stand when he shoots for it to count.
+CONTEST = dict(arrows=3, distance=18.0, spread=0.10, prize=10, range=2.0)
+# Tanning (Lilly teaches it): up to `hides` hides at a time go into the tanning pit with `water` drinks of
+# water and `acorns` acorns; after `hours` (of the game's day) the leather can be taken out: so many
+# pieces from each kind of hide.
+TANNING = dict(hides=3, water=5, acorns=5, hours=48.0,
+               leather=dict(pelt=1, fox_pelt=2, goat_hide=3, wolf_pelt=3, hide=5, bear_hide=10))
 # the stranger on the lookout: from `fire` on he sits by his fire with his pipe and sings now and then
 # (every so many seconds), at `sleep` he lies down on his bed, at `wake` he is up again
 STRANGER = dict(fire=19.5, sleep=23.0, wake=6.0, song=(15.0, 24.0))

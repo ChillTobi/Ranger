@@ -31,6 +31,12 @@ def place_name(x, y):
         return "at the old mine"
     if near(cfg.FAR_MEADOW, 34.0):
         return "on the far meadow"
+    if near(cfg.FIELDS["centre"], 44.0):
+        return "at the fields"
+    if x > 520.0 and x < 562.0:
+        return "by the great river"
+    if x > 420.0:
+        return "beyond the far meadow"
     if near(cfg.ORC_POST, 16.0):
         return "at the orcs' fire"
     if near(cfg.HIGH_TOP, 16.0):
@@ -78,6 +84,7 @@ def save(game, slot):
         "stock": {who: [list(s) for s in stacks] for who, stacks in game.stock.items()},
         "clouds": list(game.world.sky.cloud_offset),
         "hour": game.world.sky.hour,
+        "day": game.world.sky.day,
         "player": p.to_save(),
         "pickups": game.pickups.to_save(),
         "creatures": game.creatures.to_save(),
@@ -173,6 +180,7 @@ def apply(game, data):
     if clouds and len(clouds) == 2:
         game.world.sky.cloud_offset = [float(clouds[0]), float(clouds[1])]
     game.world.sky.set_hour(float(data.get("hour", 16.5)))
+    game.world.sky.day = int(data.get("day", 0))
     game.player.from_save(data["player"])
     game.pickups.from_save(data.get("pickups", {}))
     game.creatures.from_save(data.get("creatures", {}))
