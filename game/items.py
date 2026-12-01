@@ -630,6 +630,8 @@ def build_pelt(big=False, kind=None):
         s, c0, c1 = 0.26, (0.40, 0.40, 0.41, 1.0), (0.72, 0.71, 0.68, 1.0)
     elif kind == "fox":
         s, c0, c1 = 0.19, (0.74, 0.36, 0.13, 1.0), (0.92, 0.66, 0.40, 1.0)
+    elif kind == "squirrel":
+        s, c0, c1 = 0.10, (0.58, 0.28, 0.12, 1.0), (0.76, 0.44, 0.22, 1.0)
     m = Mesh()
     pos = [(0.0, 0.0, 0.012)] + pts
     col = [c0] + [c1] * n
@@ -1575,6 +1577,7 @@ BUILDERS = {
     "rope": build_rope, "trap": build_trap, "trap3": build_trap, "trap2": build_trap, "trap1": build_trap,
     "trap_fallen": lambda: build_trap(True), "meat_bait": build_meat_bait,
     "fox_pelt": lambda: build_pelt(kind="fox"), "flute": build_flute,
+    "squirrel_pelt": lambda: build_pelt(kind="squirrel"),
 }
 
 for _i in STICKS:
@@ -1585,7 +1588,7 @@ for _i in STICKS:
 GROUND_POSE = {
     "rope": ((0, 0, 0), 0.0), "trap": ((0, 0, 0), 0.0), "trap3": ((0, 0, 0), 0.0), "trap2": ((0, 0, 0), 0.0),
     "trap1": ((0, 0, 0), 0.0), "trap_fallen": ((0, 0, 0), 0.0), "meat_bait": ((0, 0, 0), 0.0),
-    "fox_pelt": ((25, 0, 0), 0.012), "flute": ((30, 0, 0), 0.012),
+    "fox_pelt": ((25, 0, 0), 0.012), "flute": ((30, 0, 0), 0.012), "squirrel_pelt": ((25, 0, 0), 0.01),
     "horn": ((20, 0, 0), 0.0), "goat_hide": ((25, 0, 0), 0.012), "silver_ore": ((0, 0, 0), 0.0),
     "gold_nugget": ((0, 0, 0), 0.0),
     "rose_hip": ((0, 0, 0), 0.0), "honey": ((20, 0, 0), 0.0), "rose_tea": ((0, 0, 0), 0.0),
@@ -1631,7 +1634,7 @@ ICON_POSE = {
     "pipe": ((90, 0, 0), -16, 0.90),
     "rope": ((0, 58, 0), 0, 0.80), "trap": ((-60, 14, 0), 0, 0.92), "trap3": ((-60, 14, 0), 0, 0.92),
     "trap2": ((-60, 14, 0), 0, 0.92), "trap1": ((-60, 14, 0), 0, 0.92), "meat_bait": ((0, 48, 0), -12, 0.70),
-    "fox_pelt": ((0, 74, 0), 0, 0.84), "flute": ((-90, 0, 0), -42, 0.92),
+    "fox_pelt": ((0, 74, 0), 0, 0.84), "flute": ((-90, 0, 0), -42, 0.92), "squirrel_pelt": ((0, 74, 0), 0, 0.78),
     "whetstone": ((30, 40, 0), -14, 0.84), "boots": ((-150, 6, 0), 0, 0.82), "cloak": ((0, 44, 0), 0, 0.88),
     "nail_boots": ((-150, 6, 0), 0, 0.82), "letter": ((0, 62, 0), -14, 0.80),
     "blunt_arrow": ((-90, 0, 0), -42, 0.92), "fur_hat": ((0, 18, 0), 0, 0.84),

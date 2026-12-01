@@ -252,6 +252,12 @@ number, and the two things in the belt pouch.
   than a doe. Skin a dead animal with `E`; that needs the knife. A rabbit gives 1 piece of meat and a pelt, a doe 4 and
   a hide, a stag 6, a hide and antlers. Raw meat does little; roast it at a fire. One deer in two
   also has 1 or 2 lumps of tallow; the bear always has 4. None is left in an animal that burnt.
+- **Squirrels.** Red squirrels live at the walnut trees and at a few old oaks, each keeping to its
+  own tree. They forage in the grass near it, sit up to nibble and flick their bushy tails. One
+  notices you at 7 m (more when you move): it bounds to its tree and runs up the trunk, 2.4 to
+  4.2 m high, and waits there until you have gone well away before it comes down. Up the tree it
+  can still be shot, and falls. A blunt arrow or a thrown rabbit stick kills one outright. A
+  squirrel gives 1 piece of meat and a squirrel pelt (3 silver).
 - **Mountain goats** live in the high country behind the lookout. They notice you 1.6 times as
   far off as a deer does, so they are harder to stalk. A goat gives 3 pieces of meat, a hide and
   2 horns (9 silver each).

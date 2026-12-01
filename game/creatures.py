@@ -5,7 +5,7 @@ from panda3d.core import BitMask32
 
 from . import config as cfg
 from . import tower as tw
-from .animals import Goat, Animal, Deer, Rabbit
+from .animals import Goat, Animal, Deer, Rabbit, Squirrel
 from .beasts import Bear, Fox, Wolf
 from .ducks import Duck, Flock
 from .mathutil import heading_to
@@ -60,6 +60,32 @@ class Creatures:
         self.all.append(c)
         self.by_id[c.id] = c
         return c
+
+    def _squirrel_trees(self):
+        """The trees the squirrels live at: (x, y, radius of the trunk). Every walnut tree, and three oaks far
+        from each other (and from the camp and the tower)."""
+        world = self.game.world
+        veg = world.vegetation
+        trunks = {(round(c.x, 2), round(c.y, 2)): c.r for c in veg.colliders if c.kind == "tree"}
+        out = []
+        for t in veg.walnut_trees:
+            r = trunks.get((round(t["x"], 2), round(t["y"], 2)), 0.4)
+            out.append((t["x"], t["y"], r))
+        cx, cy = cfg.CAMP_POS
+        tx, ty = cfg.TOWER_POS
+        oaks = sorted(((x, y) for x, y, k in veg.tree_positions if k == "oak" and math.hypot(x, y) < 105.0),
+                      key=lambda q: (round(q[0] * 7.3 + q[1] * 3.1) % 97))
+        for x, y in oaks:
+            if len(out) >= len(veg.walnut_trees) + 3:
+                break
+            if math.hypot(x - cx, y - cy) < 25.0 or math.hypot(x - tx, y - ty) < 25.0:
+                continue
+            if any(math.hypot(x - qx, y - qy) < 40.0 for qx, qy, _r in out):
+                continue
+            r = trunks.get((round(x, 2), round(y, 2)))
+            if r is not None:
+                out.append((x, y, r))
+        return out
 
     def spawn_all(self):
         game = self.game
@@ -120,6 +146,11 @@ class Creatures:
                                       (-62.0, 38.0), (8.0, 78.0), (86.0, 22.0), (-6.0, -52.0), (30.0, -30.0))):
             x, y = self._land(px, py, 0.8)
             self.add(Rabbit(game, "rabbit_%d" % i, x, y, 36.0 * i))
+        # ---- squirrels: one at each walnut tree, and a few at oaks across the valley, each keeping to its tree
+        for i, (tx, ty, tr) in enumerate(self._squirrel_trees()):
+            a = 1.3 + i * 2.1
+            x, y = self._land(tx + math.cos(a) * (tr + 1.4), ty + math.sin(a) * (tr + 1.4), 0.8)
+            self.add(Squirrel(game, "squirrel_%d" % i, x, y, 50.0 * i, tree=(tx, ty, tr)))
         # ---- two wolves in the north of the valley, far from the camp and the tower
         x, y = self._land(16.0, 100.0, 1.0)
         lead = self.add(Wolf(game, "wolf_0", x, y, 200.0))

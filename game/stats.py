@@ -54,6 +54,8 @@ ITEMS = {
                        stamina=30, desc="Hot from the fire. Restores much health and stamina."),
     "potion": dict(name="Healing draught", plural="Healing draughts", kind="food", stack=10, value=15, heal=75,
                    time=10, desc="Bitter and green. Heals grievous wounds."),
+    "squirrel_pelt": dict(name="Squirrel pelt", plural="Squirrel pelts", kind="loot", stack=20, value=3,
+                          desc="A small red pelt with its bushy tail. Soft, and worth a little silver."),
     "pelt": dict(name="Rabbit pelt", plural="Rabbit pelts", kind="loot", stack=20, value=4,
                  desc="Soft grey fur. The hunter pays for these."),
     "hide": dict(name="Deer hide", plural="Deer hides", kind="loot", stack=20, value=10,
@@ -484,6 +486,7 @@ SNEAK = dict(
 # health, and what skinning gives
 ANIMALS = dict(
     rabbit=dict(health=8.0, loot=(("raw_meat", 1), ("pelt", 1))),
+    squirrel=dict(health=5.0, loot=(("raw_meat", 1), ("squirrel_pelt", 1))),
     # (tallow: how often an animal has some, and how many lumps then)
     doe=dict(health=90.0, loot=(("raw_meat", 4), ("hide", 1)), tallow=(0.5, (1, 2))),
     stag=dict(health=115.0, loot=(("raw_meat", 6), ("hide", 1), ("antlers", 1)), tallow=(0.5, (1, 2))),

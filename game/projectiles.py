@@ -211,7 +211,7 @@ class Projectiles:
         game = self.game
         k = c.kind
         arrow = weapon == "blunt"
-        if k == "rabbit" or (arrow and k == "duck"):
+        if k in ("rabbit", "squirrel") or (arrow and k == "duck"):
             return c.take_damage(c.health + 1.0, a.owner, a.origin, "blunt", zone), "deadly"
         if arrow and k == "fox":
             if game.rng.random() < BLUNT["fox_kill"]:           # (wherever it strikes)
