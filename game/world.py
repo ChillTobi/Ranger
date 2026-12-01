@@ -16,6 +16,19 @@ from .tower import Tower
 from .vegetation import Vegetation
 
 BEYOND_SEEN = 240.0         # the land beyond the far meadow is drawn while the eye is east of this x
+
+def _in_target_range(x, y, margin):
+    """Whether (x, y) is within margin metres of the practice target's place at the camp or of its lane
+    (see target._place: the first spot it tries, 12 m from the camp at 200 degrees, and the lane down
+    which it is shot at). The apple and walnut trees keep off it, so the target stays where it always stood."""
+    cx, cy = cfg.CAMP_POS
+    a = math.radians(200.0)
+    sx, sy = cx + math.cos(a) * 12.0, cy + math.sin(a) * 12.0
+    f = a + math.pi * 0.5 + math.tau / 12.0
+    dx, dy = math.cos(f), math.sin(f)
+    t = max(0.0, min(19.0, (x - sx) * dx + (y - sy) * dy))
+    return math.hypot(x - sx - dx * t, y - sy - dy * t) < margin
+
 class World:
     def __init__(self, gfx, progress=None):
         self.gfx = gfx
@@ -224,7 +237,7 @@ class World:
                 x, y = mx + math.cos(a) * r, my + math.sin(a) * r
             if ter.height(x, y) < 0.9 or ter.altered_at(x, y, 4.0) or ter.in_river(x, y):
                 continue
-            if ter.mask_at(ter.path_dist, x, y) < 4.0:
+            if ter.mask_at(ter.path_dist, x, y) < 4.0 or _in_target_range(x, y, 3.5):
                 continue
             if any(math.hypot(x - qx, y - qy) < qr + 4.5 for qx, qy, qr in taken):
                 continue
@@ -265,7 +278,7 @@ class World:
                 x, y = mx + math.cos(a) * r, my + math.sin(a) * r
             if math.hypot(x, y) > 112.0 or ter.height(x, y) < 0.9 or ter.altered_at(x, y, 5.0) or ter.in_river(x, y):
                 continue
-            if ter.mask_at(ter.path_dist, x, y) < 4.0:
+            if ter.mask_at(ter.path_dist, x, y) < 4.0 or _in_target_range(x, y, 4.0):
                 continue
             if any(math.hypot(x - qx, y - qy) < qr + 4.0 for qx, qy, qr in taken):     # (crowns may touch)
                 continue
