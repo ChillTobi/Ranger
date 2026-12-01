@@ -281,7 +281,9 @@ void main() {
             k = 0.76 + 0.44 * st;
         } else if (m == 6) {        // iron and brass
             k = 0.90 + 0.20 * texture(u_noise_tex, b.xz * 11.0 + b.yy * 7.0).r;
-        } else if (m == 5) {        // skin: faintly uneven, in soft patches
+        } else if (m == 5) {        // skin: without the grain that cloth and leather have (it showed as pores
+                                    // close up), faintly uneven in soft patches instead
+            albedo = pow(v_color.rgb * 0.92, vec3(2.2));            // (0.92: what the grain is on the whole)
             k = 0.985 + 0.03 * (texture(u_noise_tex, b.xz * 1.6 + b.yy * 1.1).g - 0.5);
         } else if (m == 4) {        // wool: coarse
             k = 0.82 + 0.34 * texture(u_noise_tex, b.xz * 13.0 + b.yy * 9.0).r;
