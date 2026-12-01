@@ -147,7 +147,8 @@ number, and the two things in the belt pouch.
 - **The throwing spear** (key `H`): two lie at the camp beside the arrows, and Rayna carries one. The
   left button thrusts with it (24, and it reaches 2.45 m, further than the axe); the middle button
   parries with it. Hold the right button and the arm is drawn back over the shoulder while the aim
-  grows steadier (in 0.8 seconds); let go and it flies at 17 to 26 m/s and strikes for 22 to 42, more
+  grows steadier (in 0.8 seconds: the four marks round the crosshair close in as it does, as they do for
+  the bow and the rabbit stick); let go and it flies at 17 to 26 m/s and strikes for 22 to 42, more
   the longer you aimed. A left click while aiming lowers it again without a throw. It sticks in the
   ground, in trees and in the straw of the practice target (scored like an arrow); from stone it
   glances off and falls; by a beast or a man it falls beside them; in shallow water it lies on the

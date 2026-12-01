@@ -1200,9 +1200,7 @@ class Player:
             return
         self.inventory.remove(item, 1)
         self.use_stamina(SPEAR["stam"])
-        lo, hi = SPEAR["spread"]
-        spread = lo + (hi - lo) * aim + min(self.speed, 7.0) * 0.25 + (2.0 if not self.on_ground else 0.0)
-        spread = math.radians(spread)
+        spread = math.radians(self.throw_spread(aim, "spear"))
         ex, ey, ez = self.eye_pos()
         fx, fy, fz = self.forward()
         hx, hy = heading_vec(self.yaw)
@@ -1239,9 +1237,7 @@ class Player:
         self.inventory.remove(item, 1)
         bound, left = stick_left(item)
         self.use_stamina(STICK["stam"])
-        spread = STICK["spread"][0] + (STICK["spread"][1] - STICK["spread"][0]) * aim
-        spread += min(self.speed, 7.0) * 0.25 + (2.0 if not self.on_ground else 0.0)
-        spread = math.radians(spread)
+        spread = math.radians(self.throw_spread(aim, "stick"))
         ex, ey, ez = self.eye_pos()
         fx, fy, fz = self.forward()
         hx, hy = heading_vec(self.yaw)
@@ -1644,6 +1640,14 @@ class Player:
         if text:
             self.game.message(text)
         self.game.hud.weapon_changed()
+
+    def throw_spread(self, aim=None, weapon=None):
+        """Half angle (degrees) a thrown spear or rabbit stick may stray: less the longer it was aimed,
+        more on the run or in the air."""
+        w = weapon or self.weapon
+        lo, hi = (SPEAR if w == "spear" else STICK)["spread"]
+        a = self.aim if aim is None else aim
+        return lo + (hi - lo) * a + min(self.speed, 7.0) * 0.25 + (2.0 if not self.on_ground else 0.0)
 
     def aim_spread(self, power=None, extra=0.0):
         """Half angle (degrees) the next arrow may stray."""

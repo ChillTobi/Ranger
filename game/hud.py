@@ -519,14 +519,18 @@ class Hud:
                 self.weapon_note.setText(txt)
                 self.weapon_note["fg"] = RED if n == 0 else PARCH_DIM
 
-        # crosshair: opens with the arrow's spread
+        # crosshair: opens with the arrow's spread; and while a spear or a rabbit stick is drawn back to be
+        # thrown, with how far that may stray (it closes as the aim grows steadier)
+        throwing = p.weapon in ("spear", "stick") and p.wstate == "aim"
         if p.weapon == "bow":
             spread = p.aim_spread(max(p.draw, 0.45 if p.wstate != "draw" else p.draw))
             gap = 0.012 + spread * 0.012
+        elif throwing:
+            gap = 0.012 + p.throw_spread() * 0.012
         else:
             gap = 0.0
         self.gap = damp(self.gap, gap, 14.0, dt)
-        show_ticks = p.weapon == "bow"
+        show_ticks = p.weapon == "bow" or throwing
         for f, dx, dz in self.ticks:
             if show_ticks:
                 f.show()
