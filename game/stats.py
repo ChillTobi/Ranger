@@ -18,6 +18,7 @@ Change a value here and start the game again. Saved games keep working."""
 #                     buff = (what, factor, seconds): "attack" makes blows and arrows harder by the
 #                            factor, "stamina" makes stamina come back faster by it
 #                     cures = what it ends: "bleeding", "poison"
+#                     poisons = (health lost per second, seconds): eating it poisons
 ITEMS = {
     "knife": dict(name="Hunting knife", kind="weapon", stack=1, value=12,
                   desc="A keen single-edged blade. Quick to slash, deadly when it finds a gap."),
@@ -37,6 +38,16 @@ ITEMS = {
                  desc="White starflower. Chewed, it closes wounds."),
     "mushroom": dict(name="Forest mushroom", plural="Forest mushrooms", kind="food", stack=20, value=1, heal=7,
                      time=6, desc="Edible, if not exciting. The herb woman prizes them."),
+    "porcini": dict(name="Porcini", plural="Porcini", kind="food", stack=20, value=4, heal=16, time=10,
+                    desc="A fat brown cap on a thick pale stem, found under oaks and pines. The best mushroom "
+                         "of the forest."),
+    "chanterelle": dict(name="Chanterelles", plural="Chanterelles", kind="food", stack=20, value=3, heal=8, time=6,
+                        stamina=12, desc="Golden funnels that smell of apricots. They grow in the moss under "
+                                     "the trees."),
+    "fly_amanita": dict(name="Fly amanita", plural="Fly amanitas", kind="food", stack=20, value=2,
+                        poisons=(1.2, 20.0),
+                        desc="A red cap with white flecks, under birches and pines. Pretty, and poisonous: "
+                             "do not eat it. The herb woman pays for them all the same."),
     "raw_meat": dict(name="Raw meat", plural="Raw meat", kind="food", stack=20, value=2, heal=5, time=8,
                      desc="Better roasted: use a camp fire."),
     "roast_meat": dict(name="Roast meat", plural="Roast meat", kind="food", stack=20, value=4, heal=38, time=24,
@@ -76,12 +87,16 @@ ITEMS = {
     # plants: `water` is what eating them does against thirst
     "yarrow": dict(name="Yarrow", plural="Yarrow", kind="food", stack=20, value=2, heal=12, time=10,
                    desc="White umbels on a stiff stem. Staunches wounds."),
-    "blowball": dict(name="Blowball", plural="Blowballs", kind="food", stack=20, value=1, heal=3, time=4,
-                     desc="A dandelion gone to seed. The leaves can be eaten."),
+    "dandelion": dict(name="Dandelion", plural="Dandelions", kind="food", stack=20, value=1, heal=3, time=4,
+                      desc="Yellow flowers and a head of down on hollow stems. The leaves can be eaten."),
     "thistle": dict(name="Thistle", plural="Thistles", kind="loot", stack=20, value=2,
                     desc="A prickly purple head. Mira may have a use for it."),
     "wild_garlic": dict(name="Wild garlic", plural="Wild garlic", kind="food", stack=20, value=2, heal=6, time=6,
                         stamina=10, desc="Broad leaves that smell from afar. Good for the blood."),
+    "hemp": dict(name="Hemp", plural="Hemp", kind="stuff", stack=20, value=2,
+                 desc="Tall stalks with hand-shaped leaves. The fibres of three of them twist into a rope."),
+    "duckweed": dict(name="Duckweed", plural="Duckweed", kind="food", stack=20, value=1, heal=4, time=6, water=3,
+                     desc="A green skin of tiny leaves on still, shallow water. Watery, but it can be eaten."),
     "berries": dict(name="Berries", plural="Berries", kind="food", stack=40, value=1, heal=2, time=3, water=4,
                     desc="A handful of red berries, sweet and a little sour."),
     # ---- round four: the fire, the pot and what goes into it
@@ -104,7 +119,7 @@ ITEMS = {
                      desc="Oats boiled with berries. Keeps a man going for a long time."),
     "bandage": dict(name="Healing bandage", plural="Healing bandages", kind="remedy", stack=10, value=10, heal=40,
                     time=12, cures=("bleeding",),
-                    desc="Linen with yarrow and the down of a blowball. Stops a bleeding wound and heals."),
+                    desc="Linen with yarrow and the down of a dandelion. Stops a bleeding wound and heals."),
     "antidote": dict(name="Anti-poison", plural="Anti-poison", kind="remedy", stack=10, value=14,
                      cures=("poison",),
                      desc="A bitter draught strained through linen. Drives poison out of the blood."),
@@ -290,8 +305,8 @@ for _item in STICKS:
                  ", its ends bound with strips of hide" if _bound else "", _left, "" if _left == 1 else "s"))
 
 # the herb bag: so many extra places, for these things only
-HERB_BAG = dict(places=6, holds=("herb", "yarrow", "blowball", "thistle", "wild_garlic", "mushroom", "berries",
-                                 "rose_hip"))
+HERB_BAG = dict(places=6, holds=("herb", "yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "berries",
+                                 "rose_hip", "porcini", "chanterelle", "fly_amanita", "duckweed", "hemp"))
 
 # Where a recipe says "a hide" or "a fur", any of these will do (the first is used up first, so that
 # deer hides are kept for what needs them; a bear's hide is too good for it and is never taken).
@@ -543,9 +558,9 @@ RECIPES = dict(
               gives=("stew", 1), where="pot", teacher="garrick"),
     porridge=dict(name="Porridge with berries", needs=dict(berries=2, oat=1, water=1), gives=("porridge", 1),
                   where="pot", teacher="garrick"),
-    bandage=dict(name="Healing bandage", needs=dict(cloth=1, yarrow=1, blowball=1), gives=("bandage", 1),
+    bandage=dict(name="Healing bandage", needs=dict(cloth=1, yarrow=1, dandelion=1), gives=("bandage", 1),
                  where="craft", teacher="mira"),
-    antidote=dict(name="Anti-poison", needs=dict(cloth=1, water=1, thistle=1, yarrow=1, blowball=1),
+    antidote=dict(name="Anti-poison", needs=dict(cloth=1, water=1, thistle=1, yarrow=1, dandelion=1),
                   gives=("antidote", 1), where="pot", teacher="mira"),
     # (Mira teaches this one when she has been brought her four brown caps)
     potion=dict(name="Healing draught", needs=dict(mushroom=4, water=1), gives=("potion", 1), where="pot",
@@ -576,6 +591,7 @@ RECIPES = dict(
                    known=True),
     rope_wolf=dict(name="Rope from a wolf pelt", needs=dict(wolf_pelt=1), gives=("rope", 3), where="craft",
                    known=True),
+    rope_hemp=dict(name="Rope from hemp", needs=dict(hemp=3), gives=("rope", 1), where="craft", known=True),
     rope_bear=dict(name="Rope from a bear hide", needs=dict(bear_hide=1), gives=("rope", 8), where="craft",
                    known=True),
     trap=dict(name="Paiute trap", needs=dict(rope=2, wood=3), gives=("trap", 1), where="craft", known=True),
@@ -742,8 +758,14 @@ FISHING = dict(
 # plants that were gathered, branches that were picked up and worms that were dug out come back
 # after this many seconds, once the ranger is at least `far` metres away
 REGROW = dict(seconds=480.0, far=35.0,
-              items=("yarrow", "blowball", "thistle", "wild_garlic", "mushroom", "herb", "wood", "worm", "carrot",
-                     "acorn", "feather", "honey"))
+              items=("yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "herb", "wood", "worm", "carrot",
+                     "acorn", "feather", "honey", "porcini", "chanterelle", "fly_amanita", "hemp", "duckweed"),
+              apples=True)          # the apples of the apple trees grow again too (not the ones lying elsewhere)
+
+# ====================================================================== apple trees
+# a few old apple trees by the camp and in the meadow; each bears `hang` apples within reach and
+# has `fallen` lying in the grass under it
+APPLE_TREES = dict(count=7, hang=(3, 5), fallen=(1, 2))
 
 # ====================================================================== pine resin
 # Lumps of resin sit on the trunks of some pines. Each such pine bears one from time to time:
@@ -808,3 +830,6 @@ WATER = dict(
 # ====================================================================== what the ranger sets out with
 START_PACK = (("knife", 1), ("axe", 1), ("bow", 1), ("arrow", 14), ("apple", 2), ("bread", 1), ("bottle", 1),
               ("firestriker", 1), ("flare", 1), ("pipe", 1))
+
+# items that were renamed: a saved game that still knows them by the old name gets the new one
+RENAMED = {"blowball": "dandelion"}

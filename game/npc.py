@@ -1447,17 +1447,21 @@ class Herbalist(Friend):
 
         def lore():
             f["purse_told"] = True
-            return self.menu(game, "Starflowers grow where the ground is damp, yarrow and blowballs in the open grass, "
+            return self.menu(game, "Starflowers grow where the ground is damp, yarrow and dandelions in the open grass, "
                                    "thistles by the paths, wild garlic under the old trees, wild carrots in the "
-                                   "meadow; worms where the earth is wet by the shore. Acorns lie under the oaks. "
+                                   "meadow, hemp at the edges of the wood; worms where the earth is wet by the "
+                                   "shore, and duckweed on the still water. Acorns lie under the oaks, porcini and "
+                                   "chanterelles under the trees, and the old apple trees by the camp and in the "
+                                   "meadow still bear. Leave the red caps with the white flecks alone: the fly "
+                                   "amanita makes you sick. "
                                    "And they say a drowned pedlar's purse lies on the bed of the lake, where it is "
                                    "deepest. I never dived for it.")
 
         def remedies():
             game.learn("bandage", "antidote", "acorn_brew")
-            return self.menu(game, "Gladly. A bandage: a strip of linen, yarrow, and the down of a blowball. It stops "
+            return self.menu(game, "Gladly. A bandage: a strip of linen, yarrow, and the down of a dandelion. It stops "
                                    "the bleeding and heals. Against poison: linen, a drop of water, a thistle, yarrow "
-                                   "and a blowball, boiled in a pot and strained. And oak brew: three handfuls of "
+                                   "and a dandelion, boiled in a pot and strained. And oak brew: three handfuls of "
                                    "acorns boiled in water until it is black. It closes a wound, and for a while no "
                                    "blow opens a new one. I sell linen, if you have none.")
         if not {"bandage", "antidote", "acorn_brew"} <= game.recipes:

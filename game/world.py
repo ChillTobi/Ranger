@@ -119,6 +119,7 @@ class World:
         veg.grass_gaps.append((ter.lookout[0], ter.lookout[1], cfg.LOOKOUT_RADIUS - 1.0))
         mux, muy = ter.mine["dir"]
         veg.grass_gaps.extend((mux * r, muy * r, 2.6) for r in range(int(ter.mine["gate_r"]) - 3, int(ter.mine["back_r"]) + 2, 2))
+        self._plant_apple_trees(veg)
         # the plants to gather stand in small gaps of the grass, where they can be seen
         from .pickups import plant_patches, worm_spots
         for _kind, pts in plant_patches(ter):
@@ -130,6 +131,9 @@ class World:
         veg.build_undergrowth()
         veg.build_rocks(self.root, gfx.tex)
         veg.finish_trees(gfx.tex)
+        # (the mushrooms are small: they too stand in gaps of the grass)
+        from .pickups import mushroom_spots
+        veg.grass_gaps.extend((x, y, 0.7) for _item, _n, x, y in mushroom_spots(ter, veg))
         yield "Sowing the grass", 0.72
         veg.build_grass(gfx.tex)
         from .waterplants import WaterPlants
@@ -158,6 +162,50 @@ class World:
     def build_all(self):
         for _ in self.build_steps():
             pass
+
+    def _plant_apple_trees(self, veg):
+        """A few old apple trees: an orchard gone wild just outside the camp, and some in the meadow.
+        Each takes a free place (no tree, rock, path or plant patch near), and nothing is cleared for
+        them, so the rest of the world stays as it was."""
+        import numpy as np
+        from .pickups import plant_patches
+        from .stats import APPLE_TREES
+        ter = self.terrain
+        rng = np.random.default_rng(cfg.WORLD_SEED + 213)
+        plants = [q for _k, pts in plant_patches(ter) for q in pts]
+        taken = [(c.x, c.y, c.r) for c in veg.colliders]
+        piles = list(self.wood_piles)
+        cx, cy = cfg.CAMP_POS
+        mx, my = cfg.MEADOW_POS
+        want = APPLE_TREES["count"]
+        spots = []
+        tries = 0
+        while len(spots) < want and tries < 6000:
+            tries += 1
+            if len(spots) < 3:                          # the orchard by the camp
+                a = rng.uniform(0.0, math.tau)
+                r = rng.uniform(12.5, 22.0)
+                x, y = cx + math.cos(a) * r, cy + math.sin(a) * r
+            else:                                       # the meadow
+                a = rng.uniform(0.0, math.tau)
+                r = 32.0 * math.sqrt(rng.random())
+                x, y = mx + math.cos(a) * r, my + math.sin(a) * r
+            if ter.height(x, y) < 0.9 or ter.altered_at(x, y, 4.0) or ter.in_river(x, y):
+                continue
+            if ter.mask_at(ter.path_dist, x, y) < 4.0:
+                continue
+            if any(math.hypot(x - qx, y - qy) < qr + 4.5 for qx, qy, qr in taken):
+                continue
+            if any(math.hypot(x - qx, y - qy) < 5.0 for qx, qy in plants + piles):
+                continue
+            if any(math.hypot(x - sx, y - sy) < 9.0 for sx, sy, *_ in spots):
+                continue
+            spots.append((float(x), float(y), float(rng.uniform(0.9, 1.1)), float(rng.uniform(0.0, 360.0)),
+                          len(spots)))
+        for x, y, scale, yaw, variant in spots:
+            proto, mat = veg.add_tree("apple", x, y, scale, yaw, variant)
+            limbs = [tuple((mat @ np.array([*q, 1.0]))[:3]) for q in proto.limbs]
+            veg.apple_trees.append(dict(x=x, y=y, z=ter.height(x, y), scale=scale, limbs=limbs))
 
     def _build_water(self):
         gfx = self.gfx

@@ -102,13 +102,17 @@ number, and the two things in the belt pouch.
   after you: then there is no time for it, and arrows you come by go into the pack. Only an arrow
   you pull out of the ground or a body goes straight back into the quiver. `F` puts the next kind
   in the quiver on the string.
-- **The herb bag.** A herb bag (Mira sells one) adds 6 places for herbs, yarrow, blowballs,
-  thistles, wild garlic, mushrooms, berries and rose hips; these go into the bag first. Resin and
+- **The herb bag.** A herb bag (Mira sells one) adds 6 places for herbs, yarrow, dandelions,
+  thistles, wild garlic, hemp, duckweed, mushrooms (porcini, chanterelles and fly amanitas too),
+  berries and rose hips; these go into the bag first. Resin and
   linen do not belong in it.
 - **Food** gives health back over time, each kind its own amount: an apple 10 over 8 seconds,
   a mushroom 7 over 6, raw meat 5 over 8, bread 22 over 16, a healing herb 30 over 12, roast meat
   38 over 24, a healing draught 75 over 10, a raw fish 4 over 8, a roast fish 26 over 16, a wild
-  carrot 5 over 6, roasted acorns 8 over 8, honey 8 over 6, rose hips 2 over 3. The pale part of
+  carrot 5 over 6, roasted acorns 8 over 8, honey 8 over 6, rose hips 2 over 3, porcini 16 over
+  10, chanterelles 8 over 6 (and 12 stamina), duckweed 4 over 6 (and a little water), a dandelion
+  3 over 4. A fly amanita poisons you instead (1.2 health a second for 20 seconds; anti-poison
+  cures it). The pale part of
   the health bar is what is still to come. What you eat together is used up one after the other.
 - **Meals.** Four things are cooked in the pot (see *Cooking*). Hunter's stew gives 40
   health in 5 seconds and makes your blows and arrows 25 % harder for 2 minutes. Porridge gives 30
@@ -318,7 +322,7 @@ number, and the two things in the belt pouch.
   | Meat with wild garlic and potatoes (Garrick) | 1 water, 2 raw meat, 1 wild garlic, 2 potatoes | pot | 40 health in 5 s, blows 25 % harder for 2 minutes |
   | Porridge with berries (Garrick) | 2 berries, 1 oats, 1 water | pot | 30 health, stamina back 60 % faster for 10 minutes |
   | Ranger's stew (Oswin) | 1 water, 2 raw meat, 2 wild carrots, 1 wild garlic | pot | 35 health in 6 s, blows hurt 20 % less for 4 minutes |
-  | Anti-poison (Mira) | 1 linen, 1 water, 1 thistle, 1 yarrow, 1 blowball | pot | cures poison |
+  | Anti-poison (Mira) | 1 linen, 1 water, 1 thistle, 1 yarrow, 1 dandelion | pot | cures poison |
   | Hide glue | 3 water, 3 hides, 2 pine resin | pot | 1 hide glue, for the bow |
   | Oak brew (Mira) | 3 acorns, 1 water | pot | stops bleeding; no new bleeding wound for 5 minutes |
   | Healing draught (Mira, once you brought her four brown caps) | 4 forest mushrooms, 1 water | pot | 75 health over 10 s |
@@ -339,6 +343,7 @@ number, and the two things in the belt pouch.
   | Rope | 1 goat hide | 2 ropes |
   | Rope | 1 wolf pelt | 3 ropes |
   | Rope | 1 bear hide | 8 ropes |
+  | Rope | 3 hemp | 1 rope |
   | Paiute trap | 2 ropes, 3 firewood | 1 trap |
   | Meat bait | 1 raw meat | 2 baits (half a piece each) |
   | Bow: a backing of hide | 1 hide glue, 2 deer hides, 2 tallow | arrows strike 20 % harder and fly 10 % faster |
@@ -347,7 +352,7 @@ number, and the two things in the belt pouch.
   | Rabbit stick | 1 firewood, and a burning fire close by to harden it | 1 rabbit stick (four throws) |
   | Rabbit stick bound with hide | 1 rabbit stick (a worn one is whole again), 1 hide | 1 bound rabbit stick (ten throws) |
   | Fox fur hat | 1 fox pelt | 1 fur hat |
-  | Healing bandage (Mira) | 1 linen, 1 yarrow, 1 blowball | stops bleeding, 40 health over 12 s |
+  | Healing bandage (Mira) | 1 linen, 1 yarrow, 1 dandelion | stops bleeding, 40 health over 12 s |
 
   Where a recipe asks for "a hide", a deer's or a goat's will do (the goat's is used first; a
   bear's is too good for it and is never taken); "a fur" is a rabbit's, a fox's or a wolf's pelt.
@@ -366,13 +371,23 @@ number, and the two things in the belt pouch.
   Arrows stick in it and never break there; the game calls the ring, the points (gold 10, red 7,
   blue 4, black 1) and the distance of each hit.
 
-- **Plants and berries.** Yarrow and blowballs grow in the open grass, thistles beside the paths,
+- **Plants and berries.** Yarrow and dandelions grow in the open grass, thistles beside the paths,
   wild garlic under the trees, each in patches of three to five plants with no grass around them,
   so they can be seen from a distance; one patch of each grows close to where you set out. Wild
-  carrots grow in the meadow and near the camp. Pick them with `E`. Yarrow heals 12, wild garlic
-  6. Ten bushes bear berries: `E` picks a handful, and the bush bears again after five minutes.
+  carrots grow in the meadow and near the camp. Hemp stands in clumps of three at the edges of the
+  wood and around the meadow; three stalks twist into a rope. Duckweed floats in green mats on
+  the shallow water at the edge of the lake. Pick them with `E`. Yarrow heals 12, wild garlic
+  6.
+- **Mushrooms.** Besides the forest mushrooms, porcini grow under oaks and pines, chanterelles in
+  the moss under pines, birches and oaks, and fly amanitas (red with white flecks) under birches
+  and pines, each a metre or two from the foot of a tree. Do not eat the fly amanita: it poisons.
+  Traders still pay 2 silver for one.
+- **Apple trees.** Seven old apple trees stand in an orchard gone wild beside the camp and in
+  the meadow. A few apples hang low enough to pick with `E` and one or two lie in the grass
+  below; they grow again like the plants do. Ten bushes bear berries: `E` picks a handful, and the bush bears again after five minutes.
   Ten wild rose bushes bear rose hips, 2 to 4 at a time, and again after six minutes. Plants,
-  mushrooms, firewood, worms, acorns, feathers and honey that you took come back after 8 minutes,
+  mushrooms, the apples of the apple trees, firewood, worms, acorns, feathers and honey that you
+  took come back after 8 minutes,
   once you are 35 m away.
 - **Acorns, feathers, resin and honey.** Acorns lie under the oaks: too bitter to eat raw, but
   they can be roasted, or brewed into a remedy. Feathers lie by the water and on the lookout.

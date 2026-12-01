@@ -9,7 +9,7 @@ import numpy as np
 from panda3d.core import LMatrix4f, LVecBase3f, NodePath
 
 from .mathutil import mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_scale, mat_translate
-from .meshgen import Mesh, blob, box, cylinder, ellipsoid, lathe, quad, tube
+from .meshgen import Mesh, blob, box, cylinder, disc, ellipsoid, lathe, quad, tube
 from .skeleton import Skeleton
 
 # ---------------------------------------------------------------------------- definitions
@@ -262,6 +262,116 @@ def build_apple():
     m.col[:, 1] = np.where(z > 0.0, 0.16, 0.42)
     m.col[:, 2] = np.where(z > 0.0, 0.12, 0.14)
     m.add_mesh(tube([(0, 0, 0.026), (0.004, 0, 0.05)], [0.003, 0.002], segs=4, color=WOOD_DARK))
+    return m
+
+
+def build_porcini():
+    """Two penny buns: a fat brown cap on a thick, pale, bulging stem."""
+    m = Mesh()
+    for (dx, dy, k, lean) in ((0.0, 0.0, 1.0, 0.0), (0.06, 0.035, 0.68, 9.0)):
+        b = lathe([(0.0, 0.0), (0.022, 0.0), (0.030, 0.022), (0.026, 0.050), (0.019, 0.068), (0.019, 0.068),
+                   (0.050, 0.064), (0.050, 0.064), (0.054, 0.074), (0.046, 0.090), (0.026, 0.100), (0.0, 0.104)],
+                  12, (0.88, 0.84, 0.72, 1.0))
+        z = b.pos[:, 2]
+        cap = z > 0.066
+        b.col[cap, :3] = (0.46, 0.28, 0.14)
+        b.col[(z > 0.062) & (z < 0.0665), :3] = (0.82, 0.80, 0.56)          # the pale yellow pores beneath
+        b.transform(mat_chain(mat_translate(dx, dy, 0.0), mat_rot_x(lean), mat_scale(k)))
+        m.add_mesh(b)
+    return m
+
+
+def build_chanterelle():
+    """A small cluster of golden funnels."""
+    m = Mesh()
+    gold = (0.96, 0.66, 0.16, 1.0)
+    for i, (dx, dy, k, lean) in enumerate(((0.0, 0.0, 1.0, 0.0), (0.035, 0.02, 0.8, 14.0), (-0.03, 0.028, 0.72, -12.0),
+                                           (0.01, -0.035, 0.62, 10.0))):
+        f = lathe([(0.0, 0.0), (0.008, 0.0), (0.009, 0.022), (0.016, 0.036), (0.030, 0.046), (0.032, 0.050),
+                   (0.026, 0.050), (0.0, 0.042)], 9, gold)
+        f.col[f.pos[:, 2] < 0.02, :3] = (0.92, 0.62, 0.20)
+        f.col[(f.pos[:, 2] > 0.045), :3] = (0.98, 0.72, 0.20)
+        f.transform(mat_chain(mat_translate(dx, dy, 0.0), mat_rot_z(70.0 * i), mat_rot_y(lean), mat_scale(k)))
+        m.add_mesh(f)
+    return m
+
+
+def build_fly_amanita():
+    """A fly amanita, red with white flecks, on a white stem with a ring and a bulb; a smaller one
+    still round beside it."""
+    m = Mesh()
+    white = (0.95, 0.94, 0.90, 1.0)
+    red = (0.82, 0.10, 0.06, 1.0)
+    for (dx, dy, k, open_) in ((0.0, 0.0, 1.0, True), (0.055, 0.03, 0.62, False)):
+        h = 0.14 if open_ else 0.08
+        b = lathe([(0.0, 0.0), (0.020, 0.0), (0.022, 0.012), (0.014, 0.026), (0.011, h * 0.6), (0.010, h)],
+                  10, white)
+        b.add_mesh(lathe([(0.011, h * 0.70), (0.022, h * 0.64), (0.012, h * 0.72)], 10, white))      # the ring
+        if open_:
+            cap = lathe([(0.012, h - 0.004), (0.060, h - 0.002), (0.060, h - 0.002), (0.062, h + 0.006),
+                         (0.050, h + 0.018), (0.028, h + 0.026), (0.0, h + 0.029)], 14, red)
+            cap.col[cap.pos[:, 2] < h, :3] = white[:3]
+            spots = [(math.cos(a) * r, math.sin(a) * r) for r, n in ((0.0, 1), (0.025, 6), (0.045, 9))
+                     for a in np.arange(n) * math.tau / n + r * 40.0]
+        else:
+            cap = ellipsoid(0.034, 0.034, 0.030, 10, 6, red, (0.0, 0.0, h + 0.012))
+            cap.pos[:, 2] = np.maximum(cap.pos[:, 2], h - 0.004)
+            spots = [(math.cos(a) * r, math.sin(a) * r) for r, n in ((0.0, 1), (0.020, 6)) for a in np.arange(n) * math.tau / n]
+        b.add_mesh(cap)
+        for sx, sy in spots:                        # the white flecks, set on the curve of the cap
+            rr = math.hypot(sx, sy)
+            if open_:
+                z = h + float(np.interp(rr, (0.0, 0.028, 0.050, 0.062), (0.029, 0.026, 0.018, 0.006))) + 0.001
+            else:
+                z = h + 0.012 + 0.030 * math.sqrt(max(0.0, 1.0 - (rr / 0.034) ** 2))
+            b.add_mesh(ellipsoid(0.0048, 0.0048, 0.0028, 5, 3, white, (sx, sy, z)))
+        b.transform(mat_chain(mat_translate(dx, dy, 0.0), mat_scale(k)))
+        m.add_mesh(b)
+    return m
+
+
+def build_hemp():
+    """A stalk of hemp: hand-shaped leaves of seven fingers in pairs up the stem, a green head of seed."""
+    m = Mesh()
+    green = (0.30, 0.48, 0.20, 1.0)
+    h = 1.25
+    m.add_mesh(tube([(0, 0, 0), (0.02, 0.0, h * 0.5), (0.0, 0.01, h)], [0.010, 0.008, 0.004], segs=5, color=green))
+
+    def hand(size, col):
+        f = Mesh()
+        for j, (a, ln) in enumerate(((0, 1.0), (-28, 0.86), (28, 0.86), (-56, 0.66), (56, 0.66), (-84, 0.40),
+                                     (84, 0.40))):
+            lf = _leaf(size * ln, size * ln * 0.22, col)
+            lf.transform(mat_rot_z(a))
+            f.add_mesh(lf)
+        return f
+
+    for k in range(6):
+        z = 0.20 + k * 0.17
+        size = 0.22 - 0.02 * k
+        for side in (0.0, 180.0):
+            leaf = hand(size, (0.22 + 0.02 * (k % 2), 0.46 + 0.03 * (k % 3), 0.16, 1.0))
+            leaf.transform(mat_chain(mat_translate(0.0, 0.0, z), mat_rot_z(side + 90.0 * k), mat_rot_x(18.0 + 6.0 * k)))
+            m.add_mesh(leaf)
+    for k in range(9):                              # the seed head
+        a = k * 2.4
+        z = h - 0.18 + 0.02 * k
+        r = 0.035 * (1.0 - k / 10.0)
+        m.add_mesh(ellipsoid(0.016, 0.016, 0.03, 5, 4, (0.38, 0.52, 0.22, 1.0), (math.cos(a) * r, math.sin(a) * r, z)))
+    return m
+
+
+def build_duckweed():
+    """A floating mat of tiny round leaves, lying flat on the water (z = 0 is the water's face)."""
+    m = Mesh()
+    rng = np.random.default_rng(77)
+    for k in range(150):
+        r = 0.28 * math.sqrt(rng.random())
+        a = rng.random() * math.tau
+        x, y = math.cos(a) * r, math.sin(a) * r * 0.8
+        g = rng.uniform(0.86, 1.12)
+        m.add_mesh(disc(rng.uniform(0.010, 0.017), 6, 0.002 + 0.001 * (k % 2),
+                        (0.26 * g, 0.46 * g, 0.12 * g, 1.0)).transformed(mat_translate(x, y, 0.0)))
     return m
 
 
@@ -631,17 +741,27 @@ def build_yarrow():
     return m
 
 
-def build_blowball():
+def build_dandelion():
+    """A rosette of leaves with two yellow flowers and one head gone to seed."""
     m = Mesh()
-    for i, h in enumerate((0.24, 0.19)):
-        s = _stem(h, (0.42, 0.55, 0.30, 1.0), 0.015)
-        s.add_mesh(ellipsoid(0.034, 0.034, 0.034, 8, 6, (0.93, 0.93, 0.90, 1.0), (0.008, 0, h + 0.02)))
-        s.add_mesh(ellipsoid(0.012, 0.012, 0.012, 5, 4, (0.55, 0.50, 0.36, 1.0), (0.008, 0, h + 0.02)))
-        s.transform(mat_chain(mat_rot_z(160.0 * i), mat_translate(0.035, 0.0, 0.0)))
+    for i, (h, seed) in enumerate(((0.22, False), (0.17, False), (0.25, True))):
+        s = _stem(h, (0.42, 0.56, 0.30, 1.0), 0.015)
+        top = (0.008, 0.0, h)
+        if seed:
+            s.add_mesh(ellipsoid(0.034, 0.034, 0.034, 8, 6, (0.93, 0.93, 0.90, 1.0), (top[0], 0, h + 0.02)))
+            s.add_mesh(ellipsoid(0.012, 0.012, 0.012, 5, 4, (0.55, 0.50, 0.36, 1.0), (top[0], 0, h + 0.02)))
+        else:
+            s.add_mesh(ellipsoid(0.010, 0.010, 0.010, 6, 4, (0.36, 0.50, 0.24, 1.0), (top[0], 0, h - 0.004)))
+            for k in range(16):                     # many narrow rays, a little cupped
+                pet = _leaf(0.034, 0.011, (0.98, 0.80, 0.10, 1.0) if k % 2 else (1.0, 0.86, 0.16, 1.0))
+                pet.transform(mat_chain(mat_translate(*top), mat_rot_z(k * 360.0 / 16), mat_rot_x(22.0)))
+                s.add_mesh(pet)
+            s.add_mesh(ellipsoid(0.011, 0.011, 0.006, 7, 3, (0.96, 0.70, 0.06, 1.0), (top[0], 0, h + 0.004)))
+        s.transform(mat_chain(mat_rot_z(130.0 * i), mat_translate(0.035, 0.0, 0.0)))
         m.add_mesh(s)
-    for k in range(6):
-        lf = _leaf(0.11, 0.028, (0.28, 0.50, 0.20, 1.0))
-        lf.transform(mat_chain(mat_rot_z(60.0 * k + 10.0), mat_rot_x(72.0)))
+    for k in range(7):
+        lf = _leaf(0.14, 0.034, (0.27 + 0.03 * (k % 2), 0.50, 0.20, 1.0))         # (the rosette lies low)
+        lf.transform(mat_chain(mat_rot_z(51.0 * k + 10.0), mat_rot_x(20.0 + 6.0 * (k % 3))))
         m.add_mesh(lf)
     return m
 
@@ -1287,12 +1407,14 @@ BUILDERS = {
     "roast_fish": lambda: build_fish(True), "bear_hide": lambda: build_pelt(kind="bear"),
     "wolf_pelt": lambda: build_pelt(kind="wolf"), "blanket_flat": build_blanket_flat,
     "pot_plain": lambda: build_pot(False), "fish_swim": lambda: build_fish(skinned=True), "float": build_float,
-    "armor": build_armor, "blanket": build_blanket, "yarrow": build_yarrow, "blowball": build_blowball,
+    "armor": build_armor, "blanket": build_blanket, "yarrow": build_yarrow, "dandelion": build_dandelion,
     "thistle": build_thistle, "wild_garlic": build_wild_garlic, "berries": build_berries,
     "flare": lambda: _build_stick(False), "burnt_stick": lambda: _build_stick(True),
     "firestriker": build_firestriker, "steel": build_steel, "flint": build_flint, "bottle": build_bottle,
     "knife": build_knife, "axe": build_axe, "bow": build_bow, "arrow": build_arrow,
     "apple": build_apple, "bread": build_bread, "herb": build_herb, "mushroom": build_mushroom,
+    "porcini": build_porcini, "chanterelle": build_chanterelle, "fly_amanita": build_fly_amanita, "hemp": build_hemp,
+    "duckweed": build_duckweed,
     "raw_meat": lambda: build_meat(False), "roast_meat": lambda: build_meat(True), "potion": build_potion,
     "pelt": lambda: build_pelt(False), "hide": lambda: build_pelt(True), "antlers": build_antlers,
     "coin": build_coins, "amulet": build_amulet, "arrows": build_arrow_bundle, "pouch": build_pouch,
@@ -1326,7 +1448,9 @@ GROUND_POSE = {
     "antidote": ((0, 0, 0), 0.0), "rod": ((25, 0, 0), 0.016), "worm": ((0, 0, 0), 0.0), "crumbs": ((0, 0, 0), 0.0),
     "fish": ((40, 0, 0), 0.0), "roast_fish": ((40, 0, 0), 0.0), "bear_hide": ((25, 0, 0), 0.014),
     "wolf_pelt": ((25, 0, 0), 0.012), "blanket_flat": ((0, 0, 0), 0.0),
-    "armor": ((0, 0, 0), 0.0), "blanket": ((30, 0, 0), 0.0), "yarrow": ((0, 0, 0), 0.0), "blowball": ((0, 0, 0), 0.0),
+    "armor": ((0, 0, 0), 0.0), "blanket": ((30, 0, 0), 0.0), "yarrow": ((0, 0, 0), 0.0), "dandelion": ((0, 0, 0), 0.0),
+    "porcini": ((0, 0, 0), 0.0), "chanterelle": ((0, 0, 0), 0.0), "fly_amanita": ((0, 0, 0), 0.0),
+    "hemp": ((0, 0, 0), 0.0), "duckweed": ((0, 0, 0), 0.0),
     "thistle": ((0, 0, 0), 0.0), "wild_garlic": ((0, 0, 0), 0.0), "berries": ((0, 0, 0), 0.0),
     "flare": ((20, 0, 90), 0.014), "burnt_stick": ((20, 0, 90), 0.014), "firestriker": ((0, 90, 0), 0.008),
     "bottle": ((0, 0, 0), 0.0),
@@ -1365,7 +1489,9 @@ ICON_POSE = {
     "fish": ((0, 78, 0), -20, 0.90), "roast_fish": ((0, 78, 0), -20, 0.92), "bear_hide": ((0, 74, 0), 0, 0.90),
     "wolf_pelt": ((0, 74, 0), 0, 0.84),
     "armor": ((180, 4, 0), 0, 0.84), "blanket": ((0, 10, 0), -14, 0.86), "yarrow": ((0, 8, 0), 0, 0.84),
-    "blowball": ((0, 12, 0), 0, 0.80), "thistle": ((0, 6, 0), 0, 0.88), "wild_garlic": ((0, 26, 0), 0, 0.82),
+    "dandelion": ((0, 12, 0), 0, 0.80),
+    "porcini": ((30, 14, 0), 0, 0.72), "chanterelle": ((30, 18, 0), 0, 0.70), "fly_amanita": ((30, 12, 0), 0, 0.78),
+    "hemp": ((0, 8, 0), 0, 0.90), "duckweed": ((0, 60, 0), 0, 0.80), "thistle": ((0, 6, 0), 0, 0.88), "wild_garlic": ((0, 26, 0), 0, 0.82),
     "berries": ((0, 40, 0), 0, 0.60),
     "flare": ((-90, 0, 0), -42, 0.92), "burnt_stick": ((-90, 0, 0), -42, 0.92), "firestriker": ((0, 0, 0), 0, 0.66),
     "bottle": ((0, 8, 0), 0, 0.80),

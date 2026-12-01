@@ -102,7 +102,19 @@ def read(slot):
         return None
     if not isinstance(data, dict) or "player" not in data:
         return None
-    return data
+    return _renamed(data)
+
+
+def _renamed(v):
+    """A saved game with the old names of renamed items (stats.RENAMED) in it, with the new ones."""
+    from .stats import RENAMED
+    if isinstance(v, dict):
+        return {RENAMED.get(k, k) if isinstance(k, str) else k: _renamed(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_renamed(x) for x in v]
+    if isinstance(v, str):
+        return RENAMED.get(v, v)
+    return v
 
 
 def info(slot):

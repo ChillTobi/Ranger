@@ -7,7 +7,7 @@ from panda3d.core import BitMask32, LODNode
 from . import config as cfg
 from .mathutil import (mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_scale, mat_translate,
                        normalize, normalize_rows, np_smoothstep)
-from .meshgen import Mesh, blob, cylinder, disc, tube
+from .meshgen import Mesh, blob, cylinder, disc, ellipsoid, tube
 from .texgen import GRASS_CELLS, LEAF_CELLS, atlas_rect, bark_u
 
 TAU = math.tau
@@ -93,7 +93,7 @@ def _branch(rng, start, direction, length, r0, r1, kind, bend=0.25, segs=5, step
 
 # ====================================================================== tree prototypes
 class TreeProto:
-    __slots__ = ("trunk", "leaves", "pine", "radius", "height", "kind")
+    __slots__ = ("trunk", "leaves", "pine", "radius", "height", "kind", "fruit", "limbs")
 
     def __init__(self, kind, trunk, leaves, pine, radius, height):
         self.kind = kind
@@ -102,6 +102,8 @@ class TreeProto:
         self.pine = pine
         self.radius = radius
         self.height = height
+        self.fruit = ()
+        self.limbs = ()
 
 
 def make_pine(rng, height, simple=False):
@@ -277,6 +279,73 @@ def make_birch(rng, height, simple=False):
     return _broadleaf(rng, height, "birch", simple)
 
 
+def make_apple_tree(rng, height):
+    """An old apple tree: a short, crooked trunk, a few strong limbs spreading low and wide, and a
+    round crown whose lowest leaves hang within reach. TreeProto.fruit holds where its apples hang
+    out of reach, as (x, y, z) about its foot; the ones within reach are pickups (see Pickups)."""
+    r0 = 0.11 + height * 0.012
+    trunk_h = rng.uniform(1.35, 1.6)
+    pts = [np.array([0.0, 0.0, -0.4])]
+    for i in range(1, 5):
+        t = i / 4
+        pts.append(np.array([rng.normal(0, 0.06) * t, rng.normal(0, 0.06) * t, -0.4 + (trunk_h + 0.4) * t]))
+    radii = [r0 * (1.0 - 0.3 * (i / 4)) for i in range(5)]
+    radii[0] *= 1.4
+    trunk = tube(pts, radii, segs=7, mirror_u=True, v_scale=1.0 / 3.0)
+    _bark(trunk, "oak")
+    fork = pts[-1]
+    rf = radii[-1]
+    rect = atlas_rect(LEAF_CELLS, "oak")
+    ends = []
+    n_br = 5
+    phase = rng.random() * TAU
+    for i in range(n_br):
+        a = phase + i / n_br * TAU + rng.normal(0, 0.2)
+        el = rng.uniform(0.30, 0.65)                    # the limbs spread wide, not up
+        ln = height * rng.uniform(0.36, 0.46)
+        d = (math.cos(a) * math.cos(el), math.sin(a) * math.cos(el), math.sin(el))
+        m, end, ed = _branch(rng, fork, d, ln, rf * 0.62, 0.03, "oak", 0.35, 5, 4)
+        trunk.add_mesh(m)
+        ends.append(end)
+        sd = normalize(ed + normalize(rng.normal(size=3)) * 0.7 + np.array([0, 0, 0.5]))
+        m2, end2, _ = _branch(rng, fork + (end - fork) * 0.5, sd, ln * 0.5, rf * 0.28, 0.02, "oak", 0.2, 4, 3)
+        trunk.add_mesh(m2)
+        ends.append(end2)
+    m, end, _ = _branch(rng, fork, (rng.normal(0, 0.15), rng.normal(0, 0.15), 1.0), height - trunk_h - 1.0,
+                        rf * 0.6, 0.03, "oak", 0.2, 5, 4)
+    trunk.add_mesh(m)
+    ends.append(end)
+    _wind_by_height(trunk, height, 2.0, 0.30)
+    ends = np.array(ends)
+    canopy_c = ends.mean(axis=0)
+    rb = height * 0.24
+    canopy_r = float(np.linalg.norm(ends - canopy_c, axis=1).max()) + rb
+    parts = [_leaf_cards(rng, e, rb, 7, rect, (1.1, 1.6), canopy_c, canopy_r, 1.08, (0.25, 0.55), 0.35) for e in ends]
+    parts.append(_leaf_cards(rng, canopy_c, canopy_r * 0.6, 10, rect, (1.0, 1.4), canopy_c, canopy_r, 1.0,
+                             (0.2, 0.4), 0.5))
+    proto = TreeProto("apple", trunk, Mesh.merged(parts), None, r0 * 1.2, height)
+    # apples in the crown, out of reach (above 2.6 m)
+    fruit = []
+    for e in ends:
+        for _ in range(7):
+            q = e + normalize(rng.normal(size=3)) * rb * rng.uniform(0.75, 1.0)
+            if q[2] > 2.6:
+                fruit.append((float(q[0]), float(q[1]), float(q[2])))
+    proto.fruit = fruit
+    proto.limbs = [(float(e[0]), float(e[1]), float(e[2])) for e in ends]
+    return proto
+
+
+def apple_mesh(x, y, z, k=1.0, color=(0.80, 0.14, 0.10, 1.0)):
+    """One apple hanging from the tree (world space): a little flattened ball and its stalk."""
+    m = ellipsoid(0.040 * k, 0.040 * k, 0.036 * k, 8, 5, color, (x, y, z))
+    up = np.clip(m.nrm[:, 2], 0.0, 1.0)
+    m.col[:, 1] += 0.30 * up                            # yellow-green where the sun does not reach
+    m.add_mesh(tube([(x, y, z + 0.03 * k), (x + 0.004, y, z + 0.06 * k)], [0.003, 0.002], segs=3,
+                    color=(0.30, 0.22, 0.12, 1.0)))
+    return m
+
+
 def make_dead_tree(rng, height):
     r0 = 0.16 + height * 0.02
     pts = [np.array([0.0, 0.0, -0.4])]
@@ -401,6 +470,8 @@ class Vegetation:
         self.grass_nodes = []
         self._keepout = []                # (x, y, r): places that must stay free
         self.grass_gaps = []              # (x, y, r): no grass here (plants to gather, the cave's floor)
+        self.fruit = []                   # world space meshes of the apples that hang out of reach
+        self.apple_trees = []             # (x, y, scale, yaw, variant) of every apple tree
 
     def keep_clear(self, x, y, r):
         self._keepout.append((x, y, r))
@@ -415,6 +486,9 @@ class Vegetation:
             "birch": [make_birch(rng, h) for h in (9.0, 10.5, 12.0, 11.0)],
             "pine_far": [make_pine(rng, h, True) for h in (11.0, 14.0, 17.0)],
             "dead": [make_dead_tree(rng, h) for h in (7.0, 9.0)],
+            # (made with a generator of their own, so that the forest above is the same as it was before them)
+            "apple": [make_apple_tree(np.random.default_rng(cfg.WORLD_SEED + 211 + i), h)
+                      for i, h in enumerate((5.6, 6.2, 5.2))],
         }
         self.protos = protos
         half = ter.half
@@ -512,6 +586,9 @@ class Vegetation:
             bucket["pine"].append(proto.pine.transformed(mat))
         self.colliders.append(Collider(x, y, proto.radius * scale, z, z + proto.height * scale))
         self.tree_positions.append((x, y, kind))
+        if proto.fruit:
+            self.fruit.extend(apple_mesh(*(mat @ np.array([*q, 1.0]))[:3], k=1.2) for q in proto.fruit)
+        return proto, mat
 
     def add_mesh(self, part, mesh, x, y):
         """Add a ready-made world space mesh to a chunk bucket ('trunk', 'leaves' or 'pine')."""
@@ -730,6 +807,12 @@ class Vegetation:
                     parent.attachNewNode(mesh.to_node("%s_%d_%d" % (part, key[0], key[1])))
         self._tree_inst = None
         self.tree_tris = tris
+        if self.fruit:                  # the apples in the crowns of the apple trees
+            fruit = self.root.attachNewNode(Mesh.merged(self.fruit).to_node("apples"))
+            fruit.setShader(self.gfx.shaders.get("object"))
+            fruit.setTexture(self.gfx.tex.white)
+            fruit.hide(BitMask32(cfg.MASK_SHADOW | cfg.MASK_REFLECT))
+            self.fruit = []
 
     # ------------------------------------------------------------------ grass
     def build_grass(self, tex):

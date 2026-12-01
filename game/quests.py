@@ -35,8 +35,8 @@ def _meal_text(g):
 
 def _remedy_text(g):
     return ("Mira taught you two remedies. A healing bandage, made with your hands (%s): linen, yarrow and a "
-            "blowball. It stops bleeding and heals. Anti-poison, boiled in the pot over a fire: linen, a drop of "
-            "water, a thistle, yarrow and a blowball. Make one of them." % g.key_label("craft"))
+            "dandelion. It stops bleeding and heals. Anti-poison, boiled in the pot over a fire: linen, a drop of "
+            "water, a thistle, yarrow and a dandelion. Make one of them." % g.key_label("craft"))
 
 
 def _eagle_text(g):

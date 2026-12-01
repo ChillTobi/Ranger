@@ -485,6 +485,7 @@ class Player:
         helps = (room >= 0.5 and (heal or now)) or (stam and self.stamina < cfg.MAX_STAMINA)
         helps = helps or (buff and buff[0] not in self.buffs)
         helps = helps or ("bleeding" in cures and self.bleeding) or ("poison" in cures and self.poison)
+        helps = helps or d.get("poisons")                   # (nothing stops him eating what is bad for him)
         if not helps:
             game.message("You are not poisoned." if cures == ("poison",) else "You do not need that right now.")
             return False
@@ -517,6 +518,11 @@ class Player:
             said.append({"attack": "harder blows", "stamina": "stamina comes back faster",
                          "tough": "blows hurt less", "clot": "no new bleeding wounds"}.get(what, what) +
                         " for %d minutes" % round(lasts / 60.0))
+        if d.get("poisons"):
+            game.message("%s: it tastes bitter, and your stomach turns." % d["name"])
+            self.poisoned(*d["poisons"])
+            game.sound.play("eat")
+            return True
         game.message("%s: %s" % (d["name"], ", ".join(said) if said else "done"))
         game.sound.play("drink" if item in ("potion", "antidote", "acorn_brew", "rose_tea") else
                         ("pickup" if item == "bandage" else "eat"))
