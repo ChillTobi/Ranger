@@ -15,12 +15,13 @@ from .skeleton import Skeleton
 # ---------------------------------------------------------------------------- definitions
 from .stats import ITEMS, STICKS, stick_left
 
-WEAPON_ORDER = ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick")
+WEAPON_ORDER = ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick", "spear")
 WEAPON_NAMES = {"fist": "Fists", "knife": "Hunting knife", "axe": "Woodsman's axe", "bow": "Yew longbow",
                 "flare": "Flare", "striker": "Flint and steel", "rod": "Fishing rod", "pipe": "Pipe",
-                "stick": "Rabbit stick"}
+                "stick": "Rabbit stick", "spear": "Throwing spear"}
 # what lies in the pack for each thing that can be taken in the hands (where the names differ)
-HELD_AS = {"flare": "flare", "burnt_stick": "flare", "firestriker": "striker", "rod": "rod", "pipe": "pipe"}
+HELD_AS = {"flare": "flare", "burnt_stick": "flare", "firestriker": "striker", "rod": "rod", "pipe": "pipe",
+           "javelin": "spear"}
 ROD_LENGTH = 1.75
 
 STEEL = (0.74, 0.76, 0.80, 1.0)

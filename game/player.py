@@ -9,7 +9,7 @@ from .collision import MAX_SLOPE, segment_capsule
 from .humanoid import Humanoid
 from .inventory import Inventory
 from .items import BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
-from .stats import (BLUNT, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
+from .stats import (BLUNT, SPEAR, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
                     START_PACK, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
@@ -39,7 +39,7 @@ class Player:
         self.body.set_first_person(True)
         hide = BitMask32(cfg.MASK_MAIN)
         self.body_items = {"knife": make_item(gfx, "knife"), "axe": make_item(gfx, "axe"),
-                           "stick": make_item(gfx, "rabbit_stick")}
+                           "stick": make_item(gfx, "rabbit_stick"), "spear": make_item(gfx, "javelin")}
         self.body_bow = BowModel(gfx)
         for n in list(self.body_items.values()) + [self.body_bow.node]:
             n.hide(hide)
@@ -305,6 +305,8 @@ class Player:
             return self.inventory.has("pipe")
         if w == "stick":
             return self.stick_item() is not None
+        if w == "spear":
+            return self.inventory.has("javelin")
         return w == "fist" or self.inventory.has(w)
 
     def stick_item(self):
@@ -1004,6 +1006,8 @@ class Player:
             return
         if w == "stick" and self._stick(dt, inp, ready):
             return
+        if w == "spear" and self._spear(dt, inp, ready):
+            return
         spec = WEAPONS[w]
         if st == "charge":
             # the axe is held drawn back for as long as the button is down; that costs nothing
@@ -1031,8 +1035,8 @@ class Player:
                 self.hit_done = True
                 self._melee_hit(st, a, spec["reach"])
             if inp.lmb:
-                self.queued = "slash"
-            elif inp.rmb and "stab" in spec:
+                self.queued = "stab" if w == "spear" else "slash"
+            elif inp.rmb and "stab" in spec and w != "spear":
                 self.queued = "stab"
             if frac >= 1.0:
                 self.wstate = "idle"
@@ -1054,11 +1058,11 @@ class Player:
             self.block_time = 0.0
         elif inp.lmb:
             self.strike_flare = False
-            self._start_attack("slash", spec)
+            self._start_attack("stab" if w == "spear" else "slash", spec)
         elif w == "striker" and inp.rmb:
             self.strike_flare = True            # the other button: the sparks are for the flare he carries
             self._start_attack("slash", spec)
-        elif "stab" in spec:
+        elif "stab" in spec and w != "spear":
             if inp.rmb:
                 self._start_attack("stab", spec)
         elif inp.rmb_held and "heavy" in spec and self.stamina >= 1.0 and not self.exhausted:
@@ -1108,6 +1112,85 @@ class Player:
             self.aim = 0.0
             return True
         return False
+
+    def _spear(self, dt, inp, ready):
+        """The throwing spear's right button: held, the arm is drawn back over the shoulder and the aim grows
+        steadier; let go, the spear is thrown. A left click while aiming (or the parry) lowers it again.
+        (The left button alone is a thrust.) Returns True if this took care of the frame."""
+        st = self.wstate
+        game = self.game
+        if not inp.rmb_held:
+            self.draw_off = False
+        if st == "aim":
+            if inp.lmb or inp.mmb_held or self.swimming:
+                self.wstate = "idle"            # called off: the spear comes down again
+                self.draw_off = True
+                return True
+            if inp.rmb_held:
+                self.aim = min(1.0, self.aim + dt / SPEAR["aim_time"])
+                return True
+            self.wstate = "throw"
+            self.wt = 0.0
+            self.thrown = False
+            game.sound.play("swing_heavy", 0.9, pitch=0.9)
+            return True
+        if st == "throw":
+            self.wt += dt
+            if not self.thrown and self.wt >= SPEAR["throw_time"] * SPEAR["release"]:
+                self.thrown = True
+                self._throw_spear(self.aim)
+            if self.wt >= SPEAR["throw_time"]:
+                self.wstate = "idle"
+                self.view.spear_out = False
+                self.body_items["spear"].show()
+                if self.has_weapon("spear"):
+                    self.view.raise_t = min(self.view.raise_t, 0.3)     # the next one comes to hand
+                else:
+                    self.check_weapon()
+                game.hud.weapon_changed()
+            return True
+        if st == "idle" and ready and inp.rmb_held and not self.draw_off and not inp.mmb_held:
+            if self.spent():
+                return True
+            self.wstate = "aim"
+            self.aim = 0.0
+            return True
+        return False
+
+    def _throw_spear(self, aim):
+        """The spear leaves the hand, on to the point under the crosshair."""
+        game = self.game
+        if not self.inventory.has("javelin"):
+            return
+        self.inventory.remove("javelin", 1)
+        self.use_stamina(SPEAR["stam"])
+        lo, hi = SPEAR["spread"]
+        spread = lo + (hi - lo) * aim + min(self.speed, 7.0) * 0.25 + (2.0 if not self.on_ground else 0.0)
+        spread = math.radians(spread)
+        ex, ey, ez = self.eye_pos()
+        fx, fy, fz = self.forward()
+        hx, hy = heading_vec(self.yaw)
+        rx, ry = hy, -hx
+        far = SPEAR["aim_at"]
+        tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
+        ox, oy, oz = ex + fx * 0.5 + rx * 0.20, ey + fy * 0.5 + ry * 0.20, ez + 0.05
+        dx, dy, dz = tx - ox, ty - oy, tz - oz
+        ln = math.sqrt(dx * dx + dy * dy + dz * dz)
+        dx, dy, dz = dx / ln, dy / ln, dz / ln
+        a = self.rng.uniform(0.0, math.tau)
+        r = spread * math.sqrt(self.rng.random())
+        dx += rx * math.cos(a) * r
+        dy += ry * math.cos(a) * r
+        dz += math.sin(a) * r
+        speed = SPEAR["speed"][0] + (SPEAR["speed"][1] - SPEAR["speed"][0]) * aim
+        dz += 0.5 * 9.81 * far / (speed * speed)        # (what it falls on its way there, made up for)
+        damage = SPEAR["damage"][0] + (SPEAR["damage"][1] - SPEAR["damage"][0]) * aim
+        game.projectiles.shoot((ox, oy, oz), (dx, dy, dz), speed, damage * self.attack_factor(), self, kind="javelin")
+        self.view.spear_out = True
+        self.body_items["spear"].hide()
+        self.view.punch(0.4)
+        self.stamina_delay = max(self.stamina_delay, 0.4)
+        game.hud.weapon_changed()
 
     def _throw_stick(self, aim):
         """The stick leaves the hand: one throw less in it (the last one breaks it where it lands)."""
@@ -1622,7 +1705,7 @@ class Player:
             vstate = st
         elif st == "throw":
             vstate = "throw"
-            t = clamp(self.wt / STICK["throw_time"], 0.0, 1.0)
+            t = clamp(self.wt / (SPEAR if self.weapon == "spear" else STICK)["throw_time"], 0.0, 1.0)
         elif st == "cast":
             vstate = "slash"
             t = clamp(self.wt / 0.75, 0.0, 1.0)
@@ -1722,7 +1805,7 @@ class Player:
             b.action_t = 0.36                   # the arm stays drawn back
         elif st == "throw":
             b.action = "slash"
-            b.action_t = 0.36 + 0.64 * clamp(self.wt / STICK["throw_time"], 0.0, 1.0)
+            b.action_t = 0.36 + 0.64 * clamp(self.wt / (SPEAR if self.weapon == "spear" else STICK)["throw_time"], 0.0, 1.0)
         else:
             b.action = None
         b.block = approach(b.block, 1.0 if st == "block" else 0.0, dt * 8.0)

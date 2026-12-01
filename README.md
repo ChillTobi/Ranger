@@ -35,8 +35,8 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Jump; swimming: up | `Space` |
 | Duck (hold); swimming: dive (hold) | `Ctrl` |
 | Sprint (hold) | `Shift` |
-| Slash | left mouse button |
-| Stab (knife, fists, flare); with the axe: hold to draw it back, release to strike; with the rabbit stick: hold to aim, release to throw | right mouse button |
+| Slash; with the throwing spear: thrust (and while aiming it: lower it again) | left mouse button |
+| Stab (knife, fists, flare); with the axe: hold to draw it back, release to strike; with the rabbit stick or the throwing spear: hold to aim, release to throw | right mouse button |
 | Parry and block with a melee weapon or the fists (hold) | middle mouse button |
 | Bow: draw and shoot | hold the right mouse button (the *Stab* key), release to shoot |
 | Bow: fast, weak, less accurate shot | left mouse button (the *Slash* key) |
@@ -48,7 +48,7 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Quest book | `Q` |
 | Cook (next to a burning fire); craft (anywhere else) | `C` |
 | Use what is in the belt pouch (two places) | `9`, `0` |
-| Choose a weapon | `1` fists, `2` knife, `3` axe, `4` bow, `5` flare, `6` flint and steel, `7` fishing rod, `8` pipe, `G` rabbit stick |
+| Choose a weapon | `1` fists, `2` knife, `3` axe, `4` bow, `5` flare, `6` flint and steel, `7` fishing rod, `8` pipe, `G` rabbit stick, `H` throwing spear |
 | Fishing rod: cast the line; pull when the float goes under | left mouse button |
 | Fishing rod: reel the line in | right mouse button |
 | Pipe: draw at it | left mouse button |
@@ -144,6 +144,13 @@ number, and the two things in the belt pouch.
   cannot stab. Holding the right button draws it back, which costs no stamina; letting go strikes
   with up to 68 damage instead of 40, but it takes long to recover. Slashes clicked in quick
   succession go from right to left, then from left to right.
+- **The throwing spear** (key `H`): two lie at the camp beside the arrows, and Rayna carries one. The
+  left button thrusts with it (24, and it reaches 2.45 m, further than the axe); the middle button
+  parries with it. Hold the right button and the arm is drawn back over the shoulder while the aim
+  grows steadier (in 0.8 seconds); let go and it flies at 17 to 26 m/s and strikes for 22 to 42, more
+  the longer you aimed. A left click while aiming lowers it again without a throw. It sticks where it
+  lands (in shallow water it lies on the bottom; in deep water it is lost) or falls by what it struck:
+  pick it up again with `E`. The row at the bottom shows how many you carry.
 - **The rabbit stick** is a short club of fire-hardened wood with a light bend, made to be thrown
   (see *Crafting*; key `G`). The left button strikes with it like a club (11). The right button
   throws it: hold the button and the arm stays drawn back while the aim grows steadier (in 0.7

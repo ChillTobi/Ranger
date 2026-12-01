@@ -302,12 +302,23 @@ class Projectiles:
             game.player.take_hit(a.damage, a.owner, kind="arrow", foe=getattr(a.owner, "foe", None))
             game.pickups.drop("javelin", 1, game.player.feet())
             return
+        by_player = a.owner is game.player
         if kind == "creature":
             c = target
             if c.alive:
-                c.take_damage(a.damage, a.owner, a.origin, "arrow", zone)
-                fx.burst("blood", pos, back, 1.0)
+                factor, note = c.hit_factor(pos, d, zone, "arrow")
+                dmg = a.damage * factor
+                if by_player and c.kind == "person" and game.unaware(c):
+                    dmg *= SNEAK_HIT["arrow"]
+                    note = "sneak" if note is None else note
+                killed = c.take_damage(dmg, a.owner, a.origin, "arrow", zone)
+                fx.burst("blood", pos, back, 1.0 if c.kind == "person" else 0.8)
+                c.wound(pos, d, BLOOD["wound"]["arrow"] * (BLOOD["kill"] if killed else 1.0))
+                if c.kind != "person":
+                    fx.burst("fur", pos, back)
                 game.sound.play("arrow_flesh", 1.0, pos)
+                if by_player:
+                    game.on_player_hit(c, killed, note)
             a.node.removeNode()
             game.pickups.drop("javelin", 1, (c.x, c.y, c.z))
             return
@@ -316,12 +327,20 @@ class Projectiles:
             game.pickups.drop("javelin", 1, pos)
             return
         if target == "water":
+            # it floats a moment, then sinks where the water is deep; in the shallows it can be picked up
             fx.burst("splash", pos)
             game.sound.play("splash", 0.8, pos, 1.1)
             a.node.removeNode()
+            ter = game.world.terrain
+            if ter.height(pos[0], pos[1]) > cfg.WATER_LEVEL - 0.6:
+                game.pickups.add("javelin", 1, (pos[0], pos[1], ter.height(pos[0], pos[1]) + 0.02),
+                                 hpr=(game.rng.uniform(0.0, 360.0), 0.0, 0.0))
             return
         game.sound.play({"stone": "arrow_stone", "rock": "arrow_stone", "tree": "arrow_wood"}.get(target, "arrow_ground"),
                         1.1, pos, 0.8)
+        game.creatures.alarm_animals(pos[0], pos[1], NOISE["arrow_animals"], a.origin[0], a.origin[1], None)
+        if by_player:
+            game.creatures.hear_noise(pos[0], pos[1], pos[2], NOISE["arrow_people"])
         fx.burst("spark" if target in ("stone", "rock") else ("wood" if target == "tree" else "dust"), pos, back)
         depth = 0.06 if target in ("stone", "rock") else 0.22
         a.x, a.y, a.z = pos[0] + d[0] * depth, pos[1] + d[1] * depth, pos[2] + d[2] * depth

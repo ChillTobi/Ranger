@@ -567,7 +567,7 @@ class Game(ShowBase):
                 self.close_map()
             elif st in ("inventory", "work", "craft", "quests"):
                 self.open_tab("map")
-        elif action in ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick"):
+        elif action in ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick", "spear"):
             if st == "play":
                 self.player.select(action)
         elif action == "quicksave":

@@ -136,9 +136,10 @@ ITEMS = {
                       buff=("tough", 0.6, 600.0),
                       desc="Chanterelles and honey, boiled with blue moonshine. For ten minutes blows hurt far "
                            "less, and it puts the breath back into you."),
-    "javelin": dict(name="Throwing spear", plural="Throwing spears", kind="loot", stack=5, value=12,
-                    desc="A short spear of ash with a narrow iron head, balanced to be thrown. Rayna's. Not a "
-                         "weapon you were taught, but it is good iron."),
+    "javelin": dict(name="Throwing spear", plural="Throwing spears", kind="weapon", stack=5, value=12,
+                    desc="A short spear of ash with a narrow iron head, balanced to be thrown. The left button "
+                         "thrusts with it; hold the right one to aim, and let go to throw (a left click while "
+                         "aiming lowers it again). Pick it up again where it lands."),
     # ---- fishing
     "rod": dict(name="Fishing rod", plural="Fishing rods", kind="tool", stack=1, value=15,
                 desc="A hazel rod with a line, a float and a hook. It wants bait: worms are best, bread "
@@ -292,6 +293,14 @@ STICK = dict(throws=4, bound=10, fire_reach=3.0, aim_time=0.7, speed=(17.0, 25.0
              aim_at=12.0)           # its arc passes through the point under the crosshair this far off
 
 
+# The throwing spear, thrown: the right button held draws the arm back (`aim_time` to the steadiest aim);
+# let go, it flies at `speed` (from a quick throw to a full one) and strikes for `damage`; `spread` in
+# degrees, from a quick throw to a full one. It sticks where it lands, or falls by what it struck, and
+# can be picked up again.
+SPEAR = dict(aim_time=0.8, speed=(17.0, 26.0), damage=(22.0, 42.0), spread=(5.0, 0.9), stam=12.0, throw_time=0.55,
+             release=0.30, aim_at=20.0)
+
+
 def stick_id(bound, left):
     """The item of a rabbit stick with so many throws left in it."""
     base, full = ("hide_stick", STICK["bound"]) if bound else ("rabbit_stick", STICK["throws"])
@@ -376,6 +385,10 @@ WEAPONS = {
     # the rabbit stick: the left button is a blow with it (the right one throws it, see STICK)
     "stick": dict(reach=1.90, block=0.40,
                   slash=dict(dur=0.50, hit=0.52, dmg=11.0, stam=7.0, arc=34.0)),
+    # the throwing spear in the hand: the left button thrusts with it (it reaches far); the right one
+    # throws it (see SPEAR)
+    "spear": dict(reach=2.45, block=0.45,
+                  stab=dict(dur=0.56, hit=0.50, dmg=24.0, stam=8.0, arc=6.0)),
     # the pipe: the "blow" is a draw at it
     "pipe": dict(reach=0.0, block=1.0, slash=dict(dur=3.2, hit=0.42, dmg=0.0, stam=0.0, arc=0.0)),
     # flint and steel: the "blow" is the strike that throws the sparks
@@ -394,10 +407,11 @@ CRIT = dict(
     axe=dict(chance=0.08, factor=1.6),
     flare=dict(chance=0.05, factor=1.5),
     stick=dict(chance=0.06, factor=1.5),
+    spear=dict(chance=0.15, factor=1.8),
     bow=dict(near=0.40, far=0.05, near_dist=8.0, far_dist=45.0, factor=1.8),
 )
 # a wound that goes on bleeding: every hit of the axe leaves one
-BLEED = dict(axe=dict(per_second=3.0, seconds=6.0))
+BLEED = dict(axe=dict(per_second=3.0, seconds=6.0), spear=dict(per_second=2.0, seconds=6.0))
 # an arrow to the head kills, unless the head wears a helmet: then it counts like any other hit. A
 # helmet also always keeps its wearer from being knocked senseless (a rabbit stick or a blunt arrow
 # from behind only holds him up for a moment). These kinds of people wear one:

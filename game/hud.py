@@ -27,7 +27,7 @@ HOT_SIZE = 0.098
 HOT_Y = 0.078
 HOT_GAP = 0.035             # between the three groups
 HOT_ITEM = {"knife": "knife", "axe": "axe", "bow": "bow", "flare": "flare", "striker": "firestriker", "rod": "rod",
-            "pipe": "pipe"}
+            "pipe": "pipe", "spear": "javelin"}
 
 
 def _disc_image(size=128):
@@ -389,6 +389,9 @@ class Hud:
             item = p.flare_key() if w == "flare" else HOT_ITEM.get(w)
             have = p.has_weapon(w)
             count = more = ""
+            if w == "spear" and have:           # how many throwing spears he carries
+                n = inv.count("javelin")
+                count = str(n) if n > 1 else ""
             if w == "stick":                    # the rabbit stick in the hand: the throws left in it, and the others
                 item = p.stick_item() or "rabbit_stick"
                 if have:
