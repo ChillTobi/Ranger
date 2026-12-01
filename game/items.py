@@ -742,21 +742,17 @@ def build_yarrow():
 
 
 def build_dandelion():
-    """A rosette of leaves with two yellow flowers and one head gone to seed."""
+    """A rosette of leaves with three yellow flowers."""
     m = Mesh()
-    for i, (h, seed) in enumerate(((0.22, False), (0.17, False), (0.25, True))):
+    for i, h in enumerate((0.22, 0.17, 0.25)):
         s = _stem(h, (0.42, 0.56, 0.30, 1.0), 0.015)
         top = (0.008, 0.0, h)
-        if seed:
-            s.add_mesh(ellipsoid(0.034, 0.034, 0.034, 8, 6, (0.93, 0.93, 0.90, 1.0), (top[0], 0, h + 0.02)))
-            s.add_mesh(ellipsoid(0.012, 0.012, 0.012, 5, 4, (0.55, 0.50, 0.36, 1.0), (top[0], 0, h + 0.02)))
-        else:
-            s.add_mesh(ellipsoid(0.010, 0.010, 0.010, 6, 4, (0.36, 0.50, 0.24, 1.0), (top[0], 0, h - 0.004)))
-            for k in range(16):                     # many narrow rays, a little cupped
-                pet = _leaf(0.034, 0.011, (0.98, 0.80, 0.10, 1.0) if k % 2 else (1.0, 0.86, 0.16, 1.0))
-                pet.transform(mat_chain(mat_translate(*top), mat_rot_z(k * 360.0 / 16), mat_rot_x(22.0)))
-                s.add_mesh(pet)
-            s.add_mesh(ellipsoid(0.011, 0.011, 0.006, 7, 3, (0.96, 0.70, 0.06, 1.0), (top[0], 0, h + 0.004)))
+        s.add_mesh(ellipsoid(0.010, 0.010, 0.010, 6, 4, (0.36, 0.50, 0.24, 1.0), (top[0], 0, h - 0.004)))
+        for k in range(16):                     # many narrow rays, a little cupped
+            pet = _leaf(0.034, 0.011, (0.98, 0.80, 0.10, 1.0) if k % 2 else (1.0, 0.86, 0.16, 1.0))
+            pet.transform(mat_chain(mat_translate(*top), mat_rot_z(k * 360.0 / 16), mat_rot_x(22.0)))
+            s.add_mesh(pet)
+        s.add_mesh(ellipsoid(0.011, 0.011, 0.006, 7, 3, (0.96, 0.70, 0.06, 1.0), (top[0], 0, h + 0.004)))
         s.transform(mat_chain(mat_rot_z(130.0 * i), mat_translate(0.035, 0.0, 0.0)))
         m.add_mesh(s)
     for k in range(7):

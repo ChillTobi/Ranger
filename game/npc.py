@@ -1459,7 +1459,7 @@ class Herbalist(Friend):
 
         def remedies():
             game.learn("bandage", "antidote", "acorn_brew")
-            return self.menu(game, "Gladly. A bandage: a strip of linen, yarrow, and the down of a dandelion. It stops "
+            return self.menu(game, "Gladly. A bandage: a strip of linen, yarrow, and a dandelion. It stops "
                                    "the bleeding and heals. Against poison: linen, a drop of water, a thistle, yarrow "
                                    "and a dandelion, boiled in a pot and strained. And oak brew: three handfuls of "
                                    "acorns boiled in water until it is black. It closes a wound, and for a while no "
