@@ -55,8 +55,12 @@ class WorkScreen:
         self.info = th.label(self.root, "", (RIGHT, -0.545), 0.040, PARCH)
         self.hint = th.label(self.root, "", (LEFT, -0.665), 0.034, PARCH_DIM)
         self.b_close = th.button(self.root, "Done", (0.86, -0.645), self.close_clicked, width=0.34, scale=0.044)
-        self.shown = []
-        self.selected = 0
+        x = LEFT + LIST_W - 0.01
+        self.more_up = th.label(self.root, "", (x, TOP + ROW_H * 0.62), 0.030, PARCH_DIM, "right")
+        self.more_down = th.label(self.root, "", (x, TOP - ROWS * ROW_H + ROW_H * 0.30), 0.030, PARCH_DIM, "right")
+        self.shown = []                 # every recipe of the list (more than there are rows: it scrolls)
+        self.selected = 0               # which of them is chosen
+        self.first = 0                  # which of them is in the top row
         self.spin = 0.0
         self.is_open = False
         self.dim.hide()
@@ -99,15 +103,29 @@ class WorkScreen:
     # ------------------------------------------------------------------ open / close
     def open(self):
         g = self.game
-        self.hint.setText("Click a thing to see what it takes      %s or Esc: close" % g.key_label("craft"))
+        self.hint.setText("Click a thing to see what it takes (the wheel scrolls)      %s or Esc: close" % g.key_label("craft"))
         self.info.setText("")
         self.is_open = True
         self.dim.show()
         self.root.show()
-        self.shown = self.listed()[:ROWS]
+        self.shown = self.listed()
         ready = [i for i, k in enumerate(self.shown) if self.times(k) > 0]
         if self.selected >= len(self.shown) or (ready and self.times(self.shown[self.selected]) == 0):
             self.selected = ready[0] if ready else 0
+        self._keep_in_view()
+        self.refresh()
+
+    def _keep_in_view(self):
+        """Scroll the list so that the chosen thing is in it."""
+        if self.selected < self.first:
+            self.first = self.selected
+        elif self.selected >= self.first + ROWS:
+            self.first = self.selected - ROWS + 1
+        self.first = max(0, min(self.first, len(self.shown) - ROWS))
+
+    def scroll(self, step):
+        """The mouse wheel over the list: move it by a few rows."""
+        self.first = max(0, min(self.first + step, len(self.shown) - ROWS))
         self.refresh()
 
     def close(self):
@@ -125,18 +143,24 @@ class WorkScreen:
     def refresh(self):
         g = self.game
         th = g.theme
-        self.shown = self.listed()[:ROWS]
+        self.shown = self.listed()
+        self.selected = min(self.selected, max(0, len(self.shown) - 1))
+        self.first = max(0, min(self.first, len(self.shown) - ROWS))
         for i, (b, name) in enumerate(self.rows):
-            if i >= len(self.shown):
+            k = self.first + i
+            if k >= len(self.shown):
                 b.hide()
                 name.setText("")
                 continue
-            key = self.shown[i]
+            key = self.shown[k]
             n = self.times(key)
             b.show()
-            b["frameColor"] = ((0.26, 0.20, 0.13, 0.96) if i == self.selected else SLOT, SLOT_HI, SLOT_HI, SLOT)
+            b["frameColor"] = ((0.26, 0.20, 0.13, 0.96) if k == self.selected else SLOT, SLOT_HI, SLOT_HI, SLOT)
             name.setText(RECIPES[key]["name"] + ("   x %d" % n if n > 1 else "") + ("   (done)" if done(g, key) else ""))
-            name["fg"] = (GOLD if i == self.selected else PARCH) if n > 0 else GREY
+            name["fg"] = (GOLD if k == self.selected else PARCH) if n > 0 else GREY
+        self.more_up.setText("%d more above" % self.first if self.first > 0 else "")
+        below = len(self.shown) - self.first - ROWS
+        self.more_down.setText("%d more below" % below if below > 0 else "")
         if self.icon is not None:
             self.icon.removeNode()
             self.icon = None
@@ -191,8 +215,8 @@ class WorkScreen:
 
     # ------------------------------------------------------------------ doing
     def choose(self, index):
-        if index < len(self.shown):
-            self.selected = index
+        if self.first + index < len(self.shown):
+            self.selected = self.first + index
             self.info.setText("")
             self.game.sound.play("ui_click")
             self.refresh()
@@ -235,6 +259,7 @@ class WorkScreen:
         step = {"up": -1, "down": 1}.get(name)
         if step is not None and self.shown:
             self.selected = (self.selected + step) % len(self.shown)
+            self._keep_in_view()
             self.info.setText("")
             self.refresh()
         elif name in ("use", "enter"):

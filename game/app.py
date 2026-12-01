@@ -415,6 +415,8 @@ class Game(ShowBase):
         from .workui import WorkScreen
         self.craft = CraftScreen(self)
         self.work = WorkScreen(self)
+        from .tabs import TabBar
+        self.tabs = TabBar(self)
         from .wildlife import Wildlife
         self.wildlife = Wildlife(self)
         self.dialogue = DialogueBox(self)
@@ -482,6 +484,8 @@ class Game(ShowBase):
         elif key in ("wheel_up", "wheel_down"):
             if st == "play" and self.player.wstate == "idle":
                 self.player.cycle(-1 if key == "wheel_up" else 1)
+            elif st == "work":
+                self.work.scroll(-3 if key == "wheel_up" else 3)
         elif st == "inventory" and key in ("arrow_left", "arrow_right", "arrow_up", "arrow_down", "enter", "r"):
             self.inventory_ui.key(key.replace("arrow_", ""))
         elif st == "work" and key in ("arrow_up", "arrow_down", "enter"):
@@ -539,6 +543,8 @@ class Game(ShowBase):
                 self.open_quests()
             elif st == "quests":
                 self.close_quests()
+            elif st in ("inventory", "work", "craft", "map"):
+                self.open_tab("quests")
         elif action == "craft":
             if st == "play":
                 self.cook_or_work()
@@ -546,6 +552,8 @@ class Game(ShowBase):
                 self.close_craft()
             elif st == "work":
                 self.close_work()
+            elif st in ("inventory", "quests", "map"):
+                self.open_tab("craft" if self.fire_at_hand() is not None else "work")
         elif action in ("quick1", "quick2"):
             if st == "play":
                 self.player.use_quick(int(action[-1]) - 1)
@@ -557,6 +565,8 @@ class Game(ShowBase):
                 self.open_map()
             elif st == "map":
                 self.close_map()
+            elif st in ("inventory", "work", "craft", "quests"):
+                self.open_tab("map")
         elif action in ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick"):
             if st == "play":
                 self.player.select(action)
@@ -570,6 +580,8 @@ class Game(ShowBase):
             self.open_inventory()
         elif self.state == "inventory":
             self.close_inventory()
+        elif self.state in ("work", "craft", "quests", "map"):
+            self.open_tab("inventory")
 
     def _key_escape(self):
         st = self.state
@@ -822,6 +834,8 @@ class Game(ShowBase):
         self.exchange.close()
         self.quests.close()
         self.craft.close()
+        self.work.close()
+        self.tabs.hide()
         self.pending_trade = None
         self.dialogue.hide()
         self.hud.show(True)
@@ -863,15 +877,15 @@ class Game(ShowBase):
         self.capture_mouse(False)
         self.hud.set_prompt("")
         self.inventory_ui.open()
+        self.tabs.show("inventory")
         self.sound.play("ui_open")
 
     def close_inventory(self):
         if self.state != "inventory":
             return
-        self.inventory_ui.close()
+        self._close_tab_screen("inventory")
+        self.tabs.hide()
         self.sound.play("ui_open", 0.8, pitch=0.88)
-        self.player.check_weapon()
-        self.hud.weapon_changed()
         self.state = "play"
         self.inp.release_all()
         self.capture_mouse(True)
@@ -884,30 +898,81 @@ class Game(ShowBase):
         self.capture_mouse(False)
         self.hud.set_prompt("")
         self.quests.open()
+        self.tabs.show("quests")
         self.sound.play("ui_open", pitch=1.05)
 
     def close_quests(self):
         if self.state != "quests":
             return
-        self.quests.close()
+        self._close_tab_screen("quests")
+        self.tabs.hide()
         self.sound.play("ui_open", 0.8, pitch=0.9)
         self.state = "play"
         self.inp.release_all()
         self.capture_mouse(True)
 
     # ---- cooking
-    def cook_or_work(self):
-        """The key for it: next to a burning fire the ranger cooks, anywhere else he crafts."""
+    def fire_at_hand(self):
+        """The burning fire the ranger stands by, if there is one."""
         p = self.player
         best = None
         for f in self.world.fires:
             d = math.hypot(f.pos[0] - p.x, f.pos[1] - p.y)
             if f.lit and d < CampFire.reach + 0.6 and abs(f.pos[2] - p.z) < 2.0 and (best is None or d < best[0]):
                 best = (d, f)
-        if best is not None:
-            self.cook_at(best[1])
+        return best[1] if best is not None else None
+
+    def cook_or_work(self):
+        """The key for it: next to a burning fire the ranger cooks, anywhere else he crafts."""
+        fire = self.fire_at_hand()
+        if fire is not None:
+            self.cook_at(fire)
         else:
             self.open_work()
+
+    # ---- the tabs over the pack, crafting, cooking, the quest book and the map
+    def _close_tab_screen(self, st):
+        """Put away the screen of a tab (the state of the game is left to the caller)."""
+        if st == "inventory":
+            self.inventory_ui.close()
+            self.player.check_weapon()
+            self.hud.weapon_changed()
+        elif st == "work":
+            self.work.close()
+            self.hud.weapon_changed()
+        elif st == "craft":
+            self.craft.close()
+            self.hud.weapon_changed()
+        elif st == "quests":
+            self.quests.close()
+        elif st == "map":
+            self.map_ui.close()
+
+    def open_tab(self, name):
+        """Go from one of the tabbed screens (or from the game) straight to another."""
+        st = self.state
+        if st == name or not self.player.alive or st not in ("play", "inventory", "work", "craft", "quests", "map"):
+            return
+        if name == "work" and not self.player.inventory.has("knife"):
+            self.message("Crafting is knife work, and you have no knife.")
+            return
+        if st != "play":
+            self._close_tab_screen(st)
+            self.state = "play"             # (for a moment: the openers want it so)
+        if name == "inventory":
+            self.open_inventory()
+        elif name == "work":
+            self.open_work()
+        elif name == "craft":
+            fire = self.fire_at_hand()
+            if fire is not None:
+                self.cook_at(fire)
+            else:
+                self.open_craft(None)
+        elif name == "quests":
+            self.open_quests()
+        elif name == "map":
+            self.open_map()
 
     def cook_at(self, fire):
         """The ranger sets about cooking at a burning fire: his pot is hung over it first, if he
@@ -995,35 +1060,38 @@ class Game(ShowBase):
         self.capture_mouse(False)
         self.hud.set_prompt("")
         self.work.open()
+        self.tabs.show("work")
         self.sound.play("ui_open", pitch=1.05)
 
     def close_work(self):
         if self.state != "work":
             return
-        self.work.close()
+        self._close_tab_screen("work")
+        self.tabs.hide()
         self.sound.play("ui_open", 0.8, pitch=0.88)
-        self.hud.weapon_changed()
         self.state = "play"
         self.inp.release_all()
         self.capture_mouse(True)
 
     def open_craft(self, fire=None):
-        """Show what the ranger can cook at this fire."""
-        if self.state != "play" or not self.player.alive or fire is None:
+        """Show what the ranger can cook at this fire (with no fire, what he knows how to cook: the
+        Cooking tab, away from a fire)."""
+        if self.state != "play" or not self.player.alive:
             return
         self.state = "craft"
         self.inp.release_all()
         self.capture_mouse(False)
         self.hud.set_prompt("")
         self.craft.open(fire)
+        self.tabs.show("craft")
         self.sound.play("ui_open", pitch=1.0)
 
     def close_craft(self):
         if self.state != "craft":
             return
-        self.craft.close()
+        self._close_tab_screen("craft")
+        self.tabs.hide()
         self.sound.play("ui_open", 0.8, pitch=0.88)
-        self.hud.weapon_changed()
         self.state = "play"
         self.inp.release_all()
         self.capture_mouse(True)
@@ -1227,12 +1295,14 @@ class Game(ShowBase):
         self.capture_mouse(False)
         self.hud.set_prompt("")
         self.map_ui.open()
+        self.tabs.show("map")
         self.sound.play("ui_open", pitch=1.1)
 
     def close_map(self):
         if self.state != "map":
             return
-        self.map_ui.close()
+        self._close_tab_screen("map")
+        self.tabs.hide()
         self.sound.play("ui_open", 0.8, pitch=0.95)
         self.state = "play"
         self.inp.release_all()

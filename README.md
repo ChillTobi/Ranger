@@ -56,6 +56,12 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Flint and steel: light the flare you carry | right mouse button |
 | Quick save / quick load | `F5` / `F9` |
 
+The pack, crafting, cooking, the quest book and the map share a row of tabs at the top of the screen:
+click a tab to go straight from one to another. Their keys do the same while one of them is open
+(`I`, `C`, `Q`, `M`), and the key of the one that is open closes it. The Cooking tab cooks at the
+burning fire you stand by; away from a fire it shows what you know how to cook. The crafting list
+scrolls with the mouse wheel or the arrow keys.
+
 These keys are fixed:
 
 | Action | Key / mouse |
@@ -328,8 +334,8 @@ number, and the two things in the belt pouch.
   | Healing draught (Mira, once you brought her four brown caps) | 4 forest mushrooms, 1 water | pot | 75 health over 10 s |
   | Wild rose tea (Mira, after the remedies) | 1 water, 2 rose hips, 1 honey | pot | 10 health at once, 10 over 10 s, stamina back 50 % faster for 2 minutes |
 
-- **Crafting** is knife work and needs no fire. Choose the knife in the pack and press *Craft*
-  (away from a fire, `C` opens it too). On the left is what can be made, on the right what the
+- **Crafting** is knife work and needs no fire. Choose the knife in the pack and press *Craft*,
+  click the Crafting tab, or (away from a fire) press `C`. On the left is what can be made, on the right what the
   chosen thing takes, how much of that you carry, and what comes of it. All of it is known from
   the start but the bandage, which Mira teaches.
 
@@ -596,7 +602,7 @@ The modules in `game/`:
 | `player.py` | movement, health and stamina, weapons |
 | `creature.py`, `creatures.py`, `npc.py` | animals and people: senses, behaviour, dialogue |
 | `items.py`, `inventory.py`, `pickups.py`, `plants06.py`, `projectiles.py`, `traps.py`, `target.py`, `holders.py` | items, the pack with belt, pouch and quiver, things on the ground, where the plants of version 0.6 grow, arrows, the Paiute trap, the practice target, the flare holders |
-| `hud.py`, `icons.py`, `invui.py`, `mapui.py`, `tradeui.py`, `craftui.py`, `workui.py`, `quests.py`, `menu.py`, `ui.py` | HUD with compass and the row of things, their small pictures, pack screen, map, trade and chest window, cooking, crafting, quest book, menus and conversations |
+| `hud.py`, `icons.py`, `invui.py`, `mapui.py`, `tradeui.py`, `craftui.py`, `workui.py`, `quests.py`, `tabs.py`, `menu.py`, `ui.py` | HUD with compass and the row of things, their small pictures, pack screen, map, trade and chest window, cooking, crafting, quest book, the tabs over them, menus and conversations |
 | `savegame.py`, `config.py`, `stats.py` | saving and loading, constants and settings, the numbers of the rules |
 
 Games saved with an older version (0.6 and later) can be loaded: knife, flint and steel, the

@@ -226,9 +226,9 @@ class CraftScreen:
     def open(self, fire=None):
         g = self.game
         self.fire = fire
-        self.title.setText("At the fire")
+        self.title.setText("At the fire" if fire is not None else "Cooking")
         self.hint.setText("%s or Esc: close" % g.key_label("craft"))
-        self.info.setText("")
+        self.info.setText("" if fire is not None else "Stand by a burning fire to cook: these are what you know.")
         self.page = 0
         self.is_open = True
         self.dim.show()
