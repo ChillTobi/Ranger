@@ -9,6 +9,7 @@ from panda3d.core import BitMask32, BoundingSphere, GeomNode, LMatrix4f, LPoint3
 from . import config as cfg
 from .mathutil import (clamp, damp, ease_in, ease_in_out, ease_out, lerp, mat_chain, mat_rot_x, mat_rot_y,
                        mat_rot_z, mat_translate, smoothstep, stride)
+from . import figure as fig
 from .meshgen import Mesh, box, cylinder, ellipsoid, lathe, tube
 from .skeleton import Skeleton
 
@@ -126,7 +127,7 @@ LOOKS = {
                   sleeves=(0.13, 0.17, 0.32), trousers=(0.36, 0.25, 0.15), boots=(0.07, 0.07, 0.07),
                   belt=(0.20, 0.13, 0.08), long_hair=True, build=0.92, eyes=(0.22, 0.42, 0.78),
                   gloves=(0.36, 0.24, 0.14), armor=(0.25, 0.16, 0.10), scar=True, bedroll=(0.45, 0.40, 0.33),
-                  knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10)),
+                  knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10), detail=True, seed=11),
     "bandit": dict(skin=(0.78, 0.60, 0.48), hair=(0.12, 0.10, 0.09), tunic=(0.22, 0.20, 0.19),
                    sleeves=(0.30, 0.24, 0.20), trousers=(0.20, 0.18, 0.16), boots=(0.12, 0.10, 0.09),
                    belt=(0.32, 0.12, 0.10), hood=(0.17, 0.15, 0.15), mask=(0.34, 0.10, 0.09),
@@ -176,6 +177,17 @@ def build_humanoid(look):
     belt = look["belt"]
     hair = look["hair"]
     robe = look.get("robe", False)
+    detail = look.get("detail", False)          # drawn in detail (figure.py): finer, and with more on it
+
+    def segs(n):
+        return int(round(n * 1.7)) if detail else n
+
+    def mat(mesh, kind):
+        """What a part is made of, for the patterns the shader lays on a person drawn in detail."""
+        if detail:
+            fig.mat(mesh, kind)
+        return mesh
+
     body = Mesh()
     head = Mesh()
     arms = Mesh()
@@ -190,10 +202,10 @@ def build_humanoid(look):
                  (0.56, 0.060, 0.064, 0.005), (0.51, 0.058, 0.062, 0.008), (0.44, 0.058, 0.065, 0.0),
                  (0.37, 0.060, 0.070, -0.012), (0.345, 0.058, 0.066, -0.010)]
         cols = [tro] * len(rings)
-        leg = _limb(rings, xf, cols)
+        leg = mat(_limb(rings, xf, cols, segs=segs(9)), "cloth")
         rings2 = [(0.35, 0.064, 0.072, -0.010), (0.33, 0.063, 0.071, -0.010), (0.20, 0.052, 0.057, -0.004),
                   (0.11, 0.046, 0.050, 0.0), (0.05, 0.047, 0.052, 0.0)]
-        boot = _limb(rings2, xf, [boo] * len(rings2), cap_top=True)
+        boot = mat(_limb(rings2, xf, [boo] * len(rings2), segs=segs(9), cap_top=True), "leather")
         leg.add_mesh(boot)
         z = leg.pos[:, 2]
         upper = z > 0.30
@@ -208,7 +220,8 @@ def build_humanoid(look):
         ft = tube([(x, -0.068, 0.046), (x, -0.01, 0.050), (x, 0.085, 0.046), (x + s * 0.004, 0.165, 0.036),
                    (x + s * 0.006, 0.215, 0.028)],
                   [(0.040, 0.040), (0.047, 0.049), (0.050, 0.043), (0.048, 0.033), (0.032, 0.022)],
-                  segs=8, cap_start=True, cap_end=True, color=_c(boots, 0.9))
+                  segs=segs(8), cap_start=True, cap_end=True, color=_c(boots, 0.9))
+        mat(ft, "leather")
         ft.set_skin(foot)
         body.add_mesh(ft)
 
@@ -218,7 +231,8 @@ def build_humanoid(look):
              (1.24, 0.170, 0.118), (1.36, 0.190, 0.128), (1.44, 0.192, 0.116), (1.495, 0.120, 0.090),
              (1.53, 0.064, 0.062)]
     torso = tube([(0.0, 0.004 if z > 1.2 else 0.0, z) for z, rx, ry in rings], [(rx, ry) for z, rx, ry in rings],
-                 segs=12, cap_start=True, cap_end=True, color=tun, frame_x=(1.0, 0.0, 0.0))
+                 segs=segs(12), cap_start=True, cap_end=True, color=tun, frame_x=(1.0, 0.0, 0.0))
+    mat(torso, "cloth")
     _weight_split(torso, PELVIS, CHEST, 1.13, 0.10)
     body.add_mesh(torso)
 
@@ -229,8 +243,9 @@ def build_humanoid(look):
     else:
         srings = [(1.05, 0.166, 0.118), (0.92, 0.196, 0.142), (0.76, 0.218, 0.162), (0.61, 0.232, 0.176)]
     scol = [_c(tunic, 1.0 - 0.10 * i / (len(srings) - 1)) for i in range(len(srings))]
-    skirt = tube([(0.0, 0.0, z) for z, rx, ry in srings], [(rx, ry) for z, rx, ry in srings], segs=14,
+    skirt = tube([(0.0, 0.0, z) for z, rx, ry in srings], [(rx, ry) for z, rx, ry in srings], segs=segs(14),
                  ring_colors=scol, frame_x=(1.0, 0.0, 0.0))
+    mat(skirt, "cloth")
     inner = skirt.copy().flip()
     inner.tint((0.55, 0.55, 0.55))
     skirt.add_mesh(inner)
@@ -245,14 +260,16 @@ def build_humanoid(look):
     body.add_mesh(skirt)
 
     # ---------------- belt
-    b = tube([(0, 0, 1.005), (0, 0, 1.075)], [(0.173, 0.125), (0.168, 0.121)], segs=14, color=_c(belt),
+    b = tube([(0, 0, 1.005), (0, 0, 1.075)], [(0.173, 0.125), (0.168, 0.121)], segs=segs(14), color=_c(belt),
              frame_x=(1.0, 0.0, 0.0))
+    mat(b, "leather")
     b.set_skin(PELVIS)
     body.add_mesh(b)
     buckle = box(0.05, 0.012, 0.05, (0.0, 0.125, 1.04), (0.62, 0.52, 0.26, 1.0))
     buckle.set_skin(PELVIS)
     body.add_mesh(buckle)
     pouch = box(0.085, 0.05, 0.10, (0.135, 0.085, 0.975), _c(belt, 1.25))
+    mat(pouch, "leather")
     pouch.set_skin(PELVIS)
     body.add_mesh(pouch)
     if look.get("knife"):
@@ -261,6 +278,7 @@ def build_humanoid(look):
         kn = box(0.024, 0.040, 0.15, (kx, ky, 0.955), _c(belt, 0.8))
         kn.add_mesh(tube([(kx, ky, 1.03), (kx, ky, 1.12)], [0.012, 0.011], segs=6, color=(0.32, 0.22, 0.14, 1.0)))
         kn.add_mesh(box(0.012, 0.05, 0.012, (kx, ky, 1.034), (0.40, 0.40, 0.42, 1.0)))
+        mat(kn, "leather")
         kn.set_skin(PELVIS)
         body.add_mesh(kn)
     if look.get("scabbard"):
@@ -270,6 +288,7 @@ def build_humanoid(look):
                   cap_end=True, color=_c(belt, 0.85), frame_x=(1.0, 0.0, 0.0))
         sb.add_mesh(tube([(-0.215, 0.008, 1.00), (-0.215, -0.001, 0.92)], [(0.014, 0.034)] * 2, segs=6,
                          color=(0.40, 0.36, 0.30, 1.0), frame_x=(1.0, 0.0, 0.0)))        # the throat, in iron
+        mat(sb, "leather")
         sb.set_skin(PELVIS)
         body.add_mesh(sb)
     armor = look.get("armor")
@@ -279,7 +298,8 @@ def build_humanoid(look):
                   (1.44, 0.200, 0.128), (1.475, 0.150, 0.104)]
         acol = [_c(armor, 0.8)] + [_c(armor)] * (len(arings) - 2) + [_c(armor, 0.8)]
         cu = tube([(0.0, 0.004 if z > 1.2 else 0.0, z) for z, rx, ry in arings], [(rx, ry) for z, rx, ry in arings],
-                  segs=12, ring_colors=acol, frame_x=(1.0, 0.0, 0.0))
+                  segs=segs(12), ring_colors=acol, frame_x=(1.0, 0.0, 0.0))
+        mat(cu, "leather")
         _weight_split(cu, PELVIS, CHEST, 1.13, 0.10)
         body.add_mesh(cu)
         for k in range(3):                          # laced up the front
@@ -289,7 +309,7 @@ def build_humanoid(look):
     roll = look.get("bedroll")
     if roll:
         # a rolled blanket slung across the back from the right shoulder to the left hip, on a strap
-        br = tube([(0.17, -0.15, 1.44), (0.0, -0.18, 1.25), (-0.17, -0.165, 1.06)], [0.064, 0.068, 0.064], segs=10,
+        br = tube([(0.17, -0.15, 1.44), (0.0, -0.18, 1.25), (-0.17, -0.165, 1.06)], [0.064, 0.068, 0.064], segs=segs(10),
                   cap_start=True, cap_end=True, color=_c(roll))
         for t in (0.18, 0.82):                      # two ties round the roll
             x, y, z = 0.17 - 0.34 * t, -0.15 - 0.03 * math.sin(t * math.pi) - 0.015 * t, 1.44 - 0.38 * t
@@ -297,11 +317,12 @@ def build_humanoid(look):
                              color=_c(belt, 0.9)))
         br.add_mesh(tube([(0.17, -0.12, 1.47), (0.12, 0.10, 1.40), (0.0, 0.150, 1.25), (-0.12, 0.13, 1.10),
                           (-0.17, -0.10, 1.04)], [0.014] * 5, segs=4, color=_c(belt, 0.9)))
+        mat(br, "wool")
         _weight_split(br, PELVIS, CHEST, 1.13, 0.10)
         body.add_mesh(br)
 
     # ---------------- neck
-    neck = tube([(0, 0.004, 1.49), (0, 0.006, 1.60)], [0.056, 0.052], segs=8, color=_c(skin, 0.94))
+    neck = mat(tube([(0, 0.004, 1.49), (0, 0.006, 1.60)], [0.056, 0.052], segs=segs(8), color=_c(skin, 0.94)), "skin")
     _weight_split(neck, CHEST, HEAD, 1.545, 0.03)
     collar = Mesh()                 # neck, cowl and scarf: hidden together with the head in first person
     collar.add_mesh(neck)
@@ -342,22 +363,26 @@ def build_humanoid(look):
 
     # ---------------- head
     cz = 1.668
+    if detail:
+        head.add_mesh(fig.detailed_head(look, cz))
     skull = ellipsoid(0.092, 0.107, 0.122, 12, 9, _c(skin), (0.0, 0.012, cz))
     p = skull.pos
     below = np.clip((cz - p[:, 2]) / 0.122, 0.0, 1.0)
     p[:, 0] *= 1.0 - 0.26 * below ** 1.5            # jaw narrows
     p[:, 1] += 0.012 * below
     skull.smooth_shade(weld=True)
-    head.add_mesh(skull)
-    head.add_mesh(ellipsoid(0.015, 0.024, 0.030, 6, 5, _c(skin, 0.95), (0.0, 0.122, cz - 0.016)))      # nose
-    for s in (-1.0, 1.0):
+    if not detail:
+        head.add_mesh(skull)
+        head.add_mesh(ellipsoid(0.015, 0.024, 0.030, 6, 5, _c(skin, 0.95), (0.0, 0.122, cz - 0.016)))  # nose
+    for s in ((-1.0, 1.0) if not detail else ()):
         head.add_mesh(ellipsoid(0.015, 0.008, 0.011, 6, 4, (0.94, 0.93, 0.90, 1.0), (s * 0.036, 0.101, cz + 0.022)))
         head.add_mesh(ellipsoid(0.008, 0.006, 0.009, 5, 4, _c(look.get("eyes", (0.10, 0.08, 0.07))),
                                 (s * 0.036, 0.107, cz + 0.022)))
         head.add_mesh(box(0.038, 0.012, 0.008, (s * 0.036, 0.105, cz + 0.044), _c(hair, 0.8)))            # brow
         head.add_mesh(ellipsoid(0.012, 0.022, 0.03, 5, 4, _c(skin, 0.92), (s * 0.090, 0.004, cz)))        # ear
-    head.add_mesh(box(0.042, 0.008, 0.007, (0.0, 0.108, cz - 0.058), _c(skin, 0.55)))                     # mouth
-    if look.get("scar"):
+    if not detail:
+        head.add_mesh(box(0.042, 0.008, 0.007, (0.0, 0.108, cz - 0.058), _c(skin, 0.55)))                 # mouth
+    if look.get("scar") and not detail:
         # an old scar down the left cheek, from below the eye towards the jaw
         sc = box(0.0035, 0.008, 0.066, (0.0, 0.0, 0.0), (0.80, 0.52, 0.48, 1.0))
         sc.transform(mat_chain(mat_translate(-0.050, 0.0975, cz - 0.022), mat_rot_z(-34.0), mat_rot_y(-16.0)))
@@ -375,7 +400,7 @@ def build_humanoid(look):
     if hood:
         head.add_mesh(shell(0.114, 0.130, 0.146, (0.0, -0.004, cz + 0.008), _c(hood),
                             lambda c: ~((c[:, 1] > 0.045) & (c[:, 2] < cz + 0.085))))
-    else:
+    elif not detail:
         head.add_mesh(shell(0.099, 0.114, 0.128, (0.0, 0.004, cz + 0.008), _c(hair),
                             lambda c: (c[:, 2] > cz + 0.052) | ((c[:, 1] < 0.012) & (c[:, 2] > cz - 0.075))))
         if look.get("long_hair"):
@@ -418,6 +443,14 @@ def build_humanoid(look):
         head.add_mesh(hm)
     head.set_skin(HEAD)
     head.add_mesh(collar)
+    if detail and not hood:
+        # the hair: on the head it goes with the head; where it falls on to the back, with the chest
+        hm_ = fig.detailed_hair(look, cz, np.random.default_rng(look.get("seed", 5)))
+        z = hm_.pos[:, 2]
+        hm_.skin[:, 0] = HEAD
+        hm_.skin[:, 1] = CHEST
+        hm_.skin[:, 2] = np.clip((z - (cz - 0.20)) / 0.12, 0.0, 1.0)
+        head.add_mesh(hm_)
 
     # ---------------- arms and hands
     bracers = look.get("bracers")
@@ -429,14 +462,16 @@ def build_humanoid(look):
                  (1.21, 0.049, 0.052, 0.0), (1.17, 0.047, 0.050, 0.0), (1.12, 0.047, 0.050, 0.0),
                  (1.03, 0.043, 0.046, 0.0), (0.935, 0.035, 0.038, 0.0)]
         cols = [slv] * len(rings)
-        arm = _limb(rings, xf, cols, segs=8)
+        arm = mat(_limb(rings, xf, cols, segs=segs(8)), "cloth")
         if bracers:
             br = _limb([(1.10, 0.050, 0.053, 0.0), (1.02, 0.047, 0.050, 0.0), (0.94, 0.039, 0.042, 0.0),
-                        (0.925, 0.037, 0.040, 0.0)], xf, [_c(bracers)] * 4, segs=8, cap_top=False)
+                        (0.925, 0.037, 0.040, 0.0)], xf, [_c(bracers)] * 4, segs=segs(8), cap_top=False)
+            mat(br, "leather")
             arm.add_mesh(br)
         hand_col = look.get("gloves", skin)
-        wrist = _limb([(0.945, 0.032, 0.035, 0.0), (0.90, 0.030, 0.034, 0.0)], xf, [_c(hand_col)] * 2, segs=7,
+        wrist = _limb([(0.945, 0.032, 0.035, 0.0), (0.90, 0.030, 0.034, 0.0)], xf, [_c(hand_col)] * 2, segs=segs(7),
                       cap_top=False)
+        mat(wrist, "leather" if "gloves" in look else "skin")
         arm.add_mesh(wrist)
         z = arm.pos[:, 2]
         upper = z > 1.035
@@ -456,8 +491,9 @@ def build_humanoid(look):
             # a guard of hardened leather over the shoulder, in two overlapping plates
             for k, (z, r) in enumerate(((1.462, 0.094), (1.395, 0.084))):
                 pl = lathe([(r, 0.0), (r * 0.97, r * 0.18), (r * 0.80, r * 0.40), (r * 0.45, r * 0.56), (0.0, r * 0.60)],
-                           12, _c(armor, 1.0 - 0.14 * k))
-                pl.add_mesh(lathe([(r * 1.01, -0.004), (r * 1.01, 0.006)], 12, _c(armor, 0.62)))       # the edge
+                           segs(12), _c(armor, 1.0 - 0.14 * k))
+                pl.add_mesh(lathe([(r * 1.01, -0.004), (r * 1.01, 0.006)], segs(12), _c(armor, 0.62)))  # the edge
+                mat(pl, "leather")
                 pl.transform(mat_chain(mat_translate(s * (0.212 + 0.016 * k), 0.0, z), mat_rot_y(s * 28.0)))
                 inner = pl.copy().flip()
                 inner.tint((0.5, 0.5, 0.5))
@@ -467,12 +503,15 @@ def build_humanoid(look):
                 pl.skin[:, 2] = 0.55
                 arms.add_mesh(pl)
         hx = s * 0.236
-        hand = ellipsoid(0.027, 0.044, 0.060, 8, 6, _c(hand_col), (hx, 0.006, 0.842))
-        thumb = ellipsoid(0.014, 0.022, 0.032, 6, 4, _c(hand_col), (hx - s * 0.006, 0.048, 0.868))
-        hand.add_mesh(thumb)
+        hand = ellipsoid(0.027, 0.044, 0.060, segs(8), segs(6), _c(hand_col), (hx, 0.006, 0.842))
+        if not detail:                      # (a hand drawn in detail has a thumb of its own, see figure.py)
+            hand.add_mesh(ellipsoid(0.014, 0.022, 0.032, 6, 4, _c(hand_col), (hx - s * 0.006, 0.048, 0.868)))
+        mat(hand, "leather" if "gloves" in look else "skin")
         hand.set_skin(ha)
         arms.add_mesh(hand)
 
+    if detail:
+        fig.detailed_gear(look, body, arms, J)
     build = look.get("build", 1.0)
     if build != 1.0:
         # width only; the joints stay where they are
