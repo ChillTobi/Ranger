@@ -376,7 +376,7 @@ class Game(ShowBase):
         cx, cy = cfg.CAMP_POS
         bx, by = cx - 5.6, cy - 1.1
         self.camp_chest = Chest(gfx, world.root, bx, by, world.camp.pos[2],
-                                math.degrees(math.atan2(cy - by, cx - bx)) - 90.0, (), "Your chest at the camp")
+                                math.degrees(math.atan2(cy - by, cx - bx)) - 90.0, (), "Your chest at the camp", places=30)
         self.chests = [self.chest, self.camp_chest]
         for c in self.chests:
             world.physics.add(Collider(c.collider_xy[0], c.collider_xy[1], 0.46, c.bottom, c.top, "prop"))
@@ -1245,15 +1245,15 @@ class Game(ShowBase):
     def open_chest(self, chest):
         if self.state != "play":
             return
-        self._open_exchange("take", chest.title, chest.items, chest.closed)
+        self._open_exchange("take", chest.title, chest.items, chest.closed, places=chest.places)
 
-    def _open_exchange(self, mode, title, theirs, done, prices=None):
+    def _open_exchange(self, mode, title, theirs, done, prices=None, places=20):
         self.state = "trade"
         self.inp.release_all()
         self.capture_mouse(False)
         self.hud.set_prompt("")
         self._exchange_done = done
-        self.exchange.open(mode, title, theirs, done, prices)
+        self.exchange.open(mode, title, theirs, done, prices, places)
 
     def close_exchange(self):
         """The window goes away. (A cancelled trade changes nothing; a chest keeps what was left in it.)"""

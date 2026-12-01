@@ -445,7 +445,8 @@ def _arch(width, depth, rise, color, segs=8, lift=0.0, x0=None, x1=None):
 
 class Chest:
     """A chest of planks with iron bands. What is in it is taken out and put in through the window of
-    the exchange (it holds as many kinds of things as that shows: tradeui.THEIR_SLOTS, twenty)."""
+    the exchange: it holds `places` kinds of things (20 or 30, see tradeui.THEIR_GRIDS), as many of each as
+    are put in."""
     reach = 2.4
 
     @classmethod
@@ -456,8 +457,9 @@ class Chest:
         face = math.degrees(math.atan2(tower.cy - y, tower.cx - x)) - 90.0
         return cls(gfx, parent, x, y, z, face, CHEST, "In the chest")
 
-    def __init__(self, gfx, parent, x, y, z, face, items=(), title="In the chest"):
+    def __init__(self, gfx, parent, x, y, z, face, items=(), title="In the chest", places=20):
         self.opened = False
+        self.places = places
         self.start = [[i, c] for i, c in items]        # what is in it at the start of a game
         self.items = [[i, c] for i, c in items]
         self.title = title
