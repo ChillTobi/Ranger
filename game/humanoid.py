@@ -143,23 +143,26 @@ LOOKS = {
     "hunter": dict(skin=(0.82, 0.62, 0.50), hair=(0.11, 0.10, 0.09), tunic=(0.44, 0.32, 0.20),
                    sleeves=(0.52, 0.47, 0.38), trousers=(0.27, 0.26, 0.22), boots=(0.19, 0.14, 0.10),
                    belt=(0.14, 0.10, 0.08), beard=(0.08, 0.07, 0.07), hat=(0.26, 0.34, 0.20),
-                   bracers=(0.26, 0.18, 0.12), quiver=True, cloak=(0.15, 0.26, 0.16), belt_axe=True),
+                   bracers=(0.26, 0.18, 0.12), quiver=True, cloak=(0.15, 0.26, 0.16), belt_axe=True,
+                  eyes=(0.26, 0.18, 0.11), file="models/garrick.glb"),
     # Mira: a long light brown skirt, a dark green cloak, black boots, a knife on her belt, a necklace with a
     # violet stone, a bag over her shoulder with herbs looking out of it, long red hair hanging loose
     "herbalist": dict(skin=(0.90, 0.72, 0.60), hair=(0.58, 0.20, 0.08), tunic=(0.78, 0.72, 0.60),
                       sleeves=(0.80, 0.75, 0.64), trousers=(0.64, 0.52, 0.38), boots=(0.07, 0.07, 0.07),
                       belt=(0.36, 0.22, 0.12), robe=True, skirt=(0.66, 0.53, 0.38), hair_loose=True,
                       cloak=(0.15, 0.29, 0.18), knife=True, necklace=(0.52, 0.22, 0.72), bag=(0.50, 0.38, 0.24),
-                      build=0.92),
+                      build=0.92, eyes=(0.30, 0.46, 0.28), file="models/mira.glb"),
     # Lilly, Mira's and Garrick's daughter: brown trousers and boots, a dark red tunic, a fox fur vest, a
     # knife and a pouch on her belt, long red hair bound into a tail
     "lilly": dict(skin=(0.92, 0.75, 0.63), hair=(0.62, 0.22, 0.09), tunic=(0.44, 0.10, 0.10),
                   sleeves=(0.40, 0.09, 0.09), trousers=(0.36, 0.25, 0.15), boots=(0.30, 0.20, 0.12),
                   belt=(0.20, 0.13, 0.08), vest=(0.72, 0.38, 0.15), knife=True, ponytail=True, short_tunic=True,
-                  quiver=True, build=0.88),
+                  quiver=True, build=0.88,
+                  eyes=(0.28, 0.46, 0.26), file="models/lilly.glb"),
     "elder": dict(skin=(0.78, 0.61, 0.50), hair=(0.88, 0.87, 0.85), tunic=(0.33, 0.30, 0.20),
                   sleeves=(0.46, 0.40, 0.29), trousers=(0.26, 0.23, 0.18), boots=(0.20, 0.14, 0.10),
-                  belt=(0.16, 0.11, 0.08), beard=(0.90, 0.89, 0.87), bracers=(0.24, 0.17, 0.11), build=1.05),
+                  belt=(0.16, 0.11, 0.08), beard=(0.90, 0.89, 0.87), bracers=(0.24, 0.17, 0.11), build=1.05,
+                  eyes=(0.40, 0.50, 0.58), file="models/oswin.glb"),
     "stranger": dict(skin=(0.80, 0.64, 0.53), hair=(0.60, 0.59, 0.58), tunic=(0.17, 0.16, 0.20),
                      sleeves=(0.15, 0.14, 0.18), trousers=(0.14, 0.13, 0.15), boots=(0.13, 0.11, 0.10),
                      belt=(0.30, 0.22, 0.12), hood=(0.15, 0.14, 0.18), beard=(0.72, 0.71, 0.70), robe=True),
@@ -275,6 +278,19 @@ def _cloak(color, robe):
     return mesh
 
 
+def _quiver_on_back():
+    """The quiver on the back with its strap across the chest, carried by the chest."""
+    from .personfile import read_static
+    q = read_static("models/quiver.glb") or _quiver_code()      # (made in Blender: tools/models/quiver.py)
+    q.transform(mat_chain(mat_translate(0.04, -0.158, 1.05), mat_rot_y(-24.0), mat_rot_x(-6.0)))
+    strap = tube([(0.14, 0.11, 1.10), (0.02, 0.135, 1.30), (-0.13, 0.10, 1.44), (-0.15, -0.06, 1.47),
+                  (-0.02, -0.13, 1.36), (0.10, -0.125, 1.16), (0.15, 0.0, 1.07), (0.14, 0.11, 1.10)],
+                 [0.016] * 8, segs=4, color=(0.24, 0.16, 0.10, 1.0))
+    q.add_mesh(strap)
+    q.set_skin(CHEST)
+    return q
+
+
 def _quiver_code():
     """The quiver built in code (when models/quiver.glb is missing): its base at the origin, along +Z."""
     q = cylinder(0.052, 0.058, 0.50, 8, cap_bottom=True, cap_top=True, color=(0.30, 0.20, 0.12, 1.0))
@@ -296,6 +312,8 @@ def build_humanoid(look):
         from .personfile import load
         parts = load(look["file"], J)
         if parts is not None:
+            if look.get("quiver"):                  # (the quiver is not in the person's file)
+                parts["body"].add_mesh(_quiver_on_back())
             return parts
     skin = look["skin"]
     tunic = look["tunic"]
@@ -506,15 +524,7 @@ def build_humanoid(look):
 
     # ---------------- a quiver on the back
     if look.get("quiver"):
-        from .personfile import read_static
-        q = read_static("models/quiver.glb") or _quiver_code()      # (made in Blender: tools/models/quiver.py)
-        q.transform(mat_chain(mat_translate(0.04, -0.158, 1.05), mat_rot_y(-24.0), mat_rot_x(-6.0)))
-        strap = tube([(0.14, 0.11, 1.10), (0.02, 0.135, 1.30), (-0.13, 0.10, 1.44), (-0.15, -0.06, 1.47),
-                      (-0.02, -0.13, 1.36), (0.10, -0.125, 1.16), (0.15, 0.0, 1.07), (0.14, 0.11, 1.10)],
-                     [0.016] * 8, segs=4, color=(0.24, 0.16, 0.10, 1.0))
-        q.add_mesh(strap)
-        q.set_skin(CHEST)
-        body.add_mesh(q)
+        body.add_mesh(_quiver_on_back())
     # ---------------- cowl of a hood
     hood = look.get("hood")
     if hood:
