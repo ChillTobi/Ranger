@@ -18,13 +18,46 @@ HEAD_JOINTS = ("head", "jaw", "lid_l", "lid_r", "brow_l", "brow_r")
 ARM_JOINTS = ("uarm_l", "farm_l", "hand_l", "uarm_r", "farm_r", "hand_r")
 
 
-def load(path, joint_index):
-    """{"body", "head", "arms": Mesh} from the file, split as build_humanoid splits a person (the head and the
-    arms apart: the ranger's own are hidden in his first person view); None if there is no such file.
-    joint_index: the game's joint names -> their numbers."""
+def read(path, joint_index):
+    """The whole skinned mesh of a model file made for the game (Blender's scene in the game's axes, colours
+    in the vertices, at most two joints a vertex; joint_index: the game's joint names -> their numbers), as
+    the game's own Mesh; None if there is no such file."""
     path = os.path.join(ROOT, path)
     if not os.path.isfile(path):
         return None
+    pos, nrm, col, sk, tri = _arrays(path, joint_index)
+    m = Mesh()
+    m.add(pos, nrm, None, tri, col, sk)
+    return m
+
+
+def read_static(path):
+    """A model file of one thing that does not move (a knife, made in Blender in the game's own axes and at
+    its own size, its colours in the vertices), as the game's own Mesh; None if there is no such file."""
+    path = os.path.join(ROOT, path)
+    if not os.path.isfile(path):
+        return None
+    doc, blob = read_glb(path)
+    out = Mesh()
+    for node in doc["nodes"]:
+        if "mesh" not in node:
+            continue
+        t = np.array(node.get("translation", (0.0, 0.0, 0.0)))
+        for prim in doc["meshes"][node["mesh"]]["primitives"]:
+            at = prim["attributes"]
+            pos = _accessor(doc, blob, at["POSITION"]).astype(np.float64) + t
+            nrm = _accessor(doc, blob, at["NORMAL"]).astype(np.float64)
+            col = _accessor(doc, blob, at["COLOR_0"]).astype(np.float32) if "COLOR_0" in at else np.ones((len(pos), 4), np.float32)
+            tri = _accessor(doc, blob, prim["indices"]).reshape(-1, 3).astype(np.int64)
+            pos = np.stack([pos[:, 0], -pos[:, 2], pos[:, 1]], axis=1)
+            nrm = np.stack([nrm[:, 0], -nrm[:, 2], nrm[:, 1]], axis=1)
+            if col.shape[1] == 3:
+                col = np.concatenate([col, np.ones((len(col), 1), np.float32)], axis=1)
+            out.add(pos, nrm, None, tri, col)
+    return out
+
+
+def _arrays(path, joint_index):
     doc, blob = read_glb(path)
     nodes = doc["nodes"]
     skin = doc["skins"][0]
@@ -56,6 +89,17 @@ def load(path, joint_index):
     sk[:, 0] = to_game[j2[:, 0]]
     sk[:, 1] = to_game[second]
     sk[:, 2] = share
+    return pos, nrm, col, sk, tri
+
+
+def load(path, joint_index):
+    """{"body", "head", "arms": Mesh} from the file, split as build_humanoid splits a person (the head and the
+    arms apart: the ranger's own are hidden in his first person view); None if there is no such file.
+    joint_index: the game's joint names -> their numbers."""
+    path = os.path.join(ROOT, path)
+    if not os.path.isfile(path):
+        return None
+    pos, nrm, col, sk, tri = _arrays(path, joint_index)
     # split by the joint that carries most of each triangle's first corner
     first = sk[tri[:, 0], 0].astype(np.int64)
     head = np.isin(first, [joint_index[n] for n in HEAD_JOINTS])

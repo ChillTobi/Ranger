@@ -65,6 +65,11 @@ def _blade(profile_spine, profile_edge, thick, color=STEEL):
 
 
 def build_knife():
+    """The hunting knife: from its model file (made in Blender by tools/models/knife.py) when it is there."""
+    from .personfile import read_static
+    m = read_static("models/knife.glb")
+    if m is not None:
+        return m
     m = Mesh()
     m.add_mesh(tube([(0, -0.058, 0), (0, -0.02, 0), (0, 0.02, 0), (0, 0.056, 0)],
                     [(0.0115, 0.0155), (0.012, 0.0165), (0.0115, 0.016), (0.011, 0.0145)], segs=8,

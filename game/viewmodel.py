@@ -169,9 +169,13 @@ def build_arm():
 _ARM_NODES = {}
 
 
+ARM_FILE = "models/ranger_arm.glb"     # the arm made in Blender (tools/models/arms.py); without it, build_arm()
+
+
 def _arm_node(side):
     if side not in _ARM_NODES:
-        mesh = build_arm()
+        from .personfile import read
+        mesh = read(ARM_FILE, {name: i for i, (name, _p, _q) in enumerate(_arm_joints(1.0))}) or build_arm()
         if side < 0:
             mesh.pos[:, 0] *= -1.0
             mesh.nrm[:, 0] *= -1.0
