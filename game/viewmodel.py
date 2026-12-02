@@ -7,7 +7,7 @@ Hand frame: +Y from the wrist to the knuckles, +Z the back of the hand, the thum
 import math
 
 import numpy as np
-from panda3d.core import (BitMask32, ColorBlendAttrib, TransparencyAttrib,
+from panda3d.core import (BitMask32, ColorBlendAttrib, NodePath, TransparencyAttrib,
                           LMatrix3f, LMatrix4f, LPoint3f, LQuaternionf, LVecBase3f, LVector3f,
                           OmniBoundingVolume, composeMatrix)
 
@@ -582,13 +582,21 @@ class ViewModel:
         for a in self.arrows.values():
             a.setPos(ARROW_REST_X, bow_nock_y(0.0), 0.0)
             a.hide()
-        # the flame on the head of a fire arrow
+        # the flame on the head of a fire arrow: layered tongues of fire, all facing the eye (turned each frame,
+        # see update) so that no edge of a card is ever seen, a little apart in depth and side to side so that
+        # the noise in each moves on its own; a lower, brighter core in front
         fl = Mesh()
-        for i in range(3):
-            c = card(0.085, 0.15, (i / 3.0 + 0.37, 0.0, 0.0, 1.0))
-            c.transform(mat_chain(mat_translate(0.0, ARROW_LENGTH - 0.075, 0.0), mat_rot_y(i * 60.0 + 10.0)))
+        for i, (w, h, dx, dy, z0, a) in enumerate(((0.120, 0.25, 0.000, 0.012, -0.040, 0.70),
+                                                   (0.095, 0.22, -0.014, 0.004, -0.036, 0.75),
+                                                   (0.095, 0.20, 0.016, -0.004, -0.034, 0.75),
+                                                   (0.070, 0.15, 0.003, -0.010, -0.028, 0.95),
+                                                   (0.050, 0.10, -0.002, -0.016, -0.022, 1.0))):
+            c = card(w, h, (0.11 + i * 0.19, 0.0, 0.0, a))
+            c.transform(mat_translate(dx, dy, z0))
             fl.add_mesh(c)
-        self.arrow_flame = self.arrows["fire_arrow"].attachNewNode(fl.to_node("arrow_flame"))
+        self.arrow_flame_at = self.arrows["fire_arrow"].attachNewNode("arrow_flame_at")
+        self.arrow_flame_at.setPos(0.0, ARROW_LENGTH - 0.072, 0.0)          # the middle of the wrap
+        self.arrow_flame = self.arrow_flame_at.attachNewNode(fl.to_node("arrow_flame"))
         self.arrow_flame.setShader(gfx.shaders.get("flame"))
         self.arrow_flame.setTwoSided(True)
         self.arrow_flame.setTransparency(TransparencyAttrib.MAlpha)
@@ -721,6 +729,14 @@ class ViewModel:
                     node.hide()
             if self.arrow_lit and self.arrow_kind == "fire_arrow":
                 self.arrow_flame.show()
+                # upright in the world (the view's root carries the camera's turn) and facing the eye; it
+                # flickers, taller and lower, and sways a little
+                self._flame_t = getattr(self, "_flame_t", 0.0) + dt
+                t = self._flame_t
+                vm = self.gfx.vm_root
+                self.arrow_flame.setHpr(NodePath(), vm.getH(), vm.getP(), 4.0 * math.sin(t * 5.3))
+                tall = 1.0 + 0.10 * math.sin(t * 17.0) + 0.07 * math.sin(t * 29.0 + 1.3) + 0.05 * math.sin(t * 7.1)
+                self.arrow_flame.setScale(0.95 + 0.06 * math.sin(t * 11.0), 1.0, tall)
             else:
                 self.arrow_flame.hide()
 
@@ -809,6 +825,11 @@ class ViewModel:
             self.line.show()
         else:
             self.line.hide()
+
+    def arrow_head_world(self):
+        """Where the head of the arrow on the string is, in the world (for the sparks of a burning one)."""
+        p = self.arrow_flame_at.getPos(NodePath())
+        return p[0], p[1], p[2]
 
     def punch(self, amount=1.0):
         """A short recoil of the arms (bow release, parry impact)."""

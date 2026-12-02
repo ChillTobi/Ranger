@@ -711,7 +711,7 @@ void main() {
     float x = abs(v_uv.x - 0.5) * 2.0;
     float body = (1.0 - v_uv.y) - x * (0.75 + 0.9 * v_uv.y);
     float f = clamp(body * 1.5 + (n1 + n2 - 1.0) * 1.1, 0.0, 1.0);
-    f = smoothstep(0.18, 0.8, f) * smoothstep(0.0, 0.08, v_uv.y);
+    f = smoothstep(0.18, 0.8, f) * smoothstep(0.0, 0.16, v_uv.y) * (1.0 - smoothstep(0.55, 0.95, x));
     vec3 c = mix(vec3(1.0, 0.22, 0.02), vec3(1.0, 0.86, 0.42), smoothstep(0.2, 0.9, f)) * f * v_color.a;
     frag_color = vec4(pow(c, vec3(0.8)), f);
 }

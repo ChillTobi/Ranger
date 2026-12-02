@@ -247,8 +247,18 @@ def build_bow():
     return m
 
 
+def _bow_file(name):
+    """A part of the bow from its model file (tools/models/bow.py: on the bow's joints and weights), or None."""
+    from .personfile import read
+    return read("models/%s.glb" % name, {n: i for i, (n, _p, _q) in enumerate(BOW_JOINTS)})
+
+
 def build_bow_backing():
-    """A hide laid on the back of the bow's limbs (the side away from the archer), pale against the wood."""
+    """A hide laid on the back of the bow's limbs (the side away from the archer), pale against the wood: from
+    its model file when it is there."""
+    m = _bow_file("bow_backing")
+    if m is not None:
+        return m
     n = 13
     zs = [z for z in np.linspace(-BOW_TIP_Z, BOW_TIP_Z, n * 2 + 1)]
     hide = (0.80, 0.71, 0.54, 1.0)
@@ -283,7 +293,11 @@ def build_bow_backing():
 
 
 def build_bow_cord():
-    """A reinforced string: thicker and darker than the plain one, which it covers."""
+    """A reinforced string: thicker and darker than the plain one, which it covers (from its model file when it
+    is there)."""
+    m = _bow_file("bow_cord")
+    if m is not None:
+        return m
     r = 0.0036
     sc = (0.55, 0.43, 0.27, 1.0)
     s = tube([(0, -BOW_BRACE, BOW_TIP_Z - 0.012), (0, -BOW_BRACE, 0.012), (0, -BOW_BRACE, -0.012),

@@ -32,7 +32,7 @@ from game.items import BOW_BRACE, BOW_JOINTS, BOW_TIP_Z, _bow_limb_y  # noqa: E4
 
 OUT = os.path.join(kit.ROOT, "models", "bow.glb")
 GRIP = 0.062                    # the leather grip: half its length
-STAVE, HORN, LEATHER, STITCH, PAD, STRING, SERVING = range(7)
+STAVE, HORN, LEATHER, STITCH, PAD, STRING, SERVING, HIDE, SINEW, CORD, CORD_SERVING = range(11)
 
 
 def half_sizes(z):
@@ -247,7 +247,7 @@ def rig(ob):
         z = v.co.z
         r = int(round(reg[v.index].value))
         limb = "upper" if z >= 0.0 else "lower"
-        if r in (STRING, SERVING):
+        if r in (STRING, SERVING, CORD, CORD_SERVING):
             # (the string's middle goes back with the nock; the rest of it, and the loops, with the limbs)
             j = "nock" if abs(z) < 0.1 and v.co.y < -BOW_BRACE + 0.01 else limb
             g[j].add([v.index], 1.0, "REPLACE")
@@ -263,7 +263,121 @@ def rig(ob):
     return rg
 
 
+# ====================================================================== the upgrades
+def back_section(z, under=0.0002, over=0.0013, wrap=0.35, n=10):
+    """A thin shell lying on the stave's flat back at z, wrapping a little round its edges: points round it
+    (its outer face left to right, its inner face back)."""
+    hx, hy = half_sizes(z)
+    c = Vector((0.0, _bow_limb_y(z), z))
+    tng = tangent(z)
+    yv = Vector((0.0, 1.0, 0.0))
+    yv = (yv - tng * yv.dot(tng)).normalized()
+    xv = Vector((1.0, 0.0, 0.0))
+    top, bottom = [], []
+    for k in range(n + 1):
+        u = -1.0 + 2.0 * k / n
+        x = u * (hx * 1.02 + over)
+        # (towards the edges the shell bends down round them)
+        drop = wrap * hy * max(0.0, abs(u) - 0.75) / 0.25
+        yb = 0.75 * hy - drop
+        top.append(c + xv * x + yv * (yb + over))
+        bottom.append(c + xv * (u * hx * 0.98) + yv * (yb - under))
+    return top + bottom[::-1]
+
+
+def build_backing():
+    """Rawhide laid on the back of each limb, from the grip out to near the tip, bound on with sinew at both
+    ends and once between: as build_bow_backing in the game lays it (from 0.075 to the tips)."""
+    parts = []
+    for s in (1.0, -1.0):
+        z0, z1 = 0.075, BOW_TIP_Z - 0.040
+        zs = [z0 + (z1 - z0) * i / 50 for i in range(51)]
+        rings = [back_section(s * z) for z in (zs if s > 0 else zs[::-1])]
+        parts.append(tagged(loft(rings, "hide"), HIDE))
+        for zb in (0.100, 0.40, BOW_TIP_Z - 0.070):
+            zz = [s * (zb - 0.012 + 0.024 * i / 6) for i in range(7)]
+            if s < 0:
+                zz = zz[::-1]
+            parts.append(tagged(loft([d_section(z, grow=0.0026 + 0.0004 * math.sin(i / 6 * math.pi)) for i, z in enumerate(zz)],
+                                     "binding"), SINEW))
+    ob = kit._join(parts, "BowBacking")
+    bpy.ops.object.shade_smooth()
+    return ob
+
+
+def build_cord():
+    """The stronger string: a cord of twisted gut, thicker and darker than the linen one it covers, with a
+    loop round each horn tip and a serving where the arrow is nocked."""
+    zt = BOW_TIP_Z - 0.012
+    ys = -BOW_BRACE
+    sec = 10
+    parts = []
+    rings = []
+    for i in range(121):
+        z = zt - 2.0 * zt * i / 120
+        c = Vector((0.0, ys, z))
+        rings.append([c + Vector((0.0034 * math.cos(k / sec * math.tau), 0.0034 * math.sin(k / sec * math.tau), 0.0))
+                      for k in range(sec)])
+    parts.append(tagged(loft(rings, "cord"), CORD))
+    tip = BOW_TIP_Z - 0.030
+    for s in (1.0, -1.0):
+        zg = s * (tip - 0.004 + 0.034 * 0.535)
+        hx, hy = half_sizes(tip)
+        k = 1.06 * (1.0 - 0.55 * 0.535 ** 1.5) * 0.82
+        bpy.ops.mesh.primitive_torus_add(major_radius=1.0, minor_radius=0.0026 / (hx * k), major_segments=18,
+                                         minor_segments=6, location=(0.0, _bow_limb_y(zg) - 0.2 * hy * k, zg))
+        lp = bpy.context.active_object
+        lp.scale = (hx * k + 0.0016, hy * k + 0.0016, hx * k + 0.0016)
+        parts.append(tagged(kit._join([lp], "loop"), CORD))
+    sv = []
+    for i in range(31):
+        z = -0.034 + 0.068 * i / 30
+        c = Vector((0.0, ys, z))
+        sv.append([c + Vector((0.0046 * math.cos(k / sec * math.tau), 0.0046 * math.sin(k / sec * math.tau), 0.0))
+                   for k in range(sec)])
+    parts.append(tagged(loft(sv, "serving"), CORD_SERVING))
+    ob = kit._join(parts, "BowCord")
+    bpy.ops.object.shade_smooth()
+    return ob
+
+
+def paint_upgrade(ob):
+    me = ob.data
+    reg = me.attributes["region"].data
+    col = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+    me.color_attributes.active_color = col
+    for v in me.vertices:
+        p = v.co
+        r = int(round(reg[v.index].value))
+        m = "plain"
+        if r == HIDE:
+            k = 0.88 + 0.14 * noise(p, 220.0, 7.7) + 0.05 * noise(p, 900.0, 1.9)
+            c, m = (0.82 * k, 0.72 * k, 0.54 * k), "leather"          # pale, mottled rawhide
+        elif r == SINEW:
+            wind = 0.5 + 0.5 * math.sin((p.z + math.atan2(p.x, p.y + 0.15) * 0.0016) * 1900.0)
+            c = (0.58 - 0.10 * wind, 0.46 - 0.08 * wind, 0.30 - 0.05 * wind)
+        elif r == CORD:
+            twist = 0.5 + 0.5 * math.sin(p.z * 900.0 + math.atan2(p.x, p.y - (-BOW_BRACE)) * 3.0)
+            c = (0.52 - 0.10 * twist, 0.40 - 0.08 * twist, 0.25 - 0.05 * twist)
+        else:
+            c = (0.20, 0.13, 0.09)
+        col.data[v.index].color = (min(c[0], 1.0), min(c[1], 1.0), min(c[2], 1.0), MAT[m])
+
+
+def export(ob, rg, path):
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    rg.select_set(True)
+    bpy.context.view_layer.objects.active = rg
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_animations=False,
+                              export_skins=True, export_yup=True, export_def_bones=False, export_vertex_color="ACTIVE",
+                              export_all_vertex_colors=False)
+    print("%s: %d triangles -> %s" % (os.path.basename(path), sum(len(p.vertices) - 2 for p in ob.data.polygons), path))
+
+
 def main():
+    """The bow, and what may be done to it: the hide on its back (bow_backing.glb) and the stronger string
+    (bow_cord.glb), each on the bow's joints and weights (the game lays them over the bow: BowModel)."""
     args = sys.argv[1:]
     kit.clear()
     bow = build()
@@ -271,17 +385,18 @@ def main():
     rg = rig(bow)
     if "--preview" in args:
         preview(args[args.index("--preview") + 1], bow)
-    bpy.ops.object.select_all(action="DESELECT")
-    bow.select_set(True)
-    rg.select_set(True)
-    bpy.context.view_layer.objects.active = rg
-    bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_animations=False,
-                              export_skins=True, export_yup=True, export_def_bones=False, export_vertex_color="ACTIVE",
-                              export_all_vertex_colors=False)
-    print("bow.glb: %d triangles -> %s" % (sum(len(p.vertices) - 2 for p in bow.data.polygons), OUT))
+    export(bow, rg, OUT)
+    for name, make in (("bow_backing", build_backing), ("bow_cord", build_cord)):
+        kit.clear()
+        ob = make()
+        paint_upgrade(ob)
+        rg = rig(ob)
+        if "--preview" in args:
+            preview(args[args.index("--preview") + 1], ob, name)
+        export(ob, rg, os.path.join(kit.ROOT, "models", name + ".glb"))
 
 
-def preview(folder, ob):
+def preview(folder, ob, name="bow"):
     from mathutils import Euler
     from people import preview_material
     os.makedirs(folder, exist_ok=True)
@@ -306,7 +421,7 @@ def preview(folder, ob):
                            ("tip", (0.16, -0.20, 0.78), (0.0, -0.13, 0.70)), ("back", (0.25, 0.32, 0.12), (0.0, 0.0, 0.05))):
         cam.location = pos
         cam.rotation_euler = (Vector(at) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
-        sc.render.filepath = os.path.join(folder, "bow_%s.png" % label)
+        sc.render.filepath = os.path.join(folder, "%s_%s.png" % (name, label))
         bpy.ops.render.render(write_still=True)
     ob.data.materials.clear()
 
