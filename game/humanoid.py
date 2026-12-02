@@ -275,6 +275,20 @@ def _cloak(color, robe):
     return mesh
 
 
+def _quiver_code():
+    """The quiver built in code (when models/quiver.glb is missing): its base at the origin, along +Z."""
+    q = cylinder(0.052, 0.058, 0.50, 8, cap_bottom=True, cap_top=True, color=(0.30, 0.20, 0.12, 1.0))
+    for k in range(4):
+        a = k * 1.7
+        shaft = cylinder(0.006, 0.006, 0.20, 4, color=(0.78, 0.70, 0.52, 1.0), z0=0.46)
+        shaft.translate(math.cos(a) * 0.022, math.sin(a) * 0.022, 0.0)
+        q.add_mesh(shaft)
+        fl = box(0.004, 0.035, 0.09, (math.cos(a) * 0.022, math.sin(a) * 0.022, 0.61),
+                 (0.82, 0.80, 0.76, 1.0) if k % 2 else (0.60, 0.20, 0.16, 1.0))
+        q.add_mesh(fl)
+    return q
+
+
 def build_humanoid(look):
     """Returns {"body": Mesh, "head": Mesh, "arms": Mesh} in the bind pose: from the look's model file when it
     names one and the file is there (personfile.py), else built here."""
@@ -492,15 +506,8 @@ def build_humanoid(look):
 
     # ---------------- a quiver on the back
     if look.get("quiver"):
-        q = cylinder(0.052, 0.058, 0.50, 8, cap_bottom=True, cap_top=True, color=(0.30, 0.20, 0.12, 1.0))
-        for k in range(4):
-            a = k * 1.7
-            shaft = cylinder(0.006, 0.006, 0.20, 4, color=(0.78, 0.70, 0.52, 1.0), z0=0.46)
-            shaft.translate(math.cos(a) * 0.022, math.sin(a) * 0.022, 0.0)
-            q.add_mesh(shaft)
-            fl = box(0.004, 0.035, 0.09, (math.cos(a) * 0.022, math.sin(a) * 0.022, 0.61),
-                     (0.82, 0.80, 0.76, 1.0) if k % 2 else (0.60, 0.20, 0.16, 1.0))
-            q.add_mesh(fl)
+        from .personfile import read_static
+        q = read_static("models/quiver.glb") or _quiver_code()      # (made in Blender: tools/models/quiver.py)
         q.transform(mat_chain(mat_translate(0.04, -0.158, 1.05), mat_rot_y(-24.0), mat_rot_x(-6.0)))
         strap = tube([(0.14, 0.11, 1.10), (0.02, 0.135, 1.30), (-0.13, 0.10, 1.44), (-0.15, -0.06, 1.47),
                       (-0.02, -0.13, 1.36), (0.10, -0.125, 1.16), (0.15, 0.0, 1.07), (0.14, 0.11, 1.10)],
@@ -508,7 +515,6 @@ def build_humanoid(look):
         q.add_mesh(strap)
         q.set_skin(CHEST)
         body.add_mesh(q)
-
     # ---------------- cowl of a hood
     hood = look.get("hood")
     if hood:
