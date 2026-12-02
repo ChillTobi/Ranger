@@ -1,0 +1,413 @@
+"""Build the game's animals in Blender and export them to models/ (pip install bpy):
+
+    python tools/models/animals.py                        # all of them
+    python tools/models/animals.py wolf bear              # some of them
+    python tools/models/animals.py --preview DIR wolf     # ... and pictures of each into DIR
+
+wolf, fox, bear: built on the joints of their bodies in game/beasts.py; doe, stag, goat and the wild pigs
+(boar, sow) on the deer's joints (game/animals.py: DEER_JOINTS, PIG_JOINTS); the squirrel on its own. Each
+model's joints carry the game's joint names and lie where the game's joints lie, so the game moves the
+model as it moved the body it used to build from code (filebody.py, mode "mapped"). The rabbit has a script
+of its own (rabbit.py): it brings its own hop.
+"""
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import kit  # noqa: E402
+from kit import blob, cone, curve_horn, tube  # noqa: E402
+
+from game.animals import DEER_JOINTS, PIG_JOINTS, SQUIRREL_JOINTS  # noqa: E402
+from game.beasts import BEAR_BODY, FOX_BODY, WOLF_BODY, beast_joints  # noqa: E402
+
+OUT = os.path.join(kit.ROOT, "models")
+
+
+def mirror(f):
+    """Parts made for one side (x > 0), and for the other."""
+    return f(1.0) + f(-1.0)
+
+
+def rings(seq, step=0.012, squash=1.0):
+    """Ellipsoids along a list of rings (y, z, rx, rz): the body, neck, head and tail of a beast."""
+    out = []
+    for (y0, z0, rx0, rz0), (y1, z1, rx1, rz1) in zip(seq[:-1], seq[1:]):
+        n = max(2, int(math.hypot(y1 - y0, z1 - z0) / step))
+        for k in range(n + 1):
+            t = k / n
+            rx, rz = rx0 + (rx1 - rx0) * t, rz0 + (rz1 - rz0) * t
+            ry = max(min(rx, rz) * 0.8, step * 1.2)
+            out.append(blob((0.0, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t), (rx * squash, ry, rz), segs=16, rings=10))
+    return out
+
+
+def head_box(joints, b=None):
+    """A test: is a point of the skin in the head (for the eyes, the nose: wholly with the head)?"""
+    hy = dict((n, p) for n, _q, p in joints)["head"][1]
+    return lambda co: co.y > hy + 0.01
+
+
+# ====================================================================== wolf, fox, bear: the beasts
+def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0):
+    """A beast on the body of game/beasts.py: trunk, neck, head, ears, tail and legs as the game has them,
+    fused into one skin, with eyes, a nose and (ruff) a thicker coat about the neck and shoulders."""
+    f, h, e = b["front"], b["hind"], b["ear"]
+    e = dict(e, rx=e["rx"] * ear_k, ry=e["ry"] * ear_k, rz=e["rz"] * ear_k)
+    # (the code's head is a slim wedge: the skull a little broader, the muzzle fuller)
+    head = [(y, z, rx * (1.15 if i < 2 else 1.35), rz * (1.1 if i < 2 else 1.3)) for i, (y, z, rx, rz) in enumerate(b["head"])]
+    parts = rings(b["trunk"], voxel * 2.0) + rings(b["neck"], voxel * 2.0) + rings(head, voxel * 1.5)
+    parts += rings([(y, z, rx * brush, rz * brush) for y, z, rx, rz in b["tail"]], voxel * 2.0)
+    if ruff:
+        y0, z0, rx0, rz0 = b["neck"][0]
+        parts.append(blob((0.0, y0 + 0.02, z0 + 0.01), (rx0 * (1.0 + ruff), rx0 * (0.9 + ruff), rz0 * (1.0 + ruff))))
+        y1, z1, rx1, rz1 = b["neck"][1]
+        parts.append(blob((0.0, y1, z1 - rz1 * 0.25), (rx1 * (1.0 + ruff * 0.8), rx1 * 0.9, rz1 * (1.0 + ruff * 0.6))))
+    hy, hz, hrx, hrz = head[1]
+    eye = lambda s: (s * hrx * 0.86, hy + hrx * 0.30, hz + hrz * 0.40)
+    fl = dict(f, r_top=f["r_top"] * 1.25, r_knee=f["r_knee"] * 1.45, r_foot=f["r_foot"] * 1.4, paw=f["paw"] * 1.15)
+    hl = dict(h, r_top=h["r_top"] * 1.2, r_knee=h["r_knee"] * 1.45, r_foot=h["r_foot"] * 1.4, paw=h["paw"] * 1.15)
+
+    def side(s):
+        f, h = fl, hl
+        p = []
+        # ears: pointed (wolf, fox) or round (bear), leaning back
+        if ear_shape == "round":
+            p.append(blob((s * e["x"], e["y"], e["z"]), (e["rx"], e["ry"] * 1.4, e["rz"]), (-e["lean"], 0.0, 0.0)))
+        else:                                   # a tall triangle of an ear: wide at the base, a narrow tip
+            for k in range(6):
+                t = k / 5.0
+                r = e["rx"] * (1.25 - 1.05 * t)
+                p.append(blob((s * (e["x"] + e["rx"] * 0.3 * t), e["y"] - e["rz"] * 0.35 * t, e["z"] - e["rz"] * 0.5 + e["rz"] * 1.6 * t),
+                              (r, max(e["ry"] * 1.5 * (1.0 - 0.5 * t), voxel * 1.2), r * 0.9), (-e["lean"], 0.0, s * -8.0)))
+        # eyes in their sockets, cheeks
+        p.append(blob(eye(s), (hrx * 0.2,) * 3))
+        p.append(blob((s * hrx * 0.45, hy + hrx * 0.5, hz - hrz * 0.25), (hrx * 0.55, hrx * 0.6, hrz * 0.5)))
+        # the legs: shoulder to elbow-knee to the foot, and the paw
+        x = s * f["x"]
+        p += tube([(x, f["y"] - 0.01, f["top"] + f["r_top"] * 0.6), (x, f["y"], f["knee"]),
+                   (x, f["y"] + 0.01, f["r_foot"] * 1.4)], [f["r_top"], f["r_knee"], f["r_foot"]])
+        p.append(blob((x, f["y"] + f["paw"] * 0.45, f["paw"] * 0.5), (f["paw"] * 0.9, f["paw"] * 1.3, f["paw"] * 0.55)))
+        x = s * h["x"]
+        p += tube([(x, h["y"] + 0.02, h["top"] + h["r_top"] * 0.5), (x, h["y_knee"], h["knee"]),
+                   (x, h["y_knee"] + 0.02, h["r_foot"] * 1.4)], [h["r_top"], h["r_knee"], h["r_foot"]])
+        p.append(blob((x, h["y"] - 0.02, h["top"] - h["r_top"] * 0.4), (h["r_top"] * 1.05, h["r_top"] * 1.5, h["r_top"] * 1.4)))
+        p.append(blob((x, h["y_knee"] + 0.02 + h["paw"] * 0.45, h["paw"] * 0.5), (h["paw"] * 0.9, h["paw"] * 1.3, h["paw"] * 0.55)))
+        return p
+    parts += mirror(side)
+    ny, nz, nrx, nrz = head[-1]
+    parts.append(blob((0.0, ny + nrx * 0.4, nz + nrz * 0.2), (nrx * 0.9, nrx * 0.8, nrz * 0.8)))   # the nose
+    mesh = kit.skin(parts, name, voxel, tris)
+    joints = beast_joints(b)
+    tails = dict(body="neck", neck="head", head=(0.0, ny + nrx, nz), ear_l=(-e["x"], e["y"], e["z"] + e["rz"]),
+                 ear_r=(e["x"], e["y"], e["z"] + e["rz"]), tail=(0.0, b["tail"][-1][0], b["tail"][-1][1]),
+                 fl_u="fl_l", fr_u="fr_l", hl_u="hl_l", hr_u="hr_l",
+                 fl_l=(-f["x"], f["y"] + 0.01, 0.0), fr_l=(f["x"], f["y"] + 0.01, 0.0),
+                 hl_l=(-h["x"], h["y_knee"] + 0.02, 0.0), hr_l=(h["x"], h["y_knee"] + 0.02, 0.0))
+    eyes = [eye(s) for s in (1.0, -1.0)]
+    rig = kit.rig(mesh, kit.bones_from_joints(joints, tails),
+                  force=[("head", lambda co: co.y > hy - hrx * 0.3 and co.z > hz - hrz * 1.2)])
+    return mesh, rig, dict(eyes=eyes, nose=(0.0, ny + nrx * 1.1, nz + nrz * 0.3), head=(hy, hz, hrx, hrz))
+
+
+def wolf():
+    b = WOLF_BODY
+    mesh, rig, at = beast("Wolf", b, 0.0065, 9000, ruff=0.55, ear_k=1.35)
+    c = kit.Coat(mesh, 1024)
+    c.base((0.36, 0.35, 0.34), (0.60, 0.58, 0.55), 260.0, ((0.50, 0.46, 0.40), 14.0, 0.5))
+    c.layer((0.20, 0.19, 0.19), c.both(c.nz(0.45, 0.9), c.y(0.42, 0.30), c.y(-0.60, -0.45)), 0.75)      # the saddle
+    c.layer((0.80, 0.77, 0.71), c.nz(-0.1, -0.6))                                   # pale underneath
+    c.layer((0.78, 0.75, 0.70), c.both(c.z(0.32, 0.16), c.nx_abs(0.3, 0.8)), 0.5)   # pale inside the legs
+    hy, hz, hrx, hrz = at["head"]
+    c.layer((0.82, 0.79, 0.73), c.both(c.y(hy + 0.06, hy + 0.12), c.nz(0.2, -0.4)), 0.9)   # the muzzle's underside
+    c.layer((0.82, 0.79, 0.74), c.near((0.0, 0.44, 0.66), 0.05, 0.12), 0.7)         # the throat
+    c.layer((0.20, 0.19, 0.18), c.both(c.near((0.0, -0.67, 0.22), 0.06, 0.14)), 0.9)    # the tail's tip
+    c.layer((0.25, 0.24, 0.23), c.both(c.z(0.85, 0.89)), 0.8)                        # the ears' tips
+    for e in at["eyes"]:
+        c.layer((0.62, 0.48, 0.20), c.near(e, 0.019, 0.022))
+        c.layer((0.05, 0.04, 0.04), c.near(e, 0.0165, 0.0185))
+    c.layer((0.05, 0.05, 0.05), c.near(at["nose"], 0.018, 0.026))
+    c.bake()
+    return mesh, rig
+
+
+def fox():
+    b = FOX_BODY
+    mesh, rig, at = beast("Fox", b, 0.0038, 7000, ruff=0.35, brush=1.25)
+    c = kit.Coat(mesh, 1024)
+    c.base((0.66, 0.30, 0.10), (0.86, 0.45, 0.16), 300.0, ((0.74, 0.40, 0.16), 16.0, 0.4))
+    c.layer((0.56, 0.24, 0.08), c.nz(0.55, 0.95), 0.5)                              # darker along the back
+    c.layer((0.95, 0.92, 0.86), c.nz(-0.05, -0.55))                                 # white underneath
+    hy, hz, hrx, hrz = at["head"]
+    c.layer((0.95, 0.92, 0.86), c.both(c.y(hy - 0.02, hy + 0.04), c.nz(0.25, -0.15)))   # the white chin and cheeks
+    c.layer((0.95, 0.92, 0.86), c.near((0.0, 0.17, 0.30), 0.03, 0.06), 0.9)         # the bib
+    c.layer((0.10, 0.07, 0.06), c.z(0.17, 0.12))                                    # black stockings
+    c.layer((0.96, 0.95, 0.92), c.near((0.0, -0.66, 0.205), 0.04, 0.07))            # the white tip of the brush
+    c.layer((0.10, 0.07, 0.06), c.z(0.505, 0.52), 0.9)                              # the backs of the ears
+    for e in at["eyes"]:
+        c.layer((0.70, 0.52, 0.18), c.near(e, 0.0105, 0.0125))
+        c.layer((0.04, 0.03, 0.03), c.near(e, 0.0088, 0.0102))
+    c.layer((0.05, 0.04, 0.04), c.near(at["nose"], 0.010, 0.015))
+    c.bake()
+    return mesh, rig
+
+
+def bear():
+    b = BEAR_BODY
+    mesh, rig, at = beast("Bear", b, 0.011, 10000, ruff=0.25, ear_shape="round")
+    c = kit.Coat(mesh, 1024)
+    c.base((0.20, 0.13, 0.08), (0.34, 0.23, 0.14), 160.0, ((0.30, 0.20, 0.12), 8.0, 0.5))
+    c.layer((0.42, 0.30, 0.18), c.nz(0.6, 0.98), 0.45)                              # sun-faded on the back
+    c.layer((0.15, 0.10, 0.06), c.z(0.45, 0.20), 0.8)                               # darker legs
+    hy, hz, hrx, hrz = at["head"]
+    c.layer((0.52, 0.40, 0.27), c.y(hy + 0.12, hy + 0.22), 0.9)                     # the pale muzzle
+    for e in at["eyes"]:
+        c.layer((0.04, 0.03, 0.02), c.near(e, 0.034, 0.040))
+    c.layer((0.05, 0.04, 0.03), c.near(at["nose"], 0.04, 0.06))
+    c.bake()
+    return mesh, rig
+
+
+# ====================================================================== the deer and the goat
+DEER_TAILS = dict(body="neck", neck="head", head=(0.0, 0.88, 1.42), ear_l=(-0.12, 0.58, 1.66), ear_r=(0.12, 0.58, 1.66),
+                  tail=(0.0, -0.76, 0.96), fl_u="fl_l", fr_u="fr_l", hl_u="hl_l", hr_u="hr_l",
+                  fl_l=(-0.105, 0.37, 0.0), fr_l=(0.105, 0.37, 0.0), hl_l=(-0.115, -0.52, 0.0), hr_l=(0.115, -0.52, 0.0))
+
+
+def deer_parts(k=1.0, legs=1.0):
+    """A deer's body on DEER_JOINTS (k: how thick; legs: how thick the legs)."""
+    body = [(-0.66, 1.02, 0.11, 0.12), (-0.60, 1.01, 0.165, 0.185), (-0.40, 0.99, 0.195, 0.215),
+            (-0.10, 0.96, 0.205, 0.225), (0.20, 0.96, 0.205, 0.235), (0.42, 0.99, 0.17, 0.225), (0.54, 1.03, 0.10, 0.15)]
+    parts = rings([(y, z, rx * k, rz * k) for y, z, rx, rz in body], 0.014)
+    parts += rings([(0.40, 1.04, 0.115 * k, 0.15 * k), (0.50, 1.20, 0.092 * k, 0.11 * k), (0.58, 1.36, 0.076, 0.09),
+                    (0.615, 1.47, 0.070, 0.082)], 0.012)
+    parts += rings([(0.56, 1.50, 0.064, 0.074), (0.63, 1.51, 0.077, 0.086), (0.73, 1.475, 0.060, 0.066),
+                    (0.83, 1.435, 0.043, 0.047), (0.875, 1.42, 0.032, 0.035)], 0.010)
+    parts += rings([(-0.70, 1.10, 0.035, 0.03), (-0.745, 1.05, 0.042, 0.03), (-0.755, 0.97, 0.016, 0.014)], 0.008)
+
+    def side(s):
+        p = [blob((s * 0.105, 0.575, 1.665), (0.055, 0.020, 0.125), (-10.0, s * -58.0, 0.0)),              # the ears
+             blob((s * 0.068, 0.675, 1.515), (0.018, 0.020, 0.018))]                                     # eyes
+        for prefix, x, yu, yl, zu, zl, th in (("f", 0.105, 0.36, 0.37, 0.88, 0.46, 0.066), ("h", 0.115, -0.47, -0.57, 0.92, 0.47, 0.092)):
+            foot = yl + (0.05 if prefix == "h" else 0.0)
+            th *= legs
+            p += tube([(s * x * 0.85, yu, zu + 0.08), (s * x, yu, zu - 0.04), (s * x, (yu + yl) * 0.5, (zu + zl) * 0.5),
+                       (s * x, yl, zl + 0.03)], [th * 1.15, th * 1.1, th * 0.72, 0.040 * legs])
+            p += tube([(s * x, yl, zl + 0.03), (s * x, (yl + foot) * 0.5, zl * 0.55), (s * x, foot, 0.07)],
+                      [0.036 * legs, 0.026 * legs, 0.027 * legs])
+            p.append(blob((s * x, foot + 0.012, 0.035), (0.029 * legs, 0.036 * legs, 0.036)))           # the hoof
+        return p
+    return parts + mirror(side)
+
+
+def deer_coat(mesh, stag):
+    c = kit.Coat(mesh, 1024)
+    c.base((0.44, 0.29, 0.17), (0.60, 0.42, 0.26), 280.0, ((0.52, 0.36, 0.22), 10.0, 0.35))
+    c.layer((0.36, 0.24, 0.14), c.nz(0.6, 0.97), 0.5)                               # darker along the back
+    c.layer((0.88, 0.82, 0.70), c.nz(-0.15, -0.65))                                 # pale belly
+    c.layer((0.95, 0.93, 0.88), c.both(c.y(-0.56, -0.68), c.ny(-0.3, -0.8)))        # the white rump
+    c.layer((0.95, 0.93, 0.88), c.near((0.0, -0.74, 1.02), 0.03, 0.05))             # ... and under the tail
+    c.layer((0.92, 0.89, 0.82), c.near((0.0, 0.66, 1.33), 0.04, 0.07))              # the throat patch
+    c.layer((0.82, 0.70, 0.56), c.both(c.z(1.56, 1.62), c.ny(0.2, 0.7)), 0.8)       # pale inside the ears
+    c.layer((0.30, 0.20, 0.12), c.both(c.z(0.30, 0.10)), 0.6)                       # darker lower legs
+    c.layer((0.10, 0.08, 0.07), c.z(0.07, 0.05))                                    # the hooves
+    c.layer((0.88, 0.84, 0.76), c.both(c.y(0.80, 0.86), c.nz(0.0, -0.5)), 0.9)      # pale chin
+    for s in (1.0, -1.0):
+        c.layer((0.82, 0.76, 0.66), c.near((s * 0.068, 0.675, 1.515), 0.020, 0.028))
+        c.layer((0.04, 0.03, 0.03), c.near((s * 0.068, 0.675, 1.515), 0.016, 0.019))
+    c.layer((0.06, 0.05, 0.05), c.near((0.0, 0.89, 1.425), 0.022, 0.032))
+    if stag:                                        # the antlers: bone, darker and rougher at the base
+        c.layer((0.80, 0.74, 0.62), c.rigid())
+        c.layer((0.46, 0.36, 0.26), c.both(c.rigid(), c.z(1.72, 1.60)), 0.8)
+    c.bake()
+
+
+def deer_rig(mesh):
+    return kit.rig(mesh, kit.bones_from_joints(DEER_JOINTS, DEER_TAILS), rigid_to="head",
+                   force=[("head", lambda co: co.y > 0.60 and co.z > 1.42)])
+
+
+def doe():
+    mesh = kit.skin(deer_parts(), "Doe", 0.0065, 9000)
+    rig = deer_rig(mesh)
+    deer_coat(mesh, False)
+    return mesh, rig
+
+
+def stag():
+    """A stag: thicker in the neck, with a crown of antlers (a beam on either side with tines)."""
+    antlers = []
+    for s in (-1.0, 1.0):
+        beam = [(s * 0.036, 0.605, 1.565), (s * 0.090, 0.575, 1.700), (s * 0.165, 0.565, 1.830), (s * 0.200, 0.610, 1.960),
+                (s * 0.190, 0.690, 2.060)]
+        antlers += curve_horn(beam, [0.024, 0.020, 0.017, 0.013, 0.004])
+        for (bx, by, bz), d in (((s * 0.080, 0.580, 1.670), (s * 0.010, 0.140, 0.050)),
+                                ((s * 0.150, 0.567, 1.800), (s * 0.030, 0.120, 0.090)),
+                                ((s * 0.195, 0.600, 1.940), (s * 0.070, -0.040, 0.100)),
+                                ((s * 0.190, 0.640, 2.000), (s * -0.050, 0.060, 0.080))):
+            antlers.append(cone((bx, by, bz), (bx + d[0], by + d[1], bz + d[2]), 0.013, 0.003))
+        antlers.append(blob((s * 0.038, 0.605, 1.560), (0.026, 0.026, 0.018)))      # the burr
+    mesh = kit.skin(deer_parts(1.06, 1.05), "Stag", 0.0065, 9000, extra=antlers)
+    rig = deer_rig(mesh)
+    deer_coat(mesh, True)
+    return mesh, rig
+
+
+def goat():
+    """A wild goat on the deer's joints (the game draws it at 0.8 of a deer's size): stocky, a shaggy white
+    coat with a beard and long hair under the belly, horns swept back."""
+    parts = deer_parts(1.12, 1.15)
+    parts += [blob((0.0, 0.20, 0.82), (0.17, 0.42, 0.10))]                          # long hair under the belly
+    parts += tube([(0.0, 0.83, 1.41), (0.0, 0.815, 1.33), (0.0, 0.80, 1.26)], [0.030, 0.026, 0.010], step=0.006)   # the beard
+    horns = []
+    for s in (-1.0, 1.0):
+        horns += curve_horn([(s * 0.034, 0.600, 1.565), (s * 0.048, 0.560, 1.700), (s * 0.066, 0.470, 1.800),
+                             (s * 0.082, 0.360, 1.810), (s * 0.090, 0.290, 1.760)], [0.030, 0.026, 0.020, 0.012, 0.003])
+    mesh = kit.skin(parts, "Goat", 0.0065, 9000, extra=horns)
+    rig = deer_rig(mesh)
+    c = kit.Coat(mesh, 1024)
+    c.base((0.78, 0.76, 0.71), (0.93, 0.92, 0.88), 200.0, ((0.84, 0.82, 0.76), 9.0, 0.5))
+    c.layer((0.70, 0.67, 0.60), c.nz(-0.2, -0.7), 0.6)                              # greyer underneath
+    c.layer((0.10, 0.09, 0.08), c.z(0.07, 0.05))                                    # the hooves
+    c.layer((0.34, 0.30, 0.24), c.both(c.rigid(), c.z(1.50, 1.56)))                # the horns
+    c.layer((0.72, 0.70, 0.64), c.near((0.0, 0.815, 1.32), 0.05, 0.08), 0.8)       # the beard, a little grey
+    for s in (1.0, -1.0):
+        c.layer((0.55, 0.42, 0.16), c.near((s * 0.068, 0.675, 1.515), 0.016, 0.020))
+        c.layer((0.04, 0.03, 0.03), c.near((s * 0.068, 0.675, 1.515), 0.008, 0.011))
+    c.layer((0.18, 0.16, 0.15), c.near((0.0, 0.89, 1.425), 0.022, 0.032))
+    c.bake()
+    return mesh, rig
+
+
+# ====================================================================== the squirrel
+SQ_TAILS = dict(body="head", head=(0.0, 0.145, 0.112), front=(0.0, 0.07, 0.0), hind=(0.0, -0.03, 0.0),
+                tail0="tail1", tail1="tail2", tail2=(0.0, -0.05, 0.30))
+
+
+def squirrel():
+    parts = rings([(-0.105, 0.075, 0.022, 0.024), (-0.07, 0.083, 0.040, 0.044), (-0.01, 0.086, 0.042, 0.046),
+                   (0.045, 0.084, 0.034, 0.038), (0.075, 0.090, 0.022, 0.026)], 0.004)
+    parts.append(blob((0.0, 0.098, 0.118), (0.028, 0.036, 0.029)))
+    parts.append(blob((0.0, 0.128, 0.110), (0.014, 0.016, 0.013)))
+    tail = [(0.0, -0.096, 0.080), (0.0, -0.124, 0.108), (0.0, -0.140, 0.150), (0.0, -0.140, 0.192),
+            (0.0, -0.128, 0.234), (0.0, -0.106, 0.268), (0.0, -0.078, 0.290), (0.0, -0.052, 0.296)]
+    parts += tube(tail, [0.012, 0.028, 0.040, 0.046, 0.048, 0.044, 0.032, 0.012], step=0.004, squash=1.15)
+
+    def side(s):
+        p = [blob((s * 0.020, 0.114, 0.128), (0.0075, 0.0075, 0.0075)),
+             blob((s * 0.017, 0.090, 0.152), (0.009, 0.004, 0.016), (-8.0, 0.0, 0.0))]
+        p += tube([(s * 0.020, 0.058, 0.070), (s * 0.022, 0.066, 0.035), (s * 0.022, 0.076, 0.006)], [0.009, 0.0065, 0.006], step=0.003)
+        p.append(blob((s * 0.030, -0.052, 0.058), (0.020, 0.036, 0.032)))
+        p.append(blob((s * 0.032, -0.028, 0.007), (0.010, 0.030, 0.007)))
+        return p
+    tufts = [cone((s * 0.017, 0.090, 0.164), (s * 0.019, 0.088, 0.184), 0.004, 0.0006) for s in (-1.0, 1.0)]
+    mesh = kit.skin(parts + mirror(side), "Squirrel", 0.0018, 4500, extra=tufts)
+    rig = kit.rig(mesh, kit.bones_from_joints(SQUIRREL_JOINTS, SQ_TAILS), rigid_to="head",
+                  force=[("head", lambda co: co.y > 0.082 and co.z > 0.09)])
+    c = kit.Coat(mesh, 512)
+    c.base((0.52, 0.22, 0.08), (0.74, 0.38, 0.16), 900.0, ((0.60, 0.30, 0.12), 40.0, 0.4))
+    c.layer((0.95, 0.92, 0.86), c.both(c.nz(-0.05, -0.6), c.y(-0.09, -0.06)))       # the white belly
+    c.layer((0.95, 0.92, 0.86), c.both(c.y(0.10, 0.12), c.nz(0.2, -0.3)))           # and chin
+    c.layer((0.30, 0.14, 0.06), c.rigid())                                          # the tufts
+    for s in (1.0, -1.0):
+        c.layer((0.92, 0.88, 0.82), c.near((s * 0.021, 0.115, 0.129), 0.009, 0.011))
+        c.layer((0.03, 0.03, 0.03), c.near((s * 0.023, 0.116, 0.129), 0.0065, 0.008))
+    c.layer((0.15, 0.09, 0.08), c.near((0.0, 0.143, 0.112), 0.004, 0.006))
+    c.bake()
+    return mesh, rig
+
+
+# ====================================================================== wild pigs
+PIG_TAILS = dict(body="neck", neck="head", head=(0.0, 0.73, 0.49), ear_l=(-0.10, 0.46, 0.80), ear_r=(0.10, 0.46, 0.80),
+                 tail=(0.0, -0.58, 0.45), fl_u="fl_l", fr_u="fr_l", hl_u="hl_l", hr_u="hr_l",
+                 fl_l=(-0.105, 0.32, 0.0), fr_l=(0.105, 0.32, 0.0), hl_l=(-0.115, -0.38, 0.0), hr_l=(0.115, -0.38, 0.0))
+
+
+def pig(name, boar):
+    """A wild pig on PIG_JOINTS: a deep, narrow body high at the shoulders, a long wedge of a head with a disc
+    of a snout, small upright ears, thin legs and a tufted tail; a boar is heavier in front, with a bristly
+    mane along the spine and tusks."""
+    k = 1.08 if boar else 1.0
+    parts = rings([(-0.52, 0.60, 0.07, 0.08), (-0.46, 0.59, 0.15, 0.19), (-0.30, 0.58, 0.18, 0.23), (-0.05, 0.58, 0.19 * k, 0.25 * k),
+                   (0.18, 0.60, 0.19 * k, 0.27 * k), (0.32, 0.62, 0.16 * k, 0.24 * k)], 0.014)
+    parts += rings([(0.30, 0.64, 0.15 * k, 0.20 * k), (0.42, 0.63, 0.135, 0.17), (0.53, 0.59, 0.105, 0.135),
+                    (0.63, 0.53, 0.072, 0.088), (0.69, 0.50, 0.058, 0.062), (0.715, 0.49, 0.056, 0.058)], 0.010)
+    parts.append(blob((0.0, 0.725, 0.49), (0.054, 0.014, 0.050)))                   # the snout's disc
+    if boar:
+        parts += rings([(-0.25, 0.82, 0.03, 0.04), (0.05, 0.86, 0.04, 0.06), (0.30, 0.83, 0.04, 0.06), (0.42, 0.76, 0.03, 0.04)], 0.012)
+
+    def side(s):
+        p = [blob((s * 0.085, 0.47, 0.76), (0.045, 0.016, 0.068), (-18.0, s * -30.0, 0.0)),                     # ears
+             blob((s * 0.080, 0.525, 0.665), (0.014, 0.014, 0.014))]                                           # eyes
+        for prefix, x, y, top, knee, th in (("f", 0.105, 0.30, 0.46, 0.24, 0.075), ("h", 0.115, -0.34, 0.50, 0.25, 0.10)):
+            yk = y + (0.01 if prefix == "f" else -0.06)
+            p += tube([(s * x, y, top + 0.08), (s * x, (y + yk) * 0.5, (top + knee) * 0.5), (s * x, yk, knee)],
+                      [th * k, th * 0.7, 0.042])
+            p += tube([(s * x, yk, knee), (s * x, yk + 0.02, 0.06)], [0.036, 0.028])
+            p.append(blob((s * x, yk + 0.03, 0.03), (0.030, 0.040, 0.032)))                                    # trotters
+        return p
+    parts += mirror(side)
+    tusks = []
+    if boar:
+        for s in (-1.0, 1.0):
+            tusks += curve_horn([(s * 0.045, 0.64, 0.47), (s * 0.066, 0.67, 0.50), (s * 0.070, 0.645, 0.55)], [0.012, 0.009, 0.002])
+    tusks.append(cone((0.0, -0.55, 0.57), (0.0, -0.59, 0.42), 0.012, 0.004))         # the tail
+    mesh = kit.skin(parts, name, 0.0065, 8000, extra=tusks)
+    rig = kit.rig(mesh, kit.bones_from_joints(PIG_JOINTS, PIG_TAILS), rigid_to=None,
+                  force=[("head", lambda co: co.y > 0.52 and co.z > 0.36)])
+    # (the tail cone goes with the tail; the tusks with the head)
+    tail_g, head_g = mesh.vertex_groups["tail"], mesh.vertex_groups["head"]
+    lo, hi = mesh["rigid"]
+    for v in mesh.data.vertices[lo:hi]:
+        g = tail_g if v.co.y < 0.0 else head_g
+        for other in mesh.vertex_groups:
+            other.remove([v.index])
+        g.add([v.index], 1.0, "REPLACE")
+    c = kit.Coat(mesh, 1024)
+    if boar:
+        c.base((0.18, 0.15, 0.13), (0.34, 0.29, 0.24), 320.0, ((0.26, 0.22, 0.19), 12.0, 0.5))
+    else:
+        c.base((0.24, 0.19, 0.15), (0.42, 0.35, 0.28), 320.0, ((0.33, 0.27, 0.21), 12.0, 0.5))
+    c.layer((0.14, 0.12, 0.10), c.nz(0.7, 0.98), 0.6)                               # dark along the spine
+    c.layer((0.12, 0.10, 0.09), c.z(0.20, 0.08), 0.8)                               # dark legs
+    c.layer((0.06, 0.05, 0.05), c.z(0.07, 0.05))                                    # the trotters
+    c.layer((0.46, 0.38, 0.32), c.both(c.y(0.56, 0.62), c.nz(0.3, -0.2)), 0.5)      # paler about the jaw
+    c.layer((0.34, 0.25, 0.24), c.y(0.712, 0.728))                                  # the snout's disc
+    c.layer((0.50, 0.44, 0.38), c.skin_only(c.noise(900.0, 0.62, 0.75, 2.0, 7.7)), 0.5)   # grizzled bristle tips
+    c.layer((0.88, 0.85, 0.76), c.both(c.rigid(), c.y(0.0, 0.1)))                  # the tusks
+    for s in (1.0, -1.0):
+        c.layer((0.05, 0.04, 0.03), c.near((s * 0.080, 0.525, 0.665), 0.014, 0.017))
+    c.bake()
+    return mesh, rig
+
+
+def boar():
+    return pig("Boar", True)
+
+
+def sow():
+    return pig("Sow", False)
+
+
+BUILD = dict(wolf=wolf, fox=fox, bear=bear, doe=doe, stag=stag, goat=goat, squirrel=squirrel, boar=boar, sow=sow)
+
+
+def main():
+    args = sys.argv[1:]
+    folder = None
+    if "--preview" in args:
+        i = args.index("--preview")
+        folder = args[i + 1]
+        del args[i:i + 2]
+    names = args or list(BUILD)
+    for name in names:
+        kit.clear()
+        mesh, rig = BUILD[name]()
+        if folder:
+            kit.previews(folder, name, mesh)
+        kit.export(os.path.join(OUT, name + ".glb"), mesh, rig)
+
+
+if __name__ == "__main__":
+    main()

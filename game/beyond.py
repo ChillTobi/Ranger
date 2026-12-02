@@ -10,7 +10,7 @@ import numpy as np
 from panda3d.core import BitMask32
 
 from . import config as cfg
-from .animals import Deer, Rabbit
+from .animals import Deer, Rabbit, WildPig
 from .beasts import Wolf
 from .mathutil import heading_to, heading_vec, mat_chain, mat_rot_x, mat_rot_z, mat_translate, turn_towards
 from .meshgen import Mesh, blob, ellipsoid
@@ -130,6 +130,10 @@ class BeyondRabbit(BeyondAnimal, Rabbit):
     pass
 
 
+class BeyondPig(BeyondAnimal, WildPig):
+    pass
+
+
 class PackWolf(BeyondAnimal, Wolf):
     """A wolf of the pack beyond the far meadow: it prowls the forest west of the great river."""
     pack = "beyond"
@@ -152,6 +156,21 @@ class PackWolf(BeyondAnimal, Wolf):
             if 25.0 < far < 100.0 and not self.blocked(x, y) and self.clear_way(x, y):
                 return x, y
         return self.home
+
+
+def spawn_pigs(creatures):
+    """A sounder of wild pigs in the forest south of the trail, west of the great river: a boar, a sow and
+    two piglets (called after all the others, so that their ids are new)."""
+    game = creatures.game
+    ter = game.world.terrain
+    for i, (x, y, kind) in enumerate(((478.0, -78.0, "boar"), (482.0, -74.0, "sow"), (480.0, -71.0, "piglet"),
+                                      (485.0, -76.0, "piglet"))):
+        for r in (0.0, 2.0, 4.0, 6.0):
+            px, py = x + r, y + r * 0.5
+            if not ter.in_river(px, py) and math.hypot(*ter.gradient(px, py)) < 0.6:
+                x, y = px, py
+                break
+        creatures.add(BeyondPig(game, "beyond_pig_%d" % i, x, y, 70.0 * i, kind=kind))
 
 
 def spawn(creatures):

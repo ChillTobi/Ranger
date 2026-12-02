@@ -499,6 +499,10 @@ ANIMALS = dict(
     bear=dict(health=520.0, loot=(("raw_meat", 16), ("bear_hide", 1)), tallow=(1.0, (4, 4))),
     goat=dict(health=48.0, loot=(("raw_meat", 3), ("goat_hide", 1), ("horn", 2))),
     fox=dict(health=22.0, loot=(("fox_pelt", 1),)),            # (no meat on a fox worth the name; the pelt is the thing)
+    # wild pigs: a boar is tough, a sow a little less; a piglet is soon dealt with
+    boar=dict(health=130.0, loot=(("raw_meat", 7), ("hide", 1)), tallow=(0.8, (1, 3))),
+    sow=dict(health=95.0, loot=(("raw_meat", 5), ("hide", 1)), tallow=(0.6, (1, 2))),
+    piglet=dict(health=26.0, loot=(("raw_meat", 2),)),
     duck=dict(health=6.0, loot=(("raw_meat", 1), ("feather", 3))),
 )
 # foxes: shy and quick. By day they lie up near their den a good deal, from dusk to dawn they are about
@@ -838,40 +842,31 @@ WOLF = dict(
     give_up=7.0,                # prowling, a wolf that comes no nearer to where it wants to go for this long goes elsewhere
 )
 
-# the wolf's body from a model file (game/filebody.py). file=None: the wolf built from code, as before.
-WOLF_MODEL = dict(
-    file="models/wolf.glb",     # "Wolf" by OLEKSO (sketchfab.com/oleksabasarab), CC BY-NC 4.0: see models/CREDITS.txt
-    name="wolf_glb",
-    length=1.5,                 # metres from the nose to the tip of the tail
-    clip=None,                  # which clip of the file is the walk (None: the first)
-    neck="herNeck1", head="herHead",                    # joints the head is turned by
-    links={"herHead": ("HeadBone011",)},                # the tongue: hangs from the root, moves with the head
-    jaw=("HeadBone009", "HeadBone010"),                 # opened in a bite
-    feet=("Digit02",),          # the toes: on the ground in a step (they measure how far one cycle goes)
-    pins=("Pelvis", "Spine1", "Spine3", "Ribcage", "herNeck2", "herHead", "LLeg1_03", "RLeg1_06",
-          "LLeg1_015", "RLeg1_021", "Tail1", "Tail3"),  # joints a stuck arrow moves with
-)
+# Animals drawn from model files (game/filebody.py). The models are made for the game in Blender
+# (tools/models/animals.py) on the game's own joints: each joint of the file has the name of the game's joint
+# and lies where it lies, so the game moves the model as it moved the body it built from code (mode
+# "mapped", the map joint to joint) and keeps its size and place (length None, origin "file").
+QUAD_JOINTS = ("body", "neck", "head", "ear_l", "ear_r", "tail", "fl_u", "fl_l", "fr_u", "fr_l", "hl_u", "hl_l",
+               "hr_u", "hr_l")
 
-# the fox's body from a model file. The file brings only an idle (no steps): standing it plays that, moving
-# its legs follow the fox's gait as the game computes it, joint by joint (`map`: old joint -> file joint,
-# or (file joint, joint whose place is the pivot)).
-FOX_MODEL = dict(
-    file="models/fox.glb",      # "Fox Idle" by kenchoo (sketchfab.com/kenchoo), CC BY-NC-ND 4.0: see models/CREDITS.txt
-    name="fox_glb", mode="mapped", length=1.1, idle="Animation",
-    map=dict(body=("Root_bone", "Spine_base"), neck="neck_25", head="head_24", ear_l="Ear.L", ear_r="Ear.R",
-             tail="tail_01", fl_u="thigh_f.L", fl_l="leg_f.L", fr_u="thigh_f.R", fr_l="leg_f.R",
-             hl_u="thigh_b.L", hl_l="shin_b.L", hr_u="thigh_b.R", hr_l="shin_b.R"),
-    links={"shin_f.L": ("Helper_shin_f.L",), "shin_f.R": ("Helper_shin_f.R",),
-           "foot_b.L": ("Helper_foot_b.L",), "foot_b.R": ("Helper_foot_b.R",)},
-    # lying (curled up by day): turns added to the old body's at full lie, fitted so that it rests low with
-    # nothing under the ground: fore paws ahead under the chin, hind legs tucked, the brush round to one side
-    lie_add=dict(fl_u=(0, 48.7, 0), fr_u=(0, 48.7, 0), fl_l=(0, 2.3, 0), fr_l=(0, 2.3, 0),
-                 hl_u=(0, 47.5, 0), hr_u=(0, 47.5, 0), hl_l=(0, -32.5, 0), hr_l=(0, -32.5, 0),
-                 tail=(-35.6, -3.2, 0)),
-    pins=("Spine_base", "Spine_02", "Spine_05", "neck_25", "head_24", "thigh_f.L", "thigh_f.R", "thigh_b.L",
-          "thigh_b.R", "tail_02"),
-)
 
+def own_model(name, joints=QUAD_JOINTS, pins=("body", "neck", "head", "fl_u", "fr_u", "hl_u", "hr_u", "tail")):
+    """The spec of a model made for the game (models/<name>.glb). Without the file the animal is built from
+    code, as before."""
+    return dict(file="models/%s.glb" % name, name=name + "_glb", mode="mapped", length=None, origin="file",
+                map={j: j for j in joints}, pins=pins)
+
+
+WOLF_MODEL = own_model("wolf")
+FOX_MODEL = own_model("fox")
+BEAR_MODEL = own_model("bear")
+DOE_MODEL = own_model("doe")
+STAG_MODEL = own_model("stag")
+GOAT_MODEL = own_model("goat")
+BOAR_MODEL = own_model("boar")
+SOW_MODEL = own_model("sow")
+SQUIRREL_MODEL = own_model("squirrel", ("body", "head", "front", "hind", "tail0", "tail1", "tail2"),
+                           ("body", "head", "hind", "tail1"))
 # the rabbit's body from a model file: the file's one hop plays once for every hop the rabbit makes
 RABBIT_MODEL = dict(
     file="models/rabbit.glb",   # made in Blender by tools/models/rabbit.py (joints named as the game looks for them)

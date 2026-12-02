@@ -124,7 +124,7 @@ def bone_array(mats):
 class GlbModel:
     """One skinned model: mesh arrays in the game's axes, and its clips baked into skinning matrices."""
 
-    def __init__(self, path, length=None, height=None, fps=30.0, forward="auto"):
+    def __init__(self, path, length=None, height=None, fps=30.0, forward="auto", centre=True):
         doc, blob = read_glb(path)
         self.path = path
         self.credit = doc.get("asset", {}).get("extras", {})
@@ -182,6 +182,8 @@ class GlbModel:
         shift = np.array([-0.5 * (pos_m[:, 0].max() + pos_m[:, 0].min()) * k,
                           -0.5 * (pos_m[:, 1].max() + pos_m[:, 1].min()) * k,
                           -pos_m[:, 2].min() * k])
+        if not centre:                  # (a model made on the game's own joints keeps its place)
+            shift[:] = 0.0
         c = np.eye(4)
         c[:3, :3] = self.axes * k
         c[:3, 3] = shift
