@@ -1814,7 +1814,11 @@ class Player:
             game.gfx.set_input("u_plight3_color", LVecBase3f(col[0] * k, col[1] * k, col[2] * k))
             self._flare_light = True
         elif self.arrow_lit and self.weapon == "bow":
-            # a burning arrow on the string lights what is near
+            # a burning arrow on the string lights what is near, and sparks rise from it
+            hx_, hy_, hz_ = self.view.arrow_head_world()
+            game.effects.glow.spawn((hx_, hy_, hz_ + 0.05), (0.0, 0.0, 0.0), 0.09, (1.0, 0.52, 0.14, 0.35), max(dt, 0.001) * 1.5)
+            if game.rng.random() < dt * 14.0:
+                game.effects.ember((hx_, hy_, hz_ + 0.04))
             fx, fy, fz = self.forward()
             flick = 0.84 + 0.12 * math.sin(game.clock * 13.0) + 0.06 * math.sin(game.clock * 29.0)
             col = FLARE["light"]
