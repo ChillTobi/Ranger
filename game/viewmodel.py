@@ -582,17 +582,17 @@ class ViewModel:
         for a in self.arrows.values():
             a.setPos(ARROW_REST_X, bow_nock_y(0.0), 0.0)
             a.hide()
-        # the flame on the head of a fire arrow: tongues of fire that rise from the burning wrap, upright in the
-        # world whichever way the arrow points (turned each frame, see update), round a brighter core; the
-        # cards cross so that it has body from every side
+        # the flame on the head of a fire arrow: layered tongues of fire, all facing the eye (turned each frame,
+        # see update) so that no edge of a card is ever seen, a little apart in depth and side to side so that
+        # the noise in each moves on its own; a lower, brighter core in front
         fl = Mesh()
-        for i in range(4):                              # the outer tongues
-            c = card(0.105, 0.24, (0.13 + i * 0.23, 0.0, 0.0, 0.92))
-            c.transform(mat_chain(mat_translate(0.0, 0.0, -0.035), mat_rot_z(i * 45.0 + 8.0)))
-            fl.add_mesh(c)
-        for i in range(3):                              # the hot core, lower and brighter
-            c = card(0.060, 0.135, (0.61 + i * 0.17, 0.0, 0.0, 1.0))
-            c.transform(mat_chain(mat_translate(0.0, 0.0, -0.025), mat_rot_z(i * 60.0 + 30.0)))
+        for i, (w, h, dx, dy, z0, a) in enumerate(((0.120, 0.25, 0.000, 0.012, -0.040, 0.70),
+                                                   (0.095, 0.22, -0.014, 0.004, -0.036, 0.75),
+                                                   (0.095, 0.20, 0.016, -0.004, -0.034, 0.75),
+                                                   (0.070, 0.15, 0.003, -0.010, -0.028, 0.95),
+                                                   (0.050, 0.10, -0.002, -0.016, -0.022, 1.0))):
+            c = card(w, h, (0.11 + i * 0.19, 0.0, 0.0, a))
+            c.transform(mat_translate(dx, dy, z0))
             fl.add_mesh(c)
         self.arrow_flame_at = self.arrows["fire_arrow"].attachNewNode("arrow_flame_at")
         self.arrow_flame_at.setPos(0.0, ARROW_LENGTH - 0.072, 0.0)          # the middle of the wrap
@@ -734,7 +734,7 @@ class ViewModel:
                 self._flame_t = getattr(self, "_flame_t", 0.0) + dt
                 t = self._flame_t
                 vm = self.gfx.vm_root
-                self.arrow_flame.setHpr(NodePath(), vm.getH(), 0.0, 4.0 * math.sin(t * 5.3))
+                self.arrow_flame.setHpr(NodePath(), vm.getH(), vm.getP(), 4.0 * math.sin(t * 5.3))
                 tall = 1.0 + 0.10 * math.sin(t * 17.0) + 0.07 * math.sin(t * 29.0 + 1.3) + 0.05 * math.sin(t * 7.1)
                 self.arrow_flame.setScale(0.95 + 0.06 * math.sin(t * 11.0), 1.0, tall)
             else:
