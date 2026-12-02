@@ -13,8 +13,25 @@ from .tower import make_barrel
 from .vegetation import Collider, make_log, make_stump
 
 
+_FUR_MODELS = {}                # the furs' model files, read once: "hide", "wolf", "fox", "frame" -> Mesh or None
+
+
+def _model(key, path):
+    if key not in _FUR_MODELS:
+        from .personfile import read_static
+        _FUR_MODELS[key] = read_static(path)
+    m = _FUR_MODELS[key]
+    return m.copy() if m is not None else None
+
+
 def _fur(kind, tm, x, y, turn, wide, long, lift=0.016):
-    """A fur spread on the ground of a tent (under a blanket), in the tent's own space."""
+    """A fur spread on the ground of a tent (under a blanket), in the tent's own space: from its model file
+    (made in Blender by tools/models/furs.py, at its own size, its head toward +Y), else a flat one built here
+    `wide` and `long`."""
+    m = _model(kind or "hide", "models/fur_%s.glb" % (kind or "hide"))
+    if m is not None:
+        m.transform(mat_chain(tm, mat_translate(x, y, lift - 0.012), mat_rot_z(turn)))
+        return m
     from .items import build_pelt
     m = build_pelt(big=kind is None, kind=kind)
     # (the hair side is up: dark, not the pale colour of a scraped hide)
@@ -531,6 +548,18 @@ class Camp:
         fz = terrain.height(fx_, fy_)
         face = math.degrees(math.atan2(-(x - fx_), y - fy_))         # the hide faces the fire
         fm = mat_chain(mat_translate(fx_, fy_, fz), mat_rot_z(face))
+        # from its model file (tools/models/furs.py), else built here
+        m = _model("frame", "models/hide_frame.glb")
+        if m is None:
+            m = self._code_frame()
+        m.transform(fm)
+        node = self.root.attachNewNode(m.to_node("hide_frame"))
+        node.setShader(gfx.shaders.get("object"))
+        node.setTexture(gfx.tex.white)
+        node.setTwoSided(True)
+        self._frame_rest(gfx, terrain, x, y, z, tx, ty, ux, uy, fx_, fy_, fz, face)
+
+    def _code_frame(self):
         wood = (0.44, 0.31, 0.19, 1.0)
         m = Mesh()
         for sx in (-0.95, 0.95):
@@ -558,11 +587,9 @@ class Camp:
             tz_ = 1.88 if pz_ > 1.55 else (0.32 if pz_ < 0.65 else pz_)
             if abs(px_) <= 0.35 or 0.65 <= pz_ <= 1.55:
                 m.add_mesh(tube([(px_, 0.0, pz_), (tx_, 0.0, tz_)], [0.007, 0.007], segs=3, color=(0.76, 0.68, 0.52, 1.0)))
-        m.transform(fm)
-        node = self.root.attachNewNode(m.to_node("hide_frame"))
-        node.setShader(gfx.shaders.get("object"))
-        node.setTexture(gfx.tex.white)
-        node.setTwoSided(True)
+        return m
+
+    def _frame_rest(self, gfx, terrain, x, y, z, tx, ty, ux, uy, fx_, fy_, fz, face):
         a = math.radians(face)
         cx_, cy_ = math.cos(a), math.sin(a)          # (the frame's width runs along its own x)
         for sx in (-0.95, 0.0, 0.95):
