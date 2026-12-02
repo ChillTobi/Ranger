@@ -771,10 +771,11 @@ rate* for what each brings).
 | `cache/` | painted textures, finished sounds and the shaped land; can be deleted, it is rebuilt at the next start |
 | `voices/` | the spoken lines (WAV) and `index.json`, made by `tools/make_voices.py`; not rebuilt by the game |
 | `tools/make_voices.py` | speaks the lines of `game/voices.py` into `voices/` |
-| `models/` | the animals (made in Blender, see `tools/models/`) and the axe as model files (`.glb`), with `CREDITS.txt` |
+| `models/` | the animals, the scouts, the ranger's arms, the knife and the axe as model files (`.glb`, made in Blender, see `tools/models/`), with `CREDITS.txt` |
 | `tools/models/animals.py`, `tools/models/kit.py` | build the wolf, fox, bear, doe, stag, goat, squirrel, boar, sow and the farm's two horses (`models/*.glb`) in Blender on the game's own joints: `pip install bpy`, then `python tools/models/animals.py [names]` (add `--preview DIR` for pictures) |
 | `tools/models/rabbit.py` | builds the rabbit (`models/rabbit.glb`) in Blender: `python tools/models/rabbit.py` (add `--preview DIR` for pictures of it) |
 | `tools/models/knife.py` | builds the hunting knife (`models/knife.glb`) in Blender: a plain working knife without a guard, one edge, a dark patina on the steel and a bright honed edge, wooden scales with brass pins: `python tools/models/knife.py` |
+| `tools/models/axe.py` | builds the woodsman's axe (`models/axe_ranger.glb`) in Blender: a slim head with a modest beard and a bright edge on an ash haft with a leather grip: `python tools/models/axe.py` |
 | `tools/models/arms.py` | builds the ranger's own arm as he sees it (`models/ranger_arm.glb`) in Blender on the joints of `viewmodel.py`: a smooth hand with knuckles, nails and a padded thumb, the bracer and the sleeve (the game mirrors it for the left arm): `python tools/models/arms.py` |
 | `tools/models/people.py` | builds Rayna and Nareen (`models/rayna.glb`, `models/nareen.glb`) in Blender on the game's people's joints, with a jaw, eyelids and brows: `python tools/models/people.py` (add `--preview DIR` for pictures) |
 | `settings.json` | your settings |
