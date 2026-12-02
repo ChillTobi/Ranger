@@ -1,8 +1,8 @@
-"""Build Rayna and Nareen, the two scouts, in Blender and export them to models/rayna.glb and nareen.glb
-(pip install bpy):
+"""Build people in Blender and export them to models/<name>.glb (pip install bpy): Rayna and Nareen, the two
+scouts, and the folk of the hunters' camp: Garrick, Mira, Lilly and old Oswin.
 
-    python tools/models/people.py                     # both
-    python tools/models/people.py --preview DIR rayna
+    python tools/models/people.py                     # all of them
+    python tools/models/people.py --preview DIR rayna garrick
 
 Each is built on the joints of the game's people (game/humanoid.py: JOINTS, with the face's jaw, eyelids and
 brows), standing as the game's people stand at rest, arms down. The skin of every part goes with the joints
@@ -11,7 +11,12 @@ jaw, the upper lids and lashes with the lids, the brows with the brow joints, so
 face (facefile.py). Colours, and what each part is made of (the alpha: see MAT in game/figure.py), are
 written into the vertices' colours, as the game's people have them.
 
-What they wear follows their looks in game/humanoid.py (LOOKS["scout"], LOOKS["scout2"]): black boots,
+What they wear follows their looks in game/humanoid.py (LOOKS): Garrick a brown jerkin over linen sleeves, a
+green cloak, a hunting hat with a red feather, a black beard, an axe through his belt; Mira a linen blouse and
+a long skirt, a green cloak, red hair loose over it, a necklace with a violet stone, a bag of herbs and a
+knife; Lilly a dark red short tunic under a vest of fox fur, red hair in a tail, a knife; Oswin a tunic of
+olive wool, bracers, white hair thin on top and a long white beard. (The quivers on Garrick's and Lilly's
+backs are added by the game: models/quiver.glb.) The scouts (LOOKS["scout"], LOOKS["scout2"]): black boots,
 brown trousers, a dark blue tunic under a cuirass of dark brown leather with guards on the shoulders, brown
 gloves and bracers, a blue scarf, a bedroll slung across the back, a belt with a pouch, a knife and the
 scabbard of a sword; fair hair (Rayna) or black (Nareen) falling below the shoulders, blue eyes and an old
@@ -34,11 +39,15 @@ from game.humanoid import JOINTS, LOOKS  # noqa: E402
 
 OUT = os.path.join(kit.ROOT, "models")
 CZ = 1.668                  # the middle of the head (humanoid.py)
-WHO = dict(rayna="scout", nareen="scout2")
+WHO = dict(rayna="scout", nareen="scout2", garrick="hunter", mira="herbalist", lilly="lilly", oswin="elder")
+# what the looks do not say: a man's face and shoulders, an old one's, a grown woman's figure
+PEOPLE = dict(garrick=dict(male=True), oswin=dict(male=True, old=True), mira=dict(bust=True))
 
 # the parts, each with its own number (a vertex attribute, so the colours and weights know what a vertex is)
 TORSO, HEAD, LEG_L, LEG_R, ARM_L, ARM_R, HAIR, CUIRASS, SKIRT, EYE_L, EYE_R, LID_L, LID_R, BROW_L, BROW_R, \
-    BELT, BEDROLL, STRAP, SCARF, LACES, GUARD_L, GUARD_R, LASH_L, LASH_R, SCAR, LIP_UP, LIP_LOW = range(27)
+    BELT, BEDROLL, STRAP, SCARF, LACES, GUARD_L, GUARD_R, LASH_L, LASH_R, SCAR, LIP_UP, LIP_LOW, \
+    BEARD, MOUSTACHE, HAT, HATBAND, FEATHER, VEST, HEM, CLOAK, CLASP, NECKLACE, STONE, SHEATH, KNIFEGRIP, AXEHAFT, \
+    AXEHEAD, BAG, HERBS, BAGSTRAP, TIE = range(46)
 
 
 def clamp(v, a, b):
@@ -158,7 +167,7 @@ def curve(pts, radii, res=4):
     return bpy.context.active_object
 
 
-def sculpted_head(e):
+def sculpted_head(e, male=False, old=False):
     """The skull and the face, sculpted from one dense sphere by moving its points: the jaw narrowed and
     brought forward, cheekbones, brows and chin pushed out, the sockets of the eyes, the hollows under the
     cheekbones and under the lower lip pressed in, a groove along the line between the lips."""
@@ -176,7 +185,7 @@ def sculpted_head(e):
     nrm = u / np.array([rx, ry, rz])
     nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
     below = np.clip(-u[:, 2], 0.0, 1.0)
-    p[:, 0] = c[0] + (p[:, 0] - c[0]) * (1.0 - 0.30 * below ** 1.5)          # the jaw narrows
+    p[:, 0] = c[0] + (p[:, 0] - c[0]) * (1.0 - (0.20 if male else 0.30) * below ** 1.5)   # the jaw narrows
     p[:, 1] += 0.012 * below                                                   # ... and comes a little forward
 
     def bump(centre, sigma, amount):
@@ -188,7 +197,15 @@ def sculpted_head(e):
         out += bump((s * 0.036, 0.098, CZ + 0.020), 0.014 * e, -0.0068)        # the sockets of the eyes
         out += bump((s * 0.036, 0.102, CZ + 0.046), 0.016, 0.0035)             # the brow
         out += bump((s * 0.075, 0.060, CZ - 0.040), 0.020, -0.0040)            # under the cheekbones
-    out += bump((0.0, 0.098, CZ - 0.104), 0.020, 0.0080)                       # the chin
+    out += bump((0.0, 0.098, CZ - 0.104), 0.020, 0.0110 if male else 0.0080)  # the chin
+    if male:
+        for s in (-1.0, 1.0):
+            out += bump((s * 0.030, 0.104, CZ + 0.040), 0.016, 0.0040)         # a heavier brow
+            out += bump((s * 0.066, 0.040, CZ - 0.085), 0.020, 0.0045)         # the angle of the jaw
+    if old:
+        for s in (-1.0, 1.0):
+            out += bump((s * 0.068, 0.068, CZ - 0.045), 0.016, -0.0035)        # the cheeks fallen in
+            out += bump((s * 0.070, 0.050, CZ + 0.055), 0.016, -0.0025)        # the temples
     out += bump((0.0, 0.106, CZ + 0.004), 0.012, 0.0050)                       # the root of the nose
     out += bump((0.0, 0.108, CZ - 0.078), 0.012, -0.0030)                      # under the lower lip
     out += bump((0.0, 0.112, CZ - 0.012), 0.011, 0.0060)                       # where the nose grows out
@@ -200,11 +217,12 @@ def sculpted_head(e):
     return ob
 
 
-def face_shapes():
+def face_shapes(male=False):
     """The nose (bridge, tip, wings), the lips (the upper with its bow) and the ears: smooth shapes laid on the
     sculpted face, as the game's detailed heads have them (figure.py)."""
-    out = [curve([(0.0, 0.102, CZ + 0.032), (0.0, 0.118, CZ + 0.006), (0.0, 0.129, CZ - 0.013)], [0.0072, 0.0080, 0.0098], 4),
-           blob((0.0, 0.1320, CZ - 0.019), (0.0102, 0.0092, 0.0090), segs=20, rings=14)]
+    m = 1.08 if male else 1.0                       # (a man's nose a little bigger)
+    out = [curve([(0.0, 0.102, CZ + 0.032), (0.0, 0.118, CZ + 0.006), (0.0, 0.129, CZ - 0.013)], [0.0072 * m, 0.0080 * m, 0.0098 * m], 4),
+           blob((0.0, 0.1320, CZ - 0.019), (0.0102 * m, 0.0092 * m, 0.0090 * m), segs=20, rings=14)]
     for s in (-1.0, 1.0):
         out.append(blob((s * 0.0098, 0.1225, CZ - 0.024), (0.0062, 0.0066, 0.0055), segs=16, rings=10))
         ear = blob((s * 0.0905, 0.004, CZ - 0.002), (0.0095, 0.0195, 0.0290), (0.0, 0.0, s * -12.0), segs=18, rings=12)
@@ -230,20 +248,28 @@ def dome(co, r, h, rot):
 # ====================================================================== the body
 def build(name):
     look = LOOKS[WHO[name]]
+    who = PEOPLE.get(name, {})
+    male, old = who.get("male", False), who.get("old", False)
     k = look.get("build", 1.0)
     e = look.get("eye_size", 1.0)
+    robe, short = look.get("robe", False), look.get("short_tunic", False)
     parts = []
 
-    # ---- the torso, with the neck (the tunic, the skin of the neck)
-    torso = [(0.90, 0.150, 0.105), (0.96, 0.168, 0.118), (1.04, 0.160, 0.112), (1.12, 0.150, 0.106), (1.24, 0.170, 0.118),
-             (1.36, 0.186, 0.124), (1.44, 0.188, 0.114), (1.495, 0.120, 0.090), (1.53, 0.064, 0.062), (1.60, 0.050, 0.050)]
+    # ---- the torso, with the neck (the tunic, the skin of the neck); a man's shoulders a little broader
+    sh = 1.06 if male else 1.0
+    torso = [(0.90, 0.150, 0.105), (0.96, 0.168, 0.118), (1.04, 0.160, 0.112), (1.12, 0.150, 0.106), (1.24, 0.170 * sh, 0.118),
+             (1.36, 0.186 * sh, 0.124), (1.44, 0.188 * sh, 0.114), (1.495, 0.120, 0.090), (1.53, 0.064, 0.062), (1.60, 0.050, 0.050)]
     obs = rings([(z, rx * k, ry * k, 0.004 if z > 1.2 else 0.0) for z, rx, ry in torso])
+    if not look.get("armor"):                           # the shoulders, rounded over into the arms
+        obs += [blob((s * 0.165 * k * sh, 0.0, 1.455), (0.070 * k, 0.064 * k, 0.052)) for s in (-1.0, 1.0)]
+    if who.get("bust"):
+        obs += [blob((s * 0.068 * k, 0.098 * k, 1.325), (0.058 * k, 0.040 * k, 0.050)) for s in (-1.0, 1.0)]
     parts.append(part(obs, TORSO, 0.004, 3000))
 
     # ---- the head: one dense sphere sculpted into a skull and a face (no remesh: clean, even skin), with the
     # nose, the lips and the ears as smooth shapes of their own on it
-    shapes, lips = face_shapes()
-    parts.append(part([sculpted_head(e)] + shapes, HEAD))
+    shapes, lips = face_shapes(male)
+    parts.append(part([sculpted_head(e, male, old)] + shapes, HEAD))
     parts += lips
 
     # ---- the eyes, the upper lids (which close), the lashes, the brows
@@ -259,13 +285,15 @@ def build(name):
         parts.append(part([lidob], lid))
         arc = [(ex + s * 0.0125 * e * math.cos(a), ey + (0.0074 + 0.0028 * math.sin(a)) * e,
                 ez + (0.0040 + 0.0042 * math.sin(a)) * e) for a in [0.15 + i * (math.pi - 0.3) / 8 for i in range(9)]]
-        parts.append(part([curve(arc, [0.0009] * 9, 2)], lash))
+        parts.append(part([curve(arc, [0.0009 if not male else 0.0007] * 9, 2)], lash))
         low = [(ex + s * 0.0118 * e * math.cos(a), ey + (0.0068 + 0.0020 * math.sin(a)) * e,
                 ez - (0.0060 + 0.0016 * math.sin(a)) * e) for a in [0.3 + i * (math.pi - 0.6) / 6 for i in range(7)]]
         parts.append(part([curve(low, [0.0014] * 7, 2)], HEAD))
-        bpts = [(s * (0.016 + 0.034 * t), 0.108 - 0.012 * t * t, CZ + 0.040 + 0.010 * (e - 1.0) + 0.010 * math.sin(t * math.pi * 0.85))
+        bw = 1.35 if male else 1.0                                      # (a man's brows heavier, and lower)
+        bpts = [(s * (0.016 + 0.034 * t), 0.108 - 0.012 * t * t,
+                 CZ + 0.040 - (0.004 if male else 0.0) + 0.010 * (e - 1.0) + (0.006 if male else 0.010) * math.sin(t * math.pi * 0.85))
                 for t in [i / 5.0 for i in range(6)]]
-        parts.append(part([curve(bpts, [0.0034, 0.0036, 0.0032, 0.0028, 0.0022, 0.0010], 3)], brow))
+        parts.append(part([curve(bpts, [r * bw for r in (0.0034, 0.0036, 0.0032, 0.0028, 0.0022, 0.0010)], 3)], brow))
     if look.get("scar"):
         pts = []
         for t in [i / 7.0 for i in range(8)]:
@@ -273,26 +301,11 @@ def build(name):
             pts.append((x, skull_y(x * 0.98, z, CZ) + 0.0030 - 0.004 * t, z))
         parts.append(part([curve(pts, [0.0006, 0.0011, 0.0013, 0.0013, 0.0012, 0.0011, 0.0008, 0.0004], 2)], SCAR))
 
-    # ---- the hair: a cap over the crown, the back and the temples, and long hair falling behind the shoulders
-    # (the cap lies behind the face: where its front sinks under the skin of the brow and the temples, the
-    # face's own skin makes the hairline)
-    obs = [blob((0.0, -0.008, CZ + 0.024), (0.100, 0.110, 0.118))]
-    obs += chain([(0.0, -0.070, CZ + 0.020), (0.0, -0.108, CZ - 0.090), (0.0, -0.126, 1.44), (0.0, -0.138, 1.34)],
-                 [0.062, 0.064, 0.058, 0.040], step=0.008, squash=(1.55, 0.7))
-    for s in (-1.0, 1.0):
-        obs += chain([(s * 0.078, -0.010, CZ - 0.010), (s * 0.088, -0.060, CZ - 0.110), (s * 0.098, -0.095, 1.45)],
-                     [0.026, 0.024, 0.014], step=0.006)
-    hair = part(obs, HAIR, 0.0032, 4500)
-    parts.append(hair)
-    locks = [curve([(0.045, 0.070, CZ + 0.095), (0.000, 0.100, CZ + 0.078), (-0.050, 0.097, CZ + 0.058), (-0.084, 0.060, CZ + 0.030)],
-                   [0.012, 0.013, 0.010, 0.004], 3)]                                            # the fringe swept to the left
-    for i in range(9):                                                                          # locks down the back
-        a = -0.8 + i * 0.2
-        x0 = math.sin(a) * 0.09
-        locks.append(curve([(x0, -0.05 - 0.04 * math.cos(a), CZ + 0.05), (x0 * 1.1, -0.11 - 0.02 * math.cos(a), CZ - 0.07),
-                            (x0 * 1.15, -0.13, 1.45), (x0 * 1.1 + 0.01 * (i % 3 - 1), -0.142, 1.33 - 0.01 * (i % 2))],
-                           [0.012, 0.013, 0.011, 0.003], 2))
-    parts.append(part(locks, HAIR))
+    parts += hair(look, who)
+    if look.get("beard"):
+        parts += beard(old)
+    if look.get("hat"):
+        parts += hat()
 
     # ---- the legs: trousers, and boots with a folded cuff; the foot forward
     for s, rid in ((-1.0, LEG_L), (1.0, LEG_R)):
@@ -311,66 +324,368 @@ def build(name):
             obs.append(blob((sx, sy, 0.016), (r, r * 0.9, 0.016)))                               # the sole
         parts.append(part(obs, rid, 0.004, 2200))
 
-    # ---- the tunic's skirt, to above the knee
-    sr = [(1.05, 0.166, 0.118), (0.92, 0.198, 0.144), (0.76, 0.222, 0.166), (0.62, 0.234, 0.178)]
-    parts.append(part(rings([(z, rx * k, ry * k) for z, rx, ry in sr], step=0.010), SKIRT, 0.005, 1600))
+    # ---- the tunic's skirt: to above the knee, to mid thigh (a short tunic), or a long skirt to the ankles
+    if robe:
+        sr = [(1.05, 0.166, 0.118), (0.92, 0.200, 0.150), (0.70, 0.235, 0.185), (0.45, 0.262, 0.215), (0.16, 0.285, 0.240),
+              (0.13, 0.283, 0.238)]
+    elif short:
+        sr = [(1.05, 0.166, 0.118), (0.92, 0.196, 0.142), (0.79, 0.214, 0.158)]
+    else:
+        sr = [(1.05, 0.166, 0.118), (0.92, 0.198, 0.144), (0.76, 0.222, 0.166), (0.62, 0.234, 0.178)]
+    obs = rings([(z, rx * k, ry * k) for z, rx, ry in sr], step=0.010)
+    sk = part(obs, SKIRT, 0.005, 2400 if robe else 1600)
+    if robe:                                        # (folds down the long skirt)
+        for v in sk.data.vertices:
+            a = math.atan2(v.co.y, v.co.x)
+            f = 0.006 * clamp((1.0 - v.co.z) / 0.6, 0.0, 1.0) * math.sin(a * 9.0)
+            v.co.x += math.cos(a) * f
+            v.co.y += math.sin(a) * f
+    parts.append(sk)
 
-    # ---- the arms: sleeves, bracers, gloved hands with a thumb
+    # ---- the arms: sleeves, bracers, hands (gloved, or bare) with a thumb
     for s, rid in ((-1.0, ARM_L), (1.0, ARM_R)):
         def xf(z, s=s):
-            return s * (0.205 + 0.030 * clamp((1.46 - z) / 0.56, 0.0, 1.0)) * k
-        ar = [(1.50, 0.050, 0.054), (1.455, 0.066, 0.068), (1.33, 0.057, 0.060), (1.21, 0.049, 0.052), (1.17, 0.047, 0.050),
-              (1.10, 0.052, 0.055), (1.02, 0.049, 0.052), (0.94, 0.041, 0.044), (0.90, 0.032, 0.035)]
+            return s * (0.205 * (sh if z > 1.33 else 1.0) + 0.030 * clamp((1.46 - z) / 0.56, 0.0, 1.0)) * k
+        top = [(1.50, 0.050, 0.054), (1.455, 0.066, 0.068)] if look.get("armor") else [(1.492, 0.018, 0.020), (1.475, 0.040, 0.044), (1.452, 0.056, 0.060), (1.43, 0.062, 0.064)]
+        ar = top + [(1.33, 0.057, 0.060), (1.21, 0.049, 0.052), (1.17, 0.047, 0.050),
+              (1.10, 0.052 if look.get("bracers") or look.get("gloves") else 0.048, 0.055),
+              (1.02, 0.049 if look.get("bracers") else 0.045, 0.052), (0.94, 0.041, 0.044), (0.90, 0.032, 0.035)]
         obs = rings(ar, xf, step=0.007)
         hx = s * 0.236 * k
-        obs.append(blob((hx, 0.006, 0.842), (0.028, 0.045, 0.060)))
-        obs.append(blob((hx - s * 0.006, 0.048, 0.866), (0.014, 0.022, 0.032)))                # the thumb
+        bare = not look.get("gloves")
+        obs.append(blob((hx, 0.006, 0.842), (0.026 if bare else 0.028, 0.043 if bare else 0.045, 0.060)))
+        obs.append(blob((hx - s * 0.006, 0.048, 0.866), (0.013 if bare else 0.014, 0.021, 0.031)))  # the thumb
         parts.append(part(obs, rid, 0.0032, 2200))
 
-    # ---- the cuirass, laced at the front; guards over the shoulders
-    ar = [(1.02, 0.176, 0.128), (1.12, 0.162, 0.118), (1.24, 0.182, 0.130), (1.36, 0.202, 0.140), (1.44, 0.200, 0.128),
-          (1.475, 0.150, 0.104)]
-    parts.append(part(rings([(z, rx * k, ry * k, 0.004 if z > 1.2 else 0.0) for z, rx, ry in ar], step=0.008), CUIRASS, 0.004, 2600))
-    parts.append(part([blob((0.0, 0.142 * k, 1.16 + i * 0.08), (0.025, 0.005, 0.005)) for i in range(3)], LACES))
-    for s, rid in ((-1.0, GUARD_L), (1.0, GUARD_R)):
-        obs = [dome((s * (0.212 + 0.016 * i) * k, 0.0, z), r, r * 0.6, (0.0, s * 28.0, 0.0))
-               for i, (z, r) in enumerate(((1.462, 0.094), (1.395, 0.084)))]
-        parts.append(part(obs, rid, 0.003, 700, smooth=0))
+    # ---- what is worn over the tunic: a cuirass (the scouts), a fur vest (Lilly), a cloak (Garrick, Mira)
+    if look.get("armor"):
+        ar = [(1.02, 0.176, 0.128), (1.12, 0.162, 0.118), (1.24, 0.182, 0.130), (1.36, 0.202, 0.140), (1.44, 0.200, 0.128),
+              (1.475, 0.150, 0.104)]
+        parts.append(part(rings([(z, rx * k, ry * k, 0.004 if z > 1.2 else 0.0) for z, rx, ry in ar], step=0.008), CUIRASS, 0.004, 2600))
+        parts.append(part([blob((0.0, 0.142 * k, 1.16 + i * 0.08), (0.025, 0.005, 0.005)) for i in range(3)], LACES))
+        for s, rid in ((-1.0, GUARD_L), (1.0, GUARD_R)):
+            obs = [dome((s * (0.212 + 0.016 * i) * k, 0.0, z), r, r * 0.6, (0.0, s * 28.0, 0.0))
+                   for i, (z, r) in enumerate(((1.462, 0.094), (1.395, 0.084)))]
+            parts.append(part(obs, rid, 0.003, 700, smooth=0))
+    if look.get("vest"):
+        parts += vest(k)
+    if look.get("cloak"):
+        parts += cloak(robe, k)
 
     # ---- the scarf: a roll round the neck, a knot at the left of the throat, two ends hanging
-    obs = [blob((math.cos(a) * 0.072, math.sin(a) * 0.070 + 0.004, 1.52 + 0.012 * math.sin(a)), (0.028, 0.028, 0.026))
-           for a in [i * math.tau / 24 for i in range(24)]]
-    obs.append(blob((-0.040, 0.085, 1.50), (0.028, 0.024, 0.026)))
-    obs += chain([(-0.040, 0.095, 1.49), (-0.050, 0.140, 1.40), (-0.055, 0.150, 1.33)], [0.020, 0.018, 0.014], step=0.006,
-                 squash=(1.3, 0.5))
-    obs += chain([(-0.030, 0.095, 1.49), (-0.010, 0.140, 1.42), (0.000, 0.150, 1.36)], [0.018, 0.016, 0.012], step=0.006,
-                 squash=(1.3, 0.5))
-    parts.append(part(obs, SCARF, 0.003, 1400))
+    if look.get("scarf"):
+        obs = [blob((math.cos(a) * 0.072, math.sin(a) * 0.070 + 0.004, 1.52 + 0.012 * math.sin(a)), (0.028, 0.028, 0.026))
+               for a in [i * math.tau / 24 for i in range(24)]]
+        obs.append(blob((-0.040, 0.085, 1.50), (0.028, 0.024, 0.026)))
+        obs += chain([(-0.040, 0.095, 1.49), (-0.050, 0.140, 1.40), (-0.055, 0.150, 1.33)], [0.020, 0.018, 0.014], step=0.006,
+                     squash=(1.3, 0.5))
+        obs += chain([(-0.030, 0.095, 1.49), (-0.010, 0.140, 1.42), (0.000, 0.150, 1.36)], [0.018, 0.016, 0.012], step=0.006,
+                     squash=(1.3, 0.5))
+        parts.append(part(obs, SCARF, 0.003, 1400))
+    if look.get("necklace"):
+        cord = []
+        for i in range(17):
+            a = i / 16 * math.tau
+            front = max(0.0, math.sin(a))
+            cord.append((math.cos(a) * 0.070, 0.012 + math.sin(a) * 0.068 + 0.040 * front ** 2, 1.505 - 0.080 * front ** 2))
+        parts.append(part([curve(cord, [0.0022] * len(cord), 2)], NECKLACE))
+        parts.append(part([blob((0.0, 0.128, 1.405), (0.011, 0.007, 0.016), segs=12, rings=8)], STONE))
 
     # ---- the bedroll across the back, from the right shoulder to the left hip; its ties and its strap
-    parts.append(part(chain([(0.17, -0.15, 1.44), (0.0, -0.18, 1.25), (-0.17, -0.165, 1.06)], [0.064, 0.068, 0.064],
-                            step=0.010), BEDROLL, 0.005, 1400))
-    obs = []
-    for t in (0.18, 0.82):
-        x, y, z = 0.17 - 0.34 * t, -0.15 - 0.03 * math.sin(t * math.pi) - 0.015 * t, 1.44 - 0.38 * t
-        obs += chain([(x + 0.02, y, z + 0.02), (x - 0.02, y, z - 0.02)], [0.071, 0.071], step=0.008)
-    parts.append(part(obs, STRAP, 0.004, 700))
-    parts.append(part(chain([(0.17, -0.12, 1.47), (0.12, 0.10, 1.40), (0.0, 0.152, 1.25), (-0.12, 0.13, 1.10),
-                             (-0.17, -0.10, 1.04)], [0.012] * 5, step=0.006, squash=(1.0, 0.6)), STRAP, 0.003, 700))
+    if look.get("bedroll"):
+        parts.append(part(chain([(0.17, -0.15, 1.44), (0.0, -0.18, 1.25), (-0.17, -0.165, 1.06)], [0.064, 0.068, 0.064],
+                                step=0.010), BEDROLL, 0.005, 1400))
+        obs = []
+        for t in (0.18, 0.82):
+            x, y, z = 0.17 - 0.34 * t, -0.15 - 0.03 * math.sin(t * math.pi) - 0.015 * t, 1.44 - 0.38 * t
+            obs += chain([(x + 0.02, y, z + 0.02), (x - 0.02, y, z - 0.02)], [0.071, 0.071], step=0.008)
+        parts.append(part(obs, STRAP, 0.004, 700))
+        parts.append(part(chain([(0.17, -0.12, 1.47), (0.12, 0.10, 1.40), (0.0, 0.152, 1.25), (-0.12, 0.13, 1.10),
+                                 (-0.17, -0.10, 1.04)], [0.012] * 5, step=0.006, squash=(1.0, 0.6)), STRAP, 0.003, 700))
 
-    # ---- the belt with its buckle, the pouch, the knife on the right hip, the scabbard on the left
+    # ---- the belt with its buckle and the pouch; what hangs from it
     obs = [blob((math.cos(a) * 0.172 * k, math.sin(a) * 0.128 * k, 1.00), (0.014, 0.014, 0.022))
            for a in [i * math.tau / 36 for i in range(36)]]
     obs.append(blob((0.0, 0.130 * k, 1.00), (0.026, 0.008, 0.026)))
-    obs.append(blob((0.135, 0.085, 0.975), (0.044, 0.026, 0.052)))
-    obs += chain([(0.150, -0.075, 1.03), (0.150, -0.075, 0.88)], [0.016, 0.012], step=0.006, squash=(0.7, 1.4))
-    obs += chain([(0.150, -0.075, 1.03), (0.150, -0.075, 1.12)], [0.012, 0.011], step=0.006)
-    obs += chain([(-0.215, 0.008, 0.995), (-0.215, -0.083, 0.19)], [0.014, 0.010], step=0.008, squash=(0.6, 2.0))
+    obs.append(blob((0.135 * k, 0.085 * k, 0.975), (0.044, 0.026, 0.052)))
+    if look.get("scout_knife"):
+        obs += chain([(0.150, -0.075, 1.03), (0.150, -0.075, 0.88)], [0.016, 0.012], step=0.006, squash=(0.7, 1.4))
+        obs += chain([(0.150, -0.075, 1.03), (0.150, -0.075, 1.12)], [0.012, 0.011], step=0.006)
+    if look.get("scabbard"):
+        obs += chain([(-0.215, 0.008, 0.995), (-0.215, -0.083, 0.19)], [0.014, 0.010], step=0.008, squash=(0.6, 2.0))
     parts.append(part(obs, BELT, 0.003, 2200))
+    if look.get("knife"):
+        parts += belt_knife(k)
+    if look.get("belt_axe"):
+        parts += belt_axe(k)
+    if look.get("bag"):
+        parts += herb_bag(k)
 
     mesh = kit._join(parts, name.capitalize())
     bpy.ops.object.shade_smooth()
     return mesh, look
+
+
+def hair(look, who):
+    """The hair: a cap over the crown, the back and the temples (it lies behind the face: where its front sinks
+    under the skin of the brow and the temples, the face's own skin makes the hairline), and what falls from
+    it: long hair behind the shoulders (the scouts), hanging loose to between the shoulder blades with a lock
+    by each cheek (Mira), bound in a tail (Lilly), or short (Garrick, under his hat; Oswin, white and thin
+    on top)."""
+    if look.get("bald"):
+        return []
+    out = []
+    style = ("long" if look.get("long_hair") else "loose" if look.get("hair_loose") else "tail" if look.get("ponytail")
+             else "short")
+    cap = blob((0.0, -0.008, CZ + 0.024), (0.100, 0.110, 0.118))
+    obs = [cap]
+    if style == "long":
+        obs += chain([(0.0, -0.070, CZ + 0.020), (0.0, -0.108, CZ - 0.090), (0.0, -0.126, 1.44), (0.0, -0.138, 1.34)],
+                     [0.062, 0.064, 0.058, 0.040], step=0.008, squash=(1.55, 0.7))
+        for s in (-1.0, 1.0):
+            obs += chain([(s * 0.078, -0.010, CZ - 0.010), (s * 0.088, -0.060, CZ - 0.110), (s * 0.098, -0.095, 1.45)],
+                         [0.026, 0.024, 0.014], step=0.006)
+    elif style == "loose":
+        # (it falls over the cloak)
+        obs += chain([(0.0, -0.070, CZ + 0.030), (0.0, -0.118, CZ - 0.080), (0.0, -0.205, 1.45), (0.0, -0.228, 1.30),
+                      (0.0, -0.232, 1.20)], [0.064, 0.068, 0.064, 0.054, 0.030], step=0.008, squash=(1.65, 0.62))
+        for s in (-1.0, 1.0):
+            obs += chain([(s * 0.080, 0.000, CZ - 0.000), (s * 0.094, 0.006, CZ - 0.110), (s * 0.112, 0.030, 1.46),
+                          (s * 0.108, 0.060, 1.36)], [0.026, 0.026, 0.022, 0.010], step=0.006)
+    elif style == "tail":
+        obs += chain([(0.0, -0.090, CZ + 0.000), (0.0, -0.104, CZ - 0.040)], [0.050, 0.040], step=0.006, squash=(1.2, 0.9))
+    else:
+        obs += chain([(0.0, -0.070, CZ + 0.020), (0.0, -0.100, CZ - 0.070), (0.0, -0.096, CZ - 0.105)],
+                     [0.060, 0.058, 0.040], step=0.008, squash=(1.45, 0.7))
+        for s in (-1.0, 1.0):
+            obs += chain([(s * 0.080, -0.012, CZ - 0.004), (s * 0.084, -0.030, CZ - 0.060)], [0.022, 0.016], step=0.006)
+    h = part(obs, HAIR, 0.0032, 4500)
+    out.append(h)
+    locks = []
+    if style == "long":
+        locks.append(curve([(0.045, 0.070, CZ + 0.095), (0.000, 0.100, CZ + 0.078), (-0.050, 0.097, CZ + 0.058),
+                            (-0.084, 0.060, CZ + 0.030)], [0.012, 0.013, 0.010, 0.004], 3))          # the fringe, swept left
+        for i in range(9):                                                                          # locks down the back
+            a = -0.8 + i * 0.2
+            x0 = math.sin(a) * 0.09
+            locks.append(curve([(x0, -0.05 - 0.04 * math.cos(a), CZ + 0.05), (x0 * 1.1, -0.11 - 0.02 * math.cos(a), CZ - 0.07),
+                                (x0 * 1.15, -0.13, 1.45), (x0 * 1.1 + 0.01 * (i % 3 - 1), -0.142, 1.33 - 0.01 * (i % 2))],
+                               [0.012, 0.013, 0.011, 0.003], 2))
+    elif style == "loose":
+        locks.append(curve([(-0.040, 0.080, CZ + 0.098), (0.010, 0.104, CZ + 0.080), (0.060, 0.094, CZ + 0.056),
+                            (0.086, 0.050, CZ + 0.020)], [0.012, 0.013, 0.010, 0.004], 3))          # parted, to the right
+        for i in range(11):
+            a = -1.0 + i * 0.2
+            x0 = math.sin(a) * 0.10
+            end = 1.19 + 0.02 * (i % 3)
+            locks.append(curve([(x0, -0.05 - 0.04 * math.cos(a), CZ + 0.06), (x0 * 1.15, -0.125 - 0.02 * math.cos(a), CZ - 0.07),
+                                (x0 * 1.25 + 0.006 * (i % 2), -0.222, 1.40), (x0 * 1.2, -0.240, end + 0.08),
+                                (x0 * 1.15 + 0.012 * (i % 3 - 1), -0.240, end)], [0.012, 0.014, 0.013, 0.010, 0.003], 2))
+        for s in (-1.0, 1.0):                                                                       # by the cheeks, waved
+            for j in range(2):
+                locks.append(curve([(s * (0.082 + 0.008 * j), 0.010 + 0.012 * j, CZ + 0.02),
+                                    (s * (0.100 + 0.006 * j), 0.004 + 0.012 * j, CZ - 0.11),
+                                    (s * (0.118 + 0.004 * j), 0.040 + 0.010 * j, 1.44), (s * (0.110 + 0.004 * j), 0.066, 1.35)],
+                                   [0.010, 0.012, 0.010, 0.003], 2))
+    elif style == "tail":
+        locks.append(curve([(-0.070, 0.070, CZ + 0.090), (-0.020, 0.100, CZ + 0.082), (0.040, 0.096, CZ + 0.070),
+                            (0.080, 0.060, CZ + 0.040)], [0.009, 0.010, 0.008, 0.003], 3))         # a short fringe
+        for i in range(7):                                                                          # the tail
+            dx = (i - 3) * 0.006
+            locks.append(curve([(dx * 0.5, -0.112, CZ - 0.030), (dx, -0.150, CZ - 0.12), (dx * 1.3, -0.150, CZ - 0.26),
+                                (dx * 1.1 + 0.004 * (i % 2), -0.132, CZ - 0.40), (dx * 0.6, -0.118, CZ - 0.47 + 0.01 * (i % 3))],
+                               [0.014, 0.016, 0.014, 0.009, 0.002], 2))
+        out.append(part([blob((0.0, -0.108, CZ - 0.034), (0.024, 0.016, 0.016))], TIE))
+    else:
+        for i in range(7):                                                                          # short, at the nape
+            a = -0.9 + i * 0.3
+            x0 = math.sin(a) * 0.085
+            locks.append(curve([(x0, -0.06 - 0.03 * math.cos(a), CZ + 0.03), (x0 * 1.1, -0.100, CZ - 0.06),
+                                (x0 * 1.05, -0.098, CZ - 0.115)], [0.010, 0.011, 0.003], 2))
+    if locks:
+        out.append(part(locks, HAIR))
+    return out
+
+
+def beard(old):
+    """A full beard over the jaw and the chin, and a moustache over the lip (Garrick's black and close;
+    Oswin's white and long, down on to his chest)."""
+    obs = []
+    for s in (-1.0, 1.0):
+        obs += chain([(s * 0.086, 0.010, CZ - 0.020), (s * 0.080, 0.050, CZ - 0.070), (s * 0.050, 0.088, CZ - 0.098),
+                      (0.0, 0.100, CZ - 0.110)], [0.016, 0.020, 0.022, 0.024], step=0.005)
+        obs.append(blob((s * 0.062, 0.084, CZ - 0.058), (0.020, 0.016, 0.026)))       # the cheeks below the cheekbones
+    obs.append(blob((0.0, 0.104, CZ - 0.102), (0.034, 0.022, 0.030)))                 # the chin
+    if old:
+        obs += chain([(0.0, 0.104, CZ - 0.110), (0.0, 0.110, CZ - 0.170), (0.0, 0.112, CZ - 0.240), (0.0, 0.118, CZ - 0.300)],
+                     [0.040, 0.044, 0.034, 0.010], step=0.006, squash=(1.2, 0.6))
+    b = part(obs, BEARD, 0.0028, 3000)
+    cut(b, lambda c: c.y > 0.090 and abs(c.x) < 0.022 and c.z > CZ - 0.072)          # (the mouth stays free)
+    mo = []
+    for s in (-1.0, 1.0):
+        mo.append(curve([(0.0, 0.124, CZ - 0.040), (s * 0.014, 0.121, CZ - 0.044), (s * 0.024, 0.112, CZ - 0.054),
+                         (s * 0.028, 0.104, CZ - 0.070 - (0.02 if old else 0.0))], [0.0052, 0.0058, 0.0046, 0.0018], 3))
+    return [b, part(mo, MOUSTACHE)]
+
+
+def hat():
+    """Garrick's hunting hat: a felt crown with a brim turned a little up at the back, a band, and a red
+    feather stuck in the band."""
+    prof = [(0.185, 0.0), (0.178, 0.010), (0.110, 0.018), (0.104, 0.024), (0.100, 0.070), (0.080, 0.122), (0.040, 0.166),
+            (0.010, 0.178), (0.001, 0.180)]
+    segs = 28
+    bm = bmesh.new()
+    rows = [[bm.verts.new((r * math.cos(i / segs * math.tau), r * math.sin(i / segs * math.tau) * 1.08, z)) for i in range(segs)]
+            for r, z in prof]
+    under = [[bm.verts.new((r * math.cos(i / segs * math.tau), r * math.sin(i / segs * math.tau) * 1.08, z)) for i in range(segs)]
+             for r, z in ((0.104, 0.017), (0.183, -0.002))]
+    for a, b in zip(rows[:-1], rows[1:]):
+        for i in range(segs):
+            bm.faces.new((a[i], a[(i + 1) % segs], b[(i + 1) % segs], b[i]))
+    for i in range(segs):
+        bm.faces.new((under[0][i], under[1][i], under[1][(i + 1) % segs], under[0][(i + 1) % segs]))
+        bm.faces.new((rows[0][i], under[1][i], under[1][(i + 1) % segs], rows[0][(i + 1) % segs])[::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("hat")
+    bm.to_mesh(me)
+    bm.free()
+    h = bpy.data.objects.new("hat", me)
+    bpy.context.scene.collection.objects.link(h)
+    for v in h.data.vertices:                           # the brim up at the back, down a little at the front
+        r = math.hypot(v.co.x, v.co.y)
+        if r > 0.11:
+            v.co.z += (0.030 * max(0.0, -v.co.y / 0.2) - 0.010 * max(0.0, v.co.y / 0.2)) * (r - 0.11) / 0.075
+    sub = h.modifiers.new("s", "SUBSURF")
+    sub.levels = 1
+    bpy.context.view_layer.objects.active = h
+    bpy.ops.object.select_all(action="DESELECT")
+    h.select_set(True)
+    bpy.ops.object.modifier_apply(modifier=sub.name)
+    band = curve([(0.1045 * math.cos(i / 24 * math.tau), 0.1045 * 1.08 * math.sin(i / 24 * math.tau), 0.034) for i in range(25)],
+                 [0.012] * 25, 2)
+    for v in band.data.vertices:                        # (flat against the crown)
+        r = math.hypot(v.co.x, v.co.y / 1.08)
+        if r > 0.1:
+            s = (0.1045 + (r - 0.1045) * 0.25) / r
+            v.co.x *= s
+            v.co.y *= s
+    # the feather: a quill with a vane, stuck in the band at the left and sweeping back
+    fb = bmesh.new()
+    pts = []
+    for i in range(9):
+        t = i / 8
+        x = -0.104 - 0.010 * t
+        y = 0.020 - 0.190 * t
+        z = 0.040 + 0.085 * t - 0.040 * t * t
+        w = 0.018 * math.sin(math.pi * min(1.0, t * 1.1)) + 0.002
+        pts.append(((x, y, z - w * 0.3), (x - 0.004, y + 0.004, z + w)))
+    vs = [(fb.verts.new(a), fb.verts.new(b)) for a, b in pts]
+    for (a0, b0), (a1, b1) in zip(vs[:-1], vs[1:]):
+        fb.faces.new((a0, a1, b1, b0))
+    fme = bpy.data.meshes.new("feather")
+    fb.to_mesh(fme)
+    fb.free()
+    fo = bpy.data.objects.new("feather", fme)
+    bpy.context.scene.collection.objects.link(fo)
+    sol = fo.modifiers.new("t", "SOLIDIFY")
+    sol.thickness = 0.0015
+    bpy.ops.object.select_all(action="DESELECT")
+    fo.select_set(True)
+    bpy.context.view_layer.objects.active = fo
+    bpy.ops.object.modifier_apply(modifier=sol.name)
+    out = []
+    for ob, rid in ((h, HAT), (band, HATBAND), (fo, FEATHER)):
+        ob.rotation_euler = (math.radians(-9.0), 0.0, 0.0)
+        ob.location = (0.0, 0.0, CZ + 0.085)
+        out.append(part([ob], rid))
+    return out
+
+
+def vest(k):
+    """Lilly's vest of fox fur over her tunic, open a little at the throat, pale fur at its hems and round the
+    arm holes."""
+    vr = [(1.00, 0.176, 0.128), (1.10, 0.166, 0.122), (1.24, 0.186, 0.132), (1.36, 0.204, 0.140), (1.45, 0.202, 0.128),
+          (1.48, 0.160, 0.106)]
+    v = part(rings([(z, rx * k, ry * k, 0.004 if z > 1.2 else 0.0) for z, rx, ry in vr], step=0.008), VEST, 0.0035, 3000)
+    cut(v, lambda c: c.y > 0.10 * k and c.z > 1.36 and abs(c.x) < 0.035)              # open at the throat
+    for vv in v.data.vertices:                          # (the fur: tufted)
+        n = vv.normal
+        vv.co += n * 0.0025 * math.sin(vv.co.x * 310.0 + math.sin(vv.co.z * 170.0) * 2.0) * math.sin(vv.co.y * 270.0 + vv.co.z * 90.0)
+    hem = []
+    for i in range(32):
+        a = i / 32 * math.tau
+        hem.append(blob((math.cos(a) * 0.182 * k, math.sin(a) * 0.134 * k, 1.005), (0.020, 0.020, 0.018)))
+    return [v, part(hem, HEM, 0.004, 900)]
+
+
+def cloak(robe, k):
+    """A cloak hanging from the shoulders: round the back and the sides, open in front, down to the calves (to
+    the ankles over a long skirt), with a clasp at the throat. A sheet, given a little thickness, with soft
+    folds."""
+    rows = [(1.565, 0.110, 0.094), (1.54, 0.240, 0.150), (1.50, 0.300, 0.176), (1.42, 0.312, 0.186), (1.25, 0.308, 0.192),
+            (1.00, 0.306, 0.204), (0.80, 0.310, 0.224), (0.32 if robe else 0.50, 0.324, 0.254)]
+    bm = bmesh.new()
+    n = 31
+    vs = []
+    for z, rx, ry in rows:
+        ring = []
+        for i in range(n):
+            a = math.radians(150.0 + 240.0 * i / (n - 1))
+            fold = 0.010 * clamp((1.40 - z) / 0.6, 0.0, 1.0) * math.sin(i * 1.6)
+            ring.append(bm.verts.new((math.cos(a) * (rx * k + fold), math.sin(a) * (ry * k + fold) - 0.014, z)))
+        vs.append(ring)
+    for a, b in zip(vs[:-1], vs[1:]):
+        for i in range(n - 1):
+            bm.faces.new((a[i], b[i], b[i + 1], a[i + 1]))
+    me = bpy.data.meshes.new("cloak")
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("cloak", me)
+    bpy.context.scene.collection.objects.link(ob)
+    sub = ob.modifiers.new("s", "SUBSURF")
+    sub.levels = 1
+    sol = ob.modifiers.new("t", "SOLIDIFY")
+    sol.thickness = 0.006
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    for m in list(ob.modifiers):
+        bpy.ops.object.modifier_apply(modifier=m.name)
+    clasp = blob((0.0, 0.114, 1.47), (0.020, 0.010, 0.020), segs=16, rings=8)
+    return [part([ob], CLOAK), part([clasp], CLASP)]
+
+
+def belt_knife(k):
+    """A knife in its sheath on the left hip, tilted a little forward."""
+    obs = chain([(-0.150 * k, 0.080 * k, 1.00), (-0.170 * k, 0.090 * k, 0.86)], [0.017, 0.010], step=0.005, squash=(0.6, 1.3))
+    grip = chain([(-0.148 * k, 0.078 * k, 1.01), (-0.138 * k, 0.074 * k, 1.09)], [0.011, 0.012], step=0.005)
+    return [part(obs, SHEATH, 0.0025, 500), part(grip, KNIFEGRIP, 0.0025, 400),
+            part([blob((-0.148 * k, 0.078 * k, 1.012), (0.024, 0.010, 0.006))], AXEHEAD)]
+
+
+def belt_axe(k):
+    """Garrick's axe through a loop of his belt on the right hip: the haft hanging down, the head up."""
+    x, y = 0.182 * k, 0.036 * k
+    haft = chain([(x, y, 1.12), (x + 0.02, y, 0.64)], [0.013, 0.011], step=0.006)
+    head = [blob((x - 0.004, y + 0.050, 1.10), (0.010, 0.050, 0.030)), blob((x - 0.004, y + 0.098, 1.098), (0.006, 0.018, 0.050)),
+            blob((x - 0.004, y + 0.006, 1.10), (0.014, 0.020, 0.032))]
+    loop = [blob((x, y, 1.02), (0.022, 0.020, 0.014))]
+    return [part(haft, AXEHAFT, 0.003, 600), part(head, AXEHEAD, 0.0025, 700), part(loop, BELT, 0.003, 300)]
+
+
+def herb_bag(k):
+    """Mira's bag on her right hip, its flap over, herbs looking out of it, its strap over the left shoulder."""
+    bag = [blob((0.215 * k, 0.020, 0.930), (0.085, 0.040, 0.072))]
+    flap = [blob((0.215 * k, 0.040, 0.975), (0.088, 0.030, 0.030))]
+    herbs = []
+    for hx, hy, hz, ln in ((-0.05, 0.0, 0.99, 0.10), (0.0, 0.01, 1.00, 0.12), (0.05, -0.01, 0.99, 0.09), (0.025, 0.012, 0.995, 0.11)):
+        herbs.append(curve([(0.215 * k + hx, 0.010 + hy, hz), (0.215 * k + hx * 1.3, 0.010 + hy, hz + ln * 0.6),
+                            (0.215 * k + hx * 1.6, 0.020 + hy, hz + ln)], [0.006, 0.010, 0.004], 2))
+    strap = curve([(0.20, 0.035, 1.00), (0.17, 0.125, 1.22), (0.02, 0.150, 1.36), (-0.14, 0.105, 1.47), (-0.17, -0.04, 1.48),
+                   (-0.05, -0.135, 1.34), (0.12, -0.105, 1.12), (0.20, 0.0, 1.00)], [0.010] * 8, 2)
+    for v in strap.data.vertices:
+        v.co.x *= k
+    return [part(bag + flap, BAG, 0.004, 1200), part(herbs, HERBS), part([strap], BAGSTRAP)]
 
 
 # ====================================================================== colours and what things are made of
@@ -380,7 +695,8 @@ def paint(mesh, look, name):
     col = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
     me.color_attributes.active_color = col
     skin, hair, eyes = look["skin"], look["hair"], look.get("eyes", (0.3, 0.2, 0.1))
-    tunic, armor, belt = look["tunic"], look["armor"], look["belt"]
+    tunic, armor, belt = look["tunic"], look.get("armor", (0.25, 0.16, 0.10)), look["belt"]
+    old = PEOPLE.get(name, {}).get("old", False)
     lip = (skin[0] * 0.92, skin[1] * 0.76, skin[2] * 0.76)
 
     def shade(c, f):
@@ -409,6 +725,9 @@ def paint(mesh, look, name):
                     c = (0.22, 0.13, 0.11)
             if p.y < 0.07:
                 c = shade(c, 0.96)
+            if old and p.y > 0.06 and CZ + 0.050 < p.z < CZ + 0.095 and abs(p.x) < 0.05:
+                if math.sin(p.z * 520.0) > 0.75:                        # lines across the brow
+                    c = shade(c, 0.86)
         elif r in (LIP_UP, LIP_LOW):
             c, m = lip, "skin"
         elif r in (EYE_L, EYE_R):
@@ -448,9 +767,11 @@ def paint(mesh, look, name):
             if p.z > 1.10:
                 c, m = look["sleeves"], "cloth"
             elif p.z > 0.93:
-                c, m = look["bracers"], "leather"
-            else:
+                c, m = (look["bracers"], "leather") if look.get("bracers") else (shade(look["sleeves"], 0.92), "cloth")
+            elif look.get("gloves"):
                 c, m = look["gloves"], "leather"
+            else:
+                c, m = skin, "skin"
         elif r == CUIRASS:
             edge = p.z < 1.035 or p.z > 1.46
             c, m = shade(armor, 0.75 if edge else 1.0), "leather"
@@ -477,6 +798,42 @@ def paint(mesh, look, name):
                 c = (0.32, 0.22, 0.14)                                  # the knife's grip
             if abs(p.x) < 0.03 and p.y > 0.12:
                 c, m = (0.62, 0.52, 0.26), "metal"                      # the buckle
+        elif r in (BEARD, MOUSTACHE):
+            c, m = shade(look["beard"], 0.85 + 0.30 * noise(p, 260.0)), "hair"
+        elif r == HAT:
+            c, m = shade(look["hat"], 0.80 if p.z < CZ + 0.105 and math.hypot(p.x, p.y) > 0.11 else 1.0), "wool"
+        elif r == HATBAND:
+            c, m = (0.14, 0.11, 0.09), "leather"
+        elif r == FEATHER:
+            c = (0.72, 0.16, 0.12) if noise(p, 400.0) > 0.2 else (0.20, 0.12, 0.10)
+        elif r == VEST:
+            c, m = shade(look["vest"], 0.80 + 0.30 * noise(p, 300.0)), "hair"
+        elif r == HEM:
+            c, m = shade((0.92, 0.86, 0.76), 0.90 + 0.12 * noise(p, 300.0)), "hair"
+        elif r == CLOAK:
+            c, m = shade(look["cloak"], 1.0 - 0.12 * clamp((1.4 - p.z) / 0.9, 0.0, 1.0)), "wool"
+        elif r == CLASP:
+            c, m = (0.70, 0.58, 0.28), "metal"
+        elif r == NECKLACE:
+            c = (0.30, 0.22, 0.14)
+        elif r == STONE:
+            c = look["necklace"]
+        elif r == SHEATH:
+            c, m = shade(belt, 0.8), "leather"
+        elif r == KNIFEGRIP:
+            c = (0.30, 0.20, 0.12)
+        elif r == AXEHAFT:
+            c = (0.46, 0.33, 0.20)
+        elif r == AXEHEAD:
+            c, m = ((0.70, 0.71, 0.73) if p.y > 0.12 else (0.40, 0.41, 0.44)), "metal"
+        elif r == BAG:
+            c, m = shade(look["bag"], 0.8 if p.z > 0.96 else 1.0), "leather"
+        elif r == HERBS:
+            c = (0.30, 0.50, 0.20) if p.x < 0.22 else ((0.85, 0.82, 0.70) if p.z > 1.06 else (0.38, 0.58, 0.24))
+        elif r == BAGSTRAP:
+            c, m = shade(look["bag"], 0.7), "leather"
+        elif r == TIE:
+            c, m = (0.22, 0.14, 0.08), "leather"
         else:
             c = (1.0, 0.0, 1.0)
         col.data[v.index].color = (c[0], c[1], c[2], MAT[m])
@@ -492,20 +849,35 @@ def weights(mesh):
         p = v.co
         r = int(round(reg[v.index].value))
         side = "l" if p.x < 0.0 else "r"
-        if r in (TORSO, CUIRASS, BEDROLL, STRAP, LACES):
+        if r in (TORSO, CUIRASS, BEDROLL, STRAP, LACES, VEST, HEM):
             if p.z > 1.50 and r == TORSO:
                 w = sstep(1.50, 1.58, p.z)
                 out.append((("head", w), ("chest", 1.0 - w)))
             else:
                 w = sstep(1.03, 1.23, p.z)
                 out.append((("chest", w), ("pelvis", 1.0 - w)))
-        elif r == SCARF:
+        elif r in (SCARF, NECKLACE, STONE, CLASP):
             out.append((("chest", 1.0),))
+        elif r == CLOAK:
+            w = sstep(0.93, 1.33, p.z)
+            out.append((("chest", w), ("pelvis", 1.0 - w)))
+        elif r in (SHEATH, KNIFEGRIP, AXEHAFT, AXEHEAD, BAG, HERBS):
+            out.append((("pelvis", 1.0),))
+        elif r == BAGSTRAP:
+            w = sstep(1.05, 1.25, p.z)
+            out.append((("chest", w), ("pelvis", 1.0 - w)))
+        elif r in (HAT, HATBAND, FEATHER, MOUSTACHE, TIE):
+            out.append((("head", 1.0),))
+        elif r == BEARD:
+            # below the mouth it goes with the jaw (the chin, and a long beard's length); over the cheeks with the head
+            w = sstep(CZ - 0.040, CZ - 0.075, p.z) * sstep(0.000, 0.050, p.y)
+            out.append((("jaw", w), ("head", 1.0 - w)))
         elif r == BELT:
             out.append((("pelvis", 1.0),))
         elif r == SKIRT:
-            wl = clamp((1.0 - p.z) / 0.42, 0.0, 1.0) * 0.62 * clamp(abs(p.x) / 0.08, 0.0, 1.0)
-            out.append((("pelvis", 1.0 - wl), ("thigh_" + side, wl)))
+            robe = p.z < 0.55
+            wl = clamp((1.0 - p.z) / 0.42, 0.0, 1.0) * (0.72 if robe else 0.62) * clamp(abs(p.x) / 0.08, 0.0, 1.0)
+            out.append((("pelvis", 1.0 - wl), (("shin_" if p.z < 0.50 else "thigh_") + side, wl)))
         elif r in (LEG_L, LEG_R):
             side = "l" if r == LEG_L else "r"
             if p.z > 0.94:

@@ -834,6 +834,10 @@ def _build_stick(burnt):
 
 
 def build_steel():
+    from .personfile import read_static
+    f = read_static("models/steel.glb")          # (made in Blender: tools/models/)
+    if f is not None:
+        return f
     m = Mesh()
     pts = [(0.032 * math.cos(a), 0.0, 0.032 * math.sin(a)) for a in np.linspace(-2.3, 2.3, 10)]
     m.add_mesh(tube(pts, [0.0055] * len(pts), segs=6, cap_start=True, cap_end=True, color=STEEL_DARK))
@@ -841,6 +845,10 @@ def build_steel():
 
 
 def build_flint():
+    from .personfile import read_static
+    f = read_static("models/flint.glb")          # (made in Blender: tools/models/)
+    if f is not None:
+        return f
     return ellipsoid(0.024, 0.012, 0.017, 7, 5, (0.27, 0.25, 0.27, 1.0), (0.0, 0.0, 0.0))
 
 
@@ -1197,6 +1205,10 @@ def build_blanket_flat():
 
 def build_pipe():
     """Held by the bowl: the bowl stands at the origin, the stem runs back (-Y) to the mouth."""
+    from .personfile import read_static
+    f = read_static("models/pipe.glb")          # (made in Blender: tools/models/)
+    if f is not None:
+        return f
     wood = (0.36, 0.20, 0.11, 1.0)
     m = lathe([(0.0, -0.012), (0.014, -0.012), (0.019, 0.0), (0.019, 0.026), (0.016, 0.030), (0.016, 0.030),
                (0.012, 0.030), (0.012, 0.030), (0.010, 0.006), (0.0, 0.004)], 9, wood)
@@ -1525,6 +1537,10 @@ def build_walnut():
 def build_sword():
     """Rayna's sword: a straight double-edged blade, a crossguard, a leather-wrapped grip and a round
     pommel. Held like the axe: the grip at the origin, the blade along +Y."""
+    from .personfile import read_static
+    f = read_static("models/sword.glb")          # (made in Blender: tools/models/)
+    if f is not None:
+        return f
     m = Mesh()
     m.add_mesh(tube([(0, -0.10, 0), (0, 0.0, 0), (0, 0.06, 0)], [0.015, 0.016, 0.015], segs=7, color=LEATHER))
     m.add_mesh(ellipsoid(0.022, 0.02, 0.022, 8, 5, STEEL_DARK, (0.0, -0.115, 0.0)))
