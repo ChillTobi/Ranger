@@ -865,6 +865,7 @@ STAG_MODEL = own_model("stag")
 GOAT_MODEL = own_model("goat")
 BOAR_MODEL = own_model("boar")
 SOW_MODEL = own_model("sow")
+HORSE_MODELS = dict(horse_bay=own_model("horse_bay"), horse_grey=own_model("horse_grey"))     # the farm's horses
 SQUIRREL_MODEL = own_model("squirrel", ("body", "head", "front", "hind", "tail0", "tail1", "tail2"),
                            ("body", "head", "hind", "tail1"))
 # the rabbit's body from a model file: the file's one hop plays once for every hop the rabbit makes

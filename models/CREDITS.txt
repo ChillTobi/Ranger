@@ -2,7 +2,8 @@ Models used by the game
 
 The animals are made for the game in Blender, by scripts in tools/models/ (pip install bpy):
 
-  python tools/models/animals.py      wolf, fox, bear, doe, stag, goat, squirrel, boar, sow
+  python tools/models/animals.py      wolf, fox, bear, doe, stag, goat, squirrel, boar, sow,
+                                      horse_bay, horse_grey (the farm's horses)
   python tools/models/rabbit.py       rabbit
 
 They replace the models the game used before: "Wolf" by OLEKSO (CC BY-NC 4.0), "Fox Idle" by kenchoo

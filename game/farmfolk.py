@@ -12,6 +12,7 @@ from .animals import Deer
 from .items import make_item
 from .mathutil import angle_diff, clamp, damp, heading_to, heading_vec
 from .npc import Friend
+from .stats import HORSE_MODELS
 
 HOURS = dict(wake=6.0, work=7.0, home=19.0, sleep=22.0)
 
@@ -416,10 +417,10 @@ class Horse(Deer):
     height = 2.3
     reach = 2.8
     corpse_time = 1e9
-    use_files = False               # (the horses keep the body built from code)
 
     def __init__(self, game, cid, x, y, yaw=0.0, model="horse_bay", name="Bess", about=""):
         self.model_key = model
+        self.file_model = HORSE_MODELS.get(model)      # (drawn from models/horse_*.glb when it is there)
         super().__init__(game, cid, x, y, yaw, buck=False)
         self.name = name
         self.about = about

@@ -1,6 +1,6 @@
 """Build the game's animals in Blender and export them to models/ (pip install bpy):
 
-    python tools/models/animals.py                        # all of them
+    python tools/models/animals.py                        # all of them (and the farm's horses)
     python tools/models/animals.py wolf bear              # some of them
     python tools/models/animals.py --preview DIR wolf     # ... and pictures of each into DIR
 
@@ -390,7 +390,81 @@ def sow():
     return pig("Sow", False)
 
 
-BUILD = dict(wolf=wolf, fox=fox, bear=bear, doe=doe, stag=stag, goat=goat, squirrel=squirrel, boar=boar, sow=sow)
+# ====================================================================== the farm's horses
+HORSE_TAILS = dict(DEER_TAILS, head=(0.0, 0.935, 1.30), ear_l=(-0.05, 0.58, 1.72), ear_r=(0.05, 0.58, 1.72),
+                   tail=(0.0, -0.79, 0.44))
+
+
+MANE = [(0.0, 0.27, 1.22), (0.0, 0.35, 1.34), (0.0, 0.43, 1.47), (0.0, 0.50, 1.58), (0.0, 0.555, 1.645)]
+TAIL = [(0.0, -0.67, 1.06), (0.0, -0.75, 1.02), (0.0, -0.80, 0.86), (0.0, -0.81, 0.62), (0.0, -0.79, 0.44)]
+
+
+def horse(name, coat):
+    """A horse on the deer's joints (the game draws it half as large again): a deep, heavy body with a round
+    rump, a thick arched neck with a mane along its crest, a long head, small ears, a forelock, sturdy legs
+    with feathered fetlocks and broad hooves, and a long tail."""
+    parts = rings([(-0.68, 1.01, 0.10, 0.10), (-0.62, 1.02, 0.20, 0.21), (-0.44, 1.00, 0.24, 0.25), (-0.12, 0.96, 0.25, 0.26),
+                   (0.18, 0.97, 0.25, 0.27), (0.38, 1.00, 0.22, 0.26), (0.50, 1.05, 0.14, 0.18)], 0.014)
+    parts += mirror(lambda s: [blob((s * 0.10, -0.50, 1.04), (0.15, 0.20, 0.20))])     # the round quarters
+    parts += rings([(0.30, 1.06, 0.14, 0.22), (0.42, 1.22, 0.12, 0.19), (0.51, 1.38, 0.10, 0.15), (0.58, 1.50, 0.085, 0.115)], 0.012)
+    parts += tube(MANE, [0.040, 0.044, 0.042, 0.036, 0.026], step=0.008, squash=0.6)       # the mane along the crest
+    parts += rings([(0.55, 1.57, 0.072, 0.092), (0.62, 1.56, 0.078, 0.100), (0.72, 1.49, 0.066, 0.086),
+                    (0.84, 1.39, 0.056, 0.070), (0.90, 1.335, 0.056, 0.062), (0.93, 1.31, 0.046, 0.050)], 0.010)
+    parts += tube([(0.0, 0.58, 1.64), (0.0, 0.64, 1.60), (0.0, 0.67, 1.55)], [0.025, 0.02, 0.01], step=0.006, squash=1.4)   # forelock
+    parts += tube(TAIL, [0.045, 0.06, 0.07, 0.066, 0.03], step=0.012, squash=0.8)         # the tail
+
+    def side(s):
+        p = [blob((s * 0.045, 0.585, 1.665), (0.024, 0.014, 0.06), (-6.0, s * -14.0, 0.0)),     # ears
+             blob((s * 0.064, 0.66, 1.545), (0.016, 0.016, 0.016)),                            # eyes
+             blob((s * 0.048, 0.66, 1.47), (0.05, 0.08, 0.065))]                               # cheeks
+        for prefix, x, yu, yl, zu, zl, th in (("f", 0.12, 0.36, 0.37, 0.88, 0.46, 0.085), ("h", 0.13, -0.47, -0.57, 0.92, 0.47, 0.11)):
+            foot = yl + (0.05 if prefix == "h" else 0.0)
+            p += tube([(s * x * 0.85, yu, zu + 0.10), (s * x, yu, zu - 0.04), (s * x, (yu + yl) * 0.5, (zu + zl) * 0.5),
+                       (s * x, yl, zl + 0.03)], [th * 1.2, th * 1.15, th * 0.72, 0.050])
+            p += tube([(s * x, yl, zl + 0.03), (s * x, (yl + foot) * 0.5, zl * 0.55), (s * x, foot, 0.10)], [0.046, 0.036, 0.040])
+            p.append(blob((s * x, foot, 0.10), (0.050, 0.055, 0.04)))                           # the fetlock's feather
+            p.append(blob((s * x, foot + 0.012, 0.045), (0.048, 0.054, 0.046)))                 # the hoof
+        return p
+    parts += mirror(side)
+    mesh = kit.skin(parts, name, 0.0065, 10000)
+    rig = kit.rig(mesh, kit.bones_from_joints(DEER_JOINTS, HORSE_TAILS),
+                  force=[("head", lambda co: co.y > 0.58 and co.z > 1.40)])
+    c = kit.Coat(mesh, 1024)
+    hair = c.either(c.along(MANE, 0.052, 0.064), c.along(TAIL[1:], 0.078, 0.09),                   # mane and tail
+                    c.near((0.0, 0.62, 1.62), 0.035, 0.05))                                       # the forelock
+    legs = c.z(0.46, 0.38)
+    eyes = [(s * 0.064, 0.66, 1.545) for s in (1.0, -1.0)]
+    if coat == "bay":
+        c.base((0.36, 0.19, 0.10), (0.48, 0.28, 0.15), 260.0, ((0.44, 0.25, 0.13), 10.0, 0.35))
+        c.layer((0.30, 0.16, 0.08), c.nz(0.6, 0.97), 0.4)
+        c.layer((0.08, 0.06, 0.05), legs)                                               # black points: legs ...
+        c.layer((0.07, 0.06, 0.05), hair)                                               # ... mane and tail
+        c.layer((0.93, 0.91, 0.86), c.both(c.absx(0.026, 0.012), c.y(0.64, 0.68), c.nz(0.1, 0.5)))   # the blaze
+    else:
+        c.base((0.62, 0.61, 0.59), (0.80, 0.79, 0.77), 260.0, ((0.88, 0.87, 0.85), 7.0, 0.55))       # dapples
+        c.layer((0.50, 0.49, 0.48), legs, 0.8)
+        c.layer((0.88, 0.87, 0.84), hair)
+        socks = c.both(c.z(0.32, 0.26), c.either(c.both(c.x(0.0, -0.05), c.y(0.0, 0.2)), c.both(c.x(0.0, 0.05), c.y(0.0, -0.2))))
+        c.layer((0.95, 0.94, 0.91), socks)                                              # white socks, near fore and off hind
+    c.layer((0.06, 0.05, 0.05), c.z(0.05, 0.03))                                        # the hooves' rims
+    c.layer((0.20, 0.17, 0.15), c.both(c.z(0.10, 0.07), c.z(0.0, 0.02)), 0.8)            # the hooves
+    c.layer((0.16, 0.13, 0.12), c.y(0.885, 0.915), 0.8)                                 # the dark muzzle
+    for e in eyes:
+        c.layer((0.04, 0.03, 0.03), c.near(e, 0.017, 0.020))
+    c.bake()
+    return mesh, rig
+
+
+def horse_bay():
+    return horse("HorseBay", "bay")
+
+
+def horse_grey():
+    return horse("HorseGrey", "grey")
+
+
+BUILD = dict(wolf=wolf, fox=fox, bear=bear, doe=doe, stag=stag, goat=goat, squirrel=squirrel, boar=boar, sow=sow,
+             horse_bay=horse_bay, horse_grey=horse_grey)
 
 
 def main():

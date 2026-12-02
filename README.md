@@ -767,7 +767,7 @@ rate* for what each brings).
 | `voices/` | the spoken lines (WAV) and `index.json`, made by `tools/make_voices.py`; not rebuilt by the game |
 | `tools/make_voices.py` | speaks the lines of `game/voices.py` into `voices/` |
 | `models/` | the animals (made in Blender, see `tools/models/`) and the axe as model files (`.glb`), with `CREDITS.txt` |
-| `tools/models/animals.py`, `tools/models/kit.py` | build the wolf, fox, bear, doe, stag, goat, squirrel, boar and sow (`models/*.glb`) in Blender on the game's own joints: `pip install bpy`, then `python tools/models/animals.py [names]` (add `--preview DIR` for pictures) |
+| `tools/models/animals.py`, `tools/models/kit.py` | build the wolf, fox, bear, doe, stag, goat, squirrel, boar, sow and the farm's two horses (`models/*.glb`) in Blender on the game's own joints: `pip install bpy`, then `python tools/models/animals.py [names]` (add `--preview DIR` for pictures) |
 | `tools/models/rabbit.py` | builds the rabbit (`models/rabbit.glb`) in Blender: `python tools/models/rabbit.py` (add `--preview DIR` for pictures of it) |
 | `settings.json` | your settings |
 | `tests/` | scripted test sessions (see below) |
