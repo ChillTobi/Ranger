@@ -82,8 +82,8 @@ check("the far meadow is wider and goes on eastwards: open grass along the trail
       and not any(370.0 < x < 475.0 and abs(y - cfg.BEYOND_AXIS) < 18.0 for x, y, _k in veg.tree_positions))
 forest = [(x, y) for x, y, _k in veg.tree_positions if 480.0 < x < 524.0 and -80.0 < y < 10.0]
 forest2 = [(x, y) for x, y, _k in veg.tree_positions if 556.0 < x < 590.0 and -80.0 < y < 10.0]
-check("then it ends in a forest, and beyond the river the trail goes on through the forest again",
-      len(forest) > 60 and len(forest2) > 40, "%d and %d trees" % (len(forest), len(forest2)))
+check("then it ends in a forest; beyond the river the land lies open, but for a few trees along the bank",
+      len(forest) > 60 and len(forest2) < 12, "%d and %d trees" % (len(forest), len(forest2)))
 fx, fy = cfg.FIELDS["centre"]
 check("and ends in open land: a meadow and a field of grain, no trees on them",
       ter.beyond_open(fx, fy) > 0.9 and ter.grain_at(622.0, -58.0) > 0.9
