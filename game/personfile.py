@@ -31,6 +31,32 @@ def read(path, joint_index):
     return m
 
 
+def read_static(path):
+    """A model file of one thing that does not move (a knife, made in Blender in the game's own axes and at
+    its own size, its colours in the vertices), as the game's own Mesh; None if there is no such file."""
+    path = os.path.join(ROOT, path)
+    if not os.path.isfile(path):
+        return None
+    doc, blob = read_glb(path)
+    out = Mesh()
+    for node in doc["nodes"]:
+        if "mesh" not in node:
+            continue
+        t = np.array(node.get("translation", (0.0, 0.0, 0.0)))
+        for prim in doc["meshes"][node["mesh"]]["primitives"]:
+            at = prim["attributes"]
+            pos = _accessor(doc, blob, at["POSITION"]).astype(np.float64) + t
+            nrm = _accessor(doc, blob, at["NORMAL"]).astype(np.float64)
+            col = _accessor(doc, blob, at["COLOR_0"]).astype(np.float32) if "COLOR_0" in at else np.ones((len(pos), 4), np.float32)
+            tri = _accessor(doc, blob, prim["indices"]).reshape(-1, 3).astype(np.int64)
+            pos = np.stack([pos[:, 0], -pos[:, 2], pos[:, 1]], axis=1)
+            nrm = np.stack([nrm[:, 0], -nrm[:, 2], nrm[:, 1]], axis=1)
+            if col.shape[1] == 3:
+                col = np.concatenate([col, np.ones((len(col), 1), np.float32)], axis=1)
+            out.add(pos, nrm, None, tri, col)
+    return out
+
+
 def _arrays(path, joint_index):
     doc, blob = read_glb(path)
     nodes = doc["nodes"]
