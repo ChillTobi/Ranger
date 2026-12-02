@@ -7,7 +7,7 @@ import numpy as np
 
 from . import config as cfg
 from .mathutil import heading_to, mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_translate
-from .meshgen import Mesh, blob, cylinder, ellipsoid, quad, tube
+from .meshgen import Mesh, blob, box, cylinder, ellipsoid, quad, tube
 from .texgen import bark_u
 from .vegetation import Collider, make_log
 
@@ -139,6 +139,7 @@ class Landmarks:
         self._river(rocks)
         self._high(rocks)
         self._mine(rocks)
+        self._diggings(rocks)
         rock_np = self.root.attachNewNode(rocks.to_node("landmark_rocks"))
         rock_np.setShader(gfx.shaders.get("object"))
         rock_np.setTexture(gfx.tex.rock)
@@ -299,6 +300,146 @@ class Landmarks:
         self.orc_fire = (ox + 1.5, oy - 1.0, ter.height(ox + 1.5, oy - 1.0))
         for da, r, s in ((0.6, 3.4, 0.7), (2.3, 3.6, 0.8), (4.1, 3.2, 0.6), (5.3, 6.5, 1.3), (1.4, 7.4, 1.6)):
             stone(self.orc_fire[0] + math.cos(da) * r, self.orc_fire[1] + math.sin(da) * r, s, 0.75, True)
+
+    # ------------------------------------------------------------------ the old diggings north of the orcs
+    def _diggings(self, rocks):
+        """The old mining site at the end of the path along the glacier: a yard at the foot of a face of
+        rock, an adit with a timbered mouth that goes a little way into the mountain and ends in a fall
+        of rock, a heap of spoil, a cart on its side, rails, and a shed that has fallen in."""
+        ter = self.terrain
+        rng = np.random.default_rng(cfg.WORLD_SEED + 283)
+        adit = ter.adit
+        ux, uy = adit["dir"]
+        ox, oy = adit["origin"]
+        floor = adit["floor"]
+        lip, back = adit["lip_r"], adit["back_r"]
+        turn = cfg.MINING_ADIT["angle"] - 90.0
+        yx, yy, yz = ter.mining_yard
+
+        def at(along, side):
+            return ox + ux * along - uy * side, oy + uy * along + ux * side
+
+        self._ceiling(rocks, adit)
+        # the end of the gallery: the roof came down, and the rock lies heaped to the ceiling
+        for k in range(9):
+            along = back - rng.uniform(0.4, 2.6)
+            side = rng.uniform(-1.1, 1.1)
+            s_ = rng.uniform(0.45, 0.9)
+            x, y = at(along, side)
+            z = floor + rng.uniform(0.0, 1.4) * (1.0 - abs(side) / 1.6)
+            m = blob(s_, s_ * 1.1, s_ * 0.75, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.3, uv_scale=0.4)
+            m.transform(mat_chain(mat_translate(x, y, z), mat_rot_z(rng.random() * 360.0)))
+            _rock(m, rng.uniform(0.62, 0.78), 0.05)
+            rocks.add_mesh(m)
+        x, y = at(back - 1.3, 0.0)
+        self.colliders.append(Collider(x, y, 1.6, floor - 0.5, floor + 2.6, "rock"))
+        self.adit_fall = (x, y, floor)
+        # spoil heaps beside the yard: the rock they brought out
+        for along, side, s_ in ((-1.0, 7.6, 1.9), (-4.5, 8.4, 1.3), (1.2, -7.4, 1.5)):
+            x, y = at(along, side)
+            z = ter.height(x, y)
+            m = blob(s_ * 1.3, s_ * 1.6, s_ * 0.6, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.3, uv_scale=0.4)
+            m.transform(mat_chain(mat_translate(x, y, z + s_ * 0.05), mat_rot_z(rng.random() * 360.0)))
+            _rock(m, rng.uniform(0.66, 0.80), 0.0)
+            rocks.add_mesh(m)
+            self.colliders.append(Collider(x, y, s_ * 1.2, z - 0.5, z + s_ * 0.55, "rock"))
+        for k in range(14):                                 # loose stones about the yard
+            a = rng.uniform(0.0, math.tau)
+            r = rng.uniform(2.5, cfg.MINING_YARD_RADIUS - 0.5)
+            x, y = yx + math.cos(a) * r, yy + math.sin(a) * r
+            s_ = rng.uniform(0.10, 0.28)
+            m = blob(s_, s_, s_ * 0.6, seed=int(rng.integers(1 << 30)), subdiv=1, rough=0.25, uv_scale=0.5)
+            m.transform(mat_translate(x, y, ter.height(x, y) + s_ * 0.2))
+            _rock(m, rng.uniform(0.7, 0.85), 0.0)
+            rocks.add_mesh(m)
+        # timber: the frame of the mouth (with a board over it), two frames inside, rails, a cart, the shed
+        timber = Mesh()
+        brown = (0.40, 0.30, 0.21, 1.0)
+        grey = (0.52, 0.47, 0.42, 1.0)
+
+        def frame(along, half, tall=2.3, lean=0.0):
+            for sgn in (-1.0, 1.0):
+                x, y = at(along, sgn * half)
+                post = cylinder(0.13, 0.12, tall, 7, cap_top=True, color=brown)
+                post.transform(mat_chain(mat_translate(x, y, floor - 0.05), mat_rot_z(turn), mat_rot_y(sgn * (3.0 + lean))))
+                timber.add_mesh(post)
+                self.colliders.append(Collider(x, y, 0.15, floor - 0.3, floor + tall, "tree"))
+            x, y = at(along, 0.0)
+            beam = cylinder(0.14, 0.14, half * 2.0 + 0.6, 7, cap_bottom=True, cap_top=True, color=brown)
+            beam.transform(mat_chain(mat_translate(x, y, floor + tall), mat_rot_z(turn), mat_rot_y(90.0),
+                                     mat_translate(0.0, 0.0, -(half + 0.3))))
+            timber.add_mesh(beam)
+
+        frame(lip - 0.3, 1.25)
+        frame(lip + 2.8, 1.25, lean=rng.uniform(-3.0, 3.0))
+        frame(lip + 5.6, 1.25, lean=rng.uniform(-4.0, 4.0))
+        # a weathered board nailed over the mouth: whoever dug here gave the place a name, long ago
+        x, y = at(lip - 0.42, 0.0)
+        bd = box(1.3, 0.05, 0.34, color=(0.62, 0.52, 0.40, 1.0), uv_scale=0.6)
+        bd.transform(mat_chain(mat_translate(x, y, floor + 2.0), mat_rot_z(turn), mat_rot_x(-6.0)))
+        timber.add_mesh(bd)
+        # rails from the yard into the gallery, as far as the fall
+        for sgn in (-1.0, 1.0):
+            pts = []
+            for k in range(11):
+                al = -3.0 + (back - 2.4 + 3.0) * k / 10.0
+                x, y = at(al, sgn * 0.45)
+                pts.append((x, y, ter.height(x, y) + 0.05))
+            timber.add_mesh(tube(pts, [0.035] * len(pts), segs=4, color=(0.30, 0.25, 0.21, 1.0)))
+        for k in range(9):
+            al = -2.6 + k * 1.4
+            x, y = at(al, 0.0)
+            sl = box(0.18, 1.25, 0.08, color=brown, uv_scale=0.5)
+            sl.transform(mat_chain(mat_translate(x, y, ter.height(x, y) + 0.01), mat_rot_z(turn + rng.normal(0.0, 4.0))))
+            timber.add_mesh(sl)
+        # the cart, tipped on its side at the end of the rails
+        cx_, cy_ = at(-4.2, 1.8)
+        cz_ = ter.height(cx_, cy_)
+        cart = Mesh()
+        for part in (box(1.2, 0.8, 0.06, (0.0, 0.0, 0.03)), box(1.2, 0.05, 0.6, (0.0, 0.40, 0.33)),
+                     box(1.2, 0.05, 0.6, (0.0, -0.40, 0.33)), box(0.05, 0.8, 0.6, (0.60, 0.0, 0.33)),
+                     box(0.05, 0.8, 0.6, (-0.60, 0.0, 0.33))):
+            part.col[:, :] = brown
+            cart.add_mesh(part)
+        for wx in (-0.38, 0.38):
+            for wy in (-0.46, 0.46):
+                w = cylinder(0.17, 0.17, 0.06, 10, cap_bottom=True, cap_top=True, color=grey)
+                w.transform(mat_chain(mat_translate(wx, wy, -0.08), mat_rot_x(90.0), mat_translate(0.0, 0.0, -0.03)))
+                cart.add_mesh(w)
+        cart.transform(mat_chain(mat_translate(cx_, cy_, cz_ + 0.42), mat_rot_z(turn + 70.0), mat_rot_x(88.0)))
+        timber.add_mesh(cart)
+        self.colliders.append(Collider(cx_, cy_, 0.75, cz_ - 0.3, cz_ + 1.0, "rock"))
+        # the shed: four posts, two still standing, its roof of planks slid down to the ground
+        sx_, sy_ = at(1.0, -5.0)
+        sz_ = ter.height(sx_, sy_)
+        shed = Mesh()
+        for px_, py_, tall, lean in ((-1.4, -1.0, 2.1, 0.0), (1.4, -1.0, 2.1, 4.0), (-1.4, 1.0, 1.2, 0.0), (1.4, 1.0, 0.6, 0.0)):
+            post = cylinder(0.09, 0.08, tall, 6, cap_top=True, color=brown)
+            post.transform(mat_chain(mat_translate(px_, py_, -0.1), mat_rot_y(lean)))
+            shed.add_mesh(post)
+        for k in range(7):
+            pl = box(0.26, 2.6, 0.04, color=(0.55 + 0.05 * rng.random(), 0.45, 0.34, 1.0), uv_scale=0.6)
+            pl.transform(mat_chain(mat_translate(-1.2 + k * 0.36 + rng.normal(0.0, 0.04), 0.0, 1.05),
+                                   mat_rot_z(rng.normal(0.0, 5.0)), mat_rot_x(-32.0)))
+            shed.add_mesh(pl)
+        shed.add_mesh(box(3.0, 0.12, 0.12, (0.0, -1.0, 2.05), brown))
+        shed.transform(mat_chain(mat_translate(sx_, sy_, sz_), mat_rot_z(turn + 180.0)))
+        timber.add_mesh(shed)
+        for px_, py_ in ((-1.4, -1.0), (1.4, -1.0)):
+            a = math.radians(turn + 180.0)
+            wx_, wy_ = sx_ + px_ * math.cos(a) - py_ * math.sin(a), sy_ + px_ * math.sin(a) + py_ * math.cos(a)
+            self.colliders.append(Collider(wx_, wy_, 0.12, sz_ - 0.2, sz_ + 2.1, "tree"))
+        # an old pick and a broken barrow by the mouth
+        px_, py_ = at(lip - 1.6, -1.9)
+        pick = tube([(-0.45, 0.0, 0.0), (0.45, 0.0, 0.0)], [0.022, 0.020], segs=5, color=(0.36, 0.27, 0.19, 1.0))
+        pick.add_mesh(tube([(0.40, -0.26, 0.0), (0.46, -0.10, 0.0), (0.47, 0.0, 0.0), (0.46, 0.10, 0.0), (0.40, 0.26, 0.0)],
+                           [0.006, 0.020, 0.026, 0.020, 0.006], segs=5, color=(0.25, 0.23, 0.22, 1.0)))
+        pick.transform(mat_chain(mat_translate(px_, py_, ter.height(px_, py_) + 0.04), mat_rot_z(turn + 35.0)))
+        timber.add_mesh(pick)
+        timber_np = self.root.attachNewNode(timber.to_node("diggings_timber"))
+        timber_np.setShader(self.gfx.shaders.get("object"))
+        timber_np.setTexture(self.gfx.tex.wood)
+        self.adit_mouth = at(lip, 0.0)
 
     # ------------------------------------------------------------------ the old mine
     def _mine(self, rocks):

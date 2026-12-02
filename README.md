@@ -8,7 +8,8 @@ lake, eagles circle over it. A river comes down from a glacier in the mountains 
 valley. An old trail climbs beside it to a lookout where a stranger waits, and goes on: through a
 canyon to the top of the pass, between walls of ice under the glacier, past three orcs and down
 to a far meadow, and beyond it through a forest, over a great river on a wooden bridge, to open
-fields. Behind the tower an old mine goes into the mountain. Day turns into night and back while
+fields and a farm. From the orcs' place a path follows the glacier north to old diggings in the
+mountain. Behind the tower an old mine goes into the mountain. Day turns into night and back while
 you play.
 
 The game is written in Python on the [Panda3D](https://www.panda3d.org) engine. Every model,
@@ -511,7 +512,8 @@ number, and the two things in the belt pouch.
   fire 56 m down towards the far meadow and back, then 13 m towards the glacier (they turn round
   well before the ice) and back, with a rest at the fire between two rounds. From 21:30 to 5:30
   they stay at the fire. The archer does not leave his rocks.
-  Behind them the path goes down slowly to a far meadow. Snow lies on the heights, and no tree
+  Behind them the path goes down slowly to a far meadow. Another path leaves their place northwards
+  (see *The old diggings*). Snow lies on the heights, and no tree
   grows up there: the woods thin out above 52 m and end at 60 m, below the top of the pass, and
   none stands near the glacier.
 - **Beyond the far meadow.** The far meadow is a wide open meadow, 110 m long and 60 m wide, that
@@ -522,9 +524,12 @@ number, and the two things in the belt pouch.
   its posts, and climb out on the banks. Beyond the river the trail goes on a little way through
   the forest and ends in open land: a meadow, and south of the trail's end a field of ripe grain.
   The ranges north and south of the trail fall away eastwards and end at the river in cliffs 15 to
-  20 m high over its western bank; east of the river the land is low and open. Along the river,
-  and east of the fields, the land goes on, but that is a way for another day. The trail from the
-  far meadow to the fields is about 200 m long. On the far meadow a path leaves it and climbs north
+  20 m high over its western bank. East of the river the land lies open: grassland goes on north
+  and south along the river (about 240 m from end to end), with a few trees and bushes along its
+  bank, and five fields of grain stand east of it, two more by the trail's end and two at the farm.
+  From the trail's end a track goes on east, about 90 m, to the farm (see *The farm*). Beyond the
+  farm, and up and down the river beyond the grassland, the land goes on, but that is a way for
+  another day. The trail from the far meadow to the fields is about 200 m long. On the far meadow a path leaves it and climbs north
   into the mountains, 20 m up, to a level place with a cairn: there it ends, for now.
 - **Life beyond the far meadow.** Deer graze on the meadow and in the forest east of the river,
   rabbits live by the fields, and a pack of four wolves prowls the forest west of the river: they
@@ -550,6 +555,37 @@ number, and the two things in the belt pouch.
   of ice over all the mountains north of the valley, from the north-west to the field of ice in the
   east, rising northwards; it thins out towards its edge and lies on the mountains, outside the
   valley's ring of cliffs. Nobody goes up there.
+- **The old diggings.** From the orcs' place a path goes north, about 100 m, along the eastern
+  wall of the glacier's field of ice, and ends in a level yard at the foot of a mountain whose face
+  rises steeply over it: an old mining site, long left. Heaps of spoil lie beside the yard, a cart
+  lies on its side at the end of its rails, and the planks of a shed have slid off its posts. A
+  timbered mouth leads into the rock: a low gallery, rails on its floor, that goes only 11 m into
+  the mountain and ends where its roof came down. That is all of it, for now. The orcs' patrol does
+  not go up there. Bram at the farm knows a little of the place, if you ask.
+- **The farm.** East of the fields, at the end of the track, lies a farm: a half-timbered house
+  with a thatched roof and a chimney, and a stable beside it. In the house a fire burns on a raised
+  hearth with a pot over it (you may cook there), and there are a table with two benches, a bed,
+  a chest, a barrel, a shelf of jars, and onions and herbs hung from the beams. The stable has two
+  stalls with mangers along its back wall, where Bess, a brown mare with a blaze, and Hob, an old
+  grey with white socks, stand; a stair along its east wall leads up to the storage room above
+  them, under the roof: bales of hay, sacks of grain, crates, a coil of rope and a scythe. A well,
+  a chopping block, a water trough, a stack of firewood and a hand cart stand about the yard. East
+  of the house lies the garden, more than seven times the size of the house, fenced, with a gate
+  towards the house: rows of potatoes (the first rows dug, the potatoes lying out to dry, baskets
+  filling), white cabbage for sauerkraut, beetroot and pumpkins. North of the house is a field of
+  hemp, as tall as a man, and grain stands south and north of the farm. Walls, fences, the stair and
+  the loft floor are solid: you go in by the doors and the garden gate. You may stroke the horses
+  (`E`).
+- **The farm folk.** Three people live on the farm, dark-skinned and friendly, but they do not
+  know you, and they tell you their names only when you ask. Amara keeps the kitchen fire: a long
+  dress with an apron, black hair loose down to her hips; she stirs the pot all day. Ask her what
+  she is cooking, and once you know her, she gives you potatoes and a loaf. Bram, her husband, is
+  bald under a wide felt hat; by day he digs potatoes in the garden with his spade. He talks about
+  the farm, the hemp, the orcs, the old diggings and the horses. Tiko, their son, a boy of fourteen
+  with short black hair and a straw hat, kneels beside him and gathers the potatoes into a basket;
+  he wants to know whether you have fought a wolf. From 19:00 the two sit at the table in the house,
+  at 22:00 Amara and Bram lie down in the bed and Tiko goes up to sleep in the loft, and at 6:00
+  they are up again (in the garden from 7:00). Their words are shown, not yet spoken (see *Voices*).
 - **The old mine.** Behind the tower, away from the lake, an old cart track leads to a tunnel in
   the cliff. It is low, narrow and dark, 27 m long, and its end stands under water. Somebody is
   still in there, and what he found. A flare stands in a holder before the gate and another in the
@@ -559,11 +595,11 @@ number, and the two things in the belt pouch.
   alone does not kill). The leather bottle on your belt holds 6 drinks (use it in the pack). At
   the lake or the river, look at the water and press `E` to drink and fill the bottle.
 - **Map and compass.** `M` opens a map of the valley, of the high country east of it and of the
-  land beyond the far meadow, as far as the fields, with your place and heading on it. The great
-  river, the bridge and the field of grain are drawn on it. The lookout, the top of the pass, the
-  glacier, the far meadow, the great river and the fields are written on it once you have found
-  them; the bear's cave, the old mine and
-  the orcs' place are not: set a mark of your own there. A click
+  land beyond the far meadow, as far as the farm, with your place and heading on it. The great
+  river, the bridge, the fields of grain and the farm's buildings and garden are drawn on it. The
+  lookout, the top of the pass, the glacier, the far meadow, the great river, the fields and the
+  farm are written on it once you have found them; the bear's cave, the old mine, the orcs' place
+  and the old diggings are not: set a mark of your own there. A click
   sets a mark (up to 12), a click on a mark takes it away; marks are kept in saved games. The
   small compass at the top right shows the way you face.
 - **Waypoints and fast travel.** A waystone with a red band stands at the camp and another by the
@@ -738,7 +774,8 @@ The modules in `game/`:
 | `meshgen.py`, `texgen.py`, `mathutil.py` | procedural meshes, textures and noise |
 | `soundgen.py`, `sound.py` | making the sounds, and playing them |
 | `voices.py` | the spoken lines: who says what, and how each voice sounds |
-| `terrain.py`, `river.py`, `vegetation.py`, `waterplants.py`, `tower.py`, `props.py`, `landmarks.py`, `bridge.py`, `world.py` | the valley, the high country and the land beyond the far meadow, the rivers, trees, grass and grain, the plants of the lake, the tower, the camp and the fires, the rock work of the cave, the mine, the trails and the lookout, the bridge over the great river |
+| `terrain.py`, `river.py`, `vegetation.py`, `waterplants.py`, `tower.py`, `props.py`, `landmarks.py`, `bridge.py`, `world.py` | the valley, the high country and the land beyond the far meadow, the rivers, trees, grass and grain, the plants of the lake, the tower, the camp and the fires, the rock work of the cave, the mine and the old diggings, the trails and the lookout, the bridge over the great river |
+| `farm.py`, `farmfolk.py` | the farm east of the fields: the house, the stable and its loft, the garden, the hemp; Amara, Bram and Tiko, and the horses |
 | `collision.py` | walking, obstacles and arrow hits without a physics engine |
 | `skeleton.py`, `humanoid.py`, `animals.py`, `beasts.py`, `ducks.py`, `wildlife.py`, `viewmodel.py` | skinned characters, deer, goat and rabbit, wolf, bear and fox, ducks, eagles and fish, the first person arms |
 | `player.py` | movement, health and stamina, weapons |
@@ -829,7 +866,11 @@ swimming under it and climbing out, the edges of the world there, the map and sa
 the animals beyond the far meadow (the wolf pack apart from the valley's wolves, and all of them
 staying in their land), the things to gather, the birds, the cliffs at the river, the glacier over
 the north of the valley, the path north, and the stream into the lake, whose ripples run
-downstream all the way. `test_travel.py` covers the waypoints (known at the start, found, shown on
+downstream all the way. `test_farm.py` covers the old diggings (the path from the orcs' place
+along the glacier, the yard, the short gallery and its fallen roof) and the land east of the river
+and the farm (the open grassland, the fields of grain, the track, the house, the stable and its
+loft, the garden and the hemp, walls and fences, the farm folk at their work, their evening and
+their night, talking to them, the horses, the map). `test_travel.py` covers the waypoints (known at the start, found, shown on
 the map, the question, the journey of 3 hours, weariness, refused when hunted or already there,
 saved games) and the firewood in the forest. `test_camp.py` covers the camp's people: the fourth
 tent, the frame and the pit, the looks of Lilly, Mira and Garrick, their walks to bed and out
@@ -870,7 +911,9 @@ A missing voice model is downloaded into `cache/piper` (60 to 110 MB each). Garr
 `en_GB-northern_english_male-medium`, a little slower and lower than the model's own voice, Mira
 with `en_GB-cori-high`, a little slower, Oswin with `en_GB-alan-medium`, slower and lower, Lilly with
 `en_GB-jenny_dioco-medium`, a little higher, Rayna with `en_GB-alba-medium` and Nareen with
-`en_US-hfc_female-medium`, both lower, clipped and steady (`SPEAKERS` in `voices.py`). Lines that contain numbers
+`en_US-hfc_female-medium`, both lower, clipped and steady (`SPEAKERS` in `voices.py`). The farm
+folk's lines (Amara: `en_US-kristin-medium`, Bram: `en_US-ryan-medium`, lower, Tiko:
+`en_US-joe-medium`, higher) are written but not yet spoken: run the script once to make them. Lines that contain numbers
 from `stats.py` (Lilly's tanning and prize) are written with those numbers, so changing one there
 makes the line silent until the script has been run again. The game plays a file only while its words still match the line in
 `voices.py`; a changed line is silent until the script has been run again.
@@ -880,7 +923,7 @@ makes the line silent until the script has been run again. The game plays a file
 - A voice for the stranger (he sings, without words), and none for the ranger's own answers. Of the animals, only the bear, the eagles, the wolves and the ducks have a voice.
 - Setting things other than fire places, flares and arrows on fire.
 - Enemies do not bleed from each other, tend their wounds or cook; traders do not restock.
-- People in the land beyond the far meadow.
+- Spoken voices for the farm folk (their lines are written; see *Voices*).
 - Blood in the water, and on the ranger's own body.
 - Foxes do not hunt, and ducks keep to the lake: none swims on the river or the pond.
 - Oswin and Lilly have no day away from the camp; only Mira goes out.

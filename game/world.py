@@ -156,6 +156,19 @@ class World:
         from .pickups import showcase_spots, walnut_spots
         veg.grass_gaps.extend((x, y, 0.55) for x, y, _n in walnut_spots(veg))
         veg.grass_gaps.extend((x, y, 0.6) for _item, x, y, z in showcase_spots(ter, veg) if z is None)
+        # no grass in the farm's house and stable, in its garden and its field of hemp
+        fm = cfg.FARM
+        rects = [fm["garden"], fm["hemp"]]
+        for (cx_, cy_), (w_, d_) in ((fm["house"], fm["house_size"]), (fm["stable"], fm["stable_size"])):
+            rects.append((cx_ - w_ * 0.5 - 0.6, cx_ + w_ * 0.5 + 0.6, cy_ - d_ * 0.5 - 0.6, cy_ + d_ * 0.5 + 0.6))
+        for x0_, x1_, y0_, y1_ in rects:
+            gx_ = x0_ + 0.8
+            while gx_ < x1_:
+                gy_ = y0_ + 0.8
+                while gy_ < y1_:
+                    veg.grass_gaps.append((gx_, gy_, 1.2))
+                    gy_ += 1.4
+                gx_ += 1.4
         yield "Sowing the grass", 0.72
         veg.build_grass(gfx.tex)
         veg.build_grain(gfx.tex)
@@ -166,11 +179,21 @@ class World:
         from .beyond import BeyondLand
         self.beyond_land = BeyondLand(gfx, ter, self.root)
         veg.colliders.extend(self.beyond_land.colliders)
+        # the farm east of the fields, with the fire in its kitchen (the farmwife keeps it burning)
+        from .farm import Farm
+        self.farm = Farm(gfx, ter, self.root)
+        veg.colliders.extend(self.farm.colliders)
+        hx, hy, hz = self.farm.hearth
+        self.farm_fire = Fire(gfx, self.farm.root, hx, hy, hz, light=0, radius=7.5, seed=11, size=0.7)
+        self.farm_fire.hang_pot("camp")
+        self.fires.append(self.farm_fire)
+        veg.colliders.append(self.farm_fire.collider)
         # what lies beyond the far meadow is drawn only while the eye is not far away in the west
         holder = self.beyond_holder = self.root.attachNewNode("beyond")
         veg.grain_root.reparentTo(holder)
         self.bridge.node.reparentTo(holder)
         self.beyond_land.node.reparentTo(holder)
+        self.farm.node.reparentTo(holder)
         self.beyond_nodes = veg.beyond_nodes + [ter.beyond_node, holder]
         self.beyond_shown = True
         from .waterplants import WaterPlants
@@ -179,7 +202,8 @@ class World:
         from .landmarks import CaveRoof
         self.cave_roofs = [CaveRoof(ter, c) for c in ter.caves]
         self.cave_roof = self.cave_roofs[0]
-        self.physics = Physics(self.terrain, veg.colliders, [self.tower] + self.cave_roofs + [lm.ice_bridge, self.bridge])
+        self.physics = Physics(self.terrain, veg.colliders, [self.tower] + self.cave_roofs + [lm.ice_bridge, self.bridge]
+                               + self.farm.structures)
         # the bear's cave lies beyond the valley's ring: animals may go there all the same
         self.physics.dens = [(ux * r, uy * r, 6.0) for r in range(int(ter.cave["gate_r"]) - 4, int(cfg.CAVE_BACK_R) + 4, 4)]
 

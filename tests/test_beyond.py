@@ -69,7 +69,8 @@ world.sky.set_hour(11.0)
 ex, ey, ez = ter.beyond_samples
 check("the old land is where it was: the camp, the tower, the far meadow and the trail down to it",
       ter.camp_base == 1.81 or abs(ter.height(*cfg.CAMP_POS) - ter.camp_base) < 0.05, "%.2f" % ter.camp_base)
-check("the world goes on 260 m further east", ter.x1 == 676.0 and ter.hmap.shape == (417, 885), str(ter.hmap.shape))
+check("the world goes on 364 m further east (to the farm and beyond)", ter.x1 == 780.0 and ter.hmap.shape == (417, 989),
+      str(ter.hmap.shape))
 check("from the far meadow the trail falls gently, down to the great river, and rises a little to the fields",
       abs(ez[0] - ter.high_samples[2][2][-1]) < 0.3 and 44.0 < ez[0] < 47.0 and 32.0 < float(ez[len(ez) // 2]) < 35.0
       and 35.0 < ez[-1] < 39.0, "%.1f .. %.1f .. %.1f" % (ez[0], ez[len(ez) // 2], ez[-1]))
@@ -191,7 +192,7 @@ check("he hears the river", world.river.nearest_brook(p.x, p.y)[0] > 520.0)
 
 # ====================================================================== the edges of the world
 quiet()
-place(game, 640.0, -20.0)
+place(game, 730.0, -100.0)
 step(game, 5)
 heard = set()
 for _ in range(60 * 12):
@@ -201,7 +202,7 @@ for _ in range(60 * 12):
     heard.update(messages())
 inp.move_y = 0.0
 step(game, 5)
-check("eastwards the world ends beyond the fields", cfg.BEYOND_EAST[1] - 1.0 < p.x <= cfg.BEYOND_EAST[1] + 0.01
+check("eastwards the world ends beyond the farm", cfg.EAST_ROAM[1] - 1.0 < p.x <= cfg.EAST_ROAM[1] + 0.01
       and any("another day" in m for m in heard), "x %.1f, %s" % (p.x, sorted(heard)[:1]))
 quiet()
 place(game, 541.0, 20.0)

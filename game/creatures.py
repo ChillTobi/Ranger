@@ -240,6 +240,9 @@ class Creatures:
         from .lilly import Lilly
         wx, wy, _wz, wyaw = world.camp.frame_work
         self.add(Lilly(game, "lilly", wx, wy, wyaw))
+        # ---- the farm east of the fields: Amara, Bram and Tiko, and their horses (last: the older ones keep their ids)
+        from .farmfolk import spawn as spawn_farm
+        spawn_farm(self)
 
     def clear(self):
         for c in self.all:

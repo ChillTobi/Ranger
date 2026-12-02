@@ -13,7 +13,7 @@ SETTINGS_FILE = os.path.join(BASE_DIR, "settings.json")
 # ---------------------------------------------------------------- world
 WORLD_SEED = 1407
 WORLD_SIZE = 416.0          # the valley and its ring of mountains span -208 .. +208 m ...
-WORLD_EAST = 468.0          # ... and the land goes on this much further east: the high country, the land
+WORLD_EAST = 572.0          # ... and the land goes on this much further east: the high country, the land
 OLD_EAST = 208.0            # beyond the far meadow (before that came, it ended at OLD_EAST; what was
                             # placed on the land with dice of its own east of the core still is, as before)
 PLAY_RADIUS = 131.0         # the valley: animals and people stay inside this circle (a cliff rings it)
@@ -116,11 +116,35 @@ NORTH_ROAM = (432.0, 494.0, 30.0, 80.0)     # the ranger may go up there: x from
 # outside this radius from the middle of the valley, west as far as `west` and east as far as `east`,
 # north of `south` (y); its surface lies at `level` at y = 60 and rises by `rise` per metre northwards.
 ICE_CAP = dict(radius=168.0, west=-84.0, east=300.0, south=58.0, level=74.0, rise=0.10)
+# The old mining site (the user's wish after the farm came): a path leaves the orcs' place northwards,
+# along the eastern wall of the glacier, to a yard at the foot of a mountain, where an old adit goes a
+# short way into the rock (it ends where the roof came down).
+MINING_PATH = [(294.0, -80.0), (297.0, -68.0), (298.0, -52.0), (297.0, -36.0), (298.5, -20.0), (300.5, -6.0),
+               (303.5, 6.0), (306.0, 16.0), (308.0, 22.0)]
+MINING_YARD = (308.0, 22.0)
+MINING_YARD_RADIUS = 7.5
+MINING_MOUNTAIN = dict(face=31.0, bend=0.0045, rise=24.0, steep=8.0, x=(276.0, 350.0))   # its southern face: y at x=308
+MINING_ADIT = dict(angle=86.0, gate=6.0, length=11.0)       # from the yard's middle: direction (deg from east), metres
+MINE_ROAM = (284.0, 334.0, -84.0, 36.0)                     # the ranger may go there: x from, to, y from, to
+# East of the great river the land opens (the user's wish): grassland north and south along the river, more
+# fields of grain, and a farm at the end of a track from the fields.
+EAST_ROAM = (548.0, 766.0, -150.0, 92.0)
+EAST_FLOOR = [(640.0, 38.0), (700.0, 38.8), (744.0, 39.6), (762.0, 43.0), (780.0, 56.0)]   # (x, height) east of the fields
+GRAIN_FIELDS = (GRAIN,                                      # (the first one is the old field: x from, to; y from, to)
+                dict(x=(598.0, 640.0), y=(-20.0, 6.0)),     # north of the trail's end
+                dict(x=(652.0, 690.0), y=(-78.0, -48.0)),   # on the way to the farm, south of the track
+                dict(x=(700.0, 748.0), y=(-86.0, -50.0)),   # the farm's own, south of the yard
+                dict(x=(688.0, 740.0), y=(16.0, 44.0)))     # ... and north of the house
+FARM = dict(yard=(704.0, -30.0), house=(712.0, -14.0), house_size=(10.0, 7.0), stable=(690.0, -14.0),
+            stable_size=(9.0, 7.0), garden=(722.0, 744.0, -30.0, -6.0), hemp=(700.0, 720.0, -2.0, 10.0))
+FARM_TRACK = [(614.0, -36.0), (630.0, -35.5), (648.0, -35.0), (666.0, -33.5), (684.0, -31.5), (704.0, -30.0)]
 # Waypoints for fast travel (the user's wish): a waystone at each; the camp's is known from the start, the
 # others once the ranger has come within `found` metres of them. (id, name, where the stone is wanted)
 WAYPOINTS = (("camp", "The camp", (-25.0, -71.0)), ("bridge", "The bridge", (519.0, -31.0)))
 TRAVEL = dict(hours=3.0, weary=300.0, weary_factor=0.5, found=7.0, here=25.0)   # weary: seconds of slow stamina
 BRIDGE = dict(width=3.0, rail=1.05)    # the wooden bridge where the trail crosses it
+# every stretch of land outside the valley the ranger may roam
+ROAMS = (HIGH_EAST, BEYOND_EAST, NORTH_ROAM, MINE_ROAM, EAST_ROAM)
 # the old mine behind the tower: a tunnel into the cliff in this direction (degrees from east), so
 # long, and at its end so far under water
 MINE_ANGLE = 128.0
