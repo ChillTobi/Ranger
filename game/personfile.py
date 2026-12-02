@@ -18,13 +18,20 @@ HEAD_JOINTS = ("head", "jaw", "lid_l", "lid_r", "brow_l", "brow_r")
 ARM_JOINTS = ("uarm_l", "farm_l", "hand_l", "uarm_r", "farm_r", "hand_r")
 
 
-def load(path, joint_index):
-    """{"body", "head", "arms": Mesh} from the file, split as build_humanoid splits a person (the head and the
-    arms apart: the ranger's own are hidden in his first person view); None if there is no such file.
-    joint_index: the game's joint names -> their numbers."""
+def read(path, joint_index):
+    """The whole skinned mesh of a model file made for the game (Blender's scene in the game's axes, colours
+    in the vertices, at most two joints a vertex; joint_index: the game's joint names -> their numbers), as
+    the game's own Mesh; None if there is no such file."""
     path = os.path.join(ROOT, path)
     if not os.path.isfile(path):
         return None
+    pos, nrm, col, sk, tri = _arrays(path, joint_index)
+    m = Mesh()
+    m.add(pos, nrm, None, tri, col, sk)
+    return m
+
+
+def _arrays(path, joint_index):
     doc, blob = read_glb(path)
     nodes = doc["nodes"]
     skin = doc["skins"][0]
@@ -56,6 +63,17 @@ def load(path, joint_index):
     sk[:, 0] = to_game[j2[:, 0]]
     sk[:, 1] = to_game[second]
     sk[:, 2] = share
+    return pos, nrm, col, sk, tri
+
+
+def load(path, joint_index):
+    """{"body", "head", "arms": Mesh} from the file, split as build_humanoid splits a person (the head and the
+    arms apart: the ranger's own are hidden in his first person view); None if there is no such file.
+    joint_index: the game's joint names -> their numbers."""
+    path = os.path.join(ROOT, path)
+    if not os.path.isfile(path):
+        return None
+    pos, nrm, col, sk, tri = _arrays(path, joint_index)
     # split by the joint that carries most of each triangle's first corner
     first = sk[tri[:, 0], 0].astype(np.int64)
     head = np.isin(first, [joint_index[n] for n in HEAD_JOINTS])
