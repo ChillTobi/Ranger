@@ -86,7 +86,12 @@ def build_knife():
 
 
 def build_axe():
-    """The axe from models/axe.glb when ITEM_MODELS in stats.py names it (fileitems.py), else built here."""
+    """The woodsman's axe: from its model file (made in Blender by tools/models/axe.py, in the frame of the axe
+    built here) when it is there; else from a file ITEM_MODELS in stats.py names (fileitems.py); else built here."""
+    from .personfile import read_static
+    m = read_static("models/axe_ranger.glb")
+    if m is not None:
+        return m
     tool = file_tool("axe")
     if tool is not None:
         return tool.mesh.copy()

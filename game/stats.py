@@ -880,9 +880,8 @@ RABBIT_MODEL = dict(
 # tools from model files (game/fileitems.py): turned and scaled into the frame of the tool built from code.
 # file=None (or leave the item out): the tool built from code.
 ITEM_MODELS = dict(
-    axe=dict(file="models/axe.glb",   # "Tomahawk" by Wallenstain (sketchfab.com/Wallenstain), CC BY 4.0
-             length=0.66,             # metres, foot of the haft to the top of the head
-             foot=-0.16),             # where the haft ends below the hand (the axe built from code: the same)
+    # (the axe now comes from models/axe_ranger.glb, made in Blender: see items.build_axe. A tool from another
+    # file would be named here, e.g. axe=dict(file="models/x.glb", length=0.66, foot=-0.16).)
 )
 
 # ====================================================================== diving
