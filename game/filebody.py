@@ -37,7 +37,8 @@ class FileModel:
     def __init__(self, spec):
         self.spec = spec
         self.mode = spec.get("mode", "speed")
-        self.model = GlbModel(os.path.join(ROOT, spec["file"]), length=spec["length"])
+        self.model = GlbModel(os.path.join(ROOT, spec["file"]), length=spec.get("length"),
+                              centre=spec.get("origin") != "file")
         m = self.model
         if m.count > BONE4_COUNT:
             raise ValueError("%d joints, the shader takes %d" % (m.count, BONE4_COUNT))

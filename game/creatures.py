@@ -243,6 +243,13 @@ class Creatures:
         # ---- the farm east of the fields: Amara, Bram and Tiko, and their horses (last: the older ones keep their ids)
         from .farmfolk import spawn as spawn_farm
         spawn_farm(self)
+        # ---- wild pigs: a sow with two piglets in the woods west of the lake, and a sounder beyond the far meadow
+        from .animals import WildPig
+        for i, (px, py, kind) in enumerate(((-78.0, 22.0, "sow"), (-75.0, 25.0, "piglet"), (-81.0, 25.0, "piglet"))):
+            x, y = self._land(px, py, 1.0)
+            self.add(WildPig(game, "pig_%d" % i, x, y, 60.0 * i, kind=kind))
+        from .beyond import spawn_pigs
+        spawn_pigs(self)
 
     def clear(self):
         for c in self.all:

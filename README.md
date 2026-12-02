@@ -275,6 +275,11 @@ number, and the two things in the belt pouch.
   parry a strike. Struck from out of its reach it slides away. It has 10 health. Skinned, an adder
   gives 1 piece of meat and an adder skin (6 silver). Mira wants two adder skins and pays for them
   with two anti-poisons and 20 silver (the quest *Adders in the grass*).
+- **Wild pigs** root in the woods with their snouts in the earth: a sow with two piglets in the woods
+  west of the lake, and a sounder of a boar (tusks and a bristly crest), a sow and two piglets in the
+  forest south of the trail beyond the far meadow, west of the great river. They are shy like the
+  deer and bolt when they notice you, but run slower. A boar gives 7 meat and a hide, a sow 5 and a
+  hide, a piglet 2.
 - **Mountain goats** live in the high country behind the lookout. They notice you 1.6 times as
   far off as a deer does, so they are harder to stalk. A goat gives 3 pieces of meat, a hide and
   2 horns (9 silver each).
@@ -761,8 +766,9 @@ rate* for what each brings).
 | `cache/` | painted textures, finished sounds and the shaped land; can be deleted, it is rebuilt at the next start |
 | `voices/` | the spoken lines (WAV) and `index.json`, made by `tools/make_voices.py`; not rebuilt by the game |
 | `tools/make_voices.py` | speaks the lines of `game/voices.py` into `voices/` |
-| `models/` | animals and tools from model files (`.glb`), with `CREDITS.txt` |
-| `tools/models/rabbit.py` | builds the rabbit (`models/rabbit.glb`) in Blender: `pip install bpy`, then `python tools/models/rabbit.py` (add `--preview DIR` for pictures of it) |
+| `models/` | the animals (made in Blender, see `tools/models/`) and the axe as model files (`.glb`), with `CREDITS.txt` |
+| `tools/models/animals.py`, `tools/models/kit.py` | build the wolf, fox, bear, doe, stag, goat, squirrel, boar and sow (`models/*.glb`) in Blender on the game's own joints: `pip install bpy`, then `python tools/models/animals.py [names]` (add `--preview DIR` for pictures) |
+| `tools/models/rabbit.py` | builds the rabbit (`models/rabbit.glb`) in Blender: `python tools/models/rabbit.py` (add `--preview DIR` for pictures of it) |
 | `settings.json` | your settings |
 | `tests/` | scripted test sessions (see below) |
 

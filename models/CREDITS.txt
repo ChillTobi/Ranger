@@ -1,24 +1,16 @@
 Models used by the game
 
-All but the rabbit come from Sketchfab and are used unchanged; the game turns, scales and poses them at run time
-(game/glbmodel.py, game/filebody.py, game/fileitems.py; settings in game/stats.py:
-WOLF_MODEL, FOX_MODEL, RABBIT_MODEL, ITEM_MODELS).
+The animals are made for the game in Blender, by scripts in tools/models/ (pip install bpy):
 
-wolf.glb
-  "Wolf" by OLEKSO (https://sketchfab.com/oleksabasarab)
-  https://sketchfab.com/3d-models/wolf-e319f122c2474d3186b841b019fb0edd
-  Licence: CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
-  Credit must be given; no commercial use.
+  python tools/models/animals.py      wolf, fox, bear, doe, stag, goat, squirrel, boar, sow
+  python tools/models/rabbit.py       rabbit
 
-fox.glb
-  "Fox Idle" by kenchoo (https://sketchfab.com/kenchoo)
-  https://sketchfab.com/3d-models/fox-idle-43d126195a794335a9d0e0a003900033
-  Licence: CC BY-NC-ND 4.0 (http://creativecommons.org/licenses/by-nc-nd/4.0/)
-  Credit must be given; no commercial use; no changed versions may be passed on.
+They replace the models the game used before: "Wolf" by OLEKSO (CC BY-NC 4.0), "Fox Idle" by kenchoo
+(CC BY-NC-ND 4.0) and "Rabbit Rigged" by FourthGreen (CC BY 4.0), all from Sketchfab.
 
-rabbit.glb
-  Made for the game in Blender by tools/models/rabbit.py (python tools/models/rabbit.py builds it
-  again). It replaces "Rabbit Rigged" by FourthGreen (CC BY 4.0), which the game used before.
+The axe comes from Sketchfab and is used unchanged; the game turns, scales and poses the models at run
+time (game/glbmodel.py, game/filebody.py, game/fileitems.py; settings in game/stats.py: the *_MODEL specs
+and ITEM_MODELS).
 
 axe.glb
   "Tomahawk" by Wallenstain (https://sketchfab.com/Wallenstain)

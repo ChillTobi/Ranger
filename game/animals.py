@@ -12,7 +12,8 @@ from .meshgen import SKINS, Mesh, ellipsoid, tube
 from .skeleton import Skeleton
 from . import config as cfg
 from .filebody import FileBody
-from .stats import ADDER, GOAT, EDGE, ANIMALS, BLUNT, DEER_HIT, FIRE_ARROW, RABBIT_MODEL, SNEAK, STALK
+from .stats import (ADDER, GOAT, EDGE, ANIMALS, BLUNT, BOAR_MODEL, DEER_HIT, DOE_MODEL, FIRE_ARROW, GOAT_MODEL,
+                    RABBIT_MODEL, SNEAK, SOW_MODEL, SQUIRREL_MODEL, STAG_MODEL, STALK)
 
 # ====================================================================== deer model
 DEER_JOINTS = [
@@ -169,6 +170,54 @@ def build_deer(buck=False, goat=False):
         lower.skin[:, 1] = jl
         lower.skin[:, 2] = tk
         m.add_mesh(lower)
+    return m
+
+
+# ====================================================================== wild pig model
+# a wild pig: the deer's joints (so it moves as a deer does), but low, long and heavy: short legs, a big head
+# on a short neck, a long snout
+PIG_JOINTS = [
+    ("body", None, (0.0, 0.0, 0.56)),
+    ("neck", "body", (0.0, 0.30, 0.60)),
+    ("head", "neck", (0.0, 0.50, 0.58)),
+    ("ear_l", "head", (-0.075, 0.50, 0.70)),
+    ("ear_r", "head", (0.075, 0.50, 0.70)),
+    ("tail", "body", (0.0, -0.50, 0.62)),
+    ("fl_u", "body", (-0.105, 0.30, 0.46)),
+    ("fl_l", "fl_u", (-0.105, 0.31, 0.24)),
+    ("fr_u", "body", (0.105, 0.30, 0.46)),
+    ("fr_l", "fr_u", (0.105, 0.31, 0.24)),
+    ("hl_u", "body", (-0.115, -0.34, 0.50)),
+    ("hl_l", "hl_u", (-0.115, -0.40, 0.25)),
+    ("hr_u", "body", (0.115, -0.34, 0.50)),
+    ("hr_l", "hr_u", (0.115, -0.40, 0.25)),
+]
+PIG = Skeleton(PIG_JOINTS)
+PIG_COAT = (0.30, 0.25, 0.21)
+
+
+def build_pig():
+    """A plain wild pig built from code (drawn only when its model file is missing)."""
+    m = Mesh()
+    fx = (1.0, 0.0, 0.0)
+    body = tube([(0, -0.52, 0.58), (0, -0.40, 0.58), (0, -0.05, 0.57), (0, 0.25, 0.60), (0, 0.36, 0.60)],
+                [(0.08, 0.10), (0.18, 0.22), (0.20, 0.25), (0.19, 0.26), (0.14, 0.20)], segs=12, cap_start=True,
+                cap_end=True, color=_c(PIG_COAT), frame_x=fx)
+    body.set_skin(DJ["body"])
+    m.add_mesh(body)
+    head = tube([(0, 0.32, 0.62), (0, 0.48, 0.58), (0, 0.66, 0.50), (0, 0.72, 0.47)],
+                [(0.12, 0.15), (0.10, 0.12), (0.055, 0.06), (0.05, 0.05)], segs=10, cap_start=True, cap_end=True,
+                color=_c(PIG_COAT, 0.9), frame_x=fx)
+    head.set_skin(DJ["head"])
+    m.add_mesh(head)
+    for prefix, x, y, top, knee in (("fl", -0.105, 0.30, 0.46, 0.24), ("fr", 0.105, 0.30, 0.46, 0.24),
+                                    ("hl", -0.115, -0.34, 0.50, 0.25), ("hr", 0.115, -0.34, 0.50, 0.25)):
+        up = tube([(x, y, top + 0.06), (x, y, knee)], [0.06, 0.035], segs=7, color=_c(PIG_COAT))
+        up.set_skin(DJ[prefix + "_u"])
+        lo = tube([(x, y, knee), (x, y + 0.02, 0.0)], [0.03, 0.025], segs=6, cap_end=True, color=_c(HOOF))
+        lo.set_skin(DJ[prefix + "_l"])
+        m.add_mesh(up)
+        m.add_mesh(lo)
     return m
 
 
@@ -453,7 +502,7 @@ _NODES = {}
 
 # the builders of the animals' meshes by name (beasts.py adds the wolf and the bear)
 MODELS = {"rabbit": build_rabbit, "squirrel": build_squirrel, "snake": build_snake, "deer": lambda: build_deer(False), "buck": lambda: build_deer(True),
-          "goat": lambda: build_deer(False, goat=True),
+          "goat": lambda: build_deer(False, goat=True), "pig": build_pig,
           "horse_bay": lambda: build_horse((0.42, 0.24, 0.13), (0.10, 0.08, 0.07), (0.07, 0.06, 0.05), blaze=True),
           "horse_grey": lambda: build_horse((0.70, 0.69, 0.66), (0.44, 0.43, 0.42), (0.86, 0.85, 0.82), socks=True)}
 
@@ -699,7 +748,7 @@ class Animal(Creature):
         super().interact(game)
 
 
-class Deer(Animal):
+class Deer(FileBody, Animal):
     kind = "deer"
     name = "Deer"
     skeleton = DEER
@@ -712,6 +761,8 @@ class Deer(Animal):
     sense_speed = 4.2
     roam = 22.0
     model_key = None                # (a kind of deer with a model of its own names it here)
+    file_model = None               # ... and the spec of its model file (else the doe's or the stag's)
+    use_files = True                # drawn from a model file (filebody.py) when there is one
 
     def __init__(self, game, cid, x, y, yaw=0.0, buck=False):
         self.model = self.model_key or ("buck" if buck else "deer")
@@ -733,6 +784,9 @@ class Deer(Animal):
         self.ear = 0.0
         self.death_side = 1.0
         self.animate(0.0)
+        if self.use_files:
+            self.file_spec = self.file_model or (STAG_MODEL if buck else DOE_MODEL)
+            self.use_file_body()
 
     def loot_verb(self):
         return "Skin the " + ("stag" if self.buck else "deer")
@@ -951,6 +1005,7 @@ class Goat(Deer):
     kind = "goat"
     name = "Mountain goat"
     model_key = "goat"
+    file_model = GOAT_MODEL
     free = True                     # it lives in the heights, outside the valley's ring
     scale = 0.80
     radius = 0.36
@@ -1019,6 +1074,64 @@ class Goat(Deer):
     def respawn(self):
         super().respawn()
         self.node.setScale(self.scale)
+
+
+class WildPig(Deer):
+    """A wild pig (the user's wish): a boar, a sow or a piglet. It lives in the woods in a small sounder and
+    goes about as a deer does, its snout in the earth (a deer grazing), looking up now and then, and runs
+    when it notices the ranger: low, heavy and short in the leg, it runs slower than a deer."""
+    kind = "pig"
+    name = "Wild pig"
+    model_key = "pig"
+    skeleton = PIG
+    scale = 0.6                     # (its legs: how long its stride is, against a deer's)
+    radius = 0.34
+    height = 0.92
+    walk_speed = 0.8
+    flee_speed = 7.2
+    sense_base = 11.0
+    sense_speed = 3.6
+    roam = 18.0
+    respawn_time = 500.0
+
+    def __init__(self, game, cid, x, y, yaw=0.0, kind="sow"):
+        self.pig = kind                         # boar, sow or piglet
+        self.file_model = BOAR_MODEL if kind == "boar" else SOW_MODEL
+        self.small = 0.55 if kind == "piglet" else 1.0
+        super().__init__(game, cid, x, y, yaw, buck=False)
+        a = ANIMALS[kind]
+        self.name = {"boar": "Boar", "sow": "Wild sow", "piglet": "Piglet"}[kind]
+        self.max_health = self.health = a["health"]
+        self.loot = list(a["loot"])
+        self.tallow = a.get("tallow")
+        self.node.setScale(self.small)
+
+    def loot_verb(self):
+        return "Skin the " + {"boar": "boar", "sow": "sow", "piglet": "piglet"}[self.pig]
+
+    def hit_shapes(self):
+        fx, fy = heading_vec(self.yaw)
+        z = self.z
+        k = self.small
+        if not self.alive:
+            return [("body", (self.x - fx * 0.4 * k, self.y - fy * 0.4 * k, z + 0.2 * k),
+                     (self.x + fx * 0.4 * k, self.y + fy * 0.4 * k, z + 0.2 * k), 0.24 * k)]
+        hx, hy = self.x + fx * 0.60 * k, self.y + fy * 0.60 * k
+        hz = z + lerp(0.58, 0.30, self.graze) * k
+        return [("body", (self.x - fx * 0.40 * k, self.y - fy * 0.40 * k, z + 0.58 * k),
+                 (self.x + fx * 0.30 * k, self.y + fy * 0.30 * k, z + 0.60 * k), 0.25 * k),
+                ("head", (hx, hy, hz), None, 0.14 * k)]
+
+    def vitals(self):
+        fx, fy = heading_vec(self.yaw)
+        k = self.small
+        head = (self.x + fx * 0.60 * k, self.y + fy * 0.60 * k, self.z + lerp(0.58, 0.30, self.graze) * k)
+        heart = (self.x + fx * 0.22 * k, self.y + fy * 0.22 * k, self.z + 0.45 * k)
+        return head, heart
+
+    def respawn(self):
+        super().respawn()
+        self.node.setScale(self.small)
 
 
 class Rabbit(FileBody, Animal):
@@ -1142,7 +1255,7 @@ class Rabbit(FileBody, Animal):
         self.apply_pose()
 
 
-class Squirrel(Animal):
+class Squirrel(FileBody, Animal):
     """A red squirrel that keeps to one tree. It forages in the grass near it, sits up to nibble and flicks
     its tail; startled, it runs for its tree and up the trunk, waits there until the ranger has gone some
     way off, and comes down again. Up the tree it can still be shot, and falls."""
@@ -1174,6 +1287,8 @@ class Squirrel(Animal):
         self.death_side = 1.0
         self.zig = 0.0
         self.animate(0.0)
+        self.file_spec = SQUIRREL_MODEL
+        self.use_file_body()
 
     def loot_verb(self):
         return "Skin the squirrel"

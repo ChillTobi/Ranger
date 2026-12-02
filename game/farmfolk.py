@@ -416,6 +416,7 @@ class Horse(Deer):
     height = 2.3
     reach = 2.8
     corpse_time = 1e9
+    use_files = False               # (the horses keep the body built from code)
 
     def __init__(self, game, cid, x, y, yaw=0.0, model="horse_bay", name="Bess", about=""):
         self.model_key = model

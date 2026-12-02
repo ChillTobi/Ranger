@@ -13,7 +13,7 @@ from .mathutil import (angle_diff, clamp, damp, ease_in_out, four_legs, heading_
 from .meshgen import Mesh, ellipsoid, tube
 from .skeleton import Skeleton
 from .filebody import FileBody
-from .stats import ANIMALS, BEAR, FOX, FOX_MODEL, SNEAK, WOLF, WOLF_MODEL
+from .stats import ANIMALS, BEAR, BEAR_MODEL, FOX, FOX_MODEL, SNEAK, WOLF, WOLF_MODEL
 
 # ====================================================================== the measures
 # rings of the trunk, neck, head and tail: (y, z, half width, half height); +Y is forward
@@ -901,10 +901,11 @@ class Wolf(FileBody, Beast):
 
 
 # ====================================================================== the bear
-class Bear(Beast):
+class Bear(FileBody, Beast):
     kind = "bear"
     name = "Bear"
     model = "bear"
+    file_spec = BEAR_MODEL              # drawn from models/bear.glb when it is there (filebody.py)
     skeleton = BEAR_SKEL
     body = BEAR_BODY
     size = BEAR["size"]
@@ -943,6 +944,7 @@ class Bear(Beast):
         self.attack_t = 0.0
         self.struck = False
         self.stagger_t = 0.0
+        self.use_file_body()
         self.sight_t = 0.0
         self.sees = False
         self.water = self._find_water()
