@@ -266,6 +266,41 @@ class Coat:
             out = r if out is None else self.op("MAXIMUM", out, r)
         return out
 
+    def along(self, pts, r0, r1):
+        """1 within r0 of a line through points, 0 beyond r1 (the distance to the nearest of its pieces)."""
+        best = None
+        P = self.tc.outputs["Object"]
+        for a, b in zip(pts[:-1], pts[1:]):
+            ab = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+            ll = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2
+            ap = self.N("ShaderNodeVectorMath")
+            ap.operation = "SUBTRACT"
+            self.L(P, ap.inputs[0])
+            ap.inputs[1].default_value = a
+            dot = self.N("ShaderNodeVectorMath")
+            dot.operation = "DOT_PRODUCT"
+            self.L(ap.outputs[0], dot.inputs[0])
+            dot.inputs[1].default_value = ab
+            t = self.N("ShaderNodeMath")
+            t.operation = "DIVIDE"
+            t.use_clamp = True
+            self.L(dot.outputs["Value"], t.inputs[0])
+            t.inputs[1].default_value = ll
+            sc = self.N("ShaderNodeVectorMath")
+            sc.operation = "SCALE"
+            sc.inputs[0].default_value = ab
+            self.L(t.outputs[0], sc.inputs["Scale"])
+            q = self.N("ShaderNodeVectorMath")
+            q.operation = "ADD"
+            self.L(sc.outputs[0], q.inputs[0])
+            q.inputs[1].default_value = a
+            d = self.N("ShaderNodeVectorMath")
+            d.operation = "DISTANCE"
+            self.L(P, d.inputs[0])
+            self.L(q.outputs[0], d.inputs[1])
+            best = d.outputs["Value"] if best is None else self.op("MINIMUM", best, d.outputs["Value"])
+        return self.ramp(best, r1, r0)
+
     def noise(self, scale, a, b, detail=3.0, seed=0.0):
         n = self.N("ShaderNodeTexNoise")
         n.inputs["Scale"].default_value = scale

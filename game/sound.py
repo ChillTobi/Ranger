@@ -91,6 +91,9 @@ class Sound:
         self.last_take = {}
         self.loops = {}                 # key -> [AudioSound, strength now]
         self.speech = None              # the line someone is speaking: AudioSound
+        self.speech_who = None          # ... who speaks it, and how loud it is, moment by moment (see voice_level)
+        self.speech_env = None
+        self._envelopes = {}
         self.spoken = {}                # who -> {line: entry of voices/index.json}, see voices.py
         self.active = False
         mgrs = getattr(game, "sfxManagerList", None)
@@ -208,6 +211,7 @@ class Sound:
         """Someone speaks a line of voices.py from pos (his mouth). What he was saying before is cut
         off. Lines that have no sound file (yet) stay silent."""
         self.hush()
+        self.speech_who = None
         target, reach = SPEECH
         ex, ey, ez = self.ear
         d = math.sqrt((pos[0] - ex) ** 2 + (pos[1] - ey) ** 2 + (pos[2] - ez) ** 2)
@@ -225,12 +229,50 @@ class Sound:
         v.set3dAttributes(x, y, z, 0.0, 0.0, 0.0)
         v.play()
         self.speech = v
+        self.speech_who = who
+        self.speech_env = self._envelope(os.path.join(voices.FOLDER, entry["file"]))
 
     def hush(self):
         """Whoever was speaking stops (the talk is over)."""
         if self.speech is not None:
             self.speech.stop()
             self.speech = None
+
+    ENV_RATE = 50.0                     # loudness measured so many times a second
+
+    def _envelope(self, path):
+        """How loud a spoken line is, moment by moment (0 .. 1, its loudest syllables near 1): what moves the
+        speaker's jaw (Humanoid.speech). Read once from the file and kept."""
+        if path in self._envelopes:
+            return self._envelopes[path]
+        env = None
+        try:
+            import wave
+            import numpy as np
+            with wave.open(path, "rb") as w:
+                rate, width, chans = w.getframerate(), w.getsampwidth(), w.getnchannels()
+                raw = w.readframes(w.getnframes())
+            a = np.frombuffer(raw, dtype={1: np.int8, 2: np.int16, 4: np.int32}[width]).astype(np.float32)
+            a = a.reshape(-1, chans).mean(axis=1)
+            hop = max(1, int(rate / self.ENV_RATE))
+            n = len(a) // hop
+            rms = np.sqrt((a[:n * hop].reshape(n, hop) ** 2).mean(axis=1))
+            top = float(np.percentile(rms, 95)) if n else 0.0
+            env = np.clip(rms / top, 0.0, 1.0) if top > 0 else np.zeros(n)
+        except Exception:                   # (no file, or one it cannot read: the face moves by the words)
+            env = None
+        self._envelopes[path] = env
+        return env
+
+    def voice_level(self, who):
+        """How wide who's mouth is open right now, by the line he is speaking (0 .. 1), or None when no line of
+        his is being heard."""
+        v = self.speech
+        if v is None or self.speech_who != who or self.speech_env is None or v.status() != AudioSound.PLAYING:
+            return None
+        i = int(v.getTime() * self.ENV_RATE)
+        env = self.speech_env
+        return float(env[i]) if 0 <= i < len(env) else 0.0
 
     def speaking(self):
         return self.speech is not None and self.speech.status() == AudioSound.PLAYING

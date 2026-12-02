@@ -84,6 +84,13 @@ class Person(Creature):
     def update_body(self, dt):
         b = self.body
         b.speed = self.speed
+        # the face: the jaw moves with the line being spoken, by its loudness when it is heard, else by the
+        # rhythm of words for as long as they take to say (menu.py sets say_until)
+        level = self.game.sound.voice_level(self.id)
+        if level is None and getattr(self, "talking", False) and getattr(self, "say_until", 0.0) > self.game.clock:
+            t = self.game.clock
+            level = abs(math.sin(t * 13.0)) * (0.55 + 0.45 * math.sin(t * 2.9 + 1.0) ** 2)
+        b.speech = level or 0.0
         # (the feet go the way he goes, which need not be the way he faces)
         b.move_dir = -angle_diff(self.move_h, self.yaw) if self.speed > 0.05 else 0.0
         ear = self.game.sound.ear
