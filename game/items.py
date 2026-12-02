@@ -1251,7 +1251,12 @@ def build_rose_tea():
 
 
 def build_spear():
-    """An orc's spear, held a third of the way up: the shaft runs along +Y, the iron leaf at its end."""
+    """An orc's spear, held a third of the way up: the shaft runs along +Y, the iron leaf at its end. From its
+    model file (made in Blender by tools/models/spear.py) when it is there."""
+    from .personfile import read_static
+    f = read_static("models/orc_spear.glb")
+    if f is not None:
+        return f
     m = tube([(0, -0.72, 0), (0, 1.34, 0)], [0.017, 0.015], segs=6, cap_start=True, color=(0.30, 0.22, 0.15, 1.0))
     m.add_mesh(tube([(0, 1.30, 0), (0, 1.36, 0), (0, 1.40, 0)], [0.020, 0.022, 0.012], segs=6, color=STEEL_DARK))
     leaf = Mesh()
@@ -1548,7 +1553,15 @@ def build_sword():
 
 def build_javelin(head=STEEL_DARK):
     """A short throwing spear. Laid out like an arrow (its head at ARROW_LENGTH along +Y), so that it
-    flies and sticks like one; the shaft runs on back past the origin. (A worn or blunt one: a duller head.)"""
+    flies and sticks like one; the shaft runs on back past the origin. (A worn or blunt one: a duller head.)
+    From its model file (made in Blender by tools/models/spear.py) when it is there."""
+    from .personfile import read_static
+    m = read_static("models/javelin.glb")
+    if m is not None:
+        if head != STEEL_DARK:                  # worn or blunt: the bright edges gone grey and dull
+            metal = np.abs(m.col[:, 3] - 0.6) < 0.02
+            m.col[metal, :3] = m.col[metal, :3] * 0.35 + np.array(head[:3], np.float32) * 0.65
+        return m
     m = Mesh()
     L = ARROW_LENGTH
     m.add_mesh(tube([(0, -0.48, 0), (0, L - 0.10, 0)], [0.0105, 0.0115], segs=7, cap_start=True,
