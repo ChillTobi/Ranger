@@ -203,6 +203,12 @@ def _bow_limb_y(z):
 
 
 def build_bow():
+    """The yew longbow: from its model file (made in Blender by tools/models/bow.py on the joints, the line and
+    the weights of the bow built here) when it is there."""
+    from .personfile import read
+    m = read("models/bow.glb", {name: i for i, (name, _p, _q) in enumerate(BOW_JOINTS)})
+    if m is not None:
+        return m
     m = Mesh()
     n = 13
     zs = np.linspace(-BOW_TIP_Z, BOW_TIP_Z, n * 2 + 1)
@@ -326,7 +332,12 @@ def _arrow_body():
 
 
 def build_arrow():
-    """Origin at the nock, flying towards +Y."""
+    """Origin at the nock, flying towards +Y. From its model file (made in Blender by tools/models/arrows.py, in
+    this frame) when it is there."""
+    from .personfile import read_static
+    m = read_static("models/arrow.glb")
+    if m is not None:
+        return m
     m = _arrow_body()
     L = ARROW_LENGTH
     m.add_mesh(tube([(0, L - 0.060, 0), (0, L - 0.045, 0), (0, L - 0.040, 0), (0, L, 0)],
@@ -744,7 +755,12 @@ def build_amulet():
 
 
 def build_blunt_arrow():
-    """An arrow with a blunt knob of antler for a head. Origin at the nock, flying towards +Y."""
+    """An arrow with a blunt knob of antler for a head. Origin at the nock, flying towards +Y. From its model file
+    (tools/models/arrows.py) when it is there."""
+    from .personfile import read_static
+    m = read_static("models/arrow_blunt.glb")
+    if m is not None:
+        return m
     m = _arrow_body()                                 # (the same shaft as an arrow, without the iron head)
     L = ARROW_LENGTH
     antler = (0.86, 0.80, 0.66, 1.0)

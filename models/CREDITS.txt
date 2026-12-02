@@ -9,6 +9,8 @@ The animals and the two scouts are made for the game in Blender, by scripts in t
   python tools/models/arms.py         the ranger's own arms, as he sees them
   python tools/models/knife.py        the hunting knife
   python tools/models/axe.py          the woodsman's axe
+  python tools/models/bow.py          the yew longbow
+  python tools/models/arrows.py       the arrows (the hunting arrow and the blunt one)
 
 They replace the models the game used before: "Wolf" by OLEKSO (CC BY-NC 4.0), "Fox Idle" by kenchoo
 (CC BY-NC-ND 4.0) and "Rabbit Rigged" by FourthGreen (CC BY 4.0), all from Sketchfab.
