@@ -31,6 +31,10 @@ def place_name(x, y):
         return "at the old mine"
     if near(cfg.FAR_MEADOW, 34.0):
         return "on the far meadow"
+    if near(cfg.FARM["house"], 30.0):
+        return "at the farm"
+    if near(cfg.MINING_YARD, 22.0):
+        return "at the old diggings"
     if near(cfg.FIELDS["centre"], 44.0):
         return "at the fields"
     if x > 520.0 and x < 562.0:

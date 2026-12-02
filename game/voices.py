@@ -258,7 +258,59 @@ LINES = {
 }
 
 # how each one sounds (for tools/make_voices.py): the Piper voice and how it is spoken
+# the farm east of the fields (the user's wish): Amara at her kitchen fire, Bram and their son Tiko in the
+# garden. Friendly folk, but the ranger is a stranger to them.
+LINES["amara"] = {
+    "met": "Oh! I did not hear you come in. You gave me a start. We see few strangers out here, past the river. "
+           "You look like you have walked a long way. Come in, then, sit by the fire if you like.",
+    "who": "I am Amara. This is our farm, mine and Bram's. He is out in the garden with our boy, Tiko, getting the "
+           "potatoes in before the frost does.",
+    "pot": "Potatoes and beetroot with a bit of smoked bacon, and sauerkraut beside it. The cabbages out there go "
+           "into the crock with salt in autumn. By midwinter they are sour and good, and they keep us well all "
+           "through the cold.",
+    "food": "You are thin as a fence rail. Here: a few potatoes and a loaf. No, don't say no. The garden gave more "
+            "than three mouths can eat this year.",
+    "hair": "My mother wore it like this, and hers before her. I tie it up when I bake. Mostly.",
+    "back_1": "Welcome back, ranger. Warm your hands.",
+    "back_2": "It is you again. Mind the pot, it spits.",
+    "back_3": "Come in, come in. Bram will be glad you stopped by, though he won't say so.",
+}
+LINES["bram"] = {
+    "met": "Good day to you. You are not from around here, are you? Not many come over the bridge. I am Bram, and "
+           "this is my land. If you come in peace, you are welcome to the well and the shade.",
+    "farm": "My father cleared these fields, and I keep them. Grain on the fields, hemp for rope and cloth, and the "
+            "garden for our own table. Potatoes, cabbage, beetroot, pumpkins. Hard work, but it feeds us.",
+    "hemp": "We cut it in late summer, soak the stalks in the river and beat the fibres out. It makes the best rope "
+            "there is, and good sacking. The hens get the seed.",
+    "orcs": "Orcs? Up on the pass, they say, by the ice. They have never come down this far. Maybe the river keeps "
+            "them off. Maybe they have no taste for turnips.",
+    "diggings": "There is an old digging in the mountains north of the pass, along the glacier. My grandfather said "
+                "men dug for silver there, long ago, until the roof came down on them. Nobody goes there now.",
+    "horses": "Two horses in the stable. Bess is the brown mare, she pulls the plough and the cart. Hob is old and "
+              "grey and stubborn as a stone. Don't stand behind him.",
+    "back_1": "Ah, the ranger. Back again.",
+    "back_2": "Good to see you. Mind where you step, the rows are dug.",
+    "back_3": "You again. Come to dig? No? Well, a man can hope.",
+}
+LINES["tiko"] = {
+    "met": "Pa! Somebody is here! Oh. Hello. Are you a ranger? Is that a real bow? Have you ever fought a wolf?",
+    "who": "I am Tiko. I am fourteen. Pa says that next year I can have a bow of my own, if the harvest is good.",
+    "wolves": "There are wolves in the forest over the river. In winter you can hear them at night. Ma won't let me "
+              "cross the bridge alone.",
+    "work": "We are getting the potatoes in. Pa digs, and I pick them up. My back hurts. Don't tell Pa I said that.",
+    "hat": "I made it myself, from the straw off the long field. Ma says it looks like a bird's nest. It keeps the "
+           "sun off, though.",
+    "back_1": "You came back! Did you see any wolves?",
+    "back_2": "Hello again, ranger!",
+}
 SPEAKERS = {
+    # (not yet spoken into files: tools/make_voices.py speaks them once their models can be fetched)
+    "amara": dict(model="en_US-kristin-medium", length_scale=1.06, noise_scale=0.60, noise_w_scale=0.75,
+                  pause=0.22, pitch=0.96),
+    "bram": dict(model="en_US-ryan-medium", length_scale=1.10, noise_scale=0.62, noise_w_scale=0.75,
+                 pause=0.25, pitch=0.90),
+    "tiko": dict(model="en_US-joe-medium", length_scale=0.98, noise_scale=0.62, noise_w_scale=0.75,
+                 pause=0.16, pitch=1.10),
     "garrick": dict(model="en_GB-northern_english_male-medium", length_scale=1.10, noise_scale=0.62,
                     noise_w_scale=0.75, pause=0.22, pitch=0.94),
     "oswin": dict(model="en_GB-alan-medium", length_scale=1.18, noise_scale=0.70, noise_w_scale=0.85,

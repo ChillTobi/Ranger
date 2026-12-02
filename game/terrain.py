@@ -31,6 +31,7 @@ PATHS = (PATH_MAIN, PATH_MEADOW)
 # added later: the trail to the pass and up to the lookout
 PATHS_NEW = (cfg.PASS_TRAIL, cfg.PASS_CLIMB)
 
+_GREAT_LINE = None          # (the great river's course, worked out once)
 SNOW_LINE = (64.0, 70.0)    # above this the mountains are white (it begins .. it is complete)
 
 
@@ -571,6 +572,36 @@ class Terrain:
         self.north_samples = self._bench(X, Y, h, sample, npts, z0=z_n0, z1=z_n1, steep=0.40, blend=3.2,
                                          level_end=cfg.NORTH_END_RADIUS)
         self.north_end = (ex_, ey_, z_n1)
+        # ---- the old mining site north of the orcs' place: a mountain rises behind it with a steep face to
+        # the south, a path goes there from the orcs' place along the eastern wall of the glacier, and ends
+        # in a level yard at the foot of the face (the adit into it is cut with the other tunnels)
+        mm = cfg.MINING_MOUNTAIN
+        yx, yy = cfg.MINING_YARD
+        face = mm["face"] + mm["bend"] * (X - yx) ** 2 + 1.2 * nz.fbm(X / 9.0 + 31.0, Y / 9.0 - 3.0, 2)
+        crag = nz.fbm(X / 14.0 - 23.0, Y / 14.0 + 17.0, 3, ridged=True)
+        sides = np_smoothstep(mm["x"][0], mm["x"][0] + 14.0, X) * np_smoothstep(mm["x"][1], mm["x"][1] - 14.0, X)
+        up = np_smoothstep(0.0, mm["steep"], Y - face) * sides
+        h[:] = h + up * (mm["rise"] * (0.75 + 0.5 * crag) + 0.35 * np.maximum(Y - face - mm["steep"], 0.0) * sides)
+        mp = cfg.MINING_PATH
+        z_m0 = self.orc_post[2]
+        z_m1 = float(self._bench(X, Y, h, sample, mp, z0=z_m0, steep=0.30, cut=False)[2][-1])
+        d = np.hypot(X - yx, Y - yy)
+        w = (1.0 - np_smoothstep(cfg.MINING_YARD_RADIUS, cfg.MINING_YARD_RADIUS + 5.0, d)) * (Y < face - 0.5)
+        h[:] = h + (z_m1 - h) * w
+        self.mining_samples = self._bench(X, Y, h, sample, mp, z0=z_m0, z1=z_m1, steep=0.30, blend=3.4,
+                                          level_start=cfg.ORC_POST_RADIUS, level_end=cfg.MINING_YARD_RADIUS)
+        self.mining_yard = (yx, yy, z_m1)
+        # ---- the farm east of the fields: a track from the trail's end to its yard, and level ground under
+        # the yard, the house and the stable
+        fm = cfg.FARM
+        zf = float(sample(h, *fm["house"]))
+        pad = np.maximum(np.maximum(682.0 - X, X - 721.0), np.maximum(-36.0 - Y, Y + 6.0))
+        w = 1.0 - np_smoothstep(0.0, 6.0, pad)
+        h[:] = h + (zf - h) * w
+        self.farm_level = zf
+        tz0 = float(e_[2][-1])
+        self.farm_samples = self._bench(X, Y, h, sample, cfg.FARM_TRACK, z0=tz0, z1=zf, steep=0.30, blend=3.0,
+                                        half=1.5, level_end=4.0)
 
         # ---- the river (see river.py): it comes out from under the glacier's snout
         self.river = rv.carve(X, Y, h, sample, (px, py, pz), ford_i)
@@ -625,6 +656,16 @@ class Terrain:
         self.water_map = np.where(wet, np.float32(level), self.water_map).astype(np.float32)
         self.mine["water"] = level
         self.mine["shore_r"] = float(al[wet].min()) if wet.any() else mback
+        # the old adit at the mining site north of the orcs' place: a short, low gallery straight into the
+        # mountain's face, which ends where its roof came down
+        ad = cfg.MINING_ADIT
+        yx, yy, _yz = self.mining_yard
+        agate, aback = ad["gate"], ad["gate"] + ad["length"]
+        h = self._tunnel(X, Y, h, sample, "adit", ad["angle"], agate, aback, headroom=2.3,
+                         half=lambda al: 1.35 + 0.25 * np_smoothstep(aback - 6.0, aback - 3.0, al)
+                         - 1.0 * np_smoothstep(aback - 1.0, aback + 0.5, al),
+                         wall=0.9, clear=2.45 + 0.25 * nz.fbm(X / 4.0 + 13.0, Y / 4.0 - 7.0, 2), origin=(yx, yy))
+        self.adit = self.caves[2]
         return h
 
     def _beyond(self, X, Y, h):
@@ -635,7 +676,7 @@ class Terrain:
         nz = self.noise
         j0 = int(np.searchsorted(self.xs, 380.0))
         Xs, Ys = X[:, j0:], Y[:, j0:]
-        fx, fz = zip(*cfg.BEYOND_FLOOR)
+        fx, fz = zip(*([q for q in cfg.BEYOND_FLOOR if q[0] < cfg.EAST_FLOOR[0][0]] + list(cfg.EAST_FLOOR)))
         hx, hw = zip(*cfg.BEYOND_HALF)
         floor = np.interp(Xs, fx, fz) + 0.9 * nz.fbm(Xs / 37.0 + 21.0, Ys / 37.0 - 6.0, 3)
         floor = floor + 0.22 * nz.fbm(Xs / 7.0 + 3.0, Ys / 7.0 + 9.0, 2)
@@ -684,27 +725,43 @@ class Terrain:
         meadow = np_smoothstep(om["half"] + 3.0, om["half"] - 3.0, q + wob)
         (fx, fy), (rx, ry) = cfg.FIELDS["centre"], cfg.FIELDS["radius"]
         fields = np_smoothstep(1.06, 0.94, np.hypot((X - fx) / rx, (Y - fy) / ry) + wob / 40.0)
-        return np.maximum(meadow, fields)
+        # east of the great river the land lies open: grassland north and south along the river (a strip
+        # of its bank keeps a few trees and bushes), the fields, and the farm
+        ex0, ex1, ey0, ey1 = cfg.EAST_ROAM
+        east = (np_smoothstep(22.0, 30.0, self.east_of_river(X, Y) + wob * 0.4)
+                * np_smoothstep(ey0 - 16.0, ey0 + 4.0, Y + wob) * np_smoothstep(ey1 + 16.0, ey1 - 4.0, Y + wob))
+        return np.maximum(np.maximum(meadow, fields), east)
+
+    def east_of_river(self, X, Y):
+        """How far a place lies east of the middle of the great river (west of it: < 0). Works on arrays."""
+        global _GREAT_LINE
+        if _GREAT_LINE is None:
+            _GREAT_LINE = rv.great_line()
+        line = _GREAT_LINE
+        return np.asarray(X, dtype=np.float64) - np.interp(Y, [p[1] for p in line[::-1]], [p[0] for p in line[::-1]])
 
     def grain_at(self, X, Y):
-        """How much a place is in the field of grain (0 .. 1). Works on arrays."""
-        g = cfg.GRAIN
+        """How much a place is in one of the fields of grain (0 .. 1). Works on arrays."""
         X = np.asarray(X, dtype=np.float64)
         Y = np.asarray(Y, dtype=np.float64)
         wob = 0.8 * self.noise.fbm(X / 5.0 + 2.0, Y / 5.0 + 6.0, 2)
-        inside = np.minimum(np.minimum(X - g["x"][0], g["x"][1] - X), np.minimum(Y - g["y"][0], g["y"][1] - Y)) + wob
-        return np_smoothstep(-0.4, 0.6, inside)
+        out = np.zeros(np.broadcast(X, Y).shape)
+        for g in cfg.GRAIN_FIELDS:
+            inside = np.minimum(np.minimum(X - g["x"][0], g["x"][1] - X), np.minimum(Y - g["y"][0], g["y"][1] - Y)) + wob
+            out = np.maximum(out, np_smoothstep(-0.4, 0.6, inside))
+        return out
 
-    def _tunnel(self, X, Y, h, sample, name, angle, gate, back, headroom, half, wall, clear, floor=None):
+    def _tunnel(self, X, Y, h, sample, name, angle, gate, back, headroom, half, wall, clear, floor=None, origin=(0.0, 0.0)):
         """Cut a tunnel into the cliff along a ray from the middle of the valley: level from `gate`
         (on the valley floor before the cliff) to `back`. half(along) is its half width, floor(along,
         z) its floor if that is not level. The mountain covers it wherever it lies at least `headroom`
         above the floor; `clear` is how high the ceiling is. Returns the land with the cut."""
         a = math.radians(angle)
         ux, uy = math.cos(a), math.sin(a)
-        along = X * ux + Y * uy
-        side = np.abs(-X * uy + Y * ux)
-        z0 = float(sample(h, ux * gate, uy * gate))
+        ox, oy = origin                     # (the ray starts here: the middle of the valley, unless it is elsewhere)
+        along = (X - ox) * ux + (Y - oy) * uy
+        side = np.abs(-(X - ox) * uy + (Y - oy) * ux)
+        z0 = float(sample(h, ox + ux * gate, oy + uy * gate))
         hw = half(along)
         cut = (1.0 - np_smoothstep(hw, hw + wall, side)) * np_smoothstep(gate - 0.5, gate + 1.5, along)
         cut = cut * (along < back + 0.5) * (along > gate - 1.0)
@@ -721,7 +778,7 @@ class Terrain:
         for sd in np.arange(-reach, reach + 0.01, 0.5):
             r = back - 2.0
             while r > gate:
-                if float(sample(self.roof_map, ux * r - uy * sd, uy * r + ux * sd)) < z0 + headroom + 0.1:
+                if float(sample(self.roof_map, ox + ux * r - uy * sd, oy + uy * r + ux * sd)) < z0 + headroom + 0.1:
                     break
                 r -= 0.25
             lip = max(lip, r + 0.25)
@@ -731,9 +788,10 @@ class Terrain:
         self.cover_id[cover] = k
         ceil = np.minimum(zf + clear, self.roof_map - 0.35)
         self.ceil_map = np.where(cut > 0.0, np.minimum(self.ceil_map, ceil), self.ceil_map).astype(np.float32)
-        self.caves.append(dict(name=name, index=k, dir=(ux, uy), floor=z0, gate=(ux * gate, uy * gate), gate_r=gate,
-                               lip_r=lip, back_r=back, back=(ux * back, uy * back), mask=cut.astype(np.float32),
-                               mouth=(ux * (gate + 6.0), uy * (gate + 6.0))))
+        self.caves.append(dict(name=name, index=k, dir=(ux, uy), floor=z0, gate=(ox + ux * gate, oy + uy * gate),
+                               gate_r=gate, lip_r=lip, back_r=back, back=(ox + ux * back, oy + uy * back),
+                               mask=cut.astype(np.float32), mouth=(ox + ux * (gate + 6.0), oy + uy * (gate + 6.0)),
+                               origin=(ox, oy)))
         if name == "cave":
             self.cave_mask = cut.astype(np.float32)
         return new
@@ -771,7 +829,7 @@ class Terrain:
         self.path_dist0 = dist                              # the paths the forest was grown around
         dist_new = np.full((m, mw), 1e9, dtype=np.float32)
         for pts in PATHS_NEW + (cfg.HIGH_TRAIL, cfg.GLACIER_TRAIL, cfg.DESCENT, self.mine_track(), cfg.BEYOND_TRAIL,
-                                cfg.NORTH_PATH):
+                                cfg.NORTH_PATH, cfg.MINING_PATH, cfg.FARM_TRACK):
             dist_new = np.minimum(dist_new, _segment_distance(X, Y, pts))
         dist = np.minimum(dist, dist_new)
         self.path_dist = dist
@@ -807,13 +865,21 @@ class Terrain:
         rc = np.hypot(X - cx, Y - cy)
         lx, ly = cfg.LOOKOUT_POS
         look = np_smoothstep(cfg.LOOKOUT_RADIUS + 1.0, cfg.LOOKOUT_RADIUS - 3.0, np.hypot(X - lx, Y - ly) + n_mid * 1.5) * 0.8
-        for (px_, py_, _pz), rad in ((self.high_top, cfg.HIGH_TOP_RADIUS), (self.orc_post, cfg.ORC_POST_RADIUS)):
+        for (px_, py_, _pz), rad in ((self.high_top, cfg.HIGH_TOP_RADIUS), (self.orc_post, cfg.ORC_POST_RADIUS),
+                                     (self.mining_yard, cfg.MINING_YARD_RADIUS)):
             look = np.maximum(look, np_smoothstep(rad + 1.0, rad - 4.0, np.hypot(X - px_, Y - py_) + n_mid * 1.5) * 0.7)
         river_bed = np.clip(fit(self.river["bed"]) + n_fine * 0.10, 0.0, 1.0)
         river_bank = np.clip(fit(self.river["bank"]) + n_mid * 0.10, 0.0, 1.0)
         far_meadow = fit(self.far_meadow_mask)
         beyond = fit(self.beyond_mask)
         grain = fit(self.grain_map)
+        # the farm: trodden earth in the yard and before the stable, dug earth in the garden and the hemp field
+        fm = cfg.FARM
+        yx_, yy_ = fm["yard"]
+        farm = np_smoothstep(11.0, 6.0, np.hypot((X - yx_) * 0.8, Y - yy_) + n_mid * 1.5) * 0.85
+        for x0_, x1_, y0_, y1_ in (fm["garden"], fm["hemp"]):
+            inside = np.minimum(np.minimum(X - x0_, x1_ - X), np.minimum(Y - y0_, y1_ - Y))
+            farm = np.maximum(farm, np_smoothstep(-0.6, 0.8, inside + n_fine * 0.3) * 0.95)
         ice = fit(self.ice_map)
         tunnels = np.zeros((m, mw), dtype=np.float32)
         for cave in self.caves:
@@ -836,6 +902,7 @@ class Terrain:
             dirt = np.maximum(dirt, floors)
             dirt = np.maximum(dirt, look)
             dirt = np.maximum(dirt, np.clip(grain * 1.2 + n_fine * 0.1, 0.0, 1.0) * 0.95)    # the earth of the field
+            dirt = np.maximum(dirt, farm)
             # the river: sand and pebbles in its bed, bare earth on its banks (rock where it is steep)
             sand = np.maximum(sand, river_bed * 0.85)
             dirt = np.maximum(dirt, river_bank * 0.6) * (1.0 - river_bed * 0.9)
@@ -987,7 +1054,8 @@ class Terrain:
         if k < 0:
             return None
         cave = self.caves[k]
-        if x * cave["dir"][0] + y * cave["dir"][1] < cave["lip_r"]:
+        ox, oy = cave.get("origin", (0.0, 0.0))
+        if (x - ox) * cave["dir"][0] + (y - oy) * cave["dir"][1] < cave["lip_r"]:
             return None
         return self._lookup(self.ceil_rows, x, y), self._lookup(self.roof_rows, x, y)
 
@@ -1007,6 +1075,7 @@ class Terrain:
         c = self.cover_id == cave["index"]
         ii, jj = np.nonzero(c[:-1, :-1] | c[1:, :-1] | c[:-1, 1:] | c[1:, 1:])
         ux, uy = cave["dir"]
+        ox, oy = cave.get("origin", (0.0, 0.0))
         lip = cave["lip_r"]
         xs, ys = self.xs, self.ys
         low = ((self.roof_map - self.hmap) > 0.02) & ~self.cover_map     # cut, but not covered: before the mouth
@@ -1015,7 +1084,7 @@ class Terrain:
             a, b, e, d = (i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)
             for tri in ((a, b, e), (a, e, d)):
                 pts = [(float(xs[q[1]]), float(ys[q[0]])) for q in tri]
-                dist = [p[0] * ux + p[1] * uy - lip for p in pts]
+                dist = [(p[0] - ox) * ux + (p[1] - oy) * uy - lip for p in pts]
                 if max(dist) <= 0.0:
                     continue
                 if any(low[q] and dist[k] > 0.0 for k, q in enumerate(tri)):

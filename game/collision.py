@@ -98,7 +98,7 @@ class Physics:
         if r2 <= R * R:
             return x, y
         best = None
-        for x0, x1, y0, y1 in (cfg.HIGH_EAST, cfg.BEYOND_EAST, cfg.NORTH_ROAM):     # (the high country, the land beyond it)
+        for x0, x1, y0, y1 in cfg.ROAMS:     # (the high country, the land beyond it)
             if x0 <= x <= x1 and y0 <= y <= y1:
                 return x, y
             bx, by = min(max(x, x0), x1), min(max(y, y0), y1)
@@ -156,7 +156,7 @@ class Physics:
         if h_new <= feet + 0.02:
             return nx, ny
         ex, ey = self.roam(nx + (nx - ox) * 0.0 + 3.5 * (1.0 if nx > 0 else -1.0), ny)
-        if abs(ex - nx) < 3.49 and nx > cfg.BEYOND_EAST[1] - 3.5:
+        if abs(ex - nx) < 3.49 and nx > cfg.EAST_ROAM[1] - 3.5:
             return nx, ny                           # at the far edge of the world nothing may hold him fast
         gx, gy = ter.gradient(nx, ny)
         g2 = gx * gx + gy * gy

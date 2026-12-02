@@ -7,7 +7,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = ["test_tower.py", "test_input.py", "test_devices.py", "test_movement.py", "test_play.py", "test_combat.py",
          "test_edges.py", "test_daynight.py", "test_rules.py", "test_items.py", "test_round3.py", "test_round4.py",
-         "test_round5.py", "test_round6.py", "test_round7.py", "test_round8.py", "test_round9.py", "test_round10.py", "test_round11.py", "test_round12.py", "test_beyond.py", "test_beyond2.py", "test_travel.py", "test_camp.py", "test_wild.py", "test_map.py", "test_sound.py", "test_audio.py", "test_views.py", "test_voices.py"]
+         "test_round5.py", "test_round6.py", "test_round7.py", "test_round8.py", "test_round9.py", "test_round10.py", "test_round11.py", "test_round12.py", "test_beyond.py", "test_beyond2.py", "test_farm.py", "test_travel.py", "test_camp.py", "test_wild.py", "test_map.py", "test_sound.py", "test_audio.py", "test_views.py", "test_voices.py"]
 
 
 def main():

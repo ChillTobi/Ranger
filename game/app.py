@@ -1791,15 +1791,24 @@ class Game(ShowBase):
         if not f.get("seen_fields") and math.hypot(p.x - cfg.FIELDS["centre"][0], p.y - cfg.FIELDS["centre"][1]) < 30.0:
             f["seen_fields"] = True
             self.hud.banner("The fields", 4.0)
+        if not f.get("seen_farm") and math.hypot(p.x - cfg.FARM["yard"][0], p.y - cfg.FARM["yard"][1]) < 34.0:
+            f["seen_farm"] = True
+            self.hud.banner("The farm", 4.0)
+        if not f.get("seen_mining") and math.hypot(p.x - cfg.MINING_YARD[0], p.y - cfg.MINING_YARD[1]) < 16.0:
+            f["seen_mining"] = True
+            self.hud.banner("The old diggings", 4.0)
         bx0, bx1, by0, by1 = cfg.BEYOND_EAST
         edge = None
         nx0, nx1, ny0, ny1 = cfg.NORTH_ROAM
         ex_, ey_, _ez = ter.north_end
-        if p.x > bx1 - 2.0:
+        ex0, ex1, ey0, ey1 = cfg.EAST_ROAM
+        if p.x > ex1 - 2.0:
             edge = "The land goes on eastwards, into other country. That is a way for another day."
         elif math.hypot(p.x - ex_, p.y - ey_) < cfg.NORTH_END_RADIUS or (nx0 < p.x < nx1 and p.y > ny1 - 2.0):
             edge = "The path climbs on into the mountains. That is a way for another day."
-        elif p.x > bx0 + 20.0 and (p.y < by0 + 2.0 or (p.y > by1 - 2.0 and not nx0 < p.x < nx1)):
+        elif p.x > ex0 + 6.0 and (p.y < ey0 + 2.0 or p.y > ey1 - 2.0):
+            edge = "The grassland goes on along the river into wild hills. That is a way for another day."
+        elif bx0 + 20.0 < p.x < ex0 and (p.y < by0 + 2.0 or (p.y > by1 - 2.0 and not nx0 < p.x < nx1)):
             edge = "The valley goes on into wild hills. That is a way for another day."
         if edge and self.clock - getattr(self, "_edge_told", -99.0) > 20.0:
             self._edge_told = self.clock

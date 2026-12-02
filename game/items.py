@@ -1577,6 +1577,17 @@ def build_spoon():
     return m
 
 
+def build_spade():
+    """The farmer's spade: held about the middle of its shaft, the blade out along +Y, a cross grip at the end."""
+    shaft = (0.52, 0.40, 0.26, 1.0)
+    m = tube([(0.0, -0.62, 0.0), (0.0, 0.62, 0.0)], [0.017, 0.019], segs=7, cap_start=True, color=shaft)
+    m.add_mesh(tube([(-0.075, -0.64, 0.0), (0.075, -0.64, 0.0)], [0.015, 0.015], segs=6, cap_start=True, cap_end=True,
+                    color=shaft))
+    m.add_mesh(box(0.19, 0.26, 0.012, (0.0, 0.76, 0.0), (0.40, 0.40, 0.42, 1.0)))
+    m.add_mesh(box(0.20, 0.03, 0.03, (0.0, 0.63, 0.0), (0.30, 0.30, 0.32, 1.0)))
+    return m
+
+
 def build_tallow():
     """A lump of hard white fat."""
     m = blob(0.045, 0.036, 0.026, seed=31, subdiv=1, rough=0.16, color=(0.93, 0.90, 0.80, 1.0))
@@ -1608,7 +1619,7 @@ BUILDERS = {
     "spear": build_spear, "horn": build_horn, "goat_hide": lambda: build_pelt(kind="goat"),
     "silver_ore": build_nugget, "gold_nugget": lambda: build_nugget((0.92, 0.72, 0.20, 1.0)),
     "rose_hip": build_rose_hip, "honey": build_honey, "honey_nest": build_honeycomb_nest, "rose_tea": build_rose_tea,
-    "pipe": build_pipe, "ladle": build_ladle, "bowl": build_bowl, "spoon": build_spoon,
+    "pipe": build_pipe, "spade": build_spade, "ladle": build_ladle, "bowl": build_bowl, "spoon": build_spoon,
     "bow_backing": build_bow_backing, "bow_cord": build_bow_cord, "tallow": build_tallow, "hide_glue": build_hide_glue,
     "whetstone": build_whetstone, "boots": build_boots, "cloak": build_cloak, "watcher_cloak": build_watcher_cloak,
     "nail_boots": lambda: build_boots(True), "letter": build_letter,

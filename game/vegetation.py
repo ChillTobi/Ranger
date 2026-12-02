@@ -752,6 +752,9 @@ class Vegetation:
         ok &= ~self.above_tree_line(x, y, h)
         b = ter.bridge
         ok &= np.hypot(x - b["x"], y - b["y"]) > 20.0
+        # (east of the river only a few trees stand along its bank: the land there is open grassland)
+        sparse = np.random.default_rng(cfg.WORLD_SEED + 271).random(len(x))
+        ok &= (ter.east_of_river(x, y) < 6.0) | (sparse < 0.28)
         u = rng.random(len(x))
         tn = ter.noise.fbm(x / 52.0 + 77.0, y / 52.0 - 41.0, 3)
         p_pine = np.clip(0.30 + 0.9 * tn + (1.0 - floor) * 0.8, 0.0, 0.95)
@@ -768,14 +771,20 @@ class Vegetation:
         ferns = [make_fern(rng, s) for s in (0.8, 1.0, 1.2, 0.9)]
         bushes = [make_bush(rng, s) for s in (0.9, 1.15, 1.4)]
         bx0, bx1, by0, by1 = cfg.BEYOND_EAST
-        m = 2600
-        x = rng.uniform(x0, bx1, m)
-        y = rng.uniform(by0, by1, m)
+        ex0, ex1, ey0, ey1 = cfg.EAST_ROAM
+        m = 4200
+        x = rng.uniform(x0, ex1, m)
+        y = rng.uniform(ey0, ey1, m)
+        roam = ((x < bx1) & (y > by0) & (y < by1)) | ((x > ex0) & (y > ey0) & (y < ey1))
+        # (on the open land east of the river, bushes grow only along the bank)
+        bank = ter.east_of_river(x, y)
         h = ter.heights(x, y)
         ix, iy = ter._cells(x, y)
         ok = (ter.slopes(x, y) < 0.7) & (ter.mask(ter.path_dist, x, y) > 1.8) & (ter.river["bank"][iy, ix] < 0.05)
-        ok &= (rng.random(m) < 0.1 + 0.75 * ter.forest_density(x, y)) & (ter.beyond_open(x, y) < 0.3)
-        ok &= np.hypot(x - b["x"], y - b["y"]) > 18.0
+        bush_bank = (bank > 14.5) & (bank < 28.0) & (rng.random(m) < 0.22) & (ter.grain_at(x, y) < 0.05)
+        ok &= ((rng.random(m) < 0.1 + 0.75 * ter.forest_density(x, y)) & (ter.beyond_open(x, y) < 0.3)) | bush_bank
+        ok &= roam & (np.hypot(x - b["x"], y - b["y"]) > 18.0)
+        ok &= ter.waters(x, y) < h - 0.2
         for i in np.nonzero(ok)[0]:
             if rng.random() < 0.68:
                 proto, s = ferns[rng.integers(len(ferns))], rng.uniform(0.8, 1.35)
@@ -985,7 +994,9 @@ class Vegetation:
         for cy in range(n):
             for cx in range(old_end, int((ter.x1 + ter.half) / cell)):
                 ccx, ccy = cx * cell - ter.half + cell * 0.5, cy * cell - ter.half + cell * 0.5
-                if bx0 - 8.0 < ccx < bx1 + 8.0 and by0 - 8.0 < ccy < by1 + 8.0:
+                ex0, ex1, ey0, ey1 = cfg.EAST_ROAM
+                if (bx0 - 8.0 < ccx < bx1 + 8.0 and by0 - 8.0 < ccy < by1 + 8.0) or (
+                        ex0 - 8.0 < ccx < ex1 + 8.0 and ey0 - 8.0 < ccy < ey1 + 8.0):
                     pieces.append((cx, cy, "beyond"))
         for cx, cy, far in pieces:
             x0 = cx * cell - ter.half
@@ -1096,7 +1107,6 @@ class Vegetation:
         from panda3d.core import TransparencyAttrib
         ter = self.terrain
         rng = np.random.default_rng(cfg.WORLD_SEED + 167)
-        g = cfg.GRAIN
         root = self.root.attachNewNode("grain")
         root.setShader(self.gfx.shaders.get("foliage"))
         root.setTexture(tex.grain)
@@ -1107,20 +1117,25 @@ class Vegetation:
         spacing = 0.34
         piece = 12.0
         total = 0
-        x = g["x"][0] - 1.0
-        while x < g["x"][1] + 1.0:
-            y = g["y"][0] - 1.0
-            while y < g["y"][1] + 1.0:
-                k = int(piece / spacing)
-                gx, gy = np.meshgrid(np.arange(k), np.arange(k))
-                px = (x + (gx + rng.random((k, k))) * spacing).reshape(-1)
-                py = (y + (gy + rng.random((k, k))) * spacing).reshape(-1)
-                keep = (ter.grain_at(px, py) > 0.5) & (ter.mask(ter.mask_path, px, py) < 0.3)
-                if keep.any():
-                    px, py = px[keep], py[keep]
-                    total += self._grain_piece(root, rng, px, py, x + piece * 0.5, y + piece * 0.5)
-                y += piece
-            x += piece
+        for g in cfg.GRAIN_FIELDS:
+            x = g["x"][0] - 1.0
+            while x < g["x"][1] + 1.0:
+                y = g["y"][0] - 1.0
+                while y < g["y"][1] + 1.0:
+                    k = int(piece / spacing)
+                    gx, gy = np.meshgrid(np.arange(k), np.arange(k))
+                    px = (x + (gx + rng.random((k, k))) * spacing).reshape(-1)
+                    py = (y + (gy + rng.random((k, k))) * spacing).reshape(-1)
+                    keep = (ter.grain_at(px, py) > 0.5) & (ter.mask(ter.mask_path, px, py) < 0.3)
+                    # (each stalk is counted once, by the field it lies in first)
+                    for g0 in cfg.GRAIN_FIELDS[:cfg.GRAIN_FIELDS.index(g)]:
+                        keep &= ~((px > g0["x"][0] - 1.5) & (px < g0["x"][1] + 1.5) & (py > g0["y"][0] - 1.5)
+                                  & (py < g0["y"][1] + 1.5))
+                    if keep.any():
+                        px, py = px[keep], py[keep]
+                        total += self._grain_piece(root, rng, px, py, x + piece * 0.5, y + piece * 0.5)
+                    y += piece
+                x += piece
         self.grain_count = total
 
     def _grain_piece(self, root, rng, x, y, ccx, ccy):

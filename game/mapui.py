@@ -12,9 +12,9 @@ from . import config as cfg
 from .texgen import make_texture
 from .ui import GOLD, PARCH_DIM
 
-X0, X1 = -150.0, 668.0      # the map shows this much of the land from west to east ...
+X0, X1 = -150.0, 772.0      # the map shows this much of the land from west to east (as far as the farm) ...
 Y0, Y1 = -150.0, 204.0      # ... and from south to north (north at the top: the glacier over the north)
-HEIGHT = 1.50               # of the map on the screen
+HEIGHT = 1.33               # of the map on the screen (as wide as the screen lets it be)
 K = HEIGHT / (Y1 - Y0)      # screen units to the metre
 WIDTH = (X1 - X0) * K
 MID = ((X0 + X1) * 0.5, (Y0 + Y1) * 0.5)
@@ -124,7 +124,7 @@ def paint_map(world, n=560):
     known = np.clip(path * 1.6, 0.0, 1.0) + (np.hypot(X - lx, Y - ly) < cfg.LOOKOUT_RADIUS) + river
     # ... and for the high country east of the valley, as far as the ranger can walk there
     known = known + np.clip(ice[:, :, 0] * 1.5, 0.0, 1.0)              # (the glacier is seen from afar: it is on the map)
-    for hx0, hx1, hy0, hy1 in (cfg.HIGH_EAST, cfg.BEYOND_EAST, cfg.NORTH_ROAM):
+    for hx0, hx1, hy0, hy1 in cfg.ROAMS:
         inside = np.minimum(np.minimum(X - (hx0 - 4.0), (hx1 + 8.0) - X), np.minimum(Y - (hy0 - 4.0), (hy1 + 8.0) - Y))
         known = known + np.clip(inside / 30.0, 0.0, 1.0)
     out = (np.clip((dist - cfg.PLAY_RADIUS) / 14.0, 0.0, 1.0) * (1.0 - np.clip(known, 0.0, 1.0)))[:, :, None]
@@ -137,6 +137,13 @@ def paint_map(world, n=560):
     tent = (np.abs(X - cx) * 1.3 + (Y - cy) < 3.5) & (Y - cy > -2.5) & (np.abs(X - cx) < 4.5)
     img[tent] = (0.90, 0.86, 0.74)
     img[tent & ((np.abs(X - cx) * 1.3 + (Y - cy) > 2.6) | (Y - cy < -1.9))] = (0.25, 0.19, 0.14)
+    # the farm's house and stable: dark roofs, and its garden in rows
+    fm = cfg.FARM
+    for (bx, by), (bw, bd) in ((fm["house"], fm["house_size"]), (fm["stable"], fm["stable_size"])):
+        img[(np.abs(X - bx) < bw * 0.5 + 0.5) & (np.abs(Y - by) < bd * 0.5 + 0.5)] = (0.36, 0.24, 0.16)
+    gx0, gx1, gy0, gy1 = fm["garden"]
+    rows = (X > gx0) & (X < gx1) & (Y > gy0) & (Y < gy1)
+    img[rows] = img[rows] * 0.55 + np.array([0.32, 0.38, 0.18]) * 0.45
     # old paper: a little grain, darker towards the edges
     grain = rng.normal(0.0, 0.018, (n, m, 1))
     rim = np.clip(np.maximum(np.abs(X - MID[0]) / ((X1 - X0) * 0.5), np.abs(Y - MID[1]) / ((Y1 - Y0) * 0.5)), 0.0, 1.0) ** 8
@@ -207,7 +214,8 @@ class MapScreen:
                                           ("Glacier", gl, -0.010, ("seen_top",)),
                                           ("Far meadow", cfg.FAR_MEADOW, 0.040, ("seen_far",)),
                                           ("Great river", (548.0, 6.0), 0.0, ("seen_river",)),
-                                          ("Fields", cfg.FIELDS["centre"], 0.040, ("seen_fields",))):
+                                          ("Fields", cfg.FIELDS["centre"], 0.040, ("seen_fields",)),
+                                          ("Farm", cfg.FARM["house"], 0.030, ("seen_farm",))):
             sx, sz = to_map(wx, wy)
             label = th.label(self.root, text, (sx, sz + dz), 0.034, INK, "center", shadow=False)
             label.hide()
@@ -349,7 +357,7 @@ class MapScreen:
         elif remove_only:
             return
         elif math.hypot(x, y) > cfg.PLAY_RADIUS + 4.0 and not any(
-                bx0 <= x <= bx1 and by0 <= y <= by1 for bx0, bx1, by0, by1 in (cfg.HIGH_EAST, cfg.BEYOND_EAST, cfg.NORTH_ROAM)):
+                bx0 <= x <= bx1 and by0 <= y <= by1 for bx0, bx1, by0, by1 in cfg.ROAMS):
             g.message("That lies beyond the cliffs.")
             return
         elif len(g.marks) >= MAX_MARKS:

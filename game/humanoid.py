@@ -117,6 +117,11 @@ def _draw_arm(d):
 SCRAPE_L = ([16.0, 58.0, 14.0], [12.0, 38.0, 0.0], [0.0, 10.0, 0.0])
 SCRAPE_A = ([-8.0, 88.0, 18.0], [-18.0, 34.0, 0.0], [-30.0, -40.0, 10.0])
 SCRAPE_B = ([-4.0, 46.0, 18.0], [-22.0, 58.0, 0.0], [-30.0, -55.0, 10.0])
+# digging: both hands on the spade's shaft before the body, high and low on it (lifted, and pushed down)
+DIG_L = ([8.0, 58.0, 18.0], [16.0, 58.0, 0.0], [0.0, 0.0, 0.0])
+DIG_L2 = ([4.0, 34.0, 14.0], [14.0, 30.0, 0.0])
+DIG_R = ([-6.0, 46.0, -14.0], [-10.0, 40.0, 0.0], [0.0, 0.0, 0.0])
+DIG_R2 = ([-4.0, 22.0, -10.0], [-8.0, 14.0, 0.0])
 # eating: the bowl in the left hand before the chest; the right arm with the spoon in the bowl, and at the mouth
 EAT_L = ([-13.8, -0.2, -36.8], [5.2, 106.4, 0.0], [39.6, 1.8, -4.5])
 EAT_A = ([8.4, 55.3, -13.2], [47.1, 86.4, 0.0], [60.4, 17.8, 28.5])
@@ -176,6 +181,22 @@ LOOKS = {
                    eye_size=1.25,
                    scout_knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10), scarf=(0.20, 0.36, 0.64), detail=True,
                    seed=23),
+    # the farm east of the fields (the user's wish): dark-skinned folk. Amara keeps the kitchen: a long dress
+    # with an apron, black hair loose down to her hips
+    "farmwife": dict(skin=(0.36, 0.24, 0.17), hair=(0.05, 0.045, 0.045), tunic=(0.58, 0.36, 0.20),
+                     sleeves=(0.60, 0.40, 0.24), trousers=(0.40, 0.26, 0.16), boots=(0.20, 0.14, 0.10),
+                     belt=(0.80, 0.76, 0.66), robe=True, skirt=(0.50, 0.30, 0.17), hair_hips=True,
+                     apron=(0.86, 0.83, 0.74), eyes=(0.12, 0.08, 0.06), build=0.92),
+    # Bram, the farmer: bald, a wide-brimmed hat of felt, a linen shirt with rolled sleeves, braces
+    "farmer": dict(skin=(0.33, 0.22, 0.15), hair=(0.06, 0.05, 0.05), tunic=(0.80, 0.76, 0.64),
+                   sleeves=(0.80, 0.76, 0.64), trousers=(0.34, 0.27, 0.18), boots=(0.22, 0.16, 0.11),
+                   belt=(0.30, 0.20, 0.12), bald=True, hat=(0.30, 0.24, 0.17), hat_style="brim",
+                   short_tunic=True, braces=(0.28, 0.20, 0.12), eyes=(0.12, 0.08, 0.06), build=1.06),
+    # Tiko, their son: short black hair under a straw hat, a blue-grey shirt
+    "farmboy": dict(skin=(0.35, 0.235, 0.16), hair=(0.04, 0.035, 0.035), tunic=(0.42, 0.50, 0.58),
+                    sleeves=(0.42, 0.50, 0.58), trousers=(0.36, 0.30, 0.22), boots=(0.24, 0.17, 0.11),
+                    belt=(0.30, 0.20, 0.12), hat=(0.88, 0.76, 0.46), hat_style="straw", short_tunic=True,
+                    eyes=(0.12, 0.08, 0.06), build=0.88),
     "bandit": dict(skin=(0.78, 0.60, 0.48), hair=(0.12, 0.10, 0.09), tunic=(0.22, 0.20, 0.19),
                    sleeves=(0.30, 0.24, 0.20), trousers=(0.20, 0.18, 0.16), boots=(0.12, 0.10, 0.09),
                    belt=(0.32, 0.12, 0.10), hood=(0.17, 0.15, 0.15), mask=(0.34, 0.10, 0.09),
@@ -542,7 +563,7 @@ def build_humanoid(look):
     if hood:
         head.add_mesh(shell(0.114, 0.130, 0.146, (0.0, -0.004, cz + 0.008), _c(hood),
                             lambda c: ~((c[:, 1] > 0.045) & (c[:, 2] < cz + 0.085))))
-    elif not detail:
+    elif not detail and not look.get("bald"):
         head.add_mesh(shell(0.099, 0.114, 0.128, (0.0, 0.004, cz + 0.008), _c(hair),
                             lambda c: (c[:, 2] > cz + 0.052) | ((c[:, 1] < 0.012) & (c[:, 2] > cz - 0.075))))
         if look.get("hair_loose"):
@@ -591,7 +612,23 @@ def build_humanoid(look):
         head.add_mesh(cap)
         head.add_mesh(box(0.022, 0.012, 0.10, (0.0, 0.116, cz + 0.0), (0.38, 0.39, 0.42, 1.0)))
     hat = look.get("hat")
-    if hat:
+    if hat and look.get("hat_style") in ("brim", "straw"):
+        # a farmer's hat: a wide brim and a round crown with a band (felt), or wider still and flat (straw)
+        straw = look["hat_style"] == "straw"
+        rim = 0.25 if straw else 0.215
+        crown = [(rim, 0.0), (rim - 0.01, 0.010), (0.112, 0.018), (0.112, 0.018), (0.108, 0.075 if straw else 0.095),
+                 (0.090, 0.105 if straw else 0.135), (0.0, 0.112 if straw else 0.145)]
+        hm = lathe(crown, 14, _c(hat))
+        hm.add_mesh(lathe([(0.112, 0.016), (rim, -0.004)], 14, _c(hat, 0.62)))
+        hm.add_mesh(lathe([(0.1135, 0.02), (0.1125, 0.045)], 14, (0.30, 0.18, 0.10, 1.0) if straw else (0.14, 0.11, 0.09, 1.0)))
+        if straw:                                       # (the brim a little ragged, and turned down at front)
+            p_ = hm.pos
+            r_ = np.hypot(p_[:, 0], p_[:, 1])
+            out = r_ > 0.15
+            p_[out, 2] -= 0.025 * np.clip(p_[out, 1] / rim, 0.0, 1.0)
+        hm.transform(mat_chain(mat_translate(0.0, 0.0, cz + (0.075 if look.get("bald") else 0.085)), mat_rot_x(-6.0)))
+        head.add_mesh(hm)
+    elif hat:
         hm = lathe([(0.185, 0.0), (0.175, 0.012), (0.105, 0.02), (0.105, 0.02), (0.098, 0.07), (0.07, 0.13),
                     (0.02, 0.175), (0.0, 0.18)], 12, _c(hat))
         under = lathe([(0.105, 0.019), (0.185, -0.001)], 12, _c(hat, 0.6))
@@ -603,6 +640,40 @@ def build_humanoid(look):
         head.add_mesh(hm)
     head.set_skin(HEAD)
     head.add_mesh(collar)
+    if look.get("hair_hips") and not detail:
+        # long hair hanging loose down the back to the hips: with the head at the top, the back below it
+        hh = tube([(0, -0.050, cz + 0.105), (0, -0.104, cz + 0.02), (0, -0.128, cz - 0.10), (0, -0.150, 1.43),
+                   (0, -0.158, 1.28), (0, -0.166, 1.12), (0, -0.176, 0.98), (0, -0.172, 0.92)],
+                  [(0.100, 0.050), (0.118, 0.060), (0.122, 0.052), (0.132, 0.040), (0.128, 0.036), (0.120, 0.034),
+                   (0.110, 0.030), (0.060, 0.012)], segs=10, cap_end=True, color=_c(hair, 0.95), frame_x=(1.0, 0.0, 0.0))
+        hh.add_mesh(shell(0.101, 0.116, 0.130, (0.0, 0.004, cz + 0.008), _c(hair),
+                          lambda c: (c[:, 2] > cz + 0.040) | ((c[:, 1] < 0.020) & (c[:, 2] > cz - 0.085))))
+        for s_ in (-1.0, 1.0):                          # a lock in front of each shoulder
+            hh.add_mesh(tube([(s_ * 0.084, 0.030, cz + 0.02), (s_ * 0.104, 0.010, cz - 0.12), (s_ * 0.13, 0.02, 1.42),
+                              (s_ * 0.12, 0.06, 1.30)], [(0.026, 0.030), (0.030, 0.032), (0.030, 0.026), (0.010, 0.010)],
+                             segs=6, cap_end=True, color=_c(hair, 0.9), frame_x=(1.0, 0.0, 0.0)))
+        z = hh.pos[:, 2]
+        top = z > 1.47
+        hh.skin[:, 0] = np.where(top, HEAD, CHEST)
+        hh.skin[:, 1] = np.where(top, CHEST, PELVIS)
+        hh.skin[:, 2] = np.where(top, np.clip((z - 1.47) / 0.12, 0.0, 1.0), np.clip((z - 1.02) / 0.30, 0.0, 1.0))
+        head.add_mesh(hh)
+    apron = look.get("apron")
+    if apron:
+        ap = Mesh()
+        ap.add(np.array([(-0.17, 0.0, 1.08), (0.17, 0.0, 1.08), (0.24, 0.0, 0.36), (-0.24, 0.0, 0.36)]),
+               np.array([(0.0, 1.0, 0.0)] * 4), None, [(0, 2, 1), (0, 3, 2)], _c(apron))
+        ys_ = np.interp(ap.pos[:, 2], [0.36, 0.70, 0.92, 1.08], [0.255, 0.205, 0.165, 0.130])
+        ap.pos[:, 1] = ys_
+        ap.double_sided()
+        ap.set_skin(PELVIS)
+        body.add_mesh(ap)
+    braces = look.get("braces")
+    if braces:
+        for s_ in (-1.0, 1.0):
+            body.add_mesh(tube([(s_ * 0.085, 0.120, 1.05), (s_ * 0.095, 0.136, 1.30), (s_ * 0.105, 0.11, 1.46),
+                                (s_ * 0.08, -0.04, 1.51), (s_ * 0.075, -0.138, 1.30), (s_ * 0.075, -0.123, 1.05)],
+                               [0.012] * 6, segs=4, color=_c(braces)).set_skin(CHEST))
     if detail and not hood:
         # the hair: on the head it goes with the head; where it falls on to the back, with the chest
         hm_ = fig.detailed_hair(look, cz, np.random.default_rng(look.get("seed", 5)))
@@ -1044,6 +1115,31 @@ class Humanoid:
             hr = _mix3(SCRAPE_A[2], SCRAPE_B[2], k)
             chest_p -= 4.0 + 4.0 * k
             pose[HEAD].setY(pose[HEAD][1] - 6.0 - 6.0 * k)
+        elif act == "dig":
+            # a spade in both hands: pushed down into the earth, levered back, and lifted for the next cut
+            down = smoothstep(0.0, 0.40, a) * (1.0 - smoothstep(0.80, 1.0, a))
+            lever = smoothstep(0.45, 0.65, a) * (1.0 - smoothstep(0.80, 0.95, a))
+            ual = _mix3(DIG_L[0], DIG_L2[0], down)
+            fal = _mix3(DIG_L[1], DIG_L2[1], down)
+            hl = list(DIG_L[2])
+            uar = _mix3(DIG_R[0], DIG_R2[0], down)
+            far = _mix3(DIG_R[1], DIG_R2[1], down)
+            hr = list(DIG_R[2])
+            uar[1] -= 14.0 * lever
+            ual[1] -= 14.0 * lever
+            chest_p -= 14.0 + 16.0 * down - 8.0 * lever
+            pose[HEAD].setY(pose[HEAD][1] - 10.0)
+        elif act == "gather":
+            # down on the knees: the right hand takes a root from the earth and drops it in the basket
+            g = smoothstep(0.0, 0.35, a) * (1.0 - smoothstep(0.55, 0.85, a))
+            ual = [8.0, 52.0, 10.0]
+            fal = [20.0, 40.0, 0.0]
+            uar = _mix3([-8.0, 40.0, 14.0], [-4.0, 74.0, 10.0], g)
+            far = _mix3([-22.0, 50.0, 0.0], [-10.0, 8.0, 0.0], g)
+            hr = [0.0, -10.0 * g, 0.0]
+            chest_p -= 18.0 + 14.0 * g
+            chest_h += 10.0 * g
+            pose[HEAD].setY(pose[HEAD][1] - 18.0)
         elif act == "eat":
             # the bowl in the left hand; the spoon goes into it, up to the mouth, and back
             up = smoothstep(0.18, 0.40, a) * (1.0 - smoothstep(0.60, 0.82, a))

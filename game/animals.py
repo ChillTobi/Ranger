@@ -172,6 +172,98 @@ def build_deer(buck=False, goat=False):
     return m
 
 
+# ====================================================================== horse model
+def build_horse(coat, dark, mane, socks=False, blaze=False):
+    """A horse on the deer's skeleton (drawn half as large again: see farmfolk.Horse): a heavy body, a thick
+    neck with a mane, a long head, and a long tail. coat: its colour; dark: the legs below the knee; mane:
+    mane and tail."""
+    m = Mesh()
+    fx = (1.0, 0.0, 0.0)
+    body = tube([(0, -0.66, 1.02), (0, -0.58, 1.02), (0, -0.40, 0.99), (0, -0.10, 0.96), (0, 0.20, 0.97),
+                 (0, 0.40, 1.00), (0, 0.52, 1.04)],
+                [(0.10, 0.10), (0.20, 0.21), (0.235, 0.245), (0.245, 0.255), (0.245, 0.26), (0.21, 0.25),
+                 (0.12, 0.16)], segs=14, cap_start=True, cap_end=True, color=_c(coat), frame_x=fx)
+    _shade_by_height(body, 0.74, 1.10, [c * 0.82 for c in coat], coat)
+    body.set_skin(DJ["body"])
+    m.add_mesh(body)
+    neck = tube([(0, 0.36, 1.06), (0, 0.46, 1.22), (0, 0.54, 1.38), (0, 0.60, 1.50)],
+                [(0.10, 0.17), (0.085, 0.15), (0.075, 0.12), (0.068, 0.095)], segs=11, color=_c(coat), frame_x=fx)
+    z = neck.pos[:, 2]
+    low = z < 1.28
+    neck.skin[:, 0] = np.where(low, DJ["neck"], DJ["head"])
+    neck.skin[:, 1] = np.where(low, DJ["body"], DJ["neck"])
+    neck.skin[:, 2] = np.where(low, np.clip((z - 1.04) / 0.18, 0.0, 1.0), np.clip((z - 1.42) / 0.08, 0.0, 1.0))
+    m.add_mesh(neck)
+    # the mane: a crest of hair along the top of the neck, falling to one side
+    mn = tube([(0.015, 0.33, 1.18), (0.02, 0.42, 1.33), (0.02, 0.50, 1.47), (0.015, 0.56, 1.585)],
+              [(0.03, 0.05), (0.032, 0.05), (0.03, 0.045), (0.025, 0.03)], segs=6, cap_start=True, cap_end=True,
+              color=_c(mane), frame_x=fx)
+    mn.translate(0.0, -0.06, 0.04)
+    z = mn.pos[:, 2]
+    low = z < 1.36
+    mn.skin[:, 0] = np.where(low, DJ["neck"], DJ["head"])
+    mn.skin[:, 1] = np.where(low, DJ["body"], DJ["neck"])
+    mn.skin[:, 2] = np.where(low, 1.0, np.clip((z - 1.46) / 0.08, 0.0, 1.0))
+    m.add_mesh(mn)
+    head = tube([(0, 0.56, 1.56), (0, 0.62, 1.55), (0, 0.72, 1.48), (0, 0.84, 1.38), (0, 0.90, 1.33), (0, 0.925, 1.31)],
+                [(0.062, 0.075), (0.066, 0.080), (0.054, 0.066), (0.046, 0.054), (0.048, 0.050), (0.036, 0.040)],
+                segs=10, cap_start=True, cap_end=True, color=_c(coat), frame_x=fx)
+    if blaze:                                       # a white stripe down the face
+        front = (head.nrm[:, 2] > 0.55) & (np.abs(head.pos[:, 0]) < 0.03)
+        head.col[front, :3] = (0.92, 0.90, 0.86)
+    muzzle = head.pos[:, 1] > 0.86
+    head.col[muzzle, :3] = np.array(coat) * 0.55
+    for s_ in (-1.0, 1.0):
+        head.add_mesh(ellipsoid(0.016, 0.02, 0.018, 6, 4, (0.04, 0.03, 0.03, 1.0), (s_ * 0.066, 0.66, 1.545)))
+        head.add_mesh(ellipsoid(0.010, 0.012, 0.010, 5, 3, (0.06, 0.05, 0.05, 1.0), (s_ * 0.022, 0.928, 1.322)))
+    head.add_mesh(tube([(0.0, 0.57, 1.63), (0.0, 0.66, 1.58)], [(0.035, 0.02), (0.02, 0.01)], segs=5, cap_end=True,
+                       color=_c(mane), frame_x=fx))     # the forelock
+    head.set_skin(DJ["head"])
+    m.add_mesh(head)
+    from .mathutil import mat_chain, mat_rot_y, mat_rot_x, mat_translate
+    for s_, j in ((-1.0, DJ["ear_l"]), (1.0, DJ["ear_r"])):
+        ear = ellipsoid(0.022, 0.014, 0.060, 6, 4, _c(coat, 0.92), (0.0, 0.0, 0.05))
+        ear.transform(mat_chain(mat_translate(s_ * 0.045, 0.585, 1.61), mat_rot_y(s_ * 14.0), mat_rot_x(-6.0)))
+        ear.set_skin(j)
+        m.add_mesh(ear)
+    tail = tube([(0, -0.66, 1.06), (0, -0.74, 1.02), (0, -0.79, 0.86), (0, -0.80, 0.62), (0, -0.78, 0.44)],
+                [(0.05, 0.05), (0.065, 0.06), (0.075, 0.06), (0.07, 0.05), (0.03, 0.02)], segs=7, cap_end=True,
+                color=_c(mane), frame_x=fx)
+    tail.set_skin(DJ["tail"])
+    m.add_mesh(tail)
+    for prefix, x, yu, yl, zu, zl, thick in (("fl", -0.12, 0.36, 0.37, 0.88, 0.46, 0.085), ("fr", 0.12, 0.36, 0.37, 0.88, 0.46, 0.085),
+                                             ("hl", -0.13, -0.47, -0.57, 0.92, 0.47, 0.11), ("hr", 0.13, -0.47, -0.57, 0.92, 0.47, 0.11)):
+        ju = DJ[prefix + "_u"]
+        jl = DJ[prefix + "_l"]
+        hind = prefix[0] == "h"
+        foot_y = yl + (0.05 if hind else 0.0)
+        upper = tube([(x * 0.85, yu, zu + 0.10), (x, yu, zu - 0.04), (x, (yu + yl) * 0.5, (zu + zl) * 0.5), (x, yl, zl + 0.03)],
+                     [(thick * 0.9, thick * 1.25), (thick, thick * 1.35), (thick * 0.62, thick * 0.78), (0.045, 0.050)],
+                     segs=8, cap_start=True, color=_c(coat), frame_x=fx)
+        z = upper.pos[:, 2]
+        t = np.clip((z - (zu - 0.02)) / 0.14, 0.0, 1.0)
+        upper.skin[:, 0] = DJ["body"]
+        upper.skin[:, 1] = ju
+        upper.skin[:, 2] = t * 0.75
+        low_part = z < zl + 0.10
+        tk = np.clip((z - (zl - 0.03)) / 0.12, 0.0, 1.0)
+        upper.skin[low_part, 0] = ju
+        upper.skin[low_part, 1] = jl
+        upper.skin[low_part, 2] = tk[low_part]
+        m.add_mesh(upper)
+        leg = _c((0.92, 0.90, 0.86)) if socks and prefix in ("fl", "hr") else _c(dark)
+        lower = tube([(x, yl, zl + 0.03), (x, (yl + foot_y) * 0.5, zl * 0.55), (x, foot_y, 0.10), (x, foot_y, 0.085),
+                      (x, foot_y + 0.012, 0.0)],
+                     [(0.042, 0.046), (0.034, 0.038), (0.040, 0.044), (0.046, 0.050), (0.044, 0.050)], segs=7,
+                     cap_end=True, ring_colors=[_c(coat), leg, leg, _c(HOOF), _c(HOOF)], frame_x=fx)
+        zz = lower.pos[:, 2]
+        lower.skin[:, 0] = ju
+        lower.skin[:, 1] = jl
+        lower.skin[:, 2] = np.clip((zz - (zl - 0.03)) / 0.12, 0.0, 1.0)
+        m.add_mesh(lower)
+    return m
+
+
 # ====================================================================== rabbit model
 RABBIT_JOINTS = [
     ("body", None, (0.0, 0.0, 0.105)),
@@ -361,7 +453,9 @@ _NODES = {}
 
 # the builders of the animals' meshes by name (beasts.py adds the wolf and the bear)
 MODELS = {"rabbit": build_rabbit, "squirrel": build_squirrel, "snake": build_snake, "deer": lambda: build_deer(False), "buck": lambda: build_deer(True),
-          "goat": lambda: build_deer(False, goat=True)}
+          "goat": lambda: build_deer(False, goat=True),
+          "horse_bay": lambda: build_horse((0.42, 0.24, 0.13), (0.10, 0.08, 0.07), (0.07, 0.06, 0.05), blaze=True),
+          "horse_grey": lambda: build_horse((0.70, 0.69, 0.66), (0.44, 0.43, 0.42), (0.86, 0.85, 0.82), socks=True)}
 
 
 def _node(key):
