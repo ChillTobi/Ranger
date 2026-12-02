@@ -203,6 +203,12 @@ def _bow_limb_y(z):
 
 
 def build_bow():
+    """The yew longbow: from its model file (made in Blender by tools/models/bow.py on the joints, the line and
+    the weights of the bow built here) when it is there."""
+    from .personfile import read
+    m = read("models/bow.glb", {name: i for i, (name, _p, _q) in enumerate(BOW_JOINTS)})
+    if m is not None:
+        return m
     m = Mesh()
     n = 13
     zs = np.linspace(-BOW_TIP_Z, BOW_TIP_Z, n * 2 + 1)
