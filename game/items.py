@@ -814,7 +814,12 @@ def build_arrow_bundle(count=3):
 
 
 def _build_stick(burnt):
-    """The flare: a stick with a head of rag along +Y, held at the origin. Burnt, the head is a stump."""
+    """The flare (a torch): a stick with a head of rag along +Y, held at the origin. Burnt, the head is a
+    stump. From its model file (made in Blender by tools/models/torch.py) when it is there."""
+    from .personfile import read_static
+    m = read_static("models/torch_burnt.glb" if burnt else "models/torch.glb")
+    if m is not None:
+        return m
     m = Mesh()
     m.add_mesh(tube([(0, -0.10, 0), (0, 0.10, 0), (0, 0.34, 0)], [0.013, 0.012, 0.011], segs=7, cap_start=True,
                     color=WOOD_DARK if burnt else WOOD, frame_x=(1, 0, 0)))

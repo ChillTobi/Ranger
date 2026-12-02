@@ -14,7 +14,7 @@ from panda3d.core import (BitMask32, ColorBlendAttrib, NodePath, TransparencyAtt
 from .items import ARROW_LENGTH, BowModel, ROD_LENGTH, bow_nock_y, make_item
 from . import config as cfg
 from .mathutil import clamp, damp, ease_in, ease_in_out, ease_out, mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_translate, smoothstep
-from .meshgen import Mesh, card, ellipsoid, tube
+from .meshgen import Mesh, card, ellipsoid, flame_cards, tube
 from .skeleton import Skeleton
 
 LU = 0.30           # upper arm
@@ -536,12 +536,8 @@ class ViewModel:
         self.line.node().setFinal(True)
         self.line.hide()
         self.line_to = None             # where the line ends, in the arms' own space (None: no line out)
-        # the flame on the head of the flare
-        flames = Mesh()
-        for i in range(3):
-            c = card(0.15, 0.22, (i / 3.0 + 0.13, 0.0, 0.0, 1.0))
-            c.transform(mat_chain(mat_translate(0.0, 0.37, 0.0), mat_rot_x(-90.0), mat_rot_z(i * 60.0 + 10.0)))
-            flames.add_mesh(c)
+        # the flame on the head of the flare: layered, turned to face the eye each frame (see update)
+        flames = flame_cards(0.17, 0.30, seed=0.4, depth=0.016)
         # the leaf in the pipe glows at a draw: a red glow that lies on it, and a paler one over the bowl
         glow = Mesh()
         for size, z, col in ((0.030, 0.0, (1.0, 0.36, 0.06, 1.0)), (0.017, 0.001, (1.0, 0.78, 0.36, 1.0)),
@@ -561,7 +557,9 @@ class ViewModel:
         self.ember.setBin("fixed", 20)
         self.ember.hide()
         self.pipe_glow = 0.0            # 0 .. 1: how hard the ranger draws at his pipe
-        self.flame = self.models["flare"].attachNewNode(flames.to_node("flare_flame"))
+        self.flame_at = self.models["flare"].attachNewNode("flare_flame_at")
+        self.flame_at.setPos(0.0, 0.385, 0.0)                               # the middle of the wound head
+        self.flame = self.flame_at.attachNewNode(flames.to_node("flare_flame"))
         self.flame.setShader(gfx.shaders.get("flame"))
         self.flame.setTwoSided(True)
         self.flame.setTransparency(TransparencyAttrib.MAlpha)
@@ -582,18 +580,9 @@ class ViewModel:
         for a in self.arrows.values():
             a.setPos(ARROW_REST_X, bow_nock_y(0.0), 0.0)
             a.hide()
-        # the flame on the head of a fire arrow: layered tongues of fire, all facing the eye (turned each frame,
-        # see update) so that no edge of a card is ever seen, a little apart in depth and side to side so that
-        # the noise in each moves on its own; a lower, brighter core in front
-        fl = Mesh()
-        for i, (w, h, dx, dy, z0, a) in enumerate(((0.120, 0.25, 0.000, 0.012, -0.040, 0.70),
-                                                   (0.095, 0.22, -0.014, 0.004, -0.036, 0.75),
-                                                   (0.095, 0.20, 0.016, -0.004, -0.034, 0.75),
-                                                   (0.070, 0.15, 0.003, -0.010, -0.028, 0.95),
-                                                   (0.050, 0.10, -0.002, -0.016, -0.022, 1.0))):
-            c = card(w, h, (0.11 + i * 0.19, 0.0, 0.0, a))
-            c.transform(mat_translate(dx, dy, z0))
-            fl.add_mesh(c)
+        # the flame on the head of a fire arrow: layered tongues of fire turned to face the eye each frame
+        # (see update), so that no edge of a card is ever seen
+        fl = flame_cards(0.12, 0.25, seed=0.0, depth=0.012)
         self.arrow_flame_at = self.arrows["fire_arrow"].attachNewNode("arrow_flame_at")
         self.arrow_flame_at.setPos(0.0, ARROW_LENGTH - 0.072, 0.0)          # the middle of the wrap
         self.arrow_flame = self.arrow_flame_at.attachNewNode(fl.to_node("arrow_flame"))
@@ -729,14 +718,7 @@ class ViewModel:
                     node.hide()
             if self.arrow_lit and self.arrow_kind == "fire_arrow":
                 self.arrow_flame.show()
-                # upright in the world (the view's root carries the camera's turn) and facing the eye; it
-                # flickers, taller and lower, and sways a little
-                self._flame_t = getattr(self, "_flame_t", 0.0) + dt
-                t = self._flame_t
-                vm = self.gfx.vm_root
-                self.arrow_flame.setHpr(NodePath(), vm.getH(), vm.getP(), 4.0 * math.sin(t * 5.3))
-                tall = 1.0 + 0.10 * math.sin(t * 17.0) + 0.07 * math.sin(t * 29.0 + 1.3) + 0.05 * math.sin(t * 7.1)
-                self.arrow_flame.setScale(0.95 + 0.06 * math.sin(t * 11.0), 1.0, tall)
+                self.face_flame(self.arrow_flame, dt, 0.0)
             else:
                 self.arrow_flame.hide()
 
@@ -791,6 +773,7 @@ class ViewModel:
                     self.models[k].hide()
             if self.flare_lit and self.flare_key == "flare":
                 self.flame.show()
+                self.face_flame(self.flame, dt, 1.0)
             else:
                 self.flame.hide()
         if wpn == "striker":
@@ -825,6 +808,15 @@ class ViewModel:
             self.line.show()
         else:
             self.line.hide()
+
+    def face_flame(self, node, dt, phase):
+        """Turn a flame in the hand upright in the world (the view's root carries the camera's turn) and to
+        face the eye; it flickers, taller and lower, and sways a little."""
+        t = self.time + phase * 3.1
+        vm = self.gfx.vm_root
+        node.setHpr(NodePath(), vm.getH(), vm.getP(), 4.0 * math.sin(t * 5.3))
+        tall = 1.0 + 0.10 * math.sin(t * 17.0) + 0.07 * math.sin(t * 29.0 + 1.3) + 0.05 * math.sin(t * 7.1)
+        node.setScale(0.95 + 0.06 * math.sin(t * 11.0), 1.0, tall)
 
     def arrow_head_world(self):
         """Where the head of the arrow on the string is, in the world (for the sparks of a burning one)."""

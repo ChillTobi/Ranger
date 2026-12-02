@@ -649,6 +649,24 @@ def blob(rx, ry, rz, seed=0, subdiv=2, rough=0.22, color=(1, 1, 1, 1), uv_scale=
     return m
 
 
+def flame_cards(width, height, seed=0.0, depth=None):
+    """A flame of layered cards, all parallel (facing -Y), to be turned to face the eye (a billboard about Z,
+    or turned each frame): never seen edge on, so that it shows no cross. A little apart side to side and in
+    depth, each with its own seed for the noise of the flame shader (red), and a lower, brighter core in
+    front. Its foot at the origin; width and height those of the tallest tongue."""
+    depth = width * 0.10 if depth is None else depth
+    m = Mesh()
+    for i, (w, h, dx, dy, z0, a) in enumerate(((1.00, 1.00, 0.00, 1.0, -0.16, 0.70),
+                                               (0.79, 0.88, -0.12, 0.33, -0.14, 0.75),
+                                               (0.79, 0.80, 0.13, -0.33, -0.14, 0.75),
+                                               (0.58, 0.60, 0.03, -0.8, -0.11, 0.95),
+                                               (0.42, 0.40, -0.02, -1.3, -0.09, 1.0))):
+        c = card(width * w, height * h, ((seed + 0.11 + i * 0.19) % 1.0, 0.0, 0.0, a))
+        c.translate(width * dx, depth * dy, height * z0)
+        m.add_mesh(c)
+    return m
+
+
 def card(width, height, color=(1, 1, 1, 1), uv_rect=(0.0, 0.0, 1.0, 1.0), pivot_bottom=True):
     """A vertical quad in the XZ plane facing -Y; uv_rect = (u0, v0, u1, v1)."""
     hw = width * 0.5

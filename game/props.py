@@ -6,7 +6,7 @@ from panda3d.core import BitMask32, ColorBlendAttrib, LVecBase3f, LVecBase4f, Tr
 
 from . import config as cfg
 from .mathutil import mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_scale, mat_translate
-from .meshgen import Mesh, blob, box, card, cylinder, disc, quad, tube
+from .meshgen import Mesh, blob, box, card, cylinder, disc, flame_cards, quad, tube
 from .texgen import bark_u
 from .stats import FIRE
 from .tower import make_barrel
@@ -32,6 +32,9 @@ def _stick(p0, p1, r=0.03, kind="dead"):
     return m
 
 
+_FIRE_MODELS = {}               # the camp fire's model files, read once: "stones", "wood", "coal" -> Mesh or None
+
+
 class Fire:
     """A ring of stones, burning logs, flames and the light they throw."""
 
@@ -51,6 +54,63 @@ class Fire:
         self.time = seed * 3.7
         self.root = parent.attachNewNode("fire")
         rng = np.random.default_rng(cfg.WORLD_SEED + 5 + seed)
+        # the stones, the wood and the charcoal: from their model files (made in Blender by
+        # tools/models/campfire.py), each fire turned by its seed; else built here
+        from .personfile import read_static
+        turn = mat_chain(mat_translate(x, y, z), mat_rot_z(seed * 47.0))
+        parts = {}
+        for key in ("stones", "wood", "coal"):
+            if key not in _FIRE_MODELS:
+                _FIRE_MODELS[key] = read_static("models/campfire_%s.glb" % key)
+            m = _FIRE_MODELS[key].copy() if _FIRE_MODELS[key] is not None else None
+            if m is not None:
+                m.transform(turn)
+            parts[key] = m
+        if parts["stones"] is not None:
+            rock_np = self.root.attachNewNode(parts["stones"].to_node("fire_stones"))
+            rock_np.setShader(gfx.shaders.get("object"))
+            rock_np.setTexture(gfx.tex.white)
+        else:
+            self._code_stones(gfx, rng, x, y, z)
+        wood = parts["wood"] if parts["wood"] is not None else self._code_wood(x, y, z)
+        if spit:
+            sp = Mesh()
+            for sx in (-0.82, 0.82):
+                sp.add_mesh(_stick((x + sx, y, z - 0.1), (x + sx, y, z + 0.92), 0.028))
+                sp.add_mesh(_stick((x + sx, y, z + 0.86), (x + sx * 1.08, y + 0.1, z + 1.02), 0.02))
+            sp.add_mesh(_stick((x - 0.95, y + 0.02, z + 0.9), (x + 0.95, y + 0.02, z + 0.9), 0.02))
+            sp.set_alpha(0.0)
+            spn = self.root.attachNewNode(sp.to_node("fire_spit"))
+            spn.setShader(gfx.shaders.get("object"))
+            spn.setTexture(gfx.tex.bark)
+        wood_np = self.root.attachNewNode(wood.to_node("fire_wood"))
+        wood_np.setShader(gfx.shaders.get("object"))
+        wood_np.setTexture(gfx.tex.white if parts["wood"] is not None else gfx.tex.bark)
+        self.wood_np = wood_np
+        coal = parts["coal"] if parts["coal"] is not None else self._code_coal(rng, x, y, z)
+        self.coal_np = self.root.attachNewNode(coal.to_node("fire_coal"))
+        self.coal_np.setShader(gfx.shaders.get("object"))
+        self.coal_np.setTexture(gfx.tex.white if parts["coal"] is not None else gfx.tex.bark)
+        self.coal_np.hide()
+
+        # the flames: layered cards that turn about the upright to face the eye (no cross of cards to be seen)
+        fl = self.root.attachNewNode(flame_cards(1.0 * size, 1.30 * size, seed=0.07 * seed, depth=0.10 * size)
+                                     .to_node("flames"))
+        fl.setPos(x, y, z + 0.08)
+        fl.setBillboardAxis()
+        fl.setShader(gfx.shaders.get("flame"))
+        fl.setTwoSided(True)
+        fl.setTransparency(TransparencyAttrib.MAlpha)
+        fl.setAttrib(ColorBlendAttrib.make(ColorBlendAttrib.MAdd, ColorBlendAttrib.OIncomingAlpha,
+                                           ColorBlendAttrib.OOne))
+        fl.setDepthWrite(False)
+        fl.setBin("fixed", 20)
+        fl.hide(BitMask32(cfg.MASK_SHADOW))
+        self.flames = fl
+        self.collider = Collider(x, y, 0.62, z - 0.2, z + 0.55, "prop")
+        self.update(0.0)
+
+    def _code_stones(self, gfx, rng, x, y, z):
         rocks = Mesh()
         for i in range(9):
             a = i / 9 * math.tau + rng.normal(0, 0.08)
@@ -67,6 +127,8 @@ class Fire:
         rock_np.setShader(gfx.shaders.get("object"))
         rock_np.setTexture(gfx.tex.rock)
 
+    @staticmethod
+    def _code_wood(x, y, z):
         wood = Mesh()
         for i in range(5):
             a = i / 5 * math.tau + 0.3
@@ -75,17 +137,12 @@ class Fire:
             m = _stick(p0, p1, 0.06)
             m.tint((0.45, 0.40, 0.36))
             wood.add_mesh(m)
-        if spit:
-            for sx in (-0.82, 0.82):
-                wood.add_mesh(_stick((x + sx, y, z - 0.1), (x + sx, y, z + 0.92), 0.028))
-                wood.add_mesh(_stick((x + sx, y, z + 0.86), (x + sx * 1.08, y + 0.1, z + 1.02), 0.02))
-            wood.add_mesh(_stick((x - 0.95, y + 0.02, z + 0.9), (x + 0.95, y + 0.02, z + 0.9), 0.02))
         wood.set_alpha(0.0)
-        wood_np = self.root.attachNewNode(wood.to_node("fire_wood"))
-        wood_np.setShader(gfx.shaders.get("object"))
-        wood_np.setTexture(gfx.tex.bark)
-        self.wood_np = wood_np
-        # what is left when it has burnt down: charcoal, and the black ends of two branches
+        return wood
+
+    @staticmethod
+    def _code_coal(rng, x, y, z):
+        """What is left when it has burnt down: charcoal, and the black ends of two branches."""
         coal = Mesh()
         for i in range(8):
             a = rng.uniform(0.0, math.tau)
@@ -102,28 +159,7 @@ class Fire:
             m.tint((0.13, 0.12, 0.12))
             coal.add_mesh(m)
         coal.set_alpha(0.0)
-        self.coal_np = self.root.attachNewNode(coal.to_node("fire_coal"))
-        self.coal_np.setShader(gfx.shaders.get("object"))
-        self.coal_np.setTexture(gfx.tex.bark)
-        self.coal_np.hide()
-
-        flames = Mesh()
-        for i in range(3):
-            c = card(0.95 * size, 1.25 * size, (i / 3.0 + 0.1 + 0.07 * seed, 0.0, 0.0, 1.0))
-            c.transform(mat_chain(mat_translate(x, y, z + 0.06), mat_rot_z(i * 60.0 + 15.0)))
-            flames.add_mesh(c)
-        fl = self.root.attachNewNode(flames.to_node("flames"))
-        fl.setShader(gfx.shaders.get("flame"))
-        fl.setTwoSided(True)
-        fl.setTransparency(TransparencyAttrib.MAlpha)
-        fl.setAttrib(ColorBlendAttrib.make(ColorBlendAttrib.MAdd, ColorBlendAttrib.OIncomingAlpha,
-                                           ColorBlendAttrib.OOne))
-        fl.setDepthWrite(False)
-        fl.setBin("fixed", 20)
-        fl.hide(BitMask32(cfg.MASK_SHADOW))
-        self.flames = fl
-        self.collider = Collider(x, y, 0.62, z - 0.2, z + 0.55, "prop")
-        self.update(0.0)
+        return coal
 
     def set_lit(self, flag):
         self.lit = flag

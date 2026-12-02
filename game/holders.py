@@ -13,7 +13,7 @@ from . import config as cfg
 from . import tower as tw
 from .items import make_item
 from .mathutil import mat_chain, mat_rot_x, mat_rot_z, mat_translate
-from .meshgen import Mesh, card, tube
+from .meshgen import Mesh, flame_cards, tube
 from .stats import FLARE, HOLDER
 from .texgen import bark_u
 from .vegetation import Collider
@@ -70,12 +70,11 @@ class FlareHolder:
             self.sticks[key] = n
         a = math.radians(LEAN)
         self.head = (0.0, 0.065 + math.cos(a) * HEAD, RING_Z + math.sin(a) * HEAD)      # in the holder's own space
-        fl = Mesh()
-        for i in range(3):
-            c = card(0.17, 0.26, (i / 3.0 + 0.11, 0.0, 0.0, 1.0))
-            c.transform(mat_chain(mat_translate(self.head[0], self.head[1], self.head[2] - 0.03), mat_rot_z(i * 60.0 + 15.0)))
-            fl.add_mesh(c)
-        self.flame = self.root.attachNewNode(fl.to_node("holder_flame"))
+        # the flame: layered cards that turn about the upright to face the eye (no cross of cards to be seen)
+        self.flame = self.root.attachNewNode(flame_cards(0.19, 0.30, seed=(hash(hid) % 13) * 0.07, depth=0.018)
+                                             .to_node("holder_flame"))
+        self.flame.setPos(self.head[0], self.head[1], self.head[2] - 0.04)
+        self.flame.setBillboardAxis()
         self.flame.setShader(gfx.shaders.get("flame"))
         self.flame.setTwoSided(True)
         self.flame.setTransparency(TransparencyAttrib.MAlpha)
