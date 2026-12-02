@@ -29,6 +29,13 @@ JOINTS = [
     ("thigh_r", "pelvis", (0.10, 0.0, 0.94)),
     ("shin_r", "thigh_r", (0.105, 0.0, 0.51)),
     ("foot_r", "shin_r", (0.105, 0.0, 0.09)),
+    # the face (only a person drawn from a model file has skin on these; see facefile.py): the jaw turns about
+    # the hinge before the ears, each upper eyelid about its eye, each brow about a point behind it
+    ("jaw", "head", (0.0, 0.010, 1.636)),
+    ("lid_l", "head", (-0.036, 0.0975, 1.689)),
+    ("lid_r", "head", (0.036, 0.0975, 1.689)),
+    ("brow_l", "head", (-0.036, 0.050, 1.700)),
+    ("brow_r", "head", (0.036, 0.050, 1.700)),
 ]
 SKEL = Skeleton(JOINTS)
 J = SKEL.index
@@ -37,6 +44,7 @@ UARM_L, FARM_L, HAND_L = J["uarm_l"], J["farm_l"], J["hand_l"]
 UARM_R, FARM_R, HAND_R = J["uarm_r"], J["farm_r"], J["hand_r"]
 THIGH_L, SHIN_L, FOOT_L = J["thigh_l"], J["shin_l"], J["foot_l"]
 THIGH_R, SHIN_R, FOOT_R = J["thigh_r"], J["shin_r"], J["foot_r"]
+JAW, LID_L, LID_R, BROW_L, BROW_R = J["jaw"], J["lid_l"], J["lid_r"], J["brow_l"], J["brow_r"]
 
 LEG_UP = 0.43               # hip to knee (from the joint list above)
 LEG_LOW = 0.42              # knee to ankle
@@ -171,7 +179,7 @@ LOOKS = {
                   gloves=(0.36, 0.24, 0.14), armor=(0.25, 0.16, 0.10), scar=True, bedroll=(0.45, 0.40, 0.33),
                   eye_size=1.25,
                   scout_knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10), scarf=(0.20, 0.36, 0.64), detail=True,
-                  seed=11),
+                  seed=11, file="models/rayna.glb"),
     # Nareen, Rayna's companion on the scout: dressed and armed alike, with black hair, a light brown
     # face and dark brown eyes (and no scar)
     "scout2": dict(skin=(0.80, 0.60, 0.45), hair=(0.075, 0.065, 0.065), tunic=(0.13, 0.17, 0.32),
@@ -180,7 +188,7 @@ LOOKS = {
                    gloves=(0.36, 0.24, 0.14), armor=(0.25, 0.16, 0.10), bedroll=(0.45, 0.40, 0.33),
                    eye_size=1.25,
                    scout_knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10), scarf=(0.20, 0.36, 0.64), detail=True,
-                   seed=23),
+                   seed=23, file="models/nareen.glb"),
     # the farm east of the fields (the user's wish): dark-skinned folk. Amara keeps the kitchen: a long dress
     # with an apron, black hair loose down to her hips
     "farmwife": dict(skin=(0.36, 0.24, 0.17), hair=(0.05, 0.045, 0.045), tunic=(0.58, 0.36, 0.20),
@@ -268,7 +276,13 @@ def _cloak(color, robe):
 
 
 def build_humanoid(look):
-    """Returns {"body": Mesh, "head": Mesh, "arms": Mesh} in the bind pose."""
+    """Returns {"body": Mesh, "head": Mesh, "arms": Mesh} in the bind pose: from the look's model file when it
+    names one and the file is there (personfile.py), else built here."""
+    if look.get("file"):
+        from .personfile import load
+        parts = load(look["file"], J)
+        if parts is not None:
+            return parts
     skin = look["skin"]
     tunic = look["tunic"]
     sleeves = look.get("sleeves", tunic)
@@ -841,6 +855,12 @@ class Humanoid:
         self.death = 0.0                  # 0 alive .. 1 lying on the ground
         self.death_side = 1.0
         self.flinch = 0.0                 # decays by itself
+        # ---- the face (only a person drawn from a model file has skin on its joints: see personfile.py)
+        self.speech = 0.0                 # 0 .. 1: how far the mouth is open for the words being spoken now
+        self._jaw = 0.0
+        self._brow = 0.0
+        self._blink = 0.0                 # 0 open .. 1 shut
+        self._blink_t = 2.0 + 3.0 * np.random.random()
         self.time = np.random.random() * 10.0
         self.airborne = 0.0
         self._armed_w = 0.0
@@ -1228,6 +1248,7 @@ class Humanoid:
                 v = pose[j]
                 v.set(lerp(v[0], tgt[0], k), lerp(v[1], tgt[1], k), lerp(v[2], tgt[2], k))
 
+        self._face(pose, dt)
         SKEL.solve(pose, self.world, self.root_shift)
         if (self.ground_fn is not None and self.death <= 0.0 and self.airborne < 0.5 and self.sit < 0.5
                 and self.lie < 0.01):
@@ -1239,6 +1260,27 @@ class Humanoid:
         self.root.setShaderInput("bones", self.bones)
         for node, grip, joint in self.held.values():
             node.setMat(grip * self.world[joint])
+
+    def _face(self, pose, dt):
+        """The face: the jaw follows the words being said (it opens quickly and closes a little slower), the
+        brows go up on the loud ones, and the eyes blink now and then (and stay shut in sleep and in death)."""
+        if dt > 0.0:
+            s = clamp(self.speech, 0.0, 1.0)
+            self._jaw += (s - self._jaw) * min(1.0, dt * (30.0 if s > self._jaw else 16.0))
+            loud = max(0.0, s - 0.75) * 4.0
+            self._brow = max(loud, self._brow - dt * 1.6)
+            self._blink_t -= dt
+            if self._blink_t <= 0.0:
+                self._blink_t = 2.2 + 4.0 * np.random.random()
+            # (a blink: shut in 0.06 s, open again in 0.12)
+            b = 0.18 - self._blink_t if self._blink_t < 0.18 else -1.0
+            self._blink = clamp(1.0 - abs(b - 0.06) / (0.06 if b < 0.06 else 0.12), 0.0, 1.0) if b >= 0.0 else 0.0
+        shut = 1.0 if (self.lie > 0.5 or self.death > 0.3) else self._blink
+        _set(pose, JAW, 0.0, -14.0 * self._jaw, 0.0)
+        for lid in (LID_L, LID_R):
+            _set(pose, lid, 0.0, -40.0 * shut, 0.0)
+        for brow in (BROW_L, BROW_R):
+            _set(pose, brow, 0.0, 5.0 * self._brow, 0.0)
 
     def _plant_feet(self, dt):
         """Stand on what is really under each foot. On a stair or a slope one foot is higher than

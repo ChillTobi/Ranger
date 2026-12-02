@@ -648,6 +648,11 @@ number, and the two things in the belt pouch.
   she warns once, and less kindly. The two fight together: strike or provoke one and both draw,
   and Nareen is every bit as good with a sword as Rayna. Each keeps her own grudge until you
   apologise to her.
+- **Their faces.** Rayna and Nareen are drawn from models made in Blender (`models/rayna.glb`,
+  `models/nareen.glb`, built by `tools/models/people.py`), and their faces move: when one of them
+  speaks, her jaw follows the loudness of the spoken line as it is heard (or, for a line without a
+  sound file, the rhythm of the words for as long as they take to say), her brows rise on the loud
+  words, and both of them blink now and then. In sleep or in death the eyes are shut.
 - **Mira's day.** At 8:00 Mira leaves the camp for the south shore of the lake, where she spends
   the day. She sets out from there early enough to be back at the camp at 18:00, sits by the fire
   with her father and plays her flute, a few bars at a time. At 20:00 she gets up and goes into
@@ -769,6 +774,7 @@ rate* for what each brings).
 | `models/` | the animals (made in Blender, see `tools/models/`) and the axe as model files (`.glb`), with `CREDITS.txt` |
 | `tools/models/animals.py`, `tools/models/kit.py` | build the wolf, fox, bear, doe, stag, goat, squirrel, boar, sow and the farm's two horses (`models/*.glb`) in Blender on the game's own joints: `pip install bpy`, then `python tools/models/animals.py [names]` (add `--preview DIR` for pictures) |
 | `tools/models/rabbit.py` | builds the rabbit (`models/rabbit.glb`) in Blender: `python tools/models/rabbit.py` (add `--preview DIR` for pictures of it) |
+| `tools/models/people.py` | builds Rayna and Nareen (`models/rayna.glb`, `models/nareen.glb`) in Blender on the game's people's joints, with a jaw, eyelids and brows: `python tools/models/people.py` (add `--preview DIR` for pictures) |
 | `settings.json` | your settings |
 | `tests/` | scripted test sessions (see below) |
 
@@ -785,6 +791,7 @@ The modules in `game/`:
 | `terrain.py`, `river.py`, `vegetation.py`, `waterplants.py`, `tower.py`, `props.py`, `landmarks.py`, `bridge.py`, `world.py` | the valley, the high country and the land beyond the far meadow, the rivers, trees, grass and grain, the plants of the lake, the tower, the camp and the fires, the rock work of the cave, the mine and the old diggings, the trails and the lookout, the bridge over the great river |
 | `farm.py`, `farmfolk.py` | the farm east of the fields: the house, the stable and its loft, the garden, the hemp; Amara, Bram and Tiko, and the horses |
 | `collision.py` | walking, obstacles and arrow hits without a physics engine |
+| `personfile.py` | a person from a model file (Rayna, Nareen), read into the game's own kind of mesh |
 | `skeleton.py`, `humanoid.py`, `animals.py`, `beasts.py`, `ducks.py`, `wildlife.py`, `viewmodel.py` | skinned characters, deer, goat and rabbit, wolf, bear and fox, ducks, eagles and fish, the first person arms |
 | `player.py` | movement, health and stamina, weapons |
 | `creature.py`, `creatures.py`, `npc.py`, `lilly.py` | animals and people: senses, behaviour, dialogue; Lilly |

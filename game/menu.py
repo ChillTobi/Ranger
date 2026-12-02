@@ -508,6 +508,9 @@ class DialogueBox:
         whatever he said before stops."""
         snd = self.game.sound
         who = getattr(self.npc, "id", None)
+        if self.npc is not None:
+            # (the face moves with the words for as long as they take to say: by the voice, when it is heard)
+            self.npc.say_until = self.game.clock + 0.4 + len(voices.spoken(text).split()) / 2.6
         key = voices.key_for(who, voices.spoken(text))
         if key is None or not hasattr(self.npc, "eye"):
             snd.hush()

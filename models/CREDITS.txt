@@ -1,10 +1,11 @@
 Models used by the game
 
-The animals are made for the game in Blender, by scripts in tools/models/ (pip install bpy):
+The animals and the two scouts are made for the game in Blender, by scripts in tools/models/ (pip install bpy):
 
   python tools/models/animals.py      wolf, fox, bear, doe, stag, goat, squirrel, boar, sow,
                                       horse_bay, horse_grey (the farm's horses)
   python tools/models/rabbit.py       rabbit
+  python tools/models/people.py       Rayna and Nareen, the scouts
 
 They replace the models the game used before: "Wolf" by OLEKSO (CC BY-NC 4.0), "Fox Idle" by kenchoo
 (CC BY-NC-ND 4.0) and "Rabbit Rigged" by FourthGreen (CC BY 4.0), all from Sketchfab.
