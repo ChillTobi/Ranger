@@ -23,6 +23,17 @@ LEAN = 62.0                 # how steeply the flare stands in it (degrees above 
 HEAD = 0.37                 # from the ring to the head of the flare, along the flare
 
 
+_MODEL = []
+
+
+def _holder_model():
+    """The holder's model file, read once (None if there is none)."""
+    if not _MODEL:
+        from .personfile import read_static
+        _MODEL.append(read_static("models/flare_holder.glb"))
+    return _MODEL[0]
+
+
 class FlareHolder:
     reach = 2.9
 
@@ -43,23 +54,31 @@ class FlareHolder:
         self.root.setPos(x, y, z)
         self.root.setH(yaw)
         self.root.hide(BitMask32(cfg.MASK_REFLECT))             # (too small a thing for the lake's mirror image)
-        post = tube([(0.0, 0.0, -0.25), (0.0, 0.0, RING_Z - 0.06)], [0.045, 0.036], segs=7, cap_end=True, mirror_u=True,
-                    v_scale=0.5)
-        post.uv[:, 0] = bark_u("dead", post.uv[:, 0])
-        pn = self.root.attachNewNode(post.to_node("holder_post"))
-        pn.setShader(gfx.shaders.get("object"))
-        pn.setTexture(gfx.tex.bark)
-        iron = Mesh()
-        dark = (0.16, 0.16, 0.18, 1.0)
-        ring = [(math.cos(a) * 0.026, math.sin(a) * 0.026, 0.0) for a in [k * math.tau / 10.0 for k in range(11)]]
-        r = tube(ring, [0.006] * len(ring), segs=5, color=dark)
-        r.transform(mat_chain(mat_translate(0.0, 0.065, RING_Z), mat_rot_x(90.0 - LEAN)))
-        iron.add_mesh(r)
-        iron.add_mesh(tube([(0.0, 0.0, RING_Z - 0.03), (0.0, 0.045, RING_Z - 0.005)], [0.007, 0.006], segs=5, color=dark))
-        iron.add_mesh(tube([(0.0, 0.0, RING_Z - 0.16), (0.0, 0.0, RING_Z - 0.02)], [0.040, 0.040], segs=7, color=dark))
-        inode = self.root.attachNewNode(iron.to_node("holder_iron"))
-        inode.setShader(gfx.shaders.get("object"))
-        inode.setTexture(gfx.tex.white)
+        # the post with its iron band, arm and ring: from its model file (made in Blender by
+        # tools/models/holder.py) when it is there; else built here
+        model = _holder_model()
+        if model is not None:
+            hn = self.root.attachNewNode(model.to_node("holder"))
+            hn.setShader(gfx.shaders.get("object"))
+            hn.setTexture(gfx.tex.white)
+        else:
+            post = tube([(0.0, 0.0, -0.25), (0.0, 0.0, RING_Z - 0.06)], [0.045, 0.036], segs=7, cap_end=True, mirror_u=True,
+                        v_scale=0.5)
+            post.uv[:, 0] = bark_u("dead", post.uv[:, 0])
+            pn = self.root.attachNewNode(post.to_node("holder_post"))
+            pn.setShader(gfx.shaders.get("object"))
+            pn.setTexture(gfx.tex.bark)
+            iron = Mesh()
+            dark = (0.16, 0.16, 0.18, 1.0)
+            ring = [(math.cos(a) * 0.026, math.sin(a) * 0.026, 0.0) for a in [k * math.tau / 10.0 for k in range(11)]]
+            r = tube(ring, [0.006] * len(ring), segs=5, color=dark)
+            r.transform(mat_chain(mat_translate(0.0, 0.065, RING_Z), mat_rot_x(90.0 - LEAN)))
+            iron.add_mesh(r)
+            iron.add_mesh(tube([(0.0, 0.0, RING_Z - 0.03), (0.0, 0.045, RING_Z - 0.005)], [0.007, 0.006], segs=5, color=dark))
+            iron.add_mesh(tube([(0.0, 0.0, RING_Z - 0.16), (0.0, 0.0, RING_Z - 0.02)], [0.040, 0.040], segs=7, color=dark))
+            inode = self.root.attachNewNode(iron.to_node("holder_iron"))
+            inode.setShader(gfx.shaders.get("object"))
+            inode.setTexture(gfx.tex.white)
         # the flare (or what is left of it) standing in the ring
         self.sticks = {}
         for key in ("flare", "burnt_stick"):

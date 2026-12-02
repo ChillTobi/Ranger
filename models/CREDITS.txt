@@ -14,6 +14,7 @@ The animals and the two scouts are made for the game in Blender, by scripts in t
   python tools/models/quiver.py       the quiver on the archers' backs
   python tools/models/torch.py        the torch (the flare), and its burnt stump
   python tools/models/campfire.py     the camp fire: its stones and ash, the wood laid on, the charcoal
+  python tools/models/holder.py       the flare holders: a post with an iron band, arm and ring
 
 They replace the models the game used before: "Wolf" by OLEKSO (CC BY-NC 4.0), "Fox Idle" by kenchoo
 (CC BY-NC-ND 4.0) and "Rabbit Rigged" by FourthGreen (CC BY 4.0), all from Sketchfab.
