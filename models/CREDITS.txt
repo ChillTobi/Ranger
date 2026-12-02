@@ -1,6 +1,6 @@
 Models used by the game
 
-All are used unchanged; the game turns, scales and poses them at run time
+All but the rabbit come from Sketchfab and are used unchanged; the game turns, scales and poses them at run time
 (game/glbmodel.py, game/filebody.py, game/fileitems.py; settings in game/stats.py:
 WOLF_MODEL, FOX_MODEL, RABBIT_MODEL, ITEM_MODELS).
 
@@ -17,10 +17,8 @@ fox.glb
   Credit must be given; no commercial use; no changed versions may be passed on.
 
 rabbit.glb
-  "Rabbit Rigged" by FourthGreen (https://sketchfab.com/FourthGreen)
-  https://sketchfab.com/3d-models/rabbit-rigged-e7213589744d436b9d96e2dbb31198a5
-  Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
-  Credit must be given.
+  Made for the game in Blender by tools/models/rabbit.py (python tools/models/rabbit.py builds it
+  again). It replaces "Rabbit Rigged" by FourthGreen (CC BY 4.0), which the game used before.
 
 axe.glb
   "Tomahawk" by Wallenstain (https://sketchfab.com/Wallenstain)

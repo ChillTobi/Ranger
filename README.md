@@ -761,6 +761,8 @@ rate* for what each brings).
 | `cache/` | painted textures, finished sounds and the shaped land; can be deleted, it is rebuilt at the next start |
 | `voices/` | the spoken lines (WAV) and `index.json`, made by `tools/make_voices.py`; not rebuilt by the game |
 | `tools/make_voices.py` | speaks the lines of `game/voices.py` into `voices/` |
+| `models/` | animals and tools from model files (`.glb`), with `CREDITS.txt` |
+| `tools/models/rabbit.py` | builds the rabbit (`models/rabbit.glb`) in Blender: `pip install bpy`, then `python tools/models/rabbit.py` (add `--preview DIR` for pictures of it) |
 | `settings.json` | your settings |
 | `tests/` | scripted test sessions (see below) |
 

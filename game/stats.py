@@ -874,7 +874,7 @@ FOX_MODEL = dict(
 
 # the rabbit's body from a model file: the file's one hop plays once for every hop the rabbit makes
 RABBIT_MODEL = dict(
-    file="models/rabbit.glb",   # "Rabbit Rigged" by FourthGreen (sketchfab.com/FourthGreen), CC BY 4.0
+    file="models/rabbit.glb",   # made in Blender by tools/models/rabbit.py (joints named as the game looks for them)
     name="rabbit_glb", mode="hop", length=0.42,
     map=dict(body="Root_M", head="Neck_M", ear_l="Ear_L", ear_r="Ear_R"),
     ground_only=("body", "head"),                       # in a hop the clip moves those itself
