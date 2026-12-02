@@ -3,7 +3,7 @@
     python tools/models/knife.py
     python tools/models/knife.py --preview DIR
 
-A plain working knife, not a fighting one: no guard, one edge. A blade of about 12 cm with a straight
+A plain working knife, not a fighting one: no guard, one edge. A blade of about 18 cm with a straight
 spine that drops gently to the point and a curved belly, ground flat on both sides down to a narrow honed
 edge; the steel dark with a patina, mottled grey and brown, darker along the spine, bright only along the
 edge where it is sharpened. A full tang between two scales of wood (the steel shows along the handle's
@@ -27,7 +27,7 @@ import kit  # noqa: E402
 OUT = os.path.join(kit.ROOT, "models", "knife.glb")
 
 # the blade: from the heel (where it leaves the handle) to the point
-HEEL, TIP = 0.058, 0.186
+HEEL, TIP = 0.058, 0.236
 BLADE = 0.0034                      # the spine's thickness at the heel
 STEEL = (0.47, 0.47, 0.46)
 WOOD = (0.48, 0.30, 0.16)
@@ -44,7 +44,7 @@ def blade_profile(t):
     spine = 0.0118 - 0.0012 * t
     spine = spine + (tip_z - (0.0118 - 0.0012)) * d ** 1.8 if d > 0 else spine
     e = max(0.0, (t - 0.42) / 0.58)
-    belly = -0.0150 + (tip_z + 0.0150) * (1.0 - math.sqrt(max(0.0, 1.0 - e * e))) if e > 0 else -0.0150
+    belly = -0.0150 + (tip_z + 0.0150) * (0.55 * e * e + 0.45 * e ** 4) if e > 0 else -0.0150   # (meets the point at a slant)
     thick = BLADE * (1.0 - 0.75 * t ** 1.4)
     return y, spine, belly, thick
 
@@ -56,7 +56,7 @@ def blade():
     n = 90
     rows = []
     for i in range(n + 1):
-        t = min(i / n, 0.995)                               # (the last section a hair short of the point: not a sliver)
+        t = min(i / n, 0.997)                               # (the last section a little short of the point: it is drawn into it)
         y, zs, ze, th = blade_profile(t)
         h = max(zs - ze, 1e-5)
         zg = ze + h * 0.86                                  # where the flat grind starts below the spine
@@ -75,7 +75,9 @@ def blade():
         for j in range(m):
             bm.faces.new((a[j], a[(j + 1) % m], b[(j + 1) % m], b[j]))
     bm.faces.new(list(reversed(rows[0])))
-    bm.faces.new(rows[-1])
+    # the point: the last section drawn together into one point at the very tip
+    _y, zs, ze, _th = blade_profile(1.0)
+    bmesh.ops.pointmerge(bm, verts=rows[-1], merge_co=Vector((0.0, TIP, zs)))
     me = bpy.data.meshes.new("blade")
     bm.to_mesh(me)
     bm.free()
@@ -123,22 +125,45 @@ def handle():
     return ob
 
 
-def pins():
+def surface_x(handle, y, z):
+    """Where the handle's surface is at (y, z), from its side (+x): a ray cast from outside."""
+    from mathutils.bvhtree import BVHTree
+    deps = bpy.context.evaluated_depsgraph_get()
+    tree = BVHTree.FromObject(handle, deps)
+    hit = tree.ray_cast(Vector((0.05, y, z)), Vector((-1.0, 0.0, 0.0)))
+    return hit[0].x if hit[0] is not None else 0.011
+
+
+def pins(handle):
+    """Two brass pins through the scales and an eyelet for the lanyard, each ground flush with the wood (their
+    ends lie in the handle's own surface, measured on it)."""
     out = []
-    for y in (-0.040, 0.030):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.0026, depth=0.0250, location=(0.0, y, 0.0),
+    for y, z, r in ((-0.040, 0.0, 0.0026), (0.030, 0.0, 0.0026), (-0.057, -0.003, 0.0040)):
+        half = surface_x(handle, y, z) + 0.00008           # (a hair out of the wood, so that it shows)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=r, depth=2.0 * half, location=(0.0, y, z),
                                             rotation=(0.0, math.radians(90.0), 0.0))
-        out.append(bpy.context.active_object)
-    # the lanyard hole: a brass eyelet through the butt
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.0030, minor_radius=0.0009, major_segments=20, minor_segments=8,
-                                     location=(0.0, -0.057, -0.003), rotation=(0.0, math.radians(90.0), 0.0))
-    t = bpy.context.active_object
-    t.scale = (1.0, 1.0, 1.0)
-    out.append(t)
-    for side in (-1.0, 1.0):
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.0030, minor_radius=0.0010, major_segments=20, minor_segments=8,
-                                         location=(side * 0.0098, -0.057, -0.003), rotation=(0.0, math.radians(90.0), 0.0))
-        out.append(bpy.context.active_object)
+        pin = bpy.context.active_object
+        if r > 0.003:                                       # the eyelet: a hole through the middle
+            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=r * 0.55, depth=2.0 * half + 0.004,
+                                                location=(0.0, y, z), rotation=(0.0, math.radians(90.0), 0.0))
+            hole = bpy.context.active_object
+            bo = pin.modifiers.new("hole", "BOOLEAN")
+            bo.operation = "DIFFERENCE"
+            bo.object = hole
+            bpy.context.view_layer.objects.active = pin
+            bpy.ops.object.modifier_apply(modifier=bo.name)
+            bpy.data.objects.remove(hole)
+            hb = handle.modifiers.new("hole", "BOOLEAN")      # (and through the wood)
+            bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=r * 0.55, depth=0.05, location=(0.0, y, z),
+                                                rotation=(0.0, math.radians(90.0), 0.0))
+            hole = bpy.context.active_object
+            hb.operation = "DIFFERENCE"
+            hb.object = hole
+            bpy.context.view_layer.objects.active = handle
+            bpy.ops.object.modifier_apply(modifier=hb.name)
+            bpy.data.objects.remove(hole)
+        out.append(pin)
     return out
 
 
@@ -169,7 +194,9 @@ def paint(ob, kind):
                 c = (c[0] * (1.0 + 0.25 * k), c[1] * (1.0 + 0.05 * k), c[2] * (1.0 - 0.15 * k))
             if up > 0.92:                                   # the spine, worn smoother
                 c = (c[0] * 1.08, c[1] * 1.08, c[2] * 1.08)
-            if up < 0.22 and abs(p.x) < th * 0.3:          # the honed edge: bright steel
+            # the honed edge, all the way to the point: the bevel (as blade() builds it) and a hair above it
+            h = max(zs - ze, 1e-5)
+            if p.z <= ze + min(0.0016, h * 0.3) + 0.00025:
                 c = (0.70, 0.71, 0.72)
         elif kind == "handle":
             if abs(p.x) < 0.0016:                           # the tang, showing along the back and the belly
@@ -192,7 +219,7 @@ def main():
     paint(b, "blade")
     h = handle()
     paint(h, "handle")
-    ps = pins()
+    ps = pins(h)
     for pnt in ps:
         bpy.context.view_layer.objects.active = pnt
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
@@ -239,9 +266,11 @@ def preview(folder, ob):
     cam.data.lens = 70
     sc.collection.objects.link(cam)
     sc.camera = cam
-    for label, pos in (("side", (0.62, 0.06, 0.02)), ("three", (0.38, 0.24, 0.30)), ("spine", (0.06, 0.06, 0.62))):
+    for label, pos in (("side", (0.74, 0.085, 0.02)), ("three", (0.44, 0.27, 0.36)), ("tip", (0.18, TIP - 0.03, 0.01)),
+                       ("tip_edge", (0.10, TIP - 0.04, -0.09))):
         cam.location = pos
-        cam.rotation_euler = (Vector((0.0, 0.060, 0.0)) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
+        at = (0.0, 0.085, 0.0) if not label.startswith("tip") else (0.0, TIP - 0.03, -0.004)
+        cam.rotation_euler = (Vector(at) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
         sc.render.filepath = os.path.join(folder, "knife_%s.png" % label)
         bpy.ops.render.render(write_still=True)
     ob.data.materials.clear()
