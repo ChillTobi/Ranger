@@ -171,6 +171,9 @@ class Fire:
         fl.setBin("fixed", 20)
         fl.hide(BitMask32(cfg.MASK_SHADOW))
         self.flames = fl
+        self.flames_pot = None                  # the flames under a pot: they go round it, not through it
+        self.water_np = None                    # the water in the pot, and its bubbles
+        self.bubbles = []
         self.collider = Collider(x, y, 0.62, z - 0.2, z + 0.55, "prop")
         self.update(0.0)
 
@@ -228,12 +231,88 @@ class Fire:
     def set_lit(self, flag):
         self.lit = flag
         if flag:
-            self.flames.show()
-            self.flames.hide(BitMask32(cfg.MASK_SHADOW))
             self.coal_np.hide()
             self.cold_t = 0.0
-        else:
-            self.flames.hide()
+        self._show_flames()
+
+    def _show_flames(self):
+        """The fire's own flames, or with a pot over it the ones that go round the pot; none when it is out."""
+        under_pot = self.pot is not None and self.flames_pot is not None
+        for node, want in ((self.flames, self.lit and not under_pot), (self.flames_pot, self.lit and under_pot)):
+            if node is None:
+                continue
+            if want:
+                node.show()
+                node.hide(BitMask32(cfg.MASK_SHADOW))
+            else:
+                node.hide()
+
+    def _make_flames_pot(self):
+        """Flames for under a pot: a low fire that stops short of its bottom, and tongues that come up past its
+        sides and lick round it. (Turned to the eye like the others, so the tongues are always at its sides.)"""
+        x, y, z = self.pos
+        m = flame_cards(0.80, 0.80, seed=0.31, depth=0.08)
+        for s, seed in ((-1.0, 0.53), (1.0, 0.77)):
+            t = flame_cards(0.26, 0.82, seed=seed, depth=0.03)
+            t.translate(s * 0.22, 0.0, 0.30)
+            m.add_mesh(t)
+            t = flame_cards(0.16, 0.55, seed=seed + 0.2, depth=0.02)
+            t.translate(s * 0.16, -0.02, 0.26)
+            m.add_mesh(t)
+        fl = self.root.attachNewNode(m.to_node("flames_pot"))
+        fl.setPos(x, y, z - 0.02)
+        fl.setBillboardAxis()
+        fl.setShader(self.flames.getShader())
+        fl.setTwoSided(True)
+        fl.setTransparency(TransparencyAttrib.MAlpha)
+        fl.setAttrib(ColorBlendAttrib.make(ColorBlendAttrib.MAdd, ColorBlendAttrib.OIncomingAlpha,
+                                           ColorBlendAttrib.OOne))
+        fl.setDepthWrite(False)
+        fl.setBin("fixed", 20)
+        fl.hide(BitMask32(cfg.MASK_SHADOW))
+        self.flames_pot = fl
+
+    def _make_water(self):
+        """Water in the pot, a little below its rim, and bubbles that rise in it when it is on the fire."""
+        x, y, z = self.pos
+        top = z + 0.60 + 0.122 * 1.5
+        w = Mesh()
+        rings = [(0.0, (0.30, 0.35, 0.37)), (0.10, (0.31, 0.36, 0.38)), (0.152, (0.36, 0.40, 0.41)),
+                 (0.158, (0.38, 0.39, 0.38))]
+        segs = 24
+        pos, col, tri = [], [], []
+        for i, (r, c) in enumerate(rings):
+            for k in range(segs):
+                a = k / segs * math.tau
+                pos.append((x + math.cos(a) * r, y + math.sin(a) * r, top))
+                col.append(c + (1.0,))
+        for i in range(len(rings) - 1):
+            for k in range(segs):
+                a, b = i * segs + k, i * segs + (k + 1) % segs
+                tri += [(a, b, b + segs), (a, b + segs, a + segs)]
+        w.add(pos, (0, 0, 1), None, tri, col)
+        self.water_np = self.pot_np.attachNewNode(w.to_node("pot_water"))
+        self.water_np.setShader(self.gfx.shaders.get("object"))
+        self.water_np.setTexture(self.gfx.tex.white)
+        rng = np.random.default_rng(int(x * 7.0 + y * 3.0) & 0xFFFF)
+        for k in range(7):
+            a, r = rng.uniform(0.0, math.tau), rng.uniform(0.0, 0.12)
+            bub = blob(0.010, 0.010, 0.005, seed=k + 3, subdiv=1, rough=0.0, color=(0.44, 0.49, 0.50, 1.0))
+            node = self.water_np.attachNewNode(bub.to_node("bubble"))
+            node.setPos(x + math.cos(a) * r, y + math.sin(a) * r, top)
+            self.bubbles.append((node, rng.uniform(0.0, 1.0), rng.uniform(0.7, 1.4)))
+
+    def update(self, dt):
+        self.time += dt
+        if self.bubbles and self.pot_np is not None and self.pot is not None:
+            hot = self.lit
+            for node, ph, speed in self.bubbles:
+                if not hot:
+                    node.hide()
+                    continue
+                t = (self.time * speed + ph) % 1.0             # each grows, then bursts and comes again
+                node.show()
+                node.setScale(max(0.05, math.sin(t * math.pi) * (0.6 + 0.8 * t)))
 
     def set_cold(self):
         """Burnt down or put out: nothing but ash and charcoal in the ring of stones."""
@@ -242,9 +321,6 @@ class Fire:
         self.wood_np.hide()
         self.coal_np.show()
         self.cold_t = 0.0
-
-    def update(self, dt):
-        self.time += dt
 
     # ------------------------------------------------------------------ wood
     def add_wood(self, pieces=1):
@@ -289,6 +365,13 @@ class Fire:
         self.pot = None
         self.show_pot(False)
 
+    def steam_at(self):
+        """Where the steam leaves the pot (when it hangs over the burning fire), else None."""
+        if self.pot is None or not self.lit:
+            return None
+        x, y, z = self.pos
+        return (x, y, z + 0.60 + 0.15 * 1.5)
+
     def show_pot(self, flag):
         """Show the pot over the fire on three poles (or not)."""
         if flag and self.pot_np is None:
@@ -317,11 +400,14 @@ class Fire:
             pot = make_item(self.gfx, "pot", self.pot_np)
             pot.setPos(x, y, z + 0.60)
             pot.setScale(1.5)
+            self._make_water()
+            self._make_flames_pot()
         if self.pot_np is not None:
             if flag:
                 self.pot_np.show()
             else:
                 self.pot_np.hide()
+        self._show_flames()
 
     def destroy(self):
         self.root.removeNode()
