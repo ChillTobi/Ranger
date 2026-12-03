@@ -336,7 +336,8 @@ STICK = dict(throws=4, bound=10, fire_reach=3.0, aim_time=0.7, speed=(17.0, 25.0
 # within `fear` metres run, people within `noise` metres hear it.
 BOMB = dict(fuse=3.0, aim_time=0.7, speed=(8.0, 11.6), spread=(6.0, 1.5), stam=6.0, throw_time=0.5, release=0.28,
             fall=1.0, aim_at=10.0,         # (at the most it flies some 15 m: 11.6 m/s is v*v/g = 13.7 m on level
-                                           # ground, a little more from the height of the hand) bounce=(0.45, 0.30), roll=2.2,
+                                           # ground, a little more from the height of the hand)
+            bounce=(0.45, 0.30), roll=2.2,
             radius=6.0, damage=95.0, edge=0.15, fear=60.0, noise=90.0)
 
 

@@ -13,7 +13,7 @@ from panda3d.core import TransparencyAttrib
 
 from .inventory import BAG_SLOTS, COLUMNS, Inventory, SLOTS
 from .items import ITEMS, item_name
-from .stats import TANNING, TRADE
+from .stats import QUIVER, TANNING, TRADE
 from .ui import GOLD, PARCH, PARCH_DIM, RED, SLOT, SLOT_HI
 
 CELL = 0.172
@@ -289,10 +289,26 @@ class Exchange:
         self._describe()
 
     def take_all(self):
+        """Take out of the chest all that the ranger can carry; what he cannot stays in it. Returns what
+        stayed, as [item, count]."""
+        stayed = []
         for item, count in list(self.theirs):
-            self._put(self.mine, item, count)
-        self.theirs = []
+            n = count - self._arranged(True)[0].add(item, count)    # (as a click does: no more than fits)
+            if n > 0:
+                self._put(self.mine, item, n)
+            if n < count:
+                stayed.append([item, count - n])
+        self.theirs = stayed
         self.refresh()
+        return [list(e) for e in stayed]
+
+    def _why_left(self, stayed):
+        """What stayed in the chest, and why."""
+        names = ", ".join(("%d %s" % (c, item_name(i, c)) if c > 1 else item_name(i)).lower() for i, c in stayed)
+        if all(ITEMS[i]["kind"] == "ammo" for i, _c in stayed):
+            return ("Left in the chest: %s. You carry no more arrows than your quiver takes and %d in your pack."
+                    % (names, QUIVER["pack"]))
+        return "Left in the chest: %s. There is no more room in your pack." % names
 
     # ------------------------------------------------------------------ ending
     def _trial(self):
@@ -320,9 +336,10 @@ class Exchange:
             g.sound.play("ui_click", pitch=0.7)
             return
         if self.mode == "take":
-            self.take_all()
-            if not self._fits():
-                self.info.setText("Your pack cannot hold all of it.")
+            stayed = self.take_all()
+            if stayed:                          # (the window stays open: he sees what is left, and why)
+                self.info.setText(self._why_left(stayed))
+                self.game.sound.play("ui_click", pitch=0.7)
                 return
             self._apply()
             return
