@@ -485,7 +485,50 @@ def make_dead_tree(rng, height):
     return TreeProto("dead", trunk, None, None, r0 * 1.2, height * 0.7)
 
 
+_UNDERGROWTH = {}
+_UNDERGROWTH_TURN = {"fern": 0, "bush": 0}
+
+
+def _undergrowth_model(kind, count, size):
+    """One of the ferns or bushes made in Blender (tools/models/undergrowth.py), in turn, at this size;
+    None if the files are not there. The leaves get normals that point out from the middle of the plant
+    and up, so that it shades as one round thing, as the leaf cards of the trees do."""
+    from .personfile import read_static
+    if kind not in _UNDERGROWTH:
+        models = []
+        for i in range(count):
+            m = read_static("models/%s_%d.glb" % (kind, i + 1))
+            if m is None:
+                models = []
+                break
+            p = m.pos
+            if kind == "bush":
+                rel = p - np.array([0.0, 0.0, 0.25])
+                m.nrm[:] = normalize_rows(normalize_rows(rel * np.array([1.0, 1.0, 1.3])) * 0.8 + np.array([0.0, 0.0, 0.42]))
+            else:
+                rel = np.concatenate([p[:, :2], np.zeros((len(p), 1))], axis=1)
+                m.nrm[:] = normalize_rows(rel * 0.9 + np.array([0.0, 0.0, 1.0]))
+            models.append(m)
+        _UNDERGROWTH[kind] = models
+    models = _UNDERGROWTH[kind]
+    if not models:
+        return None
+    i = _UNDERGROWTH_TURN[kind]
+    _UNDERGROWTH_TURN[kind] = i + 1
+    return models[i % len(models)].copy().transform(mat_scale(size))
+
+
 def make_bush(rng, size=1.0):
+    m = _make_bush_cards(rng, size)          # (drawn all the same: the dice of what follows stay as they were)
+    return _undergrowth_model("bush", 3, size) or m
+
+
+def make_fern(rng, size=1.0):
+    m = _make_fern_cards(rng, size)
+    return _undergrowth_model("fern", 4, size) or m
+
+
+def _make_bush_cards(rng, size=1.0):
     rect = atlas_rect(LEAF_CELLS, "bush")
     parts = []
     centers = [np.array([rng.normal(0, 0.3), rng.normal(0, 0.3), rng.uniform(0.45, 0.75)]) * size
@@ -498,8 +541,8 @@ def make_bush(rng, size=1.0):
     return Mesh.merged(parts)
 
 
-def make_fern(rng, size=1.0):
-    """Arching fronds around a centre."""
+def _make_fern_cards(rng, size=1.0):
+    """Arching fronds around a centre (the plain fern, when the model made in Blender is missing)."""
     u0, v0, u1, v1 = atlas_rect(LEAF_CELLS, "fern")
     m = Mesh()
     n = rng.integers(5, 8)
