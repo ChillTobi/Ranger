@@ -337,7 +337,7 @@ GRIP_R = LMatrix4f(0, 0, 1, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0.004, 0.064, -0.031, 1
 PIPE_AT = (-0.030, 0.095, -0.036)       # where the bowl sits, in the hand's frame
 PIPE_CURL = 0.60                        # how far the fingers close round it
 # the bomb lies in the hand: its pot on the fingers, a little forward of the grip, the fuse up
-GRIP_BOMB = LMatrix4f.translateMat(0.0, 0.035, 0.030) * GRIP_R
+GRIP_BOMB = LMatrix4f.scaleMat(0.72) * LMatrix4f.translateMat(0.0, 0.030, 0.022) * GRIP_R
 GRIP_PIPE = LMatrix4f(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, PIPE_AT[0], PIPE_AT[1], PIPE_AT[2], 1)
 # (the hand holds the bow a little below its middle, so that the arrow lies on top of the fist)
 GRIP_L_BOW = LMatrix4f(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0.044, 0.066, -0.029, 1)
