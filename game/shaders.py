@@ -689,43 +689,6 @@ void main() {
 }
 """
 
-# ---------------------------------------------------------------------------- water in a pot
-POT_FS = """
-uniform vec4 u_pot;                // xyz: the middle of the water, w: its radius
-uniform float u_simmer;            // 0: still .. 1: simmering on the fire
-in vec3 v_wpos;
-in vec4 v_color;
-in vec2 v_uv;
-out vec4 frag_color;
-
-void main() {
-    vec2 d = v_wpos.xy - u_pot.xy;
-    float r = length(d) / u_pot.w;
-    vec2 dir = d / max(length(d), 0.0001);
-    float t = u_time;
-    // rings running out from the middle where it boils, and a jostle of small waves over them
-    float ring = sin(r * 34.0 - t * 7.0) * u_simmer;
-    vec2 j1 = texture(u_noise_tex, v_wpos.xy * 2.7 + t * vec2(0.08, -0.05)).rg - 0.5;
-    vec2 j2 = texture(u_noise_tex, v_wpos.xy * 6.9 - t * vec2(0.12, 0.10)).ba - 0.5;
-    vec2 tilt = dir * ring * 0.09 + (j1 * 0.6 + j2 * 0.4) * (0.06 + 0.40 * u_simmer);
-    tilt += dir * smoothstep(0.84, 1.0, r) * 0.55;          // the edge climbs the iron a little
-    vec3 n = normalize(vec3(tilt, 1.0));
-    vec3 v = normalize(u_cam_pos - v_wpos);
-    float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-    float sh = shadow_factor(v_wpos, vec3(0.0, 0.0, 1.0));
-    // looking into it: dark, the black of the pot under it, lit by the sun and the fire beside it
-    vec3 body = shade(vec3(0.030, 0.034, 0.032), n, v_wpos, 0.0, 0.0);
-    vec3 rr = reflect(-v, n);
-    rr.z = abs(rr.z);
-    vec3 sky = sky_base(rr);
-    vec3 light = u_sun_color * max(u_sun_dir.z, 0.0) * sh + u_amb_sky;
-    sky = mix(vec3(0.05, 0.045, 0.04) * light, sky, smoothstep(0.08, 0.55, rr.z));   // low: its own iron wall
-    float spec = pow(max(dot(rr, u_sun_dir), 0.0), 180.0) * 3.0 * sh;
-    vec3 col = mix(body, sky, fres) + u_sun_color * spec * 0.5;
-    frag_color = vec4(tonemap(apply_fog(col, v_wpos)), 1.0);
-}
-"""
-
 # ---------------------------------------------------------------------------- particles / fire
 SPRITE_VS = """
 uniform mat4 p3d_ModelViewProjectionMatrix;
@@ -873,8 +836,6 @@ class ShaderLib:
             return _build(WATER_VS, WATER_FS, [], fs_extra=LIGHTING)
         if name == "stream":
             return _build(STREAM_VS, STREAM_FS, [], fs_extra=LIGHTING)
-        if name == "potwater":
-            return _build(STREAM_VS, POT_FS, [], fs_extra=LIGHTING)
         if name == "sky":
             return _build(SKY_VS, SKY_FS, [], fs_extra=LIGHTING)
         if name == "sprite":
