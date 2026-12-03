@@ -569,8 +569,9 @@ def _grass_tuft(size, seed, seeds=False):
     # the short ones at the back, the tall ones in front
     order = np.argsort(rng.random(n))
     for k in order:
-        x0 = size * (0.5 + rng.normal(0, 0.12))
-        lean = rng.normal(0, 0.17) * size + (x0 - size * 0.5) * 0.9
+        # the blades spring from a narrow foot and fan out, so a tuft is not a block of green
+        x0 = size * (0.5 + rng.normal(0, 0.06))
+        lean = rng.normal(0, 0.13) * size + (x0 - size * 0.5) * 2.6
         h = size * rng.uniform(0.40, 0.97)
         tint = rng.uniform(0.0, 1.0)
         c0 = dark * rng.uniform(0.75, 1.0)
@@ -585,8 +586,8 @@ def _grass_tuft(size, seed, seeds=False):
         pts = []
         for s in range(7):
             t = s / 6.0
-            pts.append((x0 + lean * t * t, -2 + h * t))
-        stamp_curve(img, pts, size * rng.uniform(0.022, 0.04), 1.0, c0, c1)
+            pts.append((x0 + lean * t ** 1.7, -2 + h * t))
+        stamp_curve(img, pts, size * rng.uniform(0.018, 0.032), 1.0, c0, c1)
         if seeds and rng.random() < 0.25:
             tx, ty = pts[-1]
             for j in range(5):

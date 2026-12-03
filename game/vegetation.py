@@ -232,7 +232,7 @@ def _broadleaf(rng, height, kind, simple=False):
                              -0.5 + (trunk_h + 0.5) * t]))
     radii = [r0 * (1.0 - 0.42 * (i / n)) for i in range(n + 1)]
     radii[0] *= 1.5
-    trunk = tube(pts, radii, segs=6 if simple else 8, mirror_u=True, v_scale=1.0 / 3.0)
+    trunk = tube(pts, radii, segs=6 if simple else 10, mirror_u=True, v_scale=1.0 / 3.0)
     _bark(trunk, bark)
     if oak and not simple:
         _roots(int(height * 89) + 3, trunk, r0, "oak", 4 + int(height * 5) % 2, 3.4)
@@ -255,20 +255,20 @@ def _broadleaf(rng, height, kind, simple=False):
             start = fork - np.array([0, 0, rng.uniform(0.0, trunk_h * 0.35)])
         d = (math.cos(a) * math.cos(el), math.sin(a) * math.cos(el), math.sin(el))
         m, end, ed = _branch(rng, start, d, ln, rf * (0.62 if oak else 0.5), 0.03, bark,
-                             0.3, 4 if simple else 5, 3 if simple else 4)
+                             0.3, 4 if simple else 6, 3 if simple else 6)
         trunk.add_mesh(m)
         ends.append(end)
         if oak and not simple:
             # one side branch
             sd = normalize(ed + normalize(rng.normal(size=3)) * 0.8 + np.array([0, 0, 0.3]))
             mid = start + (end - start) * 0.55
-            m2, end2, _ = _branch(rng, mid, sd, ln * 0.55, rf * 0.3, 0.025, bark, 0.2, 4, 3)
+            m2, end2, _ = _branch(rng, mid, sd, ln * 0.55, rf * 0.3, 0.025, bark, 0.2, 4, 5)
             trunk.add_mesh(m2)
             ends.append(end2)
     # the leader
     ld = (rng.normal(0, 0.12), rng.normal(0, 0.12), 1.0)
     lead_len = height - trunk_h - height * 0.12
-    m, end, _ = _branch(rng, fork, ld, lead_len, rf * 0.8, 0.035, bark, 0.15, 4 if simple else 5, 4)
+    m, end, _ = _branch(rng, fork, ld, lead_len, rf * 0.8, 0.035, bark, 0.15, 4 if simple else 6, 3 if simple else 6)
     trunk.add_mesh(m)
     ends.append(end)
     if oak:
@@ -1090,8 +1090,8 @@ class Vegetation:
                 dy = np.sin(a) * width * 0.5
                 lean_x = rng.normal(0, 0.07, m) * height
                 lean_y = rng.normal(0, 0.07, m) * height
-                pos[:, q, 0] = np.stack([x - dx, y - dy, h - 0.05], axis=1)
-                pos[:, q, 1] = np.stack([x + dx, y + dy, h - 0.05], axis=1)
+                pos[:, q, 0] = np.stack([x - dx, y - dy, h - 0.10], axis=1)
+                pos[:, q, 1] = np.stack([x + dx, y + dy, h - 0.10], axis=1)
                 pos[:, q, 2] = np.stack([x + dx + lean_x, y + dy + lean_y, h + height], axis=1)
                 pos[:, q, 3] = np.stack([x - dx + lean_x, y - dy + lean_y, h + height], axis=1)
             uv = np.zeros((m, 2, 4, 2))

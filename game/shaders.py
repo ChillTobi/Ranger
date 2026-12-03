@@ -260,11 +260,16 @@ void main() {
     float above = v_color.a * u_grass.z;                // metres above the foot of the card
     // (a card seen from straight above is seen edge-on; under the eyes it is kept all the same)
     tex.a *= mix(smoothstep(0.22, 0.52, facing), 1.0, steep) * mix(1.0, smoothstep(0.04, 0.20, above), steep);
+    // the foot of the card thins out, so the tuft grows out of the ground instead of standing on it
+    // with a straight lower edge
+    tex.a *= smoothstep(0.02, 0.16, above);
 #else
     tex.a *= smoothstep(0.05, 0.26, facing);
 #endif
     float cutoff = mix(0.5, 0.22, clamp(dist / 70.0, 0.0, 1.0));
-    alpha = (tex.a - cutoff) / max(fwidth(tex.a), 0.0001) + 0.5;
+    // (the edge is spread over about two pixels: with alpha to coverage that softens the outline of
+    // each blade and leaf instead of cutting it out hard)
+    alpha = (tex.a - cutoff) / max(fwidth(tex.a) * 2.0, 0.0001) + 0.5;
     if (alpha <= 0.0) discard;
     alpha = min(alpha, 1.0);
 #endif
