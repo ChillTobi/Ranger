@@ -833,6 +833,10 @@ class ViewModel:
                                 "spear": "javelin"}.get(wpn, wpn))
         if node is not None:
             node.setMat({"pipe": GRIP_PIPE, "bomb": GRIP_BOMB}.get(wpn, GRIP_R) * self.right.hand_mat())
+            if wpn == "bomb":
+                # a round pot: it goes where the hand goes, but always stands upright, its fuse up and
+                # bending off to the right, a little turned to the eye
+                node.setPosHprScale(node.getPos(), (-20.0, 8.0, 0.0), (0.72, 0.72, 0.72))
         if wpn == "pipe" and self.pipe_glow > 0.03:
             self.ember.show()
             flick = 0.92 + 0.08 * math.sin(self.time * 31.0)
