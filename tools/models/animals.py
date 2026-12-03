@@ -170,7 +170,7 @@ def bear():
 
 
 # ====================================================================== the deer and the goat
-DEER_TAILS = dict(body="neck", neck="head", head=(0.0, 0.88, 1.42), ear_l=(-0.12, 0.58, 1.66), ear_r=(0.12, 0.58, 1.66),
+DEER_TAILS = dict(body="neck", neck="head", head=(0.0, 0.88, 1.42), ear_l=(-0.25, 0.53, 1.67), ear_r=(0.25, 0.53, 1.67),
                   tail=(0.0, -0.76, 0.96), fl_u="fl_l", fr_u="fr_l", hl_u="hl_l", hr_u="hr_l",
                   fl_l=(-0.105, 0.37, 0.0), fr_l=(0.105, 0.37, 0.0), hl_l=(-0.115, -0.52, 0.0), hr_l=(0.115, -0.52, 0.0))
 
@@ -187,7 +187,9 @@ def deer_parts(k=1.0, legs=1.0):
     parts += rings([(-0.70, 1.10, 0.035, 0.03), (-0.745, 1.05, 0.042, 0.03), (-0.755, 0.97, 0.016, 0.014)], 0.008)
 
     def side(s):
-        p = [blob((s * 0.105, 0.575, 1.665), (0.055, 0.020, 0.125), (-10.0, s * -58.0, 0.0)),              # the ears
+        # the ears: on the sides of the head, a little behind the antlers' roots on its top, pointing out and
+        # up to the side (turned about Y by +s: the tip goes outward), tipped back a little
+        p = [blob((s * 0.150, 0.548, 1.608), (0.050, 0.020, 0.115), (12.0, s * 62.0, 0.0)),
              blob((s * 0.068, 0.675, 1.515), (0.018, 0.020, 0.018))]                                     # eyes
         for prefix, x, yu, yl, zu, zl, th in (("f", 0.105, 0.36, 0.37, 0.88, 0.46, 0.066), ("h", 0.115, -0.47, -0.57, 0.92, 0.47, 0.092)):
             foot = yl + (0.05 if prefix == "h" else 0.0)
