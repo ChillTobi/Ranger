@@ -706,7 +706,7 @@ number, and the two things in the belt pouch.
   is left of an upper floor with a chest. Under the stair lies a blanket somebody sleeps on: roll
   it up and it is yours. Opening the chest shows what is in it next to your pack: click what you
   want to take, or put things in to keep them there.
-- **Your chest at the camp** stands by the crate and the barrel, empty at the start: a place to keep
+- **Your chest at the camp** stands by the crate and the barrel, with 3 bombs and 5 bodkin arrows in it at the start: a place to keep
   what you do not want to carry. `E` opens it next to your pack, like the tower's chest; a click moves
   a thing across. It holds 30 kinds of things (as many of each as you like), and it is saved with
   the game.

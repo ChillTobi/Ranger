@@ -997,6 +997,8 @@ TRADERS = dict(
 )
 # what lies in the tower's chest
 CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1), ("wire", 2))
+# what lies in the ranger's own chest at the camp at the start
+CAMP_CHEST = (("bomb", 3), ("bodkin", 5))
 
 # ====================================================================== Mira's day
 # (hours of the day; the sun rises at 6 and sets at 20)
