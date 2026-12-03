@@ -9,7 +9,7 @@ from .collision import MAX_SLOPE, segment_capsule
 from .humanoid import Humanoid
 from .inventory import Inventory
 from .items import BOW_DRAW_BODY, BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
-from .stats import (BLUNT, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
+from .stats import (BLUNT, BOMB, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
                     START_PACK, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
@@ -54,7 +54,8 @@ class Player:
         self.body.set_first_person(True)
         hide = BitMask32(cfg.MASK_MAIN)
         self.body_items = {"knife": make_item(gfx, "knife"), "axe": make_item(gfx, "axe"),
-                           "stick": make_item(gfx, "rabbit_stick"), "spear": make_item(gfx, "javelin")}
+                           "stick": make_item(gfx, "rabbit_stick"), "spear": make_item(gfx, "javelin"),
+                           "bomb": make_item(gfx, "bomb")}
         self.body_bow = BowModel(gfx, length=BOW_DRAW_BODY)
         for n in list(self.body_items.values()) + [self.body_bow.node]:
             n.hide(hide)
@@ -98,6 +99,7 @@ class Player:
         self.weapon = "fist"
         self.wstate = "idle"
         self.wt = 0.0
+        self.fuse_hiss = 0.0            # (the lit fuse of a bomb in the hand: when it hisses next)
         self.hit_done = False
         self.draw = 0.0
         self.full_time = 0.0
@@ -1061,6 +1063,9 @@ class Player:
             return
         if w == "spear" and self._spear(dt, inp, ready):
             return
+        if w == "bomb":
+            self._bomb(dt, inp, ready)
+            return
         spec = WEAPONS[w]
         if st == "charge":
             # the axe is held drawn back for as long as the button is down; that costs nothing
@@ -1209,6 +1214,91 @@ class Player:
             self.aim = 0.0
             return True
         return False
+
+    def _bomb(self, dt, inp, ready):
+        """The bomb's right button: held, the fuse is lit and the arm drawn back (the aim grows steadier);
+        let go, it is thrown, and bursts BOMB["fuse"] seconds later. A left click while aiming pinches the
+        fuse out again. (There is no blow with it.)"""
+        st = self.wstate
+        game = self.game
+        view = self.view
+        if not inp.rmb_held:
+            self.draw_off = False
+        if st == "aim":
+            if inp.lmb or inp.mmb_held or self.swimming:
+                self.wstate = "idle"            # the fuse pinched out between finger and thumb
+                self.draw_off = True
+                view.bomb_lit = False
+                return
+            if inp.rmb_held:
+                self.aim = min(1.0, self.aim + dt / BOMB["aim_time"])
+                self.fuse_hiss -= dt
+                if self.fuse_hiss <= 0.0:
+                    self.fuse_hiss = 1.1
+                    game.sound.play("sizzle", 0.55, self.eye_pos(), 1.5)
+                return
+            self.wstate = "throw"
+            self.wt = 0.0
+            self.thrown = False
+            game.sound.play("swing_light", 0.9, pitch=0.8)
+            return
+        if st == "throw":
+            self.wt += dt
+            if not self.thrown and self.wt >= BOMB["throw_time"] * BOMB["release"]:
+                self.thrown = True
+                self._throw_bomb(self.aim)
+            if self.wt >= BOMB["throw_time"]:
+                self.wstate = "idle"
+                view.bomb_out = False
+                self.body_items["bomb"].show()
+                if self.has_weapon("bomb"):
+                    view.raise_t = min(view.raise_t, 0.3)       # the next one comes to hand
+                else:
+                    self.check_weapon()
+                game.hud.weapon_changed()
+            return
+        if st == "idle" and ready and inp.rmb_held and not self.draw_off and not inp.mmb_held:
+            if self.spent():
+                return
+            self.wstate = "aim"
+            self.aim = 0.0
+            self.fuse_hiss = 0.0
+            view.bomb_lit = True
+            game.sound.play("sizzle", 0.7, self.eye_pos(), 1.8)
+
+    def _throw_bomb(self, aim):
+        """The bomb leaves the hand, its fuse burning, on to the point under the crosshair (as the rabbit
+        stick is thrown)."""
+        game = self.game
+        if not self.inventory.has("bomb"):
+            return
+        self.inventory.remove("bomb", 1)
+        self.use_stamina(BOMB["stam"])
+        spread = math.radians(self.throw_spread(aim, "bomb"))
+        ex, ey, ez = self.eye_pos()
+        fx, fy, fz = self.forward()
+        hx, hy = heading_vec(self.yaw)
+        rx, ry = hy, -hx
+        far = BOMB["aim_at"]
+        tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
+        ox, oy, oz = ex + fx * 0.45 + rx * 0.18, ey + fy * 0.45 + ry * 0.18, ez - 0.05
+        dx, dy, dz = tx - ox, ty - oy, tz - oz
+        ln = math.sqrt(dx * dx + dy * dy + dz * dz)
+        dx, dy, dz = dx / ln, dy / ln, dz / ln
+        a = self.rng.uniform(0.0, math.tau)
+        r = spread * math.sqrt(self.rng.random())
+        dx += rx * math.cos(a) * r
+        dy += ry * math.cos(a) * r
+        dz += math.sin(a) * r
+        speed = BOMB["speed"][0] + (BOMB["speed"][1] - BOMB["speed"][0]) * aim
+        dz += 0.5 * 9.81 * BOMB["fall"] * far / (speed * speed)      # (what it falls on its way there, made up for)
+        game.projectiles.throw_bomb((ox, oy, oz), (dx, dy, dz), speed, self)
+        self.view.bomb_out = True
+        self.view.bomb_lit = False
+        self.body_items["bomb"].hide()
+        self.view.punch(0.3)
+        self.stamina_delay = max(self.stamina_delay, 0.4)
+        game.hud.weapon_changed()
 
     def _throw_spear(self, aim):
         """The spear leaves the hand, on to the point under the crosshair."""
@@ -1663,7 +1753,7 @@ class Player:
         """Half angle (degrees) a thrown spear or rabbit stick may stray: less the longer it was aimed,
         more on the run or in the air."""
         w = weapon or self.weapon
-        lo, hi = (SPEAR if w == "spear" else STICK)["spread"]
+        lo, hi = {"spear": SPEAR, "bomb": BOMB}.get(w, STICK)["spread"]
         a = self.aim if aim is None else aim
         return lo + (hi - lo) * a + min(self.speed, 7.0) * 0.25 + (2.0 if not self.on_ground else 0.0)
 
@@ -1764,7 +1854,7 @@ class Player:
             vstate = st
         elif st == "throw":
             vstate = "throw"
-            t = clamp(self.wt / (SPEAR if self.weapon == "spear" else STICK)["throw_time"], 0.0, 1.0)
+            t = clamp(self.wt / {"spear": SPEAR, "bomb": BOMB}.get(self.weapon, STICK)["throw_time"], 0.0, 1.0)
         elif st == "cast":
             vstate = "slash"
             t = clamp(self.wt / 0.75, 0.0, 1.0)
@@ -1795,6 +1885,7 @@ class Player:
         stick = self.stick_item()
         if stick is not None and not self.view.stick_out:
             self.view.stick_key = "hide_stick" if stick_left(stick)[0] else "rabbit_stick"
+        self.view.bomb_lit = self.weapon == "bomb" and self.wstate == "aim"
         self.view.arrow_kind = self.nocked()
         self.view.arrow_lit = self.arrow_lit and self.weapon == "bow"
         if self.weapon == "pipe" and self.wstate == "slash":
@@ -1868,7 +1959,7 @@ class Player:
             b.action_t = 0.36                   # the arm stays drawn back
         elif st == "throw":
             b.action = "slash"
-            b.action_t = 0.36 + 0.64 * clamp(self.wt / (SPEAR if self.weapon == "spear" else STICK)["throw_time"], 0.0, 1.0)
+            b.action_t = 0.36 + 0.64 * clamp(self.wt / {"spear": SPEAR, "bomb": BOMB}.get(self.weapon, STICK)["throw_time"], 0.0, 1.0)
         else:
             b.action = None
         b.block = approach(b.block, 1.0 if st == "block" else 0.0, dt * 8.0)

@@ -125,6 +125,11 @@ class World:
         # the orcs keep a fire at their place on the pass
         ofx, ofy, ofz = lm.orc_fire
         self.orc_fire = Fire(gfx, self.root, ofx, ofy, ofz, light=0, radius=8.5, seed=7, size=0.9)
+        # the hot rocks south of the glacier trail, where sulfur grows round steaming vents
+        from .vents import Vents, vent_mouths
+        self.vents = Vents(gfx, ter, self.root)
+        veg.colliders.extend(self.vents.colliders)
+        self.vent_mouths = vent_mouths(ter)
         self.fires.append(self.orc_fire)
         veg.colliders.append(self.orc_fire.collider)
         ux, uy = ter.cave["dir"]

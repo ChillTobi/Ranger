@@ -39,7 +39,7 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Duck (hold); swimming: dive (hold) | `Ctrl` |
 | Sprint (hold) | `Shift` |
 | Slash; with the throwing spear: thrust (and while aiming it: lower it again) | left mouse button |
-| Stab (knife, fists, flare); with the axe: hold to draw it back, release to strike; with the rabbit stick or the throwing spear: hold to aim, release to throw | right mouse button |
+| Stab (knife, fists, flare); with the axe: hold to draw it back, release to strike; with the rabbit stick, the throwing spear or a bomb: hold to aim (a bomb's fuse is lit), release to throw | right mouse button |
 | Parry and block with a melee weapon or the fists (hold) | middle mouse button |
 | Bow: draw and shoot | hold the right mouse button (the *Stab* key), release to shoot |
 | Bow: fast, weak, less accurate shot | left mouse button (the *Slash* key) |
@@ -51,7 +51,7 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Quest book | `Q` |
 | Cook (next to a burning fire); craft (anywhere else) | `C` |
 | Use what is in the belt pouch (two places) | `9`, `0` |
-| Choose a weapon | `1` fists, `2` knife, `3` axe, `4` bow, `5` flare, `6` flint and steel, `7` fishing rod, `8` pipe, `G` rabbit stick, `H` throwing spear |
+| Choose a weapon | `1` fists, `2` knife, `3` axe, `4` bow, `5` flare, `6` flint and steel, `7` fishing rod, `8` pipe, `G` rabbit stick, `H` throwing spear, `B` bomb |
 | Fishing rod: cast the line; pull when the float goes under | left mouse button |
 | Fishing rod: reel the line in | right mouse button |
 | Pipe: draw at it | left mouse button |
@@ -172,6 +172,19 @@ number, and the two things in the belt pouch.
   fell into the water) and can be picked up; with empty hands it goes into your hand at once. It
   stands four throws, bound with hide ten; then it breaks. The row at the bottom shows how many
   throws are left in the one in your hand.
+- **The bomb** (key `B`) is a clay pot of black powder with a fuse (see *Crafting*). Hold the right
+  button: the fuse is lit and sputters in your raised hand while you aim (it does not count down
+  yet); let go and it is thrown as the rabbit stick is, 15 m at the most. It bursts three seconds
+  after it leaves the hand, wherever it is by then: in the air, or where it lies after it has
+  bounced and rolled a little. Within 6 m it
+  does up to 95 (15 % of that at the rim, less behind a trunk or a rock); you too, if you stand
+  too close. The beasts flee far round, and every enemy within 90 m comes to look. A left click
+  while aiming lowers it again, as with the throwing spear (the fuse is pinched out). In the water the fuse goes out.
+- **Black powder**: *charcoal* is left in the ashes when a fire burns down or is put out (one or
+  two lumps) and lies at the two old fire places; *sulfur* grows in yellow crusts round the
+  steaming vents of the hot rocks, south of the glacier trail beyond the top of the pass;
+  *potassium salt* (saltpetre) grows white at the foot of the dung heap by the farm's stable.
+  Garrick sells sulfur and saltpetre too. All of them come again after a while.
 - **Blades wear out.** The knife and the axe lose their edge with use: a little with every blow
   that lands on a body (knife 2 %, axe 1.6 %), more with one that lands on wood, stone or the
   ground (6 % and 3 %), and the knife 5 % with every animal it skins. A blunt blade does only
@@ -407,6 +420,7 @@ number, and the two things in the belt pouch.
   | Rabbit stick | 1 firewood, and a burning fire close by to harden it | 1 rabbit stick (four throws) |
   | Rabbit stick bound with hide | 1 rabbit stick (a worn one is whole again), 1 hide | 1 bound rabbit stick (ten throws) |
   | Fox fur hat | 1 fox pelt, 1 rope | 1 fur hat |
+  | Bomb | 1 charcoal, 1 sulfur, 2 potassium salt, 1 linen, 1 pine resin | 1 bomb |
   | Healing bandage (Mira) | 1 linen, 1 acorn, 2 yarrow, and a burning fire close by | stops bleeding, 40 health over 12 s |
 
   Where a recipe asks for "a hide", a deer's or a goat's will do (the goat's is used first; a

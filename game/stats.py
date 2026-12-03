@@ -237,6 +237,20 @@ ITEMS = {
     "fox_pelt": dict(name="Fox pelt", plural="Fox pelts", kind="loot", stack=10, value=14,
                      desc="Red and thick, very soft and fluffy, with a white tip to the tail: just the thing for "
                           "winter clothing, such as a hat. The hunter pays well for it."),
+    # ---- black powder, and the bomb
+    "charcoal": dict(name="Charcoal", plural="Charcoal", kind="stuff", stack=20, value=1,
+                     desc="Black, light lumps of burnt wood. They are left in the ashes when a fire burns down, "
+                          "and lie at old fire places. Ground up, the first part of black powder."),
+    "sulfur": dict(name="Sulfur", plural="Sulfur", kind="stuff", stack=20, value=6,
+                   desc="Yellow crusts that grow round the steaming vents on the hot rocks of the highland. They "
+                        "stink of rotten eggs and burn with a blue flame. Garrick sells it too."),
+    "potassium": dict(name="Potassium salt", plural="Potassium salt", kind="stuff", stack=20, value=5,
+                      desc="Saltpetre: white, bitter crystals scraped off the walls of stables and from dung pits. "
+                           "With charcoal and sulfur it makes black powder. Garrick sells it too."),
+    "bomb": dict(name="Bomb", plural="Bombs", kind="weapon", stack=5, value=18,
+                 desc="A clay pot full of black powder, sealed with resin, with a fuse of waxed cord. Hold the "
+                      "right mouse button to light the fuse, let go to throw it: it bursts three seconds after "
+                      "it leaves the hand, wherever it lies by then."),
     # ---- food and medicine
     "carrot": dict(name="Wild carrot", plural="Wild carrots", kind="food", stack=20, value=2, heal=5, time=6,
                    desc="A pale, sweet root. Good raw, better in a stew."),
@@ -303,6 +317,18 @@ STICK = dict(throws=4, bound=10, fire_reach=3.0, aim_time=0.7, speed=(17.0, 25.0
              dmg_animal=(1, 5), dmg_people=5.0, throw_time=0.5, release=0.28,
              fall=0.5,              # it falls at this part of the pace a stone falls (it spins flat: some lift)
              aim_at=12.0)           # its arc passes through the point under the crosshair this far off
+
+
+# The bomb: the right button held lights the fuse and raises the arm (the aim grows steadier over
+# `aim_time`); the fuse only starts to count once it is let go: thrown like the rabbit stick, at most
+# about 15 m, it bursts `fuse` seconds after it left the hand, in the air
+# or where it lies; it bounces (`bounce`: what is left of its pace across and up) and rolls a little.
+# Within `radius` metres it does up to `damage` (less the further off, `edge` of it at the rim); beasts
+# within `fear` metres run, people within `noise` metres hear it.
+BOMB = dict(fuse=3.0, aim_time=0.7, speed=(8.0, 11.6), spread=(6.0, 1.5), stam=6.0, throw_time=0.5, release=0.28,
+            fall=1.0, aim_at=10.0,         # (at the most it flies some 15 m: 11.6 m/s is v*v/g = 13.7 m on level
+                                           # ground, a little more from the height of the hand) bounce=(0.45, 0.30), roll=2.2,
+            radius=6.0, damage=95.0, edge=0.15, fear=60.0, noise=90.0)
 
 
 # The throwing spear, thrown: the right button held draws the arm back (`aim_time` to the steadiest aim);
@@ -687,6 +713,8 @@ RECIPES = dict(
                       known=True),
     hide_stick=dict(name="Rabbit stick bound with hide", needs=dict(any_stick=1, any_hide=1), gives=("hide_stick", 1),
                     where="craft", known=True),
+    bomb=dict(name="Bomb", needs=dict(charcoal=1, sulfur=1, potassium=2, cloth=1, resin=1), gives=("bomb", 1),
+              where="craft", known=True),
     # (Mira teaches these two when she is shown a blue moonshine)
     moon_draught=dict(name="Moonlight draught", needs=dict(moonshine=1, potion=1, water=1), gives=("moon_draught", 1),
                       where="pot", teacher="mira"),
@@ -909,7 +937,7 @@ FISHING = dict(
 REGROW = dict(seconds=480.0, far=35.0,
               items=("yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "herb", "wood", "worm", "carrot",
                      "acorn", "walnut", "feather", "honey", "porcini", "chanterelle", "fly_amanita", "hemp", "duckweed",
-                     "moonshine"),
+                     "moonshine", "charcoal", "sulfur", "potassium"),
               apples=True)          # the apples of the apple trees grow again too (not the ones lying elsewhere)
 
 # ====================================================================== blue moonshine
@@ -946,7 +974,8 @@ TRADERS = dict(
     garrick=dict(title="Garrick's wares",
                  stock=(("arrow", 40, 1), ("flare", 3, 6), ("roast_meat", 5, 5), ("armor", 1, 60), ("blanket", 1, 20),
                         ("pot", 1, 25), ("rod", 1, 15), ("potato", 10, 2), ("oat", 8, 2), ("carrot", 8, 2),
-                        ("whetstone", 1, 12), ("boots", 1, 30), ("cloak", 1, 28), ("feather", 12, 1), ("wire", 6, 3))),
+                        ("whetstone", 1, 12), ("boots", 1, 30), ("cloak", 1, 28), ("feather", 12, 1), ("wire", 6, 3),
+                        ("sulfur", 6, 9), ("potassium", 8, 8))),
     mira=dict(title="Mira's basket",
               stock=(("potion", 3, 12), ("herb", 6, 4), ("yarrow", 4, 3), ("cloth", 8, 3), ("bandage", 1, 10),
                      ("antidote", 1, 14), ("herb_bag", 1, 30), ("honey", 3, 6))),

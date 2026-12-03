@@ -739,6 +739,44 @@ class Farm:
         cart.transform(mat_chain(mat_translate(hx, hy, L), mat_rot_z(20.0)))
         self.wood.add_mesh(cart)
         self.colliders.append(Collider(hx, hy, 0.9, L, L + 1.0, "prop"))
+        self._dung_heap()
+
+    def _dung_heap(self):
+        """The dung heap west of the stable, in a frame of planks: where the saltpetre grows, white crusts
+        along the foot of the boards (pickups.world_spawns lays it there)."""
+        L = self.level
+        sx_, sy_ = cfg.FARM["stable"]
+        dx, dy = sx_ - cfg.FARM["stable_size"][0] * 0.5 - 3.2, sy_ + 0.8
+        self.colliders.append(Collider(dx, dy, 1.2, L - 0.3, L + 0.6, "prop"))
+        self.dung = (dx, dy, L)
+        from .personfile import read_static
+        model = read_static("models/dung_heap.glb")         # (made in Blender: tools/models/powder.py)
+        if model is not None:
+            self.plain.add_mesh(model.transformed(mat_translate(dx, dy, L)))
+            return
+        rng = np.random.default_rng(cfg.WORLD_SEED + 715)
+        dung = (0.30, 0.22, 0.14, 1.0)
+        for k in range(5):
+            self.plain.add_mesh(blob(rng.uniform(0.6, 0.9), rng.uniform(0.5, 0.7), rng.uniform(0.25, 0.42),
+                                     seed=int(rng.integers(1 << 30)), subdiv=1, rough=0.35, color=dung)
+                                .transformed(mat_translate(dx + rng.uniform(-0.5, 0.5), dy + rng.uniform(-0.5, 0.5), L)))
+        for k in range(12):                                 # old straw in it
+            self.plain.add_mesh(blob(0.25, 0.18, 0.04, seed=int(rng.integers(1 << 30)), subdiv=1, rough=0.3,
+                                     color=(0.62, 0.52, 0.30, 1.0))
+                                .transformed(mat_translate(dx + rng.uniform(-0.9, 0.9), dy + rng.uniform(-0.8, 0.8),
+                                                           L + rng.uniform(0.15, 0.40))))
+        # the frame on three sides (open to the east, where the barrow comes in)
+        for x0, x1, y0, y1 in ((dx - 1.3, dx - 1.22, dy - 1.2, dy + 1.2), (dx - 1.3, dx + 1.3, dy + 1.12, dy + 1.2),
+                               (dx - 1.3, dx + 1.3, dy - 1.2, dy - 1.12)):
+            self._block(self.wood, x0, x1, y0, y1, L - 0.1, L + 0.7, PLANK)
+        # the white crust at the foot of the boards
+        for k in range(14):
+            side = k % 3
+            t = rng.uniform(-1.0, 1.0)
+            px, py = ((dx - 1.17, dy + t * 1.0), (dx + t * 1.1, dy + 1.07), (dx + t * 1.1, dy - 1.07))[side]
+            self.plain.add_mesh(blob(rng.uniform(0.08, 0.16), rng.uniform(0.06, 0.12), rng.uniform(0.02, 0.04),
+                                     seed=int(rng.integers(1 << 30)), subdiv=1, rough=0.4, color=(0.88, 0.87, 0.82, 1.0))
+                                .transformed(mat_translate(px, py, L + 0.01)))
 
     def destroy(self):
         self.root.removeNode()

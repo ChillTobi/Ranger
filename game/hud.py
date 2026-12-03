@@ -27,7 +27,7 @@ HOT_SIZE = 0.098
 HOT_Y = 0.078
 HOT_GAP = 0.035             # between the three groups
 HOT_ITEM = {"knife": "knife", "axe": "axe", "bow": "bow", "flare": "flare", "striker": "firestriker", "rod": "rod",
-            "pipe": "pipe", "spear": "javelin"}
+            "pipe": "pipe", "spear": "javelin", "bomb": "bomb"}
 
 
 def _disc_image(size=128):
@@ -357,6 +357,9 @@ class Hud:
             word = p.edge_word(p.weapon)
             self.weapon_note.setText("" if word == "keen" else ("its edge is worn" if word == "worn" else "dull"))
             self.weapon_note["fg"] = RED if word == "dull" else PARCH_DIM
+        elif p.weapon == "bomb":
+            self.weapon_note.setText("right button: light the fuse and throw")
+            self.weapon_note["fg"] = PARCH_DIM
         elif p.weapon == "stick":
             item = p.stick_item()
             if item is not None:
@@ -393,6 +396,8 @@ class Hud:
                 item = p.spear_item()
                 n = sum(inv.count(s_) for s_ in SPEARS)
                 count = str(n) if n > 1 else ""
+            elif w == "bomb" and have and inv.count("bomb") > 1:
+                count = str(inv.count("bomb"))
             elif w == "flare" and have and item == "flare" and inv.count("flare") > 1:
                 count = str(inv.count("flare"))     # (flares stack: how many)
             if w == "stick":                    # the rabbit stick in the hand: the throws left in it, and the others
@@ -523,7 +528,7 @@ class Hud:
 
         # crosshair: opens with the arrow's spread; and while a spear or a rabbit stick is drawn back to be
         # thrown, with how far that may stray (it closes as the aim grows steadier)
-        throwing = p.weapon in ("spear", "stick") and p.wstate == "aim"
+        throwing = p.weapon in ("spear", "stick", "bomb") and p.wstate == "aim"
         if p.weapon == "bow":
             spread = p.aim_spread(max(p.draw, 0.45 if p.wstate != "draw" else p.draw))
             gap = 0.012 + spread * 0.012

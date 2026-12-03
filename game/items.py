@@ -16,13 +16,13 @@ from .skeleton import Skeleton
 # ---------------------------------------------------------------------------- definitions
 from .stats import ITEMS, STICKS, stick_left
 
-WEAPON_ORDER = ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick", "spear")
+WEAPON_ORDER = ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick", "spear", "bomb")
 WEAPON_NAMES = {"fist": "Fists", "knife": "Hunting knife", "axe": "Woodsman's axe", "bow": "Yew longbow",
                 "flare": "Flare", "striker": "Flint and steel", "rod": "Fishing rod", "pipe": "Pipe",
-                "stick": "Rabbit stick", "spear": "Throwing spear"}
+                "stick": "Rabbit stick", "spear": "Throwing spear", "bomb": "Bomb"}
 # what lies in the pack for each thing that can be taken in the hands (where the names differ)
 HELD_AS = {"flare": "flare", "burnt_stick": "flare", "firestriker": "striker", "rod": "rod", "pipe": "pipe",
-           "javelin": "spear", "javelin_worn": "spear", "javelin_dull": "spear"}
+           "javelin": "spear", "javelin_worn": "spear", "javelin_dull": "spear", "bomb": "bomb"}
 ROD_LENGTH = 1.75
 
 STEEL = (0.74, 0.76, 0.80, 1.0)
@@ -1701,7 +1701,44 @@ def build_carving():
     return m
 
 
+def _from_file(name, fallback):
+    """A model made in Blender (tools/models/powder.py), or a plain stand-in if the file is missing."""
+    from .personfile import read_static
+    m = read_static("models/%s.glb" % name)
+    return m if m is not None else fallback()
+
+
+def build_bomb():
+    """The powder bomb: its middle at the origin, the fuse up (+Z), its tip at BOMB_FUSE."""
+    return _from_file("bomb", lambda: ellipsoid(0.058, 0.058, 0.054, 12, 8, (0.62, 0.36, 0.22, 1.0), (0, 0, 0)))
+
+
+BOMB_FUSE = (0.030, 0.0, 0.118)
+
+
+def build_charcoal():
+    return _from_file("charcoal", lambda: blob(0.03, 0.018, 0.016, seed=5, subdiv=1, rough=0.2,
+                                               color=(0.09, 0.085, 0.08, 1.0)))
+
+
+def build_sulfur():
+    return _from_file("sulfur", lambda: blob(0.03, 0.024, 0.018, seed=6, subdiv=1, rough=0.3,
+                                             color=(0.94, 0.82, 0.16, 1.0)))
+
+
+def build_potassium():
+    return _from_file("potassium", lambda: blob(0.03, 0.03, 0.016, seed=7, subdiv=1, rough=0.3,
+                                                color=(0.88, 0.87, 0.82, 1.0)))
+
+
+def build_vent():
+    return _from_file("vent", lambda: blob(1.2, 1.2, 0.4, seed=8, subdiv=2, rough=0.2,
+                                           color=(0.30, 0.27, 0.25, 1.0)))
+
+
 BUILDERS = {
+    "bomb": build_bomb, "charcoal": build_charcoal, "sulfur": build_sulfur, "potassium": build_potassium,
+    "vent": build_vent,
     "spear": build_spear, "horn": build_horn, "goat_hide": lambda: build_pelt(kind="goat"),
     "silver_ore": build_nugget, "gold_nugget": lambda: build_nugget((0.92, 0.72, 0.20, 1.0)),
     "rose_hip": build_rose_hip, "honey": build_honey, "honey_nest": build_honeycomb_nest, "rose_tea": build_rose_tea,
@@ -1749,6 +1786,7 @@ for _i in STICKS:
 
 # how an item lies on the ground: (heading, pitch, roll), lift above the ground
 GROUND_POSE = {
+    "bomb": ((0, 0, 0), 0.052), "charcoal": ((0, 0, 0), 0.0), "sulfur": ((0, 0, 0), 0.0), "potassium": ((0, 0, 0), 0.0),
     "rope": ((0, 0, 0), 0.0), "trap": ((0, 0, 0), 0.0), "trap3": ((0, 0, 0), 0.0), "trap2": ((0, 0, 0), 0.0),
     "trap1": ((0, 0, 0), 0.0), "trap_fallen": ((0, 0, 0), 0.0), "meat_bait": ((0, 0, 0), 0.0),
     "fox_pelt": ((25, 0, 0), 0.012), "flute": ((30, 0, 0), 0.012), "squirrel_pelt": ((25, 0, 0), 0.01),
@@ -1791,6 +1829,8 @@ for _i in STICKS:
 # how an item is shown in an inventory slot: model (heading, pitch, roll), turn in the screen plane,
 # and how much of the slot it fills. The viewer looks along +Y.
 ICON_POSE = {
+    "bomb": ((0, 16, 0), 0, 0.82), "charcoal": ((0, 40, 0), 0, 0.72), "sulfur": ((0, 40, 0), 0, 0.70),
+    "potassium": ((0, 20, 0), 0, 0.74),
     "horn": ((0, 70, 0), -30, 0.84), "goat_hide": ((0, 74, 0), 0, 0.84), "silver_ore": ((0, 46, 0), 0, 0.60),
     "gold_nugget": ((0, 46, 0), 0, 0.60),
     "rose_hip": ((0, 50, 0), 0, 0.62), "honey": ((0, 56, 0), 0, 0.84), "rose_tea": ((0, 26, 0), 0, 0.72),

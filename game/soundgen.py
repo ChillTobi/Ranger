@@ -583,6 +583,21 @@ def sizzle(rng, i):
     return out
 
 
+def blast(rng, i):
+    """A powder bomb going off: a hard crack, a deep boom that rolls on, and earth and stones pattering
+    down after it."""
+    n = secs(2.6)
+    t = times(n)
+    out = hiss(rng, n, 30.0, 220.0) * strike(n, 0.38, 0.003) * 2.2
+    out += np.sin(TAU * np.cumsum(np.full(n, 46.0) * (0.75 + 0.25 * np.exp(-t / 0.3))) / SR) * np.exp(-t / 0.28) * 1.4
+    out += hiss(rng, n, 200.0, 2400.0) * strike(n, 0.09, 0.0008) * 1.6
+    out += hiss(rng, n, 1800.0, 9000.0) * strike(n, 0.018, 0.0003) * 1.2           # the crack
+    roll = hiss(rng, n, 25.0, 140.0) * swell(n, 0.12, 1.5) * np.exp(-t / 0.9) * 0.9   # it rolls round the hills
+    out += roll
+    out += hiss(rng, n, 900.0, 5000.0, -2.0) * grains(rng, n, 40, 0.25, 1.5, 0.004, 0.014) * 0.22
+    return out
+
+
 def whet(rng, i):
     """A stone drawn along a blade, three times."""
     n = secs(1.5)
@@ -1254,6 +1269,7 @@ SOUNDS = (
     ("arrow_stone", 2, arrow_stone, False), ("arrow_flesh", 2, arrow_flesh, False),
     ("splash", 2, splash, False), ("pickup", 3, pickup, False), ("coins", 2, coins, False), ("eat", 2, eat, False),
     ("drink", 1, drink, False), ("chest", 1, chest, False), ("sizzle", 1, sizzle, False),
+    ("blast", 2, blast, False),
     ("whet", 1, whet, False),
     ("ui_click", 1, ui_click, False), ("ui_open", 2, ui_open, False), ("drum", 1, drum, False),
     ("lute_intro", 1, lute_intro, False), ("lute_win", 1, lute_win, False), ("flute", 3, flute, False),

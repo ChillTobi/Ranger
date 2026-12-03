@@ -31,6 +31,7 @@ SHOTS = {
     "arrow_flesh": (-20.0, 35.0, FX),
     "splash": (-19.0, 50.0, FX), "pickup": (-28.0, 15.0, FX), "coins": (-26.0, 18.0, FX),
     "eat": (-27.0, 12.0, FX), "drink": (-27.0, 12.0, FX), "chest": (-23.0, 25.0, FX), "sizzle": (-27.0, 18.0, FX),
+    "blast": (-12.0, 320.0, FX),
     "whet": (-25.0, 14.0, FX),
     "ui_click": (-31.0, 0.0, FX), "ui_open": (-29.0, 0.0, FX), "drum": (-19.0, 0.0, FX),
     "lute_intro": (-23.0, 0.0, FX), "lute_win": (-22.0, 0.0, FX), "flute": (-23.0, 70.0, FX),
