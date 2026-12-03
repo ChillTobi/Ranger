@@ -91,6 +91,26 @@ def _branch(rng, start, direction, length, r0, r1, kind, bend=0.25, segs=5, step
     return m, pts[-1], end_dir
 
 
+def _roots(seed, trunk, r0, kind, count, reach=3.2, segs=5):
+    """Roots spreading from the foot of a trunk into the ground: the flare a big tree stands on.
+    (With a generator of their own, so that the forest stands where it stood before them.)"""
+    rng = np.random.default_rng(seed)
+    phase = rng.random() * TAU
+    for i in range(count):
+        a = phase + i / count * TAU + rng.normal(0.0, 0.22)
+        ca, sa = math.cos(a), math.sin(a)
+        k = rng.uniform(0.75, 1.15) * reach
+        top = rng.uniform(0.55, 0.85)
+        pts = [(ca * r0 * 0.35, sa * r0 * 0.35, top + r0 * 0.6),
+               (ca * r0 * 0.85, sa * r0 * 0.85, top * 0.45),
+               (ca * r0 * 1.6 * k / 3.2, sa * r0 * 1.6 * k / 3.2, 0.06),
+               (ca * r0 * k, sa * r0 * k, -0.22)]
+        radii = [r0 * 0.50, r0 * 0.42, r0 * 0.26, r0 * 0.07]
+        m = tube(pts, radii, segs=segs, mirror_u=True, v_scale=1.0 / 3.0)
+        _bark(m, kind)
+        trunk.add_mesh(m)
+
+
 # ====================================================================== tree prototypes
 class TreeProto:
     __slots__ = ("trunk", "leaves", "pine", "radius", "height", "kind", "fruit", "limbs")
@@ -120,6 +140,8 @@ def make_pine(rng, height, simple=False):
     radii[0] *= 1.45
     trunk = tube(pts, radii, segs=5 if simple else 7, mirror_u=True, v_scale=1.0 / 3.0)
     _bark(trunk, "pine")
+    if not simple:
+        _roots(int(height * 97) + 5, trunk, r0, "pine", 3 + int(height * 7) % 2, 2.6)
 
     def axis(z):
         return np.array([lean[0] * z * z * 0.08, lean[1] * z * z * 0.08, z])
@@ -212,6 +234,8 @@ def _broadleaf(rng, height, kind, simple=False):
     radii[0] *= 1.5
     trunk = tube(pts, radii, segs=6 if simple else 8, mirror_u=True, v_scale=1.0 / 3.0)
     _bark(trunk, bark)
+    if oak and not simple:
+        _roots(int(height * 89) + 3, trunk, r0, "oak", 4 + int(height * 5) % 2, 3.4)
     fork = pts[-1]
     rf = radii[-1]
     rect = atlas_rect(LEAF_CELLS, "oak" if oak else "birch")

@@ -272,6 +272,47 @@ void main() {
     tex.rgb *= 0.80 + 0.40 * texture(u_noise_tex, v_wpos.xy * 0.0071).b;
 #endif
     vec3 albedo = pow(tex.rgb * v_color.rgb, vec3(2.2));
+#ifdef GRASS
+    {
+        // the foot of a tuft lies in its own shade; the meadow goes in patches, lush and deep green in
+        // one place, drier with straw-coloured tips in the next, and the tips catch more of the light
+        float up = v_color.a * u_grass.z;                           // metres above the foot
+        float green = clamp((albedo.g - albedo.r) / max(albedo.g, 0.001) * 3.0, 0.0, 1.0);
+        float lush = texture(u_noise_tex, v_wpos.xy * 0.013 + vec2(0.31, 0.77)).g;
+        float dry = smoothstep(0.50, 0.72, lush) * green;
+        float tip = smoothstep(0.08, 0.45, up);
+        albedo *= mix(0.72, 1.0, smoothstep(0.0, 0.22, up));
+        albedo *= mix(vec3(1.0), vec3(0.80, 0.98, 0.78), smoothstep(0.45, 0.20, lush) * green);
+        albedo = mix(albedo, albedo * vec3(1.55, 1.18, 0.52), dry * (0.35 + 0.55 * tip));
+        albedo *= 1.0 + 0.18 * tip * green;
+    }
+#endif
+#ifdef FOLIAGE
+    {
+        // no two crowns quite the same green: some deeper and cooler, some yellower in the sun, and
+        // within one crown the leaves go lighter and darker in clumps
+        float t = texture(u_noise_tex, v_wpos.xy * 0.031 + vec2(0.13, 0.57)).r;
+        float clump = texture(u_noise_tex, v_wpos.xy * 0.21 + v_wpos.zz * 0.17).b;
+        albedo *= mix(vec3(0.80, 0.90, 0.86), vec3(1.16, 1.08, 0.78), smoothstep(0.25, 0.75, t));
+        albedo *= 0.84 + 0.32 * clump;
+    }
+#endif
+#ifdef TRUNK
+    {
+        // where the trunk stands in the ground it is darker, damp, and moss grows up one side of it
+        // and on the upper sides of the boughs (not on the white birch)
+        float foot = 1.0 - smoothstep(0.0, 0.006, v_color.a);
+        vec3 nn = normalize(v_normal);
+        float side = smoothstep(-0.1, 0.7, nn.y * 0.8 + nn.z * 0.6);
+        float pale = smoothstep(0.35, 0.55, dot(tex.rgb, vec3(0.333)));
+        float m = texture(u_noise_tex, v_wpos.xy * 0.9 + v_wpos.zz * 0.45).g;
+        float moss = smoothstep(0.42, 0.70, m) * side * (0.35 + 0.65 * foot) * (1.0 - pale);
+        albedo *= mix(1.0, 0.62, foot);
+        albedo = mix(albedo, vec3(0.045, 0.075, 0.018), moss * 0.75);
+        // the furrows of the bark wash out in the distance: give back a little of their depth
+        albedo *= 0.80 + 0.40 * smoothstep(0.05, 0.45, dot(tex.rgb, vec3(0.333)));
+    }
+#endif
 #ifdef SKINNED
     if (v_color.a < 0.97) {
         // a person drawn in detail (figure.py): the alpha of the colour says what this is made of, and
@@ -821,14 +862,14 @@ class ShaderLib:
         if name == "skinned4":
             return _build(MAIN_VS, MAIN_FS, opaque + ["SKINNED", "SKIN4"], fs_extra=LIGHTING)
         if name == "trunk":
-            return _build(MAIN_VS, MAIN_FS, opaque + ["WIND", "WIND_SCALE 1.0"], WIND, LIGHTING)
+            return _build(MAIN_VS, MAIN_FS, opaque + ["WIND", "WIND_SCALE 1.0", "TRUNK"], WIND, LIGHTING)
         if name == "foliage":
             return _build(MAIN_VS, MAIN_FS,
-                          ["WRAP 0.45", "TRANSLUCENCY 0.35", "ALPHA_TEST", "WIND", "WIND_SCALE 1.0"],
+                          ["WRAP 0.45", "TRANSLUCENCY 0.45", "ALPHA_TEST", "WIND", "WIND_SCALE 1.0", "FOLIAGE"],
                           WIND, LIGHTING)
         if name == "grass":
             return _build(MAIN_VS, MAIN_FS,
-                          ["WRAP 0.3", "TRANSLUCENCY 0.12", "ALPHA_TEST", "WIND", "WIND_SCALE 0.22", "GRASS"],
+                          ["WRAP 0.3", "TRANSLUCENCY 0.22", "ALPHA_TEST", "WIND", "WIND_SCALE 0.22", "GRASS"],
                           WIND, LIGHTING)
         if name == "terrain":
             return _build(MAIN_VS, TERRAIN_FS, [], fs_extra=LIGHTING)
