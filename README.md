@@ -173,12 +173,13 @@ number, and the two things in the belt pouch.
   stands four throws, bound with hide ten; then it breaks. The row at the bottom shows how many
   throws are left in the one in your hand.
 - **The bomb** (key `B`) is a clay pot of black powder with a fuse (see *Crafting*). Hold the right
-  button: the fuse is lit and sputters in your hand while the arm is drawn back; let go and it is
-  thrown as the rabbit stick is. It bursts three seconds after it leaves the hand, wherever it is
-  by then: in the air, or where it lies after it has bounced and rolled a little. Within 6 m it
+  button: the fuse is lit and sputters in your raised hand while you aim (it does not count down
+  yet); let go and it is thrown as the rabbit stick is, 15 m at the most. It bursts three seconds
+  after it leaves the hand, wherever it is by then: in the air, or where it lies after it has
+  bounced and rolled a little. Within 6 m it
   does up to 95 (15 % of that at the rim, less behind a trunk or a rock); you too, if you stand
   too close. The beasts flee far round, and every enemy within 90 m comes to look. A left click
-  while aiming pinches the fuse out. In the water the fuse goes out.
+  while aiming lowers it again, as with the throwing spear (the fuse is pinched out). In the water the fuse goes out.
 - **Black powder**: *charcoal* is left in the ashes when a fire burns down or is put out (one or
   two lumps) and lies at the two old fire places; *sulfur* grows in yellow crusts round the
   steaming vents of the hot rocks, south of the glacier trail beyond the top of the pass;

@@ -473,6 +473,8 @@ POSES["stick"]["idle"] = POSES["knife"]["idle"]       # (carried forward, not ra
 POSES["stick"]["sprint"] = POSES["knife"]["sprint"]
 # the bomb: carried in the hand like the rabbit stick and thrown the same way
 POSES["bomb"] = dict(POSES["stick"])
+# ... but held up at the right, well in view, while its fuse burns and the throw is aimed
+POSES["bomb"]["aim"] = _p(hand(R, (0.235, 0.38, -0.085), (-0.15, 0.35, 0.92), (-0.20, 0.90, -0.35)), REST_L)
 
 # the throwing spear: carried low at the right side, its point forward; the left button thrusts it straight
 # out; the guard holds it across. For a throw it is drawn back over the shoulder, the point forward and a

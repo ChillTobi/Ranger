@@ -319,13 +319,15 @@ STICK = dict(throws=4, bound=10, fire_reach=3.0, aim_time=0.7, speed=(17.0, 25.0
              aim_at=12.0)           # its arc passes through the point under the crosshair this far off
 
 
-# The bomb: the right button held lights the fuse and draws the arm back (the aim grows steadier over
-# `aim_time`); let go, it is thrown like the rabbit stick and bursts `fuse` seconds later, in the air
+# The bomb: the right button held lights the fuse and raises the arm (the aim grows steadier over
+# `aim_time`); the fuse only starts to count once it is let go: thrown like the rabbit stick, at most
+# about 15 m, it bursts `fuse` seconds after it left the hand, in the air
 # or where it lies; it bounces (`bounce`: what is left of its pace across and up) and rolls a little.
 # Within `radius` metres it does up to `damage` (less the further off, `edge` of it at the rim); beasts
 # within `fear` metres run, people within `noise` metres hear it.
-BOMB = dict(fuse=3.0, aim_time=0.7, speed=(12.0, 18.0), spread=(6.0, 1.5), stam=6.0, throw_time=0.5, release=0.28,
-            fall=1.0, aim_at=11.0, bounce=(0.45, 0.30), roll=2.2,
+BOMB = dict(fuse=3.0, aim_time=0.7, speed=(8.0, 11.6), spread=(6.0, 1.5), stam=6.0, throw_time=0.5, release=0.28,
+            fall=1.0, aim_at=10.0,         # (at the most it flies some 15 m: 11.6 m/s is v*v/g = 13.7 m on level
+                                           # ground, a little more from the height of the hand) bounce=(0.45, 0.30), roll=2.2,
             radius=6.0, damage=95.0, edge=0.15, fear=60.0, noise=90.0)
 
 
