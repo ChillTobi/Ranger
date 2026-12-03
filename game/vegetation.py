@@ -599,7 +599,49 @@ def _make_fern_cards(rng, size=1.0):
     return m
 
 
+_WOOD = {}
+_WOOD_TURN = {"stump": 0, "log": 0}
+LOG_LENGTHS = (2.5, 3.5, 4.5, 5.5)          # the logs made in Blender, 0.28 their radius at the foot
+
+
+def _wood_models(kind, count):
+    """The stumps and logs made in Blender (tools/models/logs.py); [] if the files are missing. Their bare
+    wood (alpha 0.02, the cut faces and where the bark came off) is lightened as the old stump's top was."""
+    if kind not in _WOOD:
+        from .personfile import read_static
+        models = []
+        for i in range(count):
+            m = read_static("models/%s_%d.glb" % (kind, i + 1))
+            if m is None:
+                models = []
+                break
+            wood = m.col[:, 3] > 0.014
+            m.col[wood, :3] *= np.array([1.25, 1.1, 0.85], dtype=np.float32)
+            models.append(m)
+        _WOOD[kind] = models
+    return _WOOD[kind]
+
+
 def make_stump(rng, radius=0.35, height=0.5):
+    m = _make_stump_plain(rng, radius, height)      # (drawn all the same: the dice of what follows stay as they were)
+    models = _wood_models("stump", 4)
+    if not models:
+        return m
+    i = _WOOD_TURN["stump"]
+    _WOOD_TURN["stump"] = i + 1
+    return models[i % len(models)].copy().transform(mat_scale(radius, radius, height))
+
+
+def make_log(rng, length=4.0, radius=0.28):
+    m = _make_log_plain(rng, length, radius)
+    models = _wood_models("log", len(LOG_LENGTHS))
+    if not models:
+        return m
+    k = int(np.argmin([abs(length - L) for L in LOG_LENGTHS]))
+    return models[k].copy().transform(mat_scale(length / LOG_LENGTHS[k], radius / 0.28, radius / 0.28))
+
+
+def _make_stump_plain(rng, radius=0.35, height=0.5):
     side = cylinder(radius * 1.25, radius, height + 0.3, segs=9, cap_top=False, z0=-0.3, mirror_u=True, v_scale=0.4)
     _bark(side, "dead")
     top = disc(radius, 9, height, uv_scale=0.2)
@@ -610,7 +652,7 @@ def make_stump(rng, radius=0.35, height=0.5):
     return side
 
 
-def make_log(rng, length=4.0, radius=0.28):
+def _make_log_plain(rng, length=4.0, radius=0.28):
     pts = [(-length * 0.5, 0, 0), (-length * 0.17, 0, rng.normal(0, 0.03)), (length * 0.17, 0, rng.normal(0, 0.03)),
            (length * 0.5, 0, 0)]
     m = tube(pts, [radius, radius * 0.96, radius * 0.9, radius * 0.84], segs=9, cap_start=True, cap_end=True,
