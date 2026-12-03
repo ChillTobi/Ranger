@@ -499,7 +499,10 @@ def _leaf_cluster(size, seed, n_leaves, leaf_len, palette, spread=0.40, twig=Tru
     for i in range(n_leaves):
         t = order[i]
         a = rng.random() * TAU
-        r = math.sqrt(rng.random()) * spread * size * rng.uniform(0.75, 1.08)
+        # thinner towards the rim, and the leaves there smaller: the cluster feathers out instead of
+        # ending in a hard round outline
+        r = rng.random() ** 0.62 * spread * size * rng.uniform(0.75, 1.0)
+        rim = r / (spread * size)
         x = c + math.cos(a) * r
         y = c + math.sin(a) * r
         ang = a + rng.normal(0.0, 0.9)
@@ -507,7 +510,7 @@ def _leaf_cluster(size, seed, n_leaves, leaf_len, palette, spread=0.40, twig=Tru
         if rng.random() < 0.08:
             col = palette[2]
         col = col * rng.uniform(0.85, 1.12)
-        ln = leaf_len * rng.uniform(0.75, 1.25)
+        ln = leaf_len * rng.uniform(0.75, 1.25) * (1.0 - 0.38 * rim * rim)
         stamp_leaf(img, x, y, ln, ln * ratio * rng.uniform(0.85, 1.15), ang, col)
     return fill_transparent(img)
 

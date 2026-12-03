@@ -75,6 +75,26 @@ def _leaf_cards(rng, center, radius, count, rect, size_range, canopy_center, can
     return m
 
 
+def _crown_fill(seed, canopy_c, canopy_r, rb, ends, rect, tone, wind, droop=0.0):
+    """Small clumps of leaves on the crown's outer shell, where the clumps at the branch ends leave
+    gaps: the crown reads as one rounded mass instead of a few balls stuck together.
+    (With a generator of their own, so that the forest stands where it stood before them.)"""
+    rng = np.random.default_rng(seed)
+    cc = np.asarray(canopy_c, dtype=np.float64)
+    ends = np.asarray(ends, dtype=np.float64)
+    parts = []
+    tries = 0
+    while len(parts) < 7 and tries < 40:
+        tries += 1
+        d = normalize(rng.normal(size=3) * np.array([1.0, 1.0, 0.7]) + np.array([0.0, 0.0, 0.25]))
+        c = cc + d * (canopy_r - rb) * np.array([1.0, 1.0, 0.8])
+        c[2] -= rb * droop
+        if np.min(np.linalg.norm(ends - c, axis=1)) < rb * 1.1:
+            continue                    # (a clump is there already)
+        parts.append(_leaf_cards(rng, c, rb * 0.8, 3, rect, (1.3, 1.8), canopy_c, canopy_r, tone, wind, 0.25))
+    return parts
+
+
 def _branch(rng, start, direction, length, r0, r1, kind, bend=0.25, segs=5, steps=4):
     """A tapering, slightly bent branch; returns (mesh, end point, end direction)."""
     d = normalize(direction)
@@ -291,6 +311,9 @@ def _broadleaf(rng, height, kind, simple=False):
     if oak and not simple:
         parts.append(_leaf_cards(rng, canopy_c, canopy_r * 0.55, 8, rect, (1.0, 1.5), canopy_c, canopy_r,
                                  tone * 0.9, (0.2, 0.4), 0.5))
+    if not simple:
+        parts.extend(_crown_fill(int(height * 113) + (1 if oak else 2), canopy_c, canopy_r, rb, ends, rect,
+                                 tone, (0.22, 0.5) if oak else (0.35, 0.7), 0.0 if oak else 0.35))
     leaves = Mesh.merged(parts)
     return TreeProto(kind, trunk, leaves, None, r0 * 1.2, height)
 
