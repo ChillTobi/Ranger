@@ -804,6 +804,44 @@ def owl(rng, i):
     return far(rng, out, 0.3, 0.8)
 
 
+def owl_deep(rng, i):
+    """A great owl, far off in the dark: two deep, breathy notes, the second lower. "Oo-hu"."""
+    out = np.zeros(secs(1.5))
+    f = rng.uniform(262.0, 290.0)
+    put(out, _hoot(f * 1.02, f * 1.06, 0.34, 0.25, 0.45, (0.10, 0.03)), 0.03)
+    put(out, _hoot(f * 0.93, f * 0.78, 0.50, 0.15, 0.6, (0.10, 0.03)), 0.03 + rng.uniform(0.40, 0.46), 0.75)
+    out += hiss(rng, len(out), 200.0, 900.0, -3.0) * np.abs(out) * 0.12        # the breath in it
+    return far(rng, out, 0.4, 0.9)
+
+
+def owl_kewick(rng, i):
+    """The hen owl's sharp call: a short note that whips upward, twice or three times. "Ke-wick"."""
+    out = np.zeros(secs(2.4))
+    at = 0.03
+    f = rng.uniform(1150.0, 1300.0)
+    for k in range(int(rng.integers(2, 4))):
+        put(out, tweet(f * 0.95, f * 1.25, 0.11, harm=0.35, curve=0.8), at, 0.7)
+        put(out, tweet(f * 1.20, f * 2.15, 0.15, harm=0.30, curve=1.6), at + 0.115)
+        at += rng.uniform(0.62, 0.80)
+    return far(rng, out[:secs(at - 0.3)], 0.3, 0.7)
+
+
+def owl_little(rng, i):
+    """A little owl: a soft, clear whistle that rises and ends like a question, a few times over."""
+    out = np.zeros(secs(4.2))
+    at = 0.03
+    f = rng.uniform(640.0, 720.0)
+    for k in range(int(rng.integers(2, 4))):
+        d = rng.uniform(0.42, 0.50)
+        n = secs(d)
+        u = np.arange(n) / n
+        ph = TAU * np.cumsum(f * (1.0 + 0.10 * u + 0.55 * u ** 4)) / SR
+        note = (np.sin(ph) + 0.12 * np.sin(2.0 * ph)) * _edge(u / 0.25) * _edge((1.0 - u) / 0.10)
+        put(out, note, at, 1.0 - 0.08 * k)
+        at += d + rng.uniform(0.75, 1.0)
+    return far(rng, out[:secs(at - 0.6)], 0.32, 0.8)
+
+
 # ====================================================================== bear, eagle, wolves
 def growl(rng, i):
     """The bear: a deep rattle from the chest, swelling and falling."""
@@ -1259,7 +1297,8 @@ SOUNDS = (
     ("lute_intro", 1, lute_intro, False), ("lute_win", 1, lute_win, False), ("flute", 3, flute, False),
     ("bird_tit", 3, bird_tit, False), ("bird_finch", 3, bird_finch, False), ("bird_black", 4, bird_black, False),
     ("bird_warble", 3, bird_warble, False), ("cuckoo", 1, cuckoo, False), ("woodpecker", 2, woodpecker, False),
-    ("owl", 2, owl, False),
+    ("owl", 2, owl, False), ("owl_deep", 2, owl_deep, False), ("owl_kewick", 2, owl_kewick, False),
+    ("owl_little", 2, owl_little, False),
     ("growl", 2, growl, False), ("eagle", 2, eagle, False), ("howl", 3, howl, False),
     ("wolf_growl", 3, wolf_growl, False), ("wolf_snarl", 2, wolf_snarl, False),
     ("quack", 3, quack, False), ("flutter", 2, flutter, False), ("song", 3, song, False), ("snore", 3, snore, False),

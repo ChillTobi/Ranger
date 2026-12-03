@@ -142,6 +142,9 @@ check("a wolf howls on a clear note, between the owl and the small birds", all(3
 g, sn, br = (centre(data[(n, 0)]) for n in ("wolf_growl", "wolf_snarl", "growl"))
 check("a wolf growls low and rough, snarls sharper, and is not the bear", g + 80.0 < sn < 2000.0
       and share(data[("wolf_growl", 0)], 80.0, 1500.0) > 0.6 and abs(g - br) > 80.0, "%.0f / %.0f / %.0f Hz" % (g, sn, br))
+fd, fk, fl = (pitch(data[(n, 0)], 100.0, 4000.0) for n in ("owl_deep", "owl_kewick", "owl_little"))
+check("the other owls: a deep one, a sharp one and a soft whistler", fd < 300.0 < f < 600.0 < fl < 1100.0 < fk,
+      "%.0f, %.0f, %.0f Hz" % (fd, fl, fk))
 check("small birds whistle high", all(share(data[(n, 0)], 1500.0, 7500.0) > 0.9
                                       for n in ("bird_tit", "bird_finch", "bird_black", "bird_warble")))
 check("crickets sing in a narrow band", share(data[("crickets", 0)], 3500.0, 6000.0) > 0.85,
@@ -416,7 +419,7 @@ dist = [math.hypot(e[2][0] - p.x, e[2][1] - p.y) for e in birds]
 check("at noon the wind blows and no cricket sings", lv["wind"] > 0.5 and lv["crickets"] == 0.0 and lv["underwater"] == 0.0,
       str({k: round(v, 2) for k, v in lv.items()}))
 check("birds call from the trees all around", len(birds) >= 6 and len(set(e[0] for e in birds)) >= 3
-      and min(dist) > 8.0 and max(dist) < 80.0 and not heard("owl", m),
+      and min(dist) > 8.0 and max(dist) < 80.0 and not heard("owl*", m),
       "%d calls of %d kinds, %.0f .. %.0f m away" % (len(birds), len(set(e[0] for e in birds)), min(dist), max(dist)))
 check("far from the lake it cannot be heard", lv["lake"] == 0.0, "%.2f" % lv["lake"])
 sky.set_hour(0.5)
@@ -426,8 +429,8 @@ step(game, 60 * 45)
 lv = dict(sound.levels)
 night_birds = [e for e in sound.log[m:] if e[0].startswith("bird_") or e[0] in ("cuckoo", "woodpecker")]
 check("at night the crickets sing, the birds sleep and an owl calls",
-      lv["crickets"] > 0.9 and not night_birds and len(heard("owl", m)) >= 1,
-      "crickets %.2f, %d birds, %d owls" % (lv["crickets"], len(night_birds), len(heard("owl", m))))
+      lv["crickets"] > 0.9 and not night_birds and len(heard("owl*", m)) >= 1,
+      "crickets %.2f, %d birds, %d owls" % (lv["crickets"], len(night_birds), len(heard("owl*", m))))
 sky.set_hour(15.0)
 shore = None
 for r in np.arange(5.0, 90.0, 0.5):
