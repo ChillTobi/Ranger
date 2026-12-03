@@ -44,6 +44,24 @@ def pitch(x, lo=50.0, hi=8000.0):
     return float(f[int(np.argmax(s))])
 
 
+def beat_gaps(x):
+    """The time between the beats of a growl (ms): the peaks of its low part."""
+    env = np.abs(sg.spectral(mono(x), lambda f: sg.band_gain(f, 60.0, 600.0, 0.5)))
+    k = int(0.0035 * sg.SR)
+    idx = []
+    i = 0
+    while i < len(env) - k:
+        j = i + int(np.argmax(env[i:i + k]))
+        if j == i or env[j] >= env[max(0, j - k):j + k].max():
+            if env[j] > 0.2 * env.max():
+                idx.append(j)
+            i = j + k
+        else:
+            i = j
+    d = np.diff(idx) / sg.SR * 1000.0
+    return d[(d > 3.0) & (d < 25.0)]
+
+
 def centre(x):
     x = mono(x)
     s = np.abs(np.fft.rfft(x)) ** 2
@@ -144,6 +162,14 @@ gl, sl = (data[(n, 0)].shape[-1] / sg.SR for n in ("wolf_growl", "wolf_snarl"))
 check("a wolf growls long, low and rough, snarls short, and is not the bear", gl > 2.0 and sl < 1.0
       and share(data[("wolf_growl", 0)], 80.0, 1500.0) > 0.85 and abs(g - br) > 80.0,
       "%.1f s, %.1f s, %.0f / %.0f Hz" % (gl, sl, g, br))
+gaps = [beat_gaps(data[("wolf_growl", k)][int(0.3 * sg.SR):-int(0.3 * sg.SR)]) for k in range(3)]
+jit = [float(np.mean(np.abs(np.diff(d))) / np.mean(d)) for d in gaps]
+longs = [float(np.mean(d > 12.0)) for d in gaps]
+# measured on recorded growls of big dogs: jitter 58 to 60 %, a long gap every 7th beat. A growl
+# whose beats come evenly sounds like an engine (that one had 40 % and one in 16)
+check("the beats of a growl come at random, as in recorded growls, not evenly like an engine",
+      min(jit) > 0.50 and all(0.10 < v < 0.30 for v in longs),
+      "jitter %s, long gaps %s" % ([round(v, 2) for v in jit], [round(v, 2) for v in longs]))
 fd, fk, fl, ft = (pitch(data[(n, 0)], 100.0, 4000.0) for n in ("owl_deep", "owl_kewick", "owl_little", "owl_tawny"))
 check("the other owls: a deep one, a whistler, the tawny owl's clear song and the hen's sharp call",
       fd < 300.0 < f < 600.0 < fl < 800.0 < ft < 950.0 < fk < 1200.0, "%.0f, %.0f, %.0f, %.0f Hz" % (fd, fl, ft, fk))

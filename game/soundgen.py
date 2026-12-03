@@ -1061,76 +1061,78 @@ def howl(rng, i):
     return _valley(rng, out)
 
 
-def _rattle(rng, n, rates, jitter=0.30):
-    """The loose flesh of a growling throat flaps in the stream of air, twenty or thirty times a
-    second and never twice alike. Returns how far it lets the voice through (0 .. about 1);
-    rates gives the flaps per second, one value per sample."""
+# what the mouth of a growling wolf lets through: (frequency, width in Hz). Measured on recorded
+# growls of big dogs: the weight lies at 150 to 300 Hz and one band rings near 1 kHz; above that it
+# falls away (a little more is let through here than in the recordings, or it sounds muffled)
+GROWL_SHUT = ((170.0, 70.0), (330.0, 90.0), (980.0, 70.0), (1900.0, 200.0))
+GROWL_WIDE = ((230.0, 80.0), (480.0, 110.0), (1060.0, 80.0), (2100.0, 220.0))
+SNARL_WIDE = ((480.0, 120.0), (1250.0, 150.0), (2300.0, 250.0), (3300.0, 350.0))
+
+
+def _throat_beats(rng, n, period, loud, longs=0.18):
+    """The beats of a growling throat, one by one, as measured on recorded growls: no steady pitch
+    at all. Most gaps lie between 4 and 9 ms, but every fifth or so is a long one (14 to 22 ms),
+    and their order is pure chance; the strength of the beats wanders by a third. (Anything that
+    repeats here, a pattern of two or three gaps or a steady rate, makes an engine of it.)
+    period and loud hold one value per sample: the usual gap in seconds, and the strength."""
     beats = np.zeros(n)
-    t = rng.uniform(0.0, 0.02)
-    while t < n / SR - 0.002:
+    t = rng.uniform(0.0, 0.004)
+    while t < n / SR - 0.001:
         j = int(t * SR)
-        beats[j] += max(0.2, 1.0 + 0.45 * rng.standard_normal()) * (0.3 if rng.random() < 0.10 else 1.0)
-        t += max(0.45, 1.0 + jitter * rng.standard_normal()) / rates[j]
-    mean = float(np.mean(rates))
-    m = secs(2.5 / mean)
-    k = times(m)
-    flap = (1.0 - np.exp(-k / 0.009)) * np.exp(-k * mean / 0.55)       # soft flesh: no hard edges (they tick)
-    return np.minimum(np.convolve(beats, flap / flap.max())[:n], 1.4)
+        beats[j] += loud[j] * math.exp(0.35 * rng.standard_normal())
+        if rng.random() < longs:
+            t += period[j] * rng.uniform(2.1, 3.2)
+        else:
+            t += period[j] * math.exp(0.28 * rng.standard_normal())
+    return beats
 
 
-# what the mouth of a growling wolf lets through, teeth shut and jaws apart: (frequency, width in Hz).
-# Measured on recorded growls of big dogs: the weight lies at 150 to 300 Hz, one narrow band rings
-# near 1 kHz. (In those recordings there is next to nothing above 1.3 kHz; a growl as dark as
-# that sounds muffled in the game, so some of the breath above it is let through.)
-GROWL_SHUT = ((190.0, 90.0), (940.0, 120.0), (1750.0, 220.0), (2500.0, 300.0))
-GROWL_WIDE = ((420.0, 200.0), (1060.0, 150.0), (1900.0, 240.0), (2650.0, 320.0))
-SNARL_WIDE = ((520.0, 140.0), (1350.0, 200.0), (2300.0, 300.0))
-
-
-def _growl_voice(rng, pitch, rates, mouth, air=0.55, depth=0.5, cut=2400.0, wide=GROWL_WIDE, ring=0.85):
-    """A growl: a low, pressed, unsteady voice, broken up by the rattle of the throat, and a little
-    breath in it. pitch, rates and mouth hold one value per sample."""
-    n = len(pitch)
-    f = pitch * _wander(rng, n, 5.0, 0.04) * _wander(rng, n, 45.0, 0.05)
-    voice = _folds(f, 0.52)
-    # a throat under such strain does not beat evenly: every other beat comes weaker, more or less
-    weak = np.clip(0.38 * _wander(rng, n, 3.0, 0.6), 0.0, 0.75)
-    voice = voice * (1.0 - weak * (np.floor(np.cumsum(f) / SR) % 2.0))
-    wind = spectral(rng.standard_normal(n), lambda fq: band_gain(fq, 80.0, 7000.0, 0.8, -3.0))
-    gate = (1.0 - depth) + depth * _rattle(rng, n, rates)
-    src = voice / rms(voice) * gate + wind / rms(wind) * air * (0.5 + 0.5 * gate)      # the breath does not stop
+def _growl_voice(rng, period, loud, mouth, air=0.35, longs=0.18, wide=GROWL_WIDE, tilt=4000.0, ring=0.55,
+                 hiss_amt=0.10):
+    """A growl: the throat's beats, each a knock of air with a little rasp of breath in it, sent
+    through the throat and mouth. period, loud and mouth hold one value per sample."""
+    n = len(period)
+    beats = _throat_beats(rng, n, period, loud, longs)
+    m = secs(0.006)                                                          # the push of air: soft, no click
+    knock = np.convolve(beats, np.sin(np.pi * np.arange(m) / m) ** 2)[:n]
+    rasp = np.convolve(beats, np.exp(-times(secs(0.012)) / 0.003))[:n]       # and its rush
+    noise = spectral(rng.standard_normal(n), lambda fq: band_gain(fq, 120.0, 8000.0, 0.8, -3.0))
+    noise = noise / rms(noise)
+    src = np.diff(knock, prepend=0.0) * 8.0 + noise * rasp * air * 3.0
+    src = src + noise * 0.04 * loud                                           # the breath that never stops
     out = _mouth(src, GROWL_SHUT, wide, mouth)
-    high = _tract(np.diff(src, prepend=0.0), wide[1:2])      # the band near 1 kHz stands out of a real growl
-    out = out / rms(out) + high / rms(high) * ring * (0.5 + 0.5 * mouth / max(float(mouth.max()), 1e-9))
-    out = np.tanh(0.45 * out / rms(out))                    # flesh gives: the hardest beats are rounded off
-    return spectral(out, lambda fq: band_gain(fq, 60.0, SR, 0.5) / (1.0 + (fq / cut) ** 2))
+    # the band near 1 kHz that rings out of every recorded growl, and the hiss of the bared teeth
+    band = _tract(src, (wide[2],))
+    smooth = np.convolve(rasp, np.hanning(secs(0.03)) / secs(0.015), 'same')    # the hiss does not tick with the beats
+    teeth = spectral(noise, lambda fq: band_gain(fq, 1500.0, 7000.0, 0.6, -4.0)) * smooth
+    out = out / rms(out) + band / rms(band) * ring + teeth / rms(teeth) * hiss_amt
+    out = np.tanh(0.5 * out / rms(out))                                       # flesh gives
+    return spectral(out, lambda fq: band_gain(fq, 60.0, SR, 0.5) / (1.0 + (fq / tilt) ** 2))
 
 
 def wolf_growl(rng, i):
-    """A wolf that warns: a long, low, dark rattle through bared teeth. It does not swell and fade
+    """A wolf that warns: a long, low, rough rumble through bared teeth. It does not swell and fade
     like a call: it sets in, holds, restless and uneven, and stops."""
     n = secs(rng.uniform(2.1, 2.5))
     u = np.arange(n) / n
     t = times(n)
     lean = (0.5 + 0.5 * u, 1.0 - 0.4 * u, 0.6 + 0.4 * swell(n, 0.6))[i % 3]       # where its weight lies
-    pitch = rng.uniform(104.0, 116.0) * (0.94 + 0.12 * lean)
-    rates = (rng.uniform(20.0, 23.0) + 3.0 * lean) * _wander(rng, n, 3.0, 0.08)
-    out = _growl_voice(rng, pitch, rates, 0.15 + 0.5 * lean * np.clip(_wander(rng, n, 2.0, 0.5), 0.0, 1.6))
-    lumps = np.clip(_wander(rng, n, 5.0, 0.30), 0.3, 1.6)
-    env = _edge(t / 0.07) * _edge((t[-1] - t) / 0.16) * (0.6 + 0.4 * lean) * lumps
-    return out * env
+    loud = (0.6 + 0.4 * lean) * np.clip(_wander(rng, n, 3.0, 0.22), 0.35, 1.6)
+    period = rng.uniform(0.0068, 0.0076) / (0.92 + 0.16 * lean) * _wander(rng, n, 2.0, 0.06)
+    mouth = np.clip(0.15 + 0.55 * lean * _wander(rng, n, 1.5, 0.4), 0.0, 1.0)
+    out = _growl_voice(rng, period, loud, mouth)
+    return out * _edge(t / 0.08) * _edge((t[-1] - t) / 0.18)
 
 
 def wolf_snarl(rng, i):
     """A wolf that springs: the growl bursts open, short and sharp, jaws wide, and breaks off."""
     n = secs(rng.uniform(0.75, 0.9))
     u = np.arange(n) / n
-    burst = _edge(u / 0.10) * (1.0 - 0.7 * _edge((u - 0.35) / 0.65))
-    pitch = rng.uniform(125.0, 140.0) * (1.0 + 0.40 * burst)
-    rates = (27.0 + 9.0 * burst) * _wander(rng, n, 6.0, 0.08)
-    out = _growl_voice(rng, pitch, rates, 0.2 + 0.8 * burst, 0.5 + 0.2 * burst, 0.55, 3200.0, SNARL_WIDE, 0.3)
-    env = (1.0 - np.exp(-times(n) / 0.010)) * (0.35 + 0.65 * burst) * _edge((1.0 - u) / 0.25)
-    return out * env * _wander(rng, n, 14.0, 0.08)
+    burst = _edge(u / 0.08) * (1.0 - 0.7 * _edge((u - 0.35) / 0.65))
+    loud = (0.35 + 0.65 * burst) * np.clip(_wander(rng, n, 8.0, 0.2), 0.4, 1.6)
+    period = rng.uniform(0.0050, 0.0056) / (0.85 + 0.35 * burst)
+    out = _growl_voice(rng, period, loud, 0.2 + 0.8 * burst, 0.6, 0.12, SNARL_WIDE, 3600.0)
+    return out * (1.0 - np.exp(-times(n) / 0.008)) * _edge((1.0 - u) / 0.22)
 
 
 def quack(rng, i):
