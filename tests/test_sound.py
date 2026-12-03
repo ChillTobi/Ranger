@@ -140,11 +140,13 @@ hw = [pitch(data[("howl", k)], 150.0, 1500.0) for k in range(3)]
 check("a wolf howls on a clear note, between the owl and the small birds", all(330.0 < f < 650.0 for f in hw),
       str([round(f) for f in hw]))
 g, sn, br = (centre(data[(n, 0)]) for n in ("wolf_growl", "wolf_snarl", "growl"))
-check("a wolf growls low and rough, snarls sharper, and is not the bear", g + 80.0 < sn < 2000.0
-      and share(data[("wolf_growl", 0)], 80.0, 1500.0) > 0.6 and abs(g - br) > 80.0, "%.0f / %.0f / %.0f Hz" % (g, sn, br))
-fd, fk, fl = (pitch(data[(n, 0)], 100.0, 4000.0) for n in ("owl_deep", "owl_kewick", "owl_little"))
-check("the other owls: a deep one, a sharp one and a soft whistler", fd < 300.0 < f < 600.0 < fl < 1100.0 < fk,
-      "%.0f, %.0f, %.0f Hz" % (fd, fl, fk))
+check("a wolf growls low and rough, snarls sharper, and is not the bear", g + 40.0 < sn < 2000.0
+      and share(data[("wolf_growl", 0)], 80.0, 1500.0) > 0.9 and abs(g - br) > 80.0, "%.0f / %.0f / %.0f Hz" % (g, sn, br))
+fd, fk, fl, ft = (pitch(data[(n, 0)], 100.0, 4000.0) for n in ("owl_deep", "owl_kewick", "owl_little", "owl_tawny"))
+check("the other owls: a deep one, a whistler, the tawny owl's clear song and the hen's sharp call",
+      fd < 300.0 < f < 600.0 < fl < 800.0 < ft < 950.0 < fk < 1200.0, "%.0f, %.0f, %.0f, %.0f Hz" % (fd, fl, ft, fk))
+check("the tawny owl sings a pure note, the hen's call lies in its overtones",
+      share(data[("owl_tawny", 0)], 600.0, 1000.0) > 0.9 and share(data[("owl_kewick", 0)], 1500.0, 4000.0) > 0.5)
 check("small birds whistle high", all(share(data[(n, 0)], 1500.0, 7500.0) > 0.9
                                       for n in ("bird_tit", "bird_finch", "bird_black", "bird_warble")))
 check("crickets sing in a narrow band", share(data[("crickets", 0)], 3500.0, 6000.0) > 0.85,

@@ -698,8 +698,8 @@ number, and the two things in the belt pouch.
 - **The lake** can be swum across and dived in; you cannot use weapons while swimming. Sixteen
   fish live in it.
 - **Sound.** Sounds come from where they happen: you can hear on which side a bandit runs up or
-  where an arrow struck. Birds sing by day, crickets and owls by night (four kinds of call: the
-  hoot, a deep "oo-hu", a sharp "ke-wick" and a soft rising whistle). The bear growls when it
+  where an arrow struck. Birds sing by day, crickets and owls by night (five kinds of call: the
+  hoot, the tawny owl's trembling song, a deep "oo-hu", a sharp "ke-wick" and a soft rising whistle). The bear growls when it
   comes for you; the wolves have their own voice: a low, rattling growl as a warning and a sharp
   snarl when they spring. The eagles cry, and at night a wolf howls in the distance (now and then
   a second one answers). The
