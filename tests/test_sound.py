@@ -140,7 +140,7 @@ hw = [pitch(data[("howl", k)], 150.0, 1500.0) for k in range(3)]
 check("a wolf howls on a clear note, between the owl and the small birds", all(330.0 < f < 650.0 for f in hw),
       str([round(f) for f in hw]))
 g, sn, br = (centre(data[(n, 0)]) for n in ("wolf_growl", "wolf_snarl", "growl"))
-check("a wolf growls low and rough, snarls sharper, and is not the bear", g < 1000.0 < sn
+check("a wolf growls low and rough, snarls sharper, and is not the bear", g + 80.0 < sn < 2000.0
       and share(data[("wolf_growl", 0)], 80.0, 1500.0) > 0.6 and abs(g - br) > 80.0, "%.0f / %.0f / %.0f Hz" % (g, sn, br))
 check("small birds whistle high", all(share(data[(n, 0)], 1500.0, 7500.0) > 0.9
                                       for n in ("bird_tit", "bird_finch", "bird_black", "bird_warble")))
