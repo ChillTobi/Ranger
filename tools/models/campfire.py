@@ -29,10 +29,14 @@ from knife import noise  # noqa: E402
 STONE, ASH, BARK, CUT, CHAR, KINDLING, COAL = range(7)
 
 
-def tagged(ob, rid):
+def tagged(ob, rid, tone=1.0):
+    """Mark an object's vertices with its region (and a tone, so that each stone has its own colour)."""
     attr = ob.data.attributes.new("region", "FLOAT", "POINT")
     for d in attr.data:
         d.value = float(rid)
+    attr = ob.data.attributes.new("tone", "FLOAT", "POINT")
+    for d in attr.data:
+        d.value = float(tone)
     return ob
 
 
@@ -56,22 +60,31 @@ def rock(co, size, seed):
             v.co.z = -0.35 - (v.co.z + 0.35) * 0.15
     ob.scale = size
     ob.location = co
-    ob.rotation_euler = (0.0, 0.0, r.uniform(0.0, math.tau))
     return ob
 
 
 def stones():
+    """The ring: eleven field stones of different sizes and shapes, set unevenly, some sunk deeper than others,
+    each of its own grey (one browner, one bluer)."""
     r = random.Random(7)
     out = []
-    n = 10
+    n = 11
     for i in range(n):
-        a = i / n * math.tau + r.gauss(0.0, 0.07)
-        s = r.uniform(0.12, 0.17)
-        rad = 0.58 + r.uniform(-0.03, 0.03)
-        out.append(rock((math.cos(a) * rad, math.sin(a) * rad, s * 0.30),
-                        (s * r.uniform(1.0, 1.25), s * r.uniform(0.8, 1.0), s * 0.78), 100 + i))
-    ob = tagged(kit._join(out, "stones"), STONE)
-    return ob
+        a = i / n * math.tau + r.gauss(0.0, 0.09)
+        s = r.uniform(0.10, 0.18)
+        rad = 0.58 + r.uniform(-0.05, 0.04)
+        flat = r.uniform(0.55, 0.85)
+        sink = r.uniform(0.10, 0.32)
+        ob = rock((math.cos(a) * rad, math.sin(a) * rad, s * sink),
+                  (s * r.uniform(1.0, 1.4), s * r.uniform(0.75, 1.0), s * flat), 100 + i)
+        bpy.context.view_layer.update()
+        ob.rotation_euler = (r.uniform(-0.15, 0.15), r.uniform(-0.15, 0.15), a + r.uniform(-0.4, 0.4))
+        bpy.context.view_layer.objects.active = ob
+        ob.select_set(True)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        ob.select_set(False)
+        out.append(tagged(ob, STONE, tone=1.0 + i))
+    return kit._join(out, "stones")
 
 
 def ash():
@@ -108,7 +121,7 @@ def ash():
 
 
 def crumbs(n, seed, rmax, size, zbase):
-    """Lumps of charcoal: little broken blocks."""
+    """Lumps of charcoal: broken, angular bits of burnt wood, longer along the grain."""
     r = random.Random(seed)
     out = []
     for i in range(n):
@@ -116,14 +129,23 @@ def crumbs(n, seed, rmax, size, zbase):
         d = math.sqrt(r.uniform(0.0, 1.0)) * rmax
         s = r.uniform(*size)
         z = zbase + 0.055 * (1.0 - (d / 0.52) ** 1.6) if d < 0.52 else zbase
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(math.cos(a) * d, math.sin(a) * d, z + s * 0.25))
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1.0, location=(0.0, 0.0, 0.0))
         ob = bpy.context.active_object
-        ob.scale = (s * r.uniform(0.8, 1.6), s * r.uniform(0.6, 1.0), s * r.uniform(0.45, 0.7))
+        ph = [r.uniform(0.0, 10.0) for _ in range(4)]
+        for v in ob.data.vertices:
+            p = v.co
+            k = 1.0 + 0.22 * math.sin(p.x * 3.1 + ph[0]) * math.sin(p.y * 2.7 + ph[1]) + 0.12 * math.sin(p.z * 4.0 + ph[2])
+            # a cut face or two, as where a stick broke across the grain
+            if p.x > 0.7:
+                k = min(k, 0.7 / max(p.x, 1e-3))
+            v.co = p * k
+        ob.scale = (s * r.uniform(1.2, 2.0), s * r.uniform(0.6, 0.9), s * r.uniform(0.45, 0.65))
+        ob.location = (math.cos(a) * d, math.sin(a) * d, z + s * 0.22)
         ob.rotation_euler = (r.uniform(-0.3, 0.3), r.uniform(-0.3, 0.3), r.uniform(0.0, math.tau))
-        bev = ob.modifiers.new("b", "BEVEL")
-        bev.width = s * 0.18
-        bev.segments = 1
-        bpy.ops.object.modifier_apply(modifier=bev.name)
+        bpy.context.view_layer.objects.active = ob
+        ob.select_set(True)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        ob.select_set(False)
         out.append(ob)
     return out
 
@@ -221,6 +243,8 @@ def wood():
         k = bpy.context.active_object
         k.rotation_euler = (Vector(p1) - Vector(p0)).to_track_quat("Z", "Y").to_euler()
         out.append(tagged(kit._join([k], "kindling"), KINDLING))
+    for c in crumbs(12, 41, 0.24, (0.022, 0.040), 0.0):    # embers in the bed (gone with the wood when it is out)
+        out.append(tagged(c, COAL))
     return kit._join(out, "wood")
 
 
@@ -241,18 +265,23 @@ def paint(ob, part):
     for v in me.vertices:
         p = v.co
         rid = int(round(reg[v.index].value)) if reg is not None else COAL
+        tone = me.attributes["tone"].data[v.index].value if "tone" in me.attributes else 0.0
         rr = math.hypot(p.x, p.y)
         if part == "stones":
             if rid == STONE:
-                k = 0.80 + 0.30 * noise(p, 18.0, 1.3)
-                speck = noise(p, 120.0, 4.4)
-                g = 0.50 * k
-                c = (g * (1.02 + 0.05 * speck), g * (1.0 + 0.02 * speck), g * (0.96 - 0.03 * speck))
-                if noise(p, 9.0, 8.8) > 0.66:                   # lichen on the outer sides
-                    c = (c[0] * 0.95, c[1] * 1.05, c[2] * 0.82)
+                tr = random.Random(int(tone) * 31 + 5)
+                base = (0.36 * tr.uniform(0.85, 1.15),) * 3
+                hue = tr.choice(((1.06, 1.0, 0.90), (0.95, 0.98, 1.06), (1.0, 1.0, 1.0), (1.0, 0.99, 0.95)))
+                k = 0.78 + 0.34 * noise(p, 18.0, 1.3 + tone)
+                speck = noise(p, 120.0, 4.4 + tone)
+                c = tuple(base[j] * hue[j] * k * (0.94 + 0.12 * speck) for j in range(3))
+                if noise(p, 9.0, 8.8 + tone) > 0.64 and p.z > 0.06:          # lichen on the upper outer sides
+                    c = (c[0] * 0.96, c[1] * 1.10, c[2] * 0.78)
                 # soot: on the inside of the ring and low down, where the flames lick
                 soot = max(0.0, min(1.0, (0.60 - rr) / 0.10)) * (0.7 + 0.3 * noise(p, 40.0, 2.0))
                 c = tuple(x * (1.0 - 0.80 * soot) + 0.03 * soot for x in c)
+                if p.z < 0.025:                                               # earth on the foot
+                    c = (c[0] * 0.75, c[1] * 0.68, c[2] * 0.58)
             elif rid == ASH:
                 k = noise(p, 30.0, 5.5)
                 g = 0.22 + 0.12 * k
@@ -270,9 +299,10 @@ def paint(ob, part):
             elif rid in (CUT, KINDLING):
                 k = 0.85 + 0.2 * noise(p, 200.0, 6.2)
                 c = (0.62 * k, 0.50 * k, 0.34 * k) if rid == CUT else (0.48 * k, 0.40 * k, 0.30 * k)
-            else:
-                k = noise(p, 160.0, 7.3)
-                c = (0.05 + 0.06 * k, 0.05 + 0.055 * k, 0.05 + 0.05 * k)
+            else:                                               # embers: glowing, black at their edges
+                k = noise(p, 70.0, 7.3)
+                c = (0.30 + 0.55 * k, 0.07 + 0.16 * k * k, 0.02) if part == "wood" else \
+                    (0.05 + 0.06 * k, 0.05 + 0.055 * k, 0.05 + 0.05 * k)
             if part == "coal":
                 # all charred: black, the odd grey of ash on top
                 k = noise(p, 160.0, 7.3)
@@ -281,7 +311,8 @@ def paint(ob, part):
                 # the lower ends, in the fire, are charred; higher up only scorched
                 char = max(0.0, min(1.0, (0.30 - rr) / 0.22))
                 char = max(char, max(0.0, min(1.0, (0.20 - p.z) / 0.14)) * max(0.0, min(1.0, (0.34 - rr) / 0.1)))
-                c = tuple(x * (1.0 - 0.88 * char) + 0.035 * char for x in c)
+                if rid != COAL:
+                    c = tuple(x * (1.0 - 0.88 * char) + 0.035 * char for x in c)
         col.data[v.index].color = (min(c[0], 1.0), min(c[1], 1.0), min(c[2], 1.0), 1.0)
 
 
