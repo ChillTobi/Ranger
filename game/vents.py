@@ -63,10 +63,10 @@ class Vents:
             m = boulder(size * rng.uniform(0.9, 1.3), size * rng.uniform(0.8, 1.1), size * rng.uniform(0.5, 0.8),
                         seed=int(rng.integers(1 << 20)))
             up = np.clip(m.nrm[:, 2], 0.0, 1.0)
-            yellow = rng.random() < 0.4
-            m.col[:, 0] *= 0.46 + (0.50 * up if yellow else 0.0)
-            m.col[:, 1] *= 0.42 + (0.40 * up if yellow else 0.0)
-            m.col[:, 2] *= 0.40 - (0.05 * up if yellow else 0.0)
+            crust = (np.clip(up - 0.75, 0.0, 1.0) * 4.0) * (0.5 if rng.random() < 0.4 else 0.0)   # a faint crust on top
+            m.col[:, 0] *= 0.42 + 0.30 * crust
+            m.col[:, 1] *= 0.39 + 0.24 * crust
+            m.col[:, 2] *= 0.37 - 0.08 * crust
             z = terrain.height(x, y) - size * 0.25
             m.transform(mat_chain(mat_translate(x, y, z), mat_rot_z(rng.uniform(0.0, 360.0))))
             rocks.add_mesh(m)
