@@ -747,6 +747,13 @@ class Farm:
         L = self.level
         sx_, sy_ = cfg.FARM["stable"]
         dx, dy = sx_ - cfg.FARM["stable_size"][0] * 0.5 - 3.2, sy_ + 0.8
+        self.colliders.append(Collider(dx, dy, 1.2, L - 0.3, L + 0.6, "prop"))
+        self.dung = (dx, dy, L)
+        from .personfile import read_static
+        model = read_static("models/dung_heap.glb")         # (made in Blender: tools/models/powder.py)
+        if model is not None:
+            self.plain.add_mesh(model.transformed(mat_translate(dx, dy, L)))
+            return
         rng = np.random.default_rng(cfg.WORLD_SEED + 715)
         dung = (0.30, 0.22, 0.14, 1.0)
         for k in range(5):
@@ -770,8 +777,6 @@ class Farm:
             self.plain.add_mesh(blob(rng.uniform(0.08, 0.16), rng.uniform(0.06, 0.12), rng.uniform(0.02, 0.04),
                                      seed=int(rng.integers(1 << 30)), subdiv=1, rough=0.4, color=(0.88, 0.87, 0.82, 1.0))
                                 .transformed(mat_translate(px, py, L + 0.01)))
-        self.colliders.append(Collider(dx, dy, 1.2, L - 0.3, L + 0.6, "prop"))
-        self.dung = (dx, dy, L)
 
     def destroy(self):
         self.root.removeNode()

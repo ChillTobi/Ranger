@@ -26,7 +26,7 @@ The animals and the two scouts are made for the game in Blender, by scripts in t
   python tools/models/undergrowth.py  the ferns and the bushes of the forest floor (drawn with the game's leaf textures)
   python tools/models/rocks.py        the rocks and boulders of the land
   python tools/models/logs.py         the stumps and the fallen logs
-  python tools/models/powder.py       the bomb, charcoal, sulfur, saltpetre, and the steaming vents of the hot rocks
+  python tools/models/powder.py       the bomb, charcoal, sulfur, saltpetre, the steaming vents of the hot rocks and the farm's dung heap
 
 They replace the models the game used before: "Wolf" by OLEKSO (CC BY-NC 4.0), "Fox Idle" by kenchoo
 (CC BY-NC-ND 4.0) and "Rabbit Rigged" by FourthGreen (CC BY 4.0), all from Sketchfab.

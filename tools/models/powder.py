@@ -11,6 +11,8 @@
     models/charcoal.glb   three lumps of charcoal: black, cracked across the grain, the grain still showing
     models/sulfur.glb     a few crusts of sulfur: yellow, paler where they grew last, brownish in the hollows
     models/potassium.glb  a little heap of saltpetre: white, six-sided needles, greyish with dirt beneath
+    models/dung_heap.glb  the farm's dung heap: dung and old straw in a frame of planks, open on one side,
+                          white crusts of saltpetre along the foot of the boards; about 2.6 by 2.4
     models/vent.glb       a vent in hot rock: a low mound of dark, cracked stone with a hole in its middle,
                           its rim crusted with sulfur, pale streaks of salt running down; about 2.4 across,
                           standing on the ground at the origin
@@ -319,6 +321,76 @@ def vent(seed=4):
     return join([ob], "vent", angle=50.0)
 
 
+# ====================================================================== the dung heap
+DUNG = (0.30, 0.22, 0.14)
+STRAW = (0.66, 0.55, 0.32)
+PLANKS = (0.56, 0.44, 0.31)
+NITRE = (0.90, 0.89, 0.84)
+
+
+def dung_heap(seed=9):
+    """The farm's dung heap: a mound of dung and old straw in a frame of planks on three sides (open to
+    +X, where the barrow comes in), white crusts of saltpetre along the foot of the boards. About 2.6
+    by 2.4, standing on the ground at the origin."""
+    rnd = random.Random(seed)
+    off = Vector((rnd.uniform(-50, 50), rnd.uniform(-50, 50), 0.0))
+    obs = []
+    # the mound: a squashed, lumpy dome
+    mound = lump(seed, (1.08, 0.98, 0.75), (0.05, 0.0, -0.05), 0.30, subdiv=4, squash=0.35, freq=1.4)
+
+    def muck(p, n):
+        c = scale(DUNG, 0.80 + 0.30 * noise.noise(p * 4.0 + off))
+        st = noise.noise(p * 7.0 - off)
+        if st > 0.25 and n.z > 0.2:                     # old straw trodden in
+            c = mix(c, STRAW, min(1.0, (st - 0.25) * 2.5) * 0.75)
+        if noise.noise(p * 3.0 + off * 2.0) > 0.35:     # wet and dark
+            c = scale(c, 0.7)
+        return c
+
+    paint(mound, muck)
+    obs.append(mound)
+    # wisps of straw on top
+    for k in range(22):
+        a = rnd.uniform(0.0, math.tau)
+        r = rnd.uniform(0.0, 0.8)
+        x, y = math.cos(a) * r, math.sin(a) * r
+        z = 0.62 * max(0.0, 1.0 - (r / 1.0) ** 2) + 0.02
+        b = rnd.uniform(0.0, math.tau)
+        L = rnd.uniform(0.12, 0.25)
+        st = cord([(x, y, z), (x + math.cos(b) * L, y + math.sin(b) * L, z + rnd.uniform(-0.02, 0.05))], 0.006, 4)
+        paint(st, lambda p, n: scale(STRAW, rnd.uniform(0.85, 1.15)))
+        obs.append(st)
+    # the frame: planks on edge, two high, with posts at the corners
+    def plank(x0, x1, y0, y1, z0, z1, warp):
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        for v in bm.verts:
+            v.co = Vector(((x0 + x1) * 0.5 + v.co.x * (x1 - x0), (y0 + y1) * 0.5 + v.co.y * (y1 - y0),
+                           (z0 + z1) * 0.5 + v.co.z * (z1 - z0)))
+        ob = obj_from_bm(bm, "plank")
+        paint(ob, lambda p, n: scale(PLANKS, warp * (0.85 + 0.15 * noise.noise(Vector((p.x * 3, p.y * 3, p.z * 40)))) *
+                                     (0.75 if p.z < 0.12 else 1.0)))
+        return ob
+    for z0 in (-0.08, 0.30):
+        obs.append(plank(-1.30, -1.24, -1.20, 1.20, z0, z0 + 0.36, rnd.uniform(0.9, 1.05)))
+        obs.append(plank(-1.30, 1.30, 1.14, 1.20, z0, z0 + 0.36, rnd.uniform(0.9, 1.05)))
+        obs.append(plank(-1.30, 1.30, -1.20, -1.14, z0, z0 + 0.36, rnd.uniform(0.9, 1.05)))
+    for x, y in ((-1.30, -1.20), (-1.30, 1.20), (1.30, -1.20), (1.30, 1.20)):
+        obs.append(plank(x - 0.05, x + 0.05, y - 0.05, y + 0.05, -0.1, 0.78, 0.8))
+    # the saltpetre: white crusts at the foot of the boards, inside and out
+    for k in range(18):
+        side = k % 3
+        t = rnd.uniform(-1.0, 1.0)
+        inner = rnd.random() < 0.5
+        d = 0.06 if inner else -0.06
+        x, y = ((-1.27 + d, t * 1.05), (t * 1.15, 1.17 - d), (t * 1.15, -1.17 + d))[side]
+        c = lump(100 + k, (rnd.uniform(0.07, 0.15), rnd.uniform(0.05, 0.10), rnd.uniform(0.02, 0.04)), (x, y, -0.01),
+                 0.45, subdiv=1, squash=0.3, freq=3.0)
+        paint(c, lambda p, n: scale(NITRE, 0.85 + 0.15 * max(n.z, 0.0)))
+        obs.append(c)
+    return join(obs, "dung_heap", smooth=False)
+
+
 def main():
     args = sys.argv[1:]
     folder = args[args.index("--preview") + 1] if "--preview" in args else None
@@ -327,7 +399,8 @@ def main():
                              ("charcoal", charcoal, ((0.14, -0.16, 0.12), (0.0, 0.01, 0.01))),
                              ("sulfur", sulfur, ((0.14, -0.16, 0.12), (0.0, 0.01, 0.01))),
                              ("potassium", potassium, ((0.14, -0.16, 0.12), (0.0, 0.0, 0.015))),
-                             ("vent", vent, ((2.6, -3.0, 2.0), (0.0, 0.0, 0.0)))):
+                             ("vent", vent, ((2.6, -3.0, 2.0), (0.0, 0.0, 0.0))),
+                             ("dung_heap", dung_heap, ((3.4, -3.8, 2.4), (0.0, 0.0, 0.2)))):
         kit.clear()
         ob = make()
         if folder:
