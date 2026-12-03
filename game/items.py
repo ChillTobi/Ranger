@@ -891,6 +891,10 @@ def build_armor():
 
 def build_blanket():
     """A rolled blanket, tied with two straps."""
+    from .personfile import read_static
+    f = read_static("models/bedroll.glb")       # (made in Blender: tools/models/tents.py)
+    if f is not None:
+        return f.set_alpha(1.0)
     m = Mesh()
     m.add_mesh(tube([(-0.22, 0, 0.09), (0.22, 0, 0.09)], [0.09, 0.09], segs=12, cap_start=True, cap_end=True,
                     color=(0.55, 0.30, 0.22, 1.0)))
@@ -1192,6 +1196,10 @@ def build_float():
 
 def build_blanket_flat():
     """The blanket rolled out on the ground: its middle at the origin, its length along Y."""
+    from .personfile import read_static
+    f = read_static("models/blanket.glb")       # (made in Blender: tools/models/tents.py)
+    if f is not None:
+        return f.set_alpha(1.0)
     m = Mesh()
     wool = (0.55, 0.30, 0.22, 1.0)
     cream = (0.74, 0.64, 0.50, 1.0)

@@ -20,6 +20,7 @@ The animals and the two scouts are made for the game in Blender, by scripts in t
   python tools/models/pipe.py         the ranger's pipe
   python tools/models/firesteel.py    the flint and the fire steel
   python tools/models/furs.py         the furs in the tents (deer, wolf, fox) and the hide frame by the first tent
+  python tools/models/tents.py        the four tents of the camp, the blanket spread out and the bedroll
 
 They replace the models the game used before: "Wolf" by OLEKSO (CC BY-NC 4.0), "Fox Idle" by kenchoo
 (CC BY-NC-ND 4.0) and "Rabbit Rigged" by FourthGreen (CC BY 4.0), all from Sketchfab.

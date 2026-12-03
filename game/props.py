@@ -13,7 +13,7 @@ from .tower import make_barrel
 from .vegetation import Collider, make_log, make_stump
 
 
-_FUR_MODELS = {}                # the furs' model files, read once: "hide", "wolf", "fox", "frame" -> Mesh or None
+_FUR_MODELS = {}                # model files of the camp, read once: furs, frame, tents, bedding -> Mesh or None
 
 
 def _model(key, path):
@@ -22,6 +22,41 @@ def _model(key, path):
         _FUR_MODELS[key] = read_static(path)
     m = _FUR_MODELS[key]
     return m.copy() if m is not None else None
+
+
+WOOL = (0.55, 0.30, 0.22)        # the wool of blanket.glb and bedroll.glb, as made (tools/models/tents.py)
+
+
+def _tinted(m, colour):
+    """Dye the wool of a blanket or bedroll (its colours with alpha 1) from WOOL to `colour`; the stripes, straps
+    and buckles (alpha 0.8) stay as they are."""
+    k = np.array(colour[:3], dtype=np.float32) / np.array(WOOL, dtype=np.float32)
+    wool = m.col[:, 3] > 0.95
+    m.col[wool, :3] *= k
+    m.col[:, 3] = 1.0
+    return m
+
+
+def _blanket(tm, x, y, wide, long, colour):
+    """A blanket spread on a bed in a tent, its pillow fold at the head (-Y), lying on the fur."""
+    m = _model("blanket", "models/blanket.glb")
+    if m is None:
+        return box(wide, long, 0.09, (x, y, 0.045), colour, uv_scale=0.0).transform(tm)
+    _tinted(m, colour)
+    m.transform(mat_chain(tm, mat_translate(x, y, 0.028), mat_rot_z(180.0), mat_scale(wide / 0.86, long / 1.86, 1.0)))
+    return m
+
+
+def _bedroll(tm, x, y, r, colour, turn=0.0):
+    """A rolled blanket tied with straps, across the head of a bed for a pillow."""
+    m = _model("bedroll", "models/bedroll.glb")
+    if m is None:
+        m = cylinder(r, r, r * 5.0, 8, cap_bottom=True, color=colour + (1.0,))
+        m.transform(mat_chain(tm, mat_translate(x - r * 2.5, y, r), mat_rot_y(90.0)))
+        return m
+    _tinted(m, colour)
+    m.transform(mat_chain(tm, mat_translate(x, y, 0.0), mat_rot_z(turn), mat_scale(r / 0.09)))
+    return m
 
 
 def _fur(kind, tm, x, y, turn, wide, long, lift=0.016):
@@ -41,6 +76,18 @@ def _fur(kind, tm, x, y, turn, wide, long, lift=0.016):
     m.col[:, :3] = np.array(mid) * (1.0 - t) + np.array(rim) * t
     m.transform(mat_chain(tm, mat_translate(x, y, lift), mat_rot_z(turn), mat_scale(wide, long, 1.0)))
     return m
+
+
+def _code_poles(hl, hh):
+    """A tent's two uprights and its ridge, built here (when there is no model file of the tent)."""
+    gear = Mesh()
+    for py in (-hl, hl):
+        gear.add_mesh(cylinder(0.035, 0.035, hh + 0.12, 6, z0=-0.05).translate(0, py, 0))
+    ridge = cylinder(0.03, 0.03, hl * 2 + 0.3, 6, cap_bottom=True)
+    ridge.transform(mat_chain(mat_translate(0, -hl - 0.15, hh + 0.02), mat_rot_x(-90.0)))
+    gear.add_mesh(ridge)
+    gear.tint((0.85, 0.75, 0.6))
+    return gear
 
 
 def _stick(p0, p1, r=0.03, kind="dead"):
@@ -335,24 +382,12 @@ class Camp:
                 pts = [pts[1], pts[0], pts[2]]
             flap.add(pts, (0, 1, 0), [(0, 0), (0.8, 0), (0.4, 1.6)], [(0, 1, 2)], ca)
             canvas.add_mesh(flap)
-        canvas.double_sided()
-        canvas.transform(tm)
-        canvas_np = self.root.attachNewNode(canvas.to_node("tent"))
-        canvas_np.setShader(gfx.shaders.get("object"))
-        canvas_np.setTexture(gfx.tex.detail)
+        made = self._tent(gfx, canvas, tm, 1, "tent", gfx.tex.detail)
 
-        gear = Mesh()
-        for py in (-hl, hl):
-            gear.add_mesh(cylinder(0.035, 0.035, hh + 0.12, 6, z0=-0.05).translate(0, py, 0))
-        ridge = cylinder(0.03, 0.03, hl * 2 + 0.3, 6, cap_bottom=True)
-        ridge.transform(mat_chain(mat_translate(0, -hl - 0.15, hh + 0.02), mat_rot_x(-90.0)))
-        gear.add_mesh(ridge)
-        gear.tint((0.85, 0.75, 0.6))
-        bed = box(0.75, 1.9, 0.10, (0.1, -0.2, 0.05), (0.58, 0.44, 0.30, 1.0), uv_scale=0.8)
-        gear.add_mesh(bed)
-        roll = cylinder(0.14, 0.14, 0.7, 8, cap_bottom=True, color=(0.50, 0.24, 0.18, 1.0))
-        roll.transform(mat_chain(mat_translate(-0.25, -1.1, 0.14), mat_rot_y(90.0)))
-        gear.add_mesh(roll)
+        gear = Mesh() if made else _code_poles(hl, hh)
+        self.bedding = Mesh()                       # the blankets and bedrolls in the tents
+        self.bedding.add_mesh(_blanket(tm, 0.1, -0.2, 0.75, 1.9, (0.58, 0.44, 0.30, 1.0)))
+        self.bedding.add_mesh(_bedroll(tm, 0.1, -1.1, 0.14, (0.50, 0.24, 0.18), 4.0))
         gear.transform(tm)
         bp = tm @ np.array([0.1, 0.45, 0.12, 1.0])
         self.bed_pos = (float(bp[0]), float(bp[1]), float(bp[2]))
@@ -404,20 +439,12 @@ class Camp:
                 pts = [pts[1], pts[0], pts[2]]
             flap.add(pts, (0, 1, 0), [(0, 0), (0.8, 0), (0.4, 1.6)], [(0, 1, 2)], ca)
             canvas.add_mesh(flap)
-        canvas.double_sided()
-        canvas.transform(tm2)
-        canvas_np = self.root.attachNewNode(canvas.to_node("tent2"))
-        canvas_np.setShader(gfx.shaders.get("object"))
-        canvas_np.setTexture(gfx.tex.detail)
-        gear = Mesh()
-        for py in (-hl, hl):
-            gear.add_mesh(cylinder(0.035, 0.035, hh + 0.12, 6, z0=-0.05).translate(0, py, 0))
-        ridge = cylinder(0.03, 0.03, hl * 2 + 0.3, 6, cap_bottom=True)
-        ridge.transform(mat_chain(mat_translate(0, -hl - 0.15, hh + 0.02), mat_rot_x(-90.0)))
-        gear.add_mesh(ridge)
-        gear.tint((0.85, 0.75, 0.6))
-        for bx_, col in ((-0.42, (0.52, 0.42, 0.30, 1.0)), (0.42, (0.46, 0.40, 0.34, 1.0))):
-            gear.add_mesh(box(0.66, 1.8, 0.09, (bx_, -0.2, 0.045), col, uv_scale=0.8))
+        made = self._tent(gfx, canvas, tm2, 2, "tent2", gfx.tex.detail)
+        gear = Mesh() if made else _code_poles(hl, hh)
+        for bx_, col, roll in ((-0.42, (0.52, 0.42, 0.30, 1.0), (0.40, 0.44, 0.34)),
+                               (0.42, (0.46, 0.40, 0.34, 1.0), (0.50, 0.36, 0.28))):
+            self.bedding.add_mesh(_blanket(tm2, bx_, -0.2, 0.66, 1.8, col))
+            self.bedding.add_mesh(_bedroll(tm2, bx_, -1.08, 0.11, roll, -3.0 if bx_ < 0 else 5.0))
         basket = cylinder(0.20, 0.24, 0.26, 9, cap_bottom=True, color=(0.62, 0.50, 0.30, 1.0))
         basket.translate(0.95, 1.75, 0.0)
         gear.add_mesh(basket)
@@ -451,22 +478,10 @@ class Camp:
                 pts = [pts[1], pts[0], pts[2]]
             flap.add(pts, (0, 1, 0), [(0, 0), (0.8, 0), (0.4, 1.6)], [(0, 1, 2)], ca)
             canvas.add_mesh(flap)
-        canvas.double_sided()
-        canvas.transform(tm3)
-        canvas_np = self.root.attachNewNode(canvas.to_node("tent3"))
-        canvas_np.setShader(gfx.shaders.get("object"))
-        canvas_np.setTexture(gfx.tex.detail)
-        gear = Mesh()
-        for py in (-hl, hl):
-            gear.add_mesh(cylinder(0.035, 0.035, hh + 0.12, 6, z0=-0.05).translate(0, py, 0))
-        ridge = cylinder(0.03, 0.03, hl * 2 + 0.3, 6, cap_bottom=True)
-        ridge.transform(mat_chain(mat_translate(0, -hl - 0.15, hh + 0.02), mat_rot_x(-90.0)))
-        gear.add_mesh(ridge)
-        gear.tint((0.85, 0.75, 0.6))
-        gear.add_mesh(box(0.72, 1.85, 0.09, (0.05, -0.2, 0.045), (0.46, 0.33, 0.26, 1.0), uv_scale=0.8))     # his blanket
-        roll = cylinder(0.13, 0.13, 0.62, 8, cap_bottom=True, color=(0.42, 0.30, 0.22, 1.0))
-        roll.transform(mat_chain(mat_translate(-0.26, -1.08, 0.13), mat_rot_y(90.0)))
-        gear.add_mesh(roll)
+        made = self._tent(gfx, canvas, tm3, 3, "tent3", gfx.tex.detail)
+        gear = Mesh() if made else _code_poles(hl, hh)
+        self.bedding.add_mesh(_blanket(tm3, 0.05, -0.2, 0.72, 1.85, (0.46, 0.33, 0.26, 1.0)))     # his blanket
+        self.bedding.add_mesh(_bedroll(tm3, 0.05, -1.08, 0.13, (0.42, 0.30, 0.22), -6.0))
         sack = cylinder(0.17, 0.14, 0.46, 8, cap_bottom=True, color=(0.62, 0.55, 0.40, 1.0))
         sack.translate(0.86, 0.95, 0.0)
         gear.add_mesh(sack)
@@ -499,24 +514,25 @@ class Camp:
                 pts = [pts[1], pts[0], pts[2]]
             flap.add(pts, (0, 1, 0), [(0, 0), (0.8, 0), (0.4, 1.6)], [(0, 1, 2)], ca)
             canvas.add_mesh(flap)
-        canvas.double_sided()
-        canvas.transform(tm4)
-        canvas_np = self.root.attachNewNode(canvas.to_node("tent4"))
-        canvas_np.setShader(gfx.shaders.get("object"))
-        canvas_np.setTexture(gfx.tex.white)
+        made = self._tent(gfx, canvas, tm4, 4, "tent4", gfx.tex.white)
         poles = Mesh()
         for py_ in (-hl, hl):
             poles.add_mesh(tube([(0, py_, 0.0), (0, py_, hh + 0.12)], [0.035, 0.03], segs=6, cap_end=True,
                                 color=(0.42, 0.30, 0.18, 1.0)))
         poles.transform(tm4)
-        pn = self.root.attachNewNode(poles.to_node("tent4_poles"))
-        pn.setShader(gfx.shaders.get("object"))
-        pn.setTexture(gfx.tex.bark)
+        if not made:
+            pn = self.root.attachNewNode(poles.to_node("tent4_poles"))
+            pn.setShader(gfx.shaders.get("object"))
+            pn.setTexture(gfx.tex.bark)
         a4 = math.radians(yaw4)
         for t in (-0.85, 0.0, 0.85):
             self.colliders.append(Collider(t4x - math.sin(a4) * t, t4y + math.cos(a4) * t, 0.8, z - 0.2, z + 1.6, "tent"))
         self.tent4_pos = (t4x, t4y, z)
         self.tent4_door = (t4x - math.sin(a4) * 2.3, t4y + math.cos(a4) * 2.3, z)
+        self.bedding.add_mesh(_bedroll(tm4, 0.05, -1.12, 0.12, (0.30, 0.38, 0.44), 3.0))     # Lilly's, on her fox
+        bn = self.root.attachNewNode(self.bedding.to_node("camp_bedding"))
+        bn.setShader(gfx.shaders.get("object"))
+        bn.setTexture(gfx.tex.white)
         self._frame_and_pit(gfx, terrain, x, y, z, tx, ty)
         # ---------------- furs under the blankets: their edges show round the beds
         furs = Mesh()
@@ -536,6 +552,24 @@ class Camp:
             for along in (-0.80, 0.0, 0.80):
                 self.tent_floors.append((ox - math.sin(a) * along, oy + math.cos(a) * along, 1.55))
         self.tent_floors.append((self.pit_pos[0], self.pit_pos[1], 1.2))     # (and no grass in the tanning pit)
+
+    def _tent(self, gfx, canvas, tm, n, name, tex):
+        """The tent: from its model file (tools/models/tents.py: canvas, poles, pegs and lines), else the canvas
+        built here (and the caller adds its poles). True if it came from the file."""
+        m = _model("tent%d" % n, "models/tent_%d.glb" % n)
+        if m is None:
+            canvas.double_sided()
+            canvas.transform(tm)
+            node = self.root.attachNewNode(canvas.to_node(name))
+            node.setShader(gfx.shaders.get("object"))
+            node.setTexture(tex)
+            return False
+        m.double_sided()                            # (the canvas is seen from inside too)
+        m.transform(tm)
+        node = self.root.attachNewNode(m.to_node(name))
+        node.setShader(gfx.shaders.get("object"))
+        node.setTexture(gfx.tex.white)
+        return True
 
     def _frame_and_pit(self, gfx, terrain, x, y, z, tx, ty):
         """A frame with a hide stretched on it, on the right of the first tent (seen from the fire), where
