@@ -399,6 +399,10 @@ def tube(points, radii, segs=8, cap_start=False, cap_end=False, color=(1, 1, 1, 
     frame's x axis (frame_x projected), ry along the other axis.
     ring_colors: optional RGBA per ring (overrides color).
     mirror_u: u runs 0 -> 1 -> 0 around the ring (seamless with texture atlases)."""
+    if mirror_u and segs % 2:
+        # (mirrored with an odd count, the two vertices either side of the middle face get the same u,
+        # and that face shows one column of the texture smeared across it as stripes)
+        segs += 1
     P = np.asarray(points, dtype=np.float64).reshape(-1, 3)
     k = len(P)
     R = np.asarray(radii, dtype=np.float64)

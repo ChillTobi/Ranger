@@ -75,6 +75,26 @@ def _leaf_cards(rng, center, radius, count, rect, size_range, canopy_center, can
     return m
 
 
+def _crown_fill(seed, canopy_c, canopy_r, rb, ends, rect, tone, wind, droop=0.0):
+    """Small clumps of leaves on the crown's outer shell, where the clumps at the branch ends leave
+    gaps: the crown reads as one rounded mass instead of a few balls stuck together.
+    (With a generator of their own, so that the forest stands where it stood before them.)"""
+    rng = np.random.default_rng(seed)
+    cc = np.asarray(canopy_c, dtype=np.float64)
+    ends = np.asarray(ends, dtype=np.float64)
+    parts = []
+    tries = 0
+    while len(parts) < 7 and tries < 40:
+        tries += 1
+        d = normalize(rng.normal(size=3) * np.array([1.0, 1.0, 0.7]) + np.array([0.0, 0.0, 0.25]))
+        c = cc + d * (canopy_r - rb) * np.array([1.0, 1.0, 0.8])
+        c[2] -= rb * droop
+        if np.min(np.linalg.norm(ends - c, axis=1)) < rb * 1.1:
+            continue                    # (a clump is there already)
+        parts.append(_leaf_cards(rng, c, rb * 0.8, 3, rect, (1.3, 1.8), canopy_c, canopy_r, tone, wind, 0.25))
+    return parts
+
+
 def _branch(rng, start, direction, length, r0, r1, kind, bend=0.25, segs=5, steps=4):
     """A tapering, slightly bent branch; returns (mesh, end point, end direction)."""
     d = normalize(direction)
@@ -89,6 +109,26 @@ def _branch(rng, start, direction, length, r0, r1, kind, bend=0.25, segs=5, step
     _bark(m, kind)
     end_dir = normalize(pts[-1] - pts[-2])
     return m, pts[-1], end_dir
+
+
+def _roots(seed, trunk, r0, kind, count, reach=3.2, segs=5):
+    """Roots spreading from the foot of a trunk into the ground: the flare a big tree stands on.
+    (With a generator of their own, so that the forest stands where it stood before them.)"""
+    rng = np.random.default_rng(seed)
+    phase = rng.random() * TAU
+    for i in range(count):
+        a = phase + i / count * TAU + rng.normal(0.0, 0.22)
+        ca, sa = math.cos(a), math.sin(a)
+        k = rng.uniform(0.75, 1.15) * reach
+        top = rng.uniform(0.55, 0.85)
+        pts = [(ca * r0 * 0.35, sa * r0 * 0.35, top + r0 * 0.6),
+               (ca * r0 * 0.85, sa * r0 * 0.85, top * 0.45),
+               (ca * r0 * 1.6 * k / 3.2, sa * r0 * 1.6 * k / 3.2, 0.06),
+               (ca * r0 * k, sa * r0 * k, -0.22)]
+        radii = [r0 * 0.50, r0 * 0.42, r0 * 0.26, r0 * 0.07]
+        m = tube(pts, radii, segs=segs, mirror_u=True, v_scale=1.0 / 3.0)
+        _bark(m, kind)
+        trunk.add_mesh(m)
 
 
 # ====================================================================== tree prototypes
@@ -120,6 +160,8 @@ def make_pine(rng, height, simple=False):
     radii[0] *= 1.45
     trunk = tube(pts, radii, segs=5 if simple else 7, mirror_u=True, v_scale=1.0 / 3.0)
     _bark(trunk, "pine")
+    if not simple:
+        _roots(int(height * 97) + 5, trunk, r0, "pine", 3 + int(height * 7) % 2, 2.6)
 
     def axis(z):
         return np.array([lean[0] * z * z * 0.08, lean[1] * z * z * 0.08, z])
@@ -210,8 +252,10 @@ def _broadleaf(rng, height, kind, simple=False):
                              -0.5 + (trunk_h + 0.5) * t]))
     radii = [r0 * (1.0 - 0.42 * (i / n)) for i in range(n + 1)]
     radii[0] *= 1.5
-    trunk = tube(pts, radii, segs=6 if simple else 8, mirror_u=True, v_scale=1.0 / 3.0)
+    trunk = tube(pts, radii, segs=6 if simple else 10, mirror_u=True, v_scale=1.0 / 3.0)
     _bark(trunk, bark)
+    if oak and not simple:
+        _roots(int(height * 89) + 3, trunk, r0, "oak", 4 + int(height * 5) % 2, 3.4)
     fork = pts[-1]
     rf = radii[-1]
     rect = atlas_rect(LEAF_CELLS, "oak" if oak else "birch")
@@ -231,20 +275,20 @@ def _broadleaf(rng, height, kind, simple=False):
             start = fork - np.array([0, 0, rng.uniform(0.0, trunk_h * 0.35)])
         d = (math.cos(a) * math.cos(el), math.sin(a) * math.cos(el), math.sin(el))
         m, end, ed = _branch(rng, start, d, ln, rf * (0.62 if oak else 0.5), 0.03, bark,
-                             0.3, 4 if simple else 5, 3 if simple else 4)
+                             0.3, 4 if simple else 6, 3 if simple else 6)
         trunk.add_mesh(m)
         ends.append(end)
         if oak and not simple:
             # one side branch
             sd = normalize(ed + normalize(rng.normal(size=3)) * 0.8 + np.array([0, 0, 0.3]))
             mid = start + (end - start) * 0.55
-            m2, end2, _ = _branch(rng, mid, sd, ln * 0.55, rf * 0.3, 0.025, bark, 0.2, 4, 3)
+            m2, end2, _ = _branch(rng, mid, sd, ln * 0.55, rf * 0.3, 0.025, bark, 0.2, 4, 5)
             trunk.add_mesh(m2)
             ends.append(end2)
     # the leader
     ld = (rng.normal(0, 0.12), rng.normal(0, 0.12), 1.0)
     lead_len = height - trunk_h - height * 0.12
-    m, end, _ = _branch(rng, fork, ld, lead_len, rf * 0.8, 0.035, bark, 0.15, 4 if simple else 5, 4)
+    m, end, _ = _branch(rng, fork, ld, lead_len, rf * 0.8, 0.035, bark, 0.15, 4 if simple else 6, 3 if simple else 6)
     trunk.add_mesh(m)
     ends.append(end)
     if oak:
@@ -267,6 +311,9 @@ def _broadleaf(rng, height, kind, simple=False):
     if oak and not simple:
         parts.append(_leaf_cards(rng, canopy_c, canopy_r * 0.55, 8, rect, (1.0, 1.5), canopy_c, canopy_r,
                                  tone * 0.9, (0.2, 0.4), 0.5))
+    if not simple:
+        parts.extend(_crown_fill(int(height * 113) + (1 if oak else 2), canopy_c, canopy_r, rb, ends, rect,
+                                 tone, (0.22, 0.5) if oak else (0.35, 0.7), 0.0 if oak else 0.35))
     leaves = Mesh.merged(parts)
     return TreeProto(kind, trunk, leaves, None, r0 * 1.2, height)
 
@@ -1066,8 +1113,8 @@ class Vegetation:
                 dy = np.sin(a) * width * 0.5
                 lean_x = rng.normal(0, 0.07, m) * height
                 lean_y = rng.normal(0, 0.07, m) * height
-                pos[:, q, 0] = np.stack([x - dx, y - dy, h - 0.05], axis=1)
-                pos[:, q, 1] = np.stack([x + dx, y + dy, h - 0.05], axis=1)
+                pos[:, q, 0] = np.stack([x - dx, y - dy, h - 0.10], axis=1)
+                pos[:, q, 1] = np.stack([x + dx, y + dy, h - 0.10], axis=1)
                 pos[:, q, 2] = np.stack([x + dx + lean_x, y + dy + lean_y, h + height], axis=1)
                 pos[:, q, 3] = np.stack([x - dx + lean_x, y - dy + lean_y, h + height], axis=1)
             uv = np.zeros((m, 2, 4, 2))

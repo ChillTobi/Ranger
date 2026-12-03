@@ -911,6 +911,7 @@ class Terrain:
             wet = np_smoothstep(0.40, -0.15, height) * 0.75
             wet = np.maximum(wet, np.clip(tunnels, 0.0, 1.0) * 0.55 * np_smoothstep(121.0, 126.0, r0))
             wet = np.maximum(wet, river_bank * 0.45)
+            wet = np.maximum(wet, river_bed * 0.95)              # the stones under the running water: dark, wet
             rock = np.maximum(rock, ice * 0.9)                   # under the ice lies rock, not grass
             return dirt, rock, sand, wet
 
