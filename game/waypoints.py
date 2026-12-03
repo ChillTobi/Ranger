@@ -11,6 +11,7 @@ from panda3d.core import BitMask32
 from . import config as cfg
 from .mathutil import mat_chain, mat_rot_z, mat_translate
 from .meshgen import Mesh, blob, box
+from .personfile import read_static
 from .sky import clock_text
 from .vegetation import Collider
 
@@ -62,6 +63,7 @@ class Waypoints:
         rng = np.random.default_rng(cfg.WORLD_SEED + 211)
         self.all = []
         mesh = Mesh()
+        proto = read_static("models/waystone.glb")
         for wid, name, (wx, wy) in cfg.WAYPOINTS:
             x, y = _free_spot(ter, phys, wx, wy, game)
             z = ter.height(x, y)
@@ -79,7 +81,12 @@ class Waypoints:
                     ax, ay = best[1], best[2]
                     break
             self.all.append(Waypoint(wid, name, x, y, z, (ax, ay)))
-            # the waystone: a standing stone with a red band painted round it, and a cap of a flat stone
+            # the waystone: a slender standing stone with a red band, made in Blender (tools/models/waystone.py)
+            turn = float(rng.random() * 360.0)
+            if proto is not None:
+                mesh.add_mesh(proto.copy().transform(mat_chain(mat_translate(x, y, z), mat_rot_z(turn))))
+                phys.add(Collider(x, y, 0.22, z - 0.3, z + 1.08, "rock"))
+                continue
             st = blob(0.32, 0.26, 0.75, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.12, uv_scale=0.5)
             up = np.clip(st.nrm[:, 2], 0.0, 1.0)
             st.col[:, 0] = 0.80 - 0.10 * up
@@ -87,7 +94,7 @@ class Waypoints:
             st.col[:, 2] = 0.78 - 0.12 * up
             band = (st.pos[:, 2] > 0.30) & (st.pos[:, 2] < 0.44)
             st.col[band, :3] = (0.66, 0.10, 0.07)
-            st.transform(mat_chain(mat_translate(x, y, z + 0.62), mat_rot_z(float(rng.random() * 360.0))))
+            st.transform(mat_chain(mat_translate(x, y, z + 0.62), mat_rot_z(turn)))
             mesh.add_mesh(st)
             cap = box(0.5, 0.42, 0.08, color=(0.70, 0.69, 0.66, 1.0), uv_scale=0.6)
             cap.transform(mat_chain(mat_translate(x, y, z + 1.38), mat_rot_z(float(rng.random() * 360.0))))
@@ -95,7 +102,7 @@ class Waypoints:
             phys.add(Collider(x, y, 0.36, z - 0.3, z + 1.42, "rock"))
         node = world.root.attachNewNode(mesh.to_node("waystones"))
         node.setShader(game.gfx.shaders.get("object"))
-        node.setTexture(game.gfx.tex.rock)
+        node.setTexture(game.gfx.tex.white if proto is not None else game.gfx.tex.rock)
         node.hide(BitMask32(cfg.MASK_REFLECT))
         self.node = node
         self.question = TravelQuestion(game)

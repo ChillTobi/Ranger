@@ -1115,7 +1115,12 @@ def build_antidote():
 
 
 def build_rod():
-    """A hazel rod along +Y, held at the origin (a cork grip), with the line wound round its tip."""
+    """A hazel rod along +Y, held at the origin, its tip at (0, ROD_LENGTH, 0): made in Blender
+    (tools/models/rod.py), or the plain stand-in below if the file is missing."""
+    return _from_file("rod", _plain_rod)
+
+
+def _plain_rod():
     m = Mesh()
     L = ROD_LENGTH
     m.add_mesh(tube([(0, -0.14, 0), (0, 0.10, 0), (0, L * 0.5, 0.004), (0, L, 0.0)], [0.012, 0.011, 0.007, 0.003],
@@ -1190,7 +1195,11 @@ def build_fish(roast=False, skinned=False):
 
 
 def build_float():
-    """The float of the fishing line: red above the water, pale below."""
+    """The float of the fishing line, red above the water, pale below (tools/models/rod.py)."""
+    return _from_file("float", _plain_float)
+
+
+def _plain_float():
     m = lathe([(0.0, -0.040), (0.011, -0.024), (0.016, 0.0), (0.012, 0.020), (0.004, 0.034), (0.0025, 0.075),
                (0.0, 0.076)], 8, (0.90, 0.88, 0.80, 1.0))
     top = m.pos[:, 2] > 0.001
