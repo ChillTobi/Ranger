@@ -1017,6 +1017,10 @@ def build_wood():
 
 def build_pot(spoon=True):
     """An iron pot with a bail, and a wooden spoon in it."""
+    from .personfile import read_static
+    f = read_static("models/pot.glb" if spoon else "models/pot_plain.glb")     # (made in Blender: tools/models/pot.py)
+    if f is not None:
+        return f
     iron = (0.17, 0.17, 0.19, 1.0)
     m = lathe([(0.0, 0.0), (0.075, 0.004), (0.110, 0.045), (0.118, 0.095), (0.104, 0.140), (0.108, 0.150),
                (0.108, 0.150), (0.094, 0.150), (0.094, 0.150), (0.098, 0.090), (0.085, 0.050), (0.0, 0.040)],

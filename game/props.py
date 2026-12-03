@@ -295,6 +295,13 @@ class Fire:
             from .items import make_item
             x, y, z = self.pos
             self.pot_np = self.root.attachNewNode("pot")
+            # the tripod and its chain: from the model file (tools/models/pot.py), else built here
+            tri = _model("tripod", "models/pot_tripod.glb")
+            if tri is not None:
+                tri.transform(mat_translate(x, y, z))
+                tn = self.pot_np.attachNewNode(tri.to_node("pot_tripod"))
+                tn.setShader(self.gfx.shaders.get("object"))
+                tn.setTexture(self.gfx.tex.white)
             poles = Mesh()
             top = (x, y, z + 1.42)
             for k in range(3):
@@ -303,9 +310,10 @@ class Fire:
                                       (top[0] - math.cos(a) * 0.05, top[1] - math.sin(a) * 0.05, top[2] + 0.12), 0.024))
             poles.add_mesh(tube([(x, y, z + 0.86), top], [0.006, 0.006], segs=4, color=(0.5, 0.5, 0.52, 1.0)))
             poles.set_alpha(0.0)
-            pn = self.pot_np.attachNewNode(poles.to_node("pot_poles"))
-            pn.setShader(self.gfx.shaders.get("object"))
-            pn.setTexture(self.gfx.tex.bark)
+            if tri is None:
+                pn = self.pot_np.attachNewNode(poles.to_node("pot_poles"))
+                pn.setShader(self.gfx.shaders.get("object"))
+                pn.setTexture(self.gfx.tex.bark)
             pot = make_item(self.gfx, "pot", self.pot_np)
             pot.setPos(x, y, z + 0.60)
             pot.setScale(1.5)
