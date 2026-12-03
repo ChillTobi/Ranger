@@ -9,7 +9,7 @@ from . import config as cfg
 from .mathutil import heading_to, mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_translate
 from .meshgen import Mesh, blob, box, cylinder, ellipsoid, quad, tube
 from .texgen import bark_u
-from .vegetation import Collider, make_log
+from .vegetation import Collider, boulder, make_log
 
 
 def _rock(mesh, tone=1.0, moss=1.0, dark_below=0.55):
@@ -17,9 +17,9 @@ def _rock(mesh, tone=1.0, moss=1.0, dark_below=0.55):
     up = mesh.nrm[:, 2]
     top = np.clip(up, 0.0, 1.0) * moss
     low = 1.0 - (1.0 - dark_below) * np.clip(-up * 1.4 + 0.2, 0.0, 1.0)
-    mesh.col[:, 0] = tone * (0.90 - 0.16 * top) * low
-    mesh.col[:, 1] = tone * (0.90 + 0.03 * top) * low
-    mesh.col[:, 2] = tone * (0.88 - 0.26 * top) * low
+    mesh.col[:, 0] *= tone * (0.90 - 0.16 * top) * low     # (multiplied: a rock made in Blender keeps
+    mesh.col[:, 1] *= tone * (0.90 + 0.03 * top) * low     # its own crevices and lichen)
+    mesh.col[:, 2] *= tone * (0.88 - 0.26 * top) * low
     return mesh
 
 
@@ -202,7 +202,7 @@ class Landmarks:
 
         self._ceiling(rocks)
         # a slab of rock lies over the way in, sunk into the cliff; nobody bumps his head on it
-        m = blob(3.7, 1.15, 0.85, seed=12, subdiv=3, rough=0.16, uv_scale=0.22, freq=1.7)
+        m = boulder(3.7, 1.15, 0.85, seed=12, subdiv=3, rough=0.16, uv_scale=0.22, freq=1.7)
         x, y = at(lip + 0.45, 0.0)
         m.transform(mat_chain(mat_translate(x, y, floor + 3.35 + 0.85), mat_rot_z(turn)))
         _rock(m, 1.0, 0.25, 0.45)
@@ -211,7 +211,7 @@ class Landmarks:
         for along, side, s, solid in ((lip - 0.9, 4.6, 1.5, True), (lip - 1.3, -4.5, 1.3, True),
                                       (gate + 0.6, 6.4, 1.1, True), (gate - 1.6, -6.3, 0.9, True),
                                       (gate - 3.4, 4.6, 0.6, True)):
-            m = blob(s, s * rng.uniform(0.8, 1.1), s * rng.uniform(0.62, 0.85), seed=int(rng.integers(1 << 30)),
+            m = boulder(s, s * rng.uniform(0.8, 1.1), s * rng.uniform(0.62, 0.85), seed=int(rng.integers(1 << 30)),
                      subdiv=2, rough=0.26, uv_scale=0.4)
             x, y = at(along, side)
             while ter.height(x, y) > floor + 0.7 and along > gate - 6.0:     # down to the foot of the cliff
@@ -258,7 +258,7 @@ class Landmarks:
 
         def stone(x, y, s, flat=0.8, solid=False, moss=0.2):
             z = ter.height(x, y)
-            m = blob(s, s * rng.uniform(0.75, 1.1), s * flat, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.25,
+            m = boulder(s, s * rng.uniform(0.75, 1.1), s * flat, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.25,
                      uv_scale=0.45)
             m.transform(mat_chain(mat_translate(x, y, z + s * 0.2), mat_rot_z(rng.random() * 360.0)))
             _rock(m, rng.uniform(0.82, 1.0), moss)
@@ -327,7 +327,7 @@ class Landmarks:
             s_ = rng.uniform(0.45, 0.9)
             x, y = at(along, side)
             z = floor + rng.uniform(0.0, 1.4) * (1.0 - abs(side) / 1.6)
-            m = blob(s_, s_ * 1.1, s_ * 0.75, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.3, uv_scale=0.4)
+            m = boulder(s_, s_ * 1.1, s_ * 0.75, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.3, uv_scale=0.4)
             m.transform(mat_chain(mat_translate(x, y, z), mat_rot_z(rng.random() * 360.0)))
             _rock(m, rng.uniform(0.62, 0.78), 0.05)
             rocks.add_mesh(m)
@@ -338,7 +338,7 @@ class Landmarks:
         for along, side, s_ in ((-1.0, 7.6, 1.9), (-4.5, 8.4, 1.3), (1.2, -7.4, 1.5)):
             x, y = at(along, side)
             z = ter.height(x, y)
-            m = blob(s_ * 1.3, s_ * 1.6, s_ * 0.6, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.3, uv_scale=0.4)
+            m = boulder(s_ * 1.3, s_ * 1.6, s_ * 0.6, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.3, uv_scale=0.4)
             m.transform(mat_chain(mat_translate(x, y, z + s_ * 0.05), mat_rot_z(rng.random() * 360.0)))
             _rock(m, rng.uniform(0.66, 0.80), 0.0)
             rocks.add_mesh(m)
@@ -461,7 +461,7 @@ class Landmarks:
         for along, side, s in ((gate - 1.5, 3.6, 1.2), (gate - 3.0, -3.9, 1.0), (gate - 5.2, 3.0, 0.7)):
             x, y = at(along, side)
             z = ter.height(x, y)
-            m = blob(s, s * 1.2, s * 0.55, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.28, uv_scale=0.4)
+            m = boulder(s, s * 1.2, s * 0.55, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.28, uv_scale=0.4)
             m.transform(mat_chain(mat_translate(x, y, z + s * 0.12), mat_rot_z(rng.random() * 360.0)))
             _rock(m, rng.uniform(0.70, 0.85), 0.1)
             rocks.add_mesh(m)
@@ -581,7 +581,7 @@ class Landmarks:
         info = ter.river
 
         def stone(x, y, z, s, flat=0.8, tone=None, moss=0.5, solid=False, top=None, sub=2):
-            m = blob(s, s * rng.uniform(0.75, 1.1), s * flat, seed=int(rng.integers(1 << 30)), subdiv=sub, rough=0.24,
+            m = boulder(s, s * rng.uniform(0.75, 1.1), s * flat, seed=int(rng.integers(1 << 30)), subdiv=sub, rough=0.24,
                      uv_scale=0.45)
             m.transform(mat_chain(mat_translate(x, y, z), mat_rot_z(rng.random() * 360.0)))
             _rock(m, tone or rng.uniform(0.80, 1.0), moss)
@@ -648,7 +648,7 @@ class Landmarks:
                 a = math.radians(ang)
                 side, rise = math.cos(a) * wide, math.sin(a) * high
                 x, y = sx + vy * side + vx * along, sy - vx * side + vy * along
-                m = blob(s, s * 0.85, s * 0.8, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.30, uv_scale=0.5)
+                m = boulder(s, s * 0.85, s * 0.8, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.30, uv_scale=0.5)
                 m.transform(mat_chain(mat_translate(x, y, sz + rise), mat_rot_z(rng.random() * 360.0)))
                 m.tint(ice)
                 icy.add_mesh(m)
@@ -656,7 +656,7 @@ class Landmarks:
                     self.colliders.append(Collider(x, y, s * 0.8, sz - 0.6, sz + rise + s * 0.6, "rock"))
         for side, along, s in ((2.9, -1.6, 0.55), (-3.1, -2.4, 0.5), (2.4, -3.6, 0.38), (-2.2, -0.9, 0.42)):
             x, y = sx + vy * side + vx * along, sy - vx * side + vy * along
-            m = blob(s, s * 0.9, s * 0.7, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.32, uv_scale=0.5)
+            m = boulder(s, s * 0.9, s * 0.7, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.32, uv_scale=0.5)
             m.transform(mat_chain(mat_translate(x, y, ter.height(x, y) + s * 0.25), mat_rot_z(rng.random() * 360.0)))
             m.tint(ice)
             icy.add_mesh(m)
@@ -735,7 +735,7 @@ class Landmarks:
                               segs=5, color=(0.80, 0.92, 1.0, 1.0)))
         for s, t, size in ((-3.6, 2.6, 0.55), (3.4, -2.9, 0.48), (-3.9, -3.3, 0.36), (3.8, 3.1, 0.30)):
             x, y = br.world(s, t)
-            m = blob(size, size * 0.85, size * 0.7, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.30, uv_scale=0.5)
+            m = boulder(size, size * 0.85, size * 0.7, seed=int(rng.integers(1 << 30)), subdiv=2, rough=0.30, uv_scale=0.5)
             m.transform(mat_chain(mat_translate(x, y, ter.height(x, y) + size * 0.22), mat_rot_z(rng.random() * 360.0)))
             m.tint((0.80, 0.93, 1.0))
             icy.add_mesh(m)
@@ -820,7 +820,7 @@ class Landmarks:
             x = px[i] + nx * sgn * (hw + 0.55 + 0.3 * rng.random())
             y = py[i] + ny * sgn * (hw + 0.55 + 0.3 * rng.random())
             z = ter.height(x, y)
-            m = blob(s, s * rng.uniform(0.75, 1.1), s * rng.uniform(0.6, 0.9), seed=int(rng.integers(1 << 30)),
+            m = boulder(s, s * rng.uniform(0.75, 1.1), s * rng.uniform(0.6, 0.9), seed=int(rng.integers(1 << 30)),
                      subdiv=1, rough=0.26, uv_scale=0.5)
             m.transform(mat_chain(mat_translate(x, y, z + s * 0.22), mat_rot_z(rng.random() * 360.0)))
             _rock(m, rng.uniform(0.82, 1.0), 0.5)
@@ -870,7 +870,7 @@ class Landmarks:
         for da, s in ((2.5, 1.3), (-2.7, 1.0)):
             x = lx + math.cos(view + da) * (R - 0.6)
             y = ly + math.sin(view + da) * (R - 0.6)
-            m = blob(s, s * 0.9, s * 0.8, seed=560 + int(s * 10), subdiv=2, rough=0.25, uv_scale=0.4)
+            m = boulder(s, s * 0.9, s * 0.8, seed=560 + int(s * 10), subdiv=2, rough=0.25, uv_scale=0.4)
             m.transform(mat_translate(x, y, lz + s * 0.3))
             _rock(m, 0.9)
             rocks.add_mesh(m)

@@ -131,6 +131,34 @@ def _roots(seed, trunk, r0, kind, count, reach=3.2, segs=5):
         trunk.add_mesh(m)
 
 
+_ROCKS = []
+
+
+def _rock_models():
+    """The boulders made in Blender (tools/models/rocks.py): about 2 across and 1.44 high, as blob(1, 1, 0.72)."""
+    if not _ROCKS:
+        from .personfile import read_static
+        for i in range(8):
+            m = read_static("models/rock_%d.glb" % (i + 1))
+            if m is None:
+                break
+            _ROCKS.append(m)
+        if not _ROCKS:
+            _ROCKS.append(None)
+    return [m for m in _ROCKS if m is not None]
+
+
+def boulder(rx, ry, rz, seed=0, uv_scale=0.45, **blob_args):
+    """A rock of half-sizes rx, ry, rz: one of the boulders made in Blender (which one by `seed`), stretched
+    to that size, the rock picture laid over it; the noisy blob of before if their files are missing."""
+    models = _rock_models()
+    if not models:
+        return blob(rx, ry, rz, seed=seed, uv_scale=uv_scale, **blob_args)
+    m = models[seed % len(models)].copy().transform(mat_scale(rx, ry, rz / 0.72))
+    m.box_uv(uv_scale)
+    return m
+
+
 # ====================================================================== tree prototypes
 class TreeProto:
     __slots__ = ("trunk", "leaves", "pine", "radius", "height", "kind", "fruit", "limbs")
@@ -966,7 +994,9 @@ class Vegetation:
     def build_rocks(self, parent, tex):
         rng = self.rng
         ter = self.terrain
-        protos = [blob(1.0, 1.0, 0.72, seed=200 + i, subdiv=2, rough=0.30, uv_scale=0.45) for i in range(6)]
+        protos = [boulder(1.0, 1.0, 0.72, seed=200 + i, subdiv=2, rough=0.30, uv_scale=0.45) for i in range(6)]
+        if _rock_models():
+            protos = [boulder(1.0, 1.0, 0.72, seed=i, uv_scale=0.45) for i in range(len(_rock_models()))]
         n = 900
         x = rng.uniform(-150.0, 150.0, n)
         y = rng.uniform(-150.0, 150.0, n)
@@ -987,7 +1017,7 @@ class Vegetation:
             big = rng.random() < 0.18
             s = rng.uniform(1.0, 2.3) if big else rng.uniform(0.3, 0.95)
             sq = rng.uniform(0.6, 1.0)
-            proto = protos[rng.integers(len(protos))]
+            proto = protos[(int(rng.integers(6)) + i) % len(protos)]     # (the dice as they were)
             tone = rng.uniform(0.78, 1.08)
             mat = mat_chain(mat_translate(px, py, pz + s * 0.18 * sq), mat_rot_z(rng.random() * 360.0),
                             mat_rot_x(rng.normal(0, 8)), mat_scale(s * rng.uniform(0.8, 1.25), s, s * sq))
@@ -996,9 +1026,9 @@ class Vegetation:
             m = proto.transformed(mat)
             # moss on top, darker at the base
             up = np.clip(m.nrm[:, 2], 0.0, 1.0)
-            m.col[:, 0] = tone * (0.92 - 0.16 * up)
-            m.col[:, 1] = tone * (0.92 + 0.04 * up)
-            m.col[:, 2] = tone * (0.90 - 0.28 * up)
+            m.col[:, 0] *= tone * (0.92 - 0.10 * up)          # (less than on the round rocks of before: the
+            m.col[:, 1] *= tone * (0.92 + 0.03 * up)          # broken tops are flat, and all of them faced up)
+            m.col[:, 2] *= tone * (0.90 - 0.18 * up)
             key = (min(max(int((px + ter.half) / csize), 0), self.CHUNKS - 1),
                    min(max(int((py + ter.half) / csize), 0), self.CHUNKS - 1))
             buckets.setdefault(key, []).append(m)
