@@ -1061,7 +1061,7 @@ def howl(rng, i):
     return _valley(rng, out)
 
 
-def _rattle(rng, n, rates, jitter=0.14):
+def _rattle(rng, n, rates, jitter=0.30):
     """The loose flesh of a growling throat flaps in the stream of air, twenty or thirty times a
     second and never twice alike. Returns how far it lets the voice through (0 .. about 1);
     rates gives the flaps per second, one value per sample."""
@@ -1069,24 +1069,25 @@ def _rattle(rng, n, rates, jitter=0.14):
     t = rng.uniform(0.0, 0.02)
     while t < n / SR - 0.002:
         j = int(t * SR)
-        beats[j] += max(0.3, 1.0 + 0.3 * rng.standard_normal()) * (0.4 if rng.random() < 0.06 else 1.0)
+        beats[j] += max(0.2, 1.0 + 0.45 * rng.standard_normal()) * (0.3 if rng.random() < 0.10 else 1.0)
         t += max(0.45, 1.0 + jitter * rng.standard_normal()) / rates[j]
     mean = float(np.mean(rates))
     m = secs(2.5 / mean)
     k = times(m)
-    flap = (1.0 - np.exp(-k / 0.003)) * np.exp(-k * mean / 0.42)       # open at once, shut slowly
+    flap = (1.0 - np.exp(-k / 0.009)) * np.exp(-k * mean / 0.55)       # soft flesh: no hard edges (they tick)
     return np.minimum(np.convolve(beats, flap / flap.max())[:n], 1.4)
 
 
 # what the mouth of a growling wolf lets through, teeth shut and jaws apart: (frequency, width in Hz).
 # Measured on recorded growls of big dogs: the weight lies at 150 to 300 Hz, one narrow band rings
-# near 1 kHz, and above 1.3 kHz there is next to nothing
-GROWL_SHUT = ((190.0, 90.0), (940.0, 120.0))
-GROWL_WIDE = ((270.0, 110.0), (1060.0, 150.0))
+# near 1 kHz. (In those recordings there is next to nothing above 1.3 kHz; a growl as dark as
+# that sounds muffled in the game, so some of the breath above it is let through.)
+GROWL_SHUT = ((190.0, 90.0), (940.0, 120.0), (1750.0, 220.0), (2500.0, 300.0))
+GROWL_WIDE = ((420.0, 200.0), (1060.0, 150.0), (1900.0, 240.0), (2650.0, 320.0))
 SNARL_WIDE = ((520.0, 140.0), (1350.0, 200.0), (2300.0, 300.0))
 
 
-def _growl_voice(rng, pitch, rates, mouth, air=0.4, depth=0.8, cut=1300.0, wide=GROWL_WIDE, ring=0.85):
+def _growl_voice(rng, pitch, rates, mouth, air=0.55, depth=0.5, cut=2400.0, wide=GROWL_WIDE, ring=0.85):
     """A growl: a low, pressed, unsteady voice, broken up by the rattle of the throat, and a little
     breath in it. pitch, rates and mouth hold one value per sample."""
     n = len(pitch)
@@ -1097,12 +1098,12 @@ def _growl_voice(rng, pitch, rates, mouth, air=0.4, depth=0.8, cut=1300.0, wide=
     voice = voice * (1.0 - weak * (np.floor(np.cumsum(f) / SR) % 2.0))
     wind = spectral(rng.standard_normal(n), lambda fq: band_gain(fq, 80.0, 7000.0, 0.8, -3.0))
     gate = (1.0 - depth) + depth * _rattle(rng, n, rates)
-    src = (voice / rms(voice) + wind / rms(wind) * air) * gate
+    src = voice / rms(voice) * gate + wind / rms(wind) * air * (0.5 + 0.5 * gate)      # the breath does not stop
     out = _mouth(src, GROWL_SHUT, wide, mouth)
     high = _tract(np.diff(src, prepend=0.0), wide[1:2])      # the band near 1 kHz stands out of a real growl
     out = out / rms(out) + high / rms(high) * ring * (0.5 + 0.5 * mouth / max(float(mouth.max()), 1e-9))
     out = np.tanh(0.45 * out / rms(out))                    # flesh gives: the hardest beats are rounded off
-    return spectral(out, lambda fq: band_gain(fq, 60.0, SR, 0.5) / (1.0 + (fq / cut) ** 4))
+    return spectral(out, lambda fq: band_gain(fq, 60.0, SR, 0.5) / (1.0 + (fq / cut) ** 2))
 
 
 def wolf_growl(rng, i):
@@ -1127,7 +1128,7 @@ def wolf_snarl(rng, i):
     burst = _edge(u / 0.10) * (1.0 - 0.7 * _edge((u - 0.35) / 0.65))
     pitch = rng.uniform(125.0, 140.0) * (1.0 + 0.40 * burst)
     rates = (27.0 + 9.0 * burst) * _wander(rng, n, 6.0, 0.08)
-    out = _growl_voice(rng, pitch, rates, 0.2 + 0.8 * burst, 0.5 + 0.2 * burst, 0.65, 2600.0, SNARL_WIDE, 0.3)
+    out = _growl_voice(rng, pitch, rates, 0.2 + 0.8 * burst, 0.5 + 0.2 * burst, 0.55, 3200.0, SNARL_WIDE, 0.3)
     env = (1.0 - np.exp(-times(n) / 0.010)) * (0.35 + 0.65 * burst) * _edge((1.0 - u) / 0.25)
     return out * env * _wander(rng, n, 14.0, 0.08)
 
