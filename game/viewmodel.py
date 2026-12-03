@@ -11,7 +11,7 @@ from panda3d.core import (BitMask32, ColorBlendAttrib, NodePath, TransparencyAtt
                           LMatrix3f, LMatrix4f, LPoint3f, LQuaternionf, LVecBase3f, LVector3f,
                           OmniBoundingVolume, composeMatrix)
 
-from .items import ARROW_LENGTH, BowModel, ROD_LENGTH, bow_nock_y, make_item
+from .items import ARROW_LENGTH, BOMB_FUSE, BowModel, ROD_LENGTH, bow_nock_y, make_item
 from . import config as cfg
 from .mathutil import clamp, damp, ease_in, ease_in_out, ease_out, mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_translate, smoothstep
 from .meshgen import Mesh, card, ellipsoid, flame_cards, tube
@@ -336,6 +336,8 @@ GRIP_R = LMatrix4f(0, 0, 1, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0.004, 0.064, -0.031, 1
 # the bowl opens to where the thumb points, the stem runs back past the heel of the hand to the mouth
 PIPE_AT = (-0.030, 0.095, -0.036)       # where the bowl sits, in the hand's frame
 PIPE_CURL = 0.60                        # how far the fingers close round it
+# the bomb lies in the hand: its pot on the fingers, a little forward of the grip, the fuse up
+GRIP_BOMB = LMatrix4f.translateMat(0.0, 0.035, 0.030) * GRIP_R
 GRIP_PIPE = LMatrix4f(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, PIPE_AT[0], PIPE_AT[1], PIPE_AT[2], 1)
 # (the hand holds the bow a little below its middle, so that the arrow lies on top of the fist)
 GRIP_L_BOW = LMatrix4f(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0.044, 0.066, -0.029, 1)
@@ -469,6 +471,8 @@ POSES["stick"] = dict(POSES["axe"])
 POSES["stick"]["aim"] = POSES["axe"]["slash_a"]
 POSES["stick"]["idle"] = POSES["knife"]["idle"]       # (carried forward, not raised like the axe)
 POSES["stick"]["sprint"] = POSES["knife"]["sprint"]
+# the bomb: carried in the hand like the rabbit stick and thrown the same way
+POSES["bomb"] = dict(POSES["stick"])
 
 # the throwing spear: carried low at the right side, its point forward; the left button thrusts it straight
 # out; the guard holds it across. For a throw it is drawn back over the shoulder, the point forward and a
@@ -523,10 +527,12 @@ class ViewModel:
                        "rod": make_item(gfx, "rod", self.root), "pipe": make_item(gfx, "pipe", self.root),
                        "rabbit_stick": make_item(gfx, "rabbit_stick", self.root),
                        "hide_stick": make_item(gfx, "hide_stick", self.root),
-                       "javelin": make_item(gfx, "javelin", self.root)}
+                       "javelin": make_item(gfx, "javelin", self.root), "bomb": make_item(gfx, "bomb", self.root)}
         self.stick_key = "rabbit_stick"     # which rabbit stick is in the hand: bound with hide or not
         self.stick_out = False              # it has left the hand (thrown) and the next is not there yet
         self.spear_out = False              # (the same for the throwing spear)
+        self.bomb_out = False               # (and for the bomb)
+        self.bomb_lit = False               # the fuse of the bomb in the hand burns
         # the fishing line: a thread from the tip of the rod to the float
         self.line = self.root.attachNewNode(tube([(0, 0, 0), (0, 1, 0)], [0.0011, 0.0011], segs=4,
                                                  color=(0.86, 0.85, 0.78, 1.0)).to_node("fishing_line"))
@@ -594,6 +600,24 @@ class ViewModel:
         self.arrow_flame.setDepthWrite(False)
         self.arrow_flame.setBin("fixed", 20)
         self.arrow_flame.hide()
+        # the burning fuse of the bomb: a small sputtering flame, and a glow round it
+        fl = flame_cards(0.022, 0.040, seed=0.7, depth=0.004)
+        self.fuse_at = self.models["bomb"].attachNewNode("fuse_at")
+        self.fuse_at.setPos(*BOMB_FUSE)
+        self.fuse_flame = self.fuse_at.attachNewNode(fl.to_node("fuse_flame"))
+        self.fuse_flame.setShader(gfx.shaders.get("flame"))
+        glow = card(0.06, 0.06, (1.0, 0.62, 0.20, 0.55), pivot_bottom=False)
+        self.fuse_glow = self.fuse_at.attachNewNode(glow.to_node("fuse_glow"))
+        self.fuse_glow.setShader(gfx.shaders.get("sprite_glow"))
+        self.fuse_glow.setTexture(gfx.tex.dot, 1)
+        for n in (self.fuse_flame, self.fuse_glow):
+            n.setTwoSided(True)
+            n.setTransparency(TransparencyAttrib.MAlpha)
+            n.setAttrib(ColorBlendAttrib.make(ColorBlendAttrib.MAdd, ColorBlendAttrib.OIncomingAlpha,
+                                              ColorBlendAttrib.OOne))
+            n.setDepthWrite(False)
+            n.setBin("fixed", 21)
+        self.fuse_at.hide()
         for n in list(self.models.values()) + [self.bow.node]:
             n.node().setBounds(OmniBoundingVolume())
             n.node().setFinal(True)
@@ -784,6 +808,20 @@ class ViewModel:
                     self.models[k].show()
                 else:
                     self.models[k].hide()
+        if wpn == "bomb":
+            if self.bomb_out:
+                self.models["bomb"].hide()
+            else:
+                self.models["bomb"].show()
+            if self.bomb_lit and not self.bomb_out:
+                self.fuse_at.show()
+                self.face_flame(self.fuse_flame, dt, 2.0)
+                spit = 0.8 + 0.5 * abs(math.sin(self.time * 37.0) * math.sin(self.time * 23.0 + 1.0))
+                self.fuse_flame.setScale(self.fuse_flame.getScale() * spit)
+                self.fuse_glow.setHpr(NodePath(), self.gfx.vm_root.getH(), self.gfx.vm_root.getP(), 0.0)
+                self.fuse_glow.setScale(0.8 + 0.4 * spit)
+            else:
+                self.fuse_at.hide()
         if wpn == "spear":
             if self.spear_out:
                 self.models["javelin"].hide()
@@ -792,7 +830,7 @@ class ViewModel:
         node = self.models.get({"flare": self.flare_key, "striker": "steel", "stick": self.stick_key,
                                 "spear": "javelin"}.get(wpn, wpn))
         if node is not None:
-            node.setMat((GRIP_PIPE if wpn == "pipe" else GRIP_R) * self.right.hand_mat())
+            node.setMat({"pipe": GRIP_PIPE, "bomb": GRIP_BOMB}.get(wpn, GRIP_R) * self.right.hand_mat())
         if wpn == "pipe" and self.pipe_glow > 0.03:
             self.ember.show()
             flick = 0.92 + 0.08 * math.sin(self.time * 31.0)

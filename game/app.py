@@ -592,7 +592,8 @@ class Game(ShowBase):
                 self.close_map()
             elif st in ("inventory", "work", "craft", "quests"):
                 self.open_tab("map")
-        elif action in ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick", "spear"):
+        elif action in ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick", "spear",
+                        "bomb"):
             if st == "play":
                 self.player.select(action)
         elif action == "quicksave":
@@ -1049,8 +1050,13 @@ class Game(ShowBase):
         return True
 
     def _fire_went_out(self, fire, fuel_left=0.0):
-        """A fire has burnt down or was put out: now and then a piece of wood that can still be used
-        is left in the ashes (always, if it was put out with wood enough still on it)."""
+        """A fire has burnt down or was put out: one or two lumps of charcoal are left in the ashes, and now
+        and then a piece of wood that can still be used (always, if it was put out with wood enough still on
+        it)."""
+        for k in range(self.rng.randint(1, 2)):
+            a = self.rng.uniform(0.0, math.tau)
+            x, y = fire.pos[0] + math.cos(a) * 0.18, fire.pos[1] + math.sin(a) * 0.18
+            self.pickups.add("charcoal", 1, (x, y, fire.pos[2] + 0.01), hpr=(self.rng.uniform(0.0, 360.0), 0, 0))
         if fuel_left >= FIRE["left_wood_from"] or self.rng.random() < FIRE["left_wood"]:
             a = self.rng.uniform(0.0, math.tau)
             x, y = fire.pos[0] + math.cos(a) * 0.26, fire.pos[1] + math.sin(a) * 0.26
@@ -1711,6 +1717,9 @@ class Game(ShowBase):
                         self.effects.steam(steam)
                     if self.rng.random() < 0.6:
                         self.effects.ember((fx, fy, fz + 0.4))
+            for vx, vy, vz, s in self.world.vent_mouths:      # the hot rocks steam
+                if (px - vx) ** 2 + (py - vy) ** 2 < 120.0 ** 2:
+                    self.effects.vent_steam((vx, vy, vz), s)
         eye = player.eye_pos()
         self._far_fires(dt, eye)
         self.pickups.update(dt, eye)

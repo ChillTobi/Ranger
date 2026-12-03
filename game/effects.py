@@ -282,6 +282,35 @@ class Effects:
                 self.soft.spawn(p, v, rng.uniform(0.012, 0.022) * scale, (0.6, 0.5, 0.4, 0.9),
                                 rng.uniform(0.4, 0.8), 3.0, 2.0)
 
+    def explosion(self, pos):
+        """A bomb bursts: a flash, a ball of fire, sparks and clods flying, and a cloud of dark smoke that
+        rises and spreads slowly."""
+        rng = self.rng
+        p = np.array(pos, dtype=np.float32)
+        self.glow.spawn(p, (0, 0, 0), 2.4, (1.0, 0.85, 0.55, 1.0), 0.12, 0.0, 0.0, 6.0)        # the flash
+        for _ in range(14):                                                                     # the fireball
+            v = rng.normal(0, 2.2, 3) + (0, 0, 1.6)
+            self.glow.spawn(p + rng.normal(0, 0.2, 3), v, rng.uniform(0.35, 0.6), (1.0, rng.uniform(0.45, 0.7), 0.15, 0.9),
+                            rng.uniform(0.18, 0.40), -0.5, 3.0, 1.6)
+        for _ in range(40):                                                                     # sparks
+            v = rng.normal(0, 5.0, 3) + (0, 0, 3.0)
+            self.glow.spawn(p, v, rng.uniform(0.012, 0.03), (1.0, 0.8, 0.4, 1.0), rng.uniform(0.4, 1.1), 7.0, 0.8)
+        for _ in range(26):                                                                     # earth and stones
+            v = rng.normal(0, 3.2, 3) + (0, 0, rng.uniform(3.0, 7.0))
+            g = rng.uniform(0.18, 0.32)
+            self.soft.spawn(p, v, rng.uniform(0.02, 0.06), (g, g * 0.88, g * 0.72, 1.0), rng.uniform(0.8, 1.6), 9.0, 0.3)
+        dark = 0.34 + 0.66 * self.daylight
+        for _ in range(22):                                                                     # the smoke
+            v = rng.normal(0, 1.1, 3) + (0, 0, rng.uniform(0.6, 1.8))
+            g = rng.uniform(0.16, 0.30) * dark
+            self.soft.spawn(p + rng.normal(0, 0.4, 3), v, rng.uniform(0.35, 0.7), (g, g, g * 0.95, 0.55),
+                            rng.uniform(3.0, 6.0), -0.08, 0.9, 0.45)
+        for _ in range(10):                                                                     # dust round the foot
+            a = rng.uniform(0.0, math.tau)
+            v = (math.cos(a) * rng.uniform(2.0, 4.0), math.sin(a) * rng.uniform(2.0, 4.0), rng.uniform(0.2, 0.6))
+            g = rng.uniform(0.45, 0.58) * dark
+            self.soft.spawn(p, v, rng.uniform(0.25, 0.45), (g, g * 0.92, g * 0.78, 0.40), rng.uniform(1.5, 2.8), 0.0, 1.6, 0.5)
+
     def smoke(self, pos):
         rng = self.rng
         v = (rng.normal(0, 0.08) + 0.12, rng.normal(0, 0.08) + 0.06, rng.uniform(0.7, 1.0))
@@ -297,6 +326,18 @@ class Effects:
             v = (rng.normal(0, 0.04) + 0.03, rng.normal(0, 0.04) + 0.02, rng.uniform(0.30, 0.50))
             g = rng.uniform(0.86, 0.96) * (0.34 + 0.66 * self.daylight)
             self.soft.spawn(p, v, rng.uniform(0.05, 0.08), (g, g, g, 0.26), rng.uniform(1.0, 1.7), -0.03, 0.5, 0.25)
+
+    def vent_steam(self, pos, size=1.0):
+        """Steam out of a vent in hot rock: a thick white plume that rises, spreads and drifts off."""
+        rng = self.rng
+        g0 = 0.34 + 0.66 * self.daylight
+        for _ in range(1):
+            a, r = rng.uniform(0.0, math.tau), rng.uniform(0.0, 0.12 * size)
+            p = (pos[0] + math.cos(a) * r, pos[1] + math.sin(a) * r, pos[2])
+            v = (rng.normal(0, 0.10) + 0.10, rng.normal(0, 0.10) + 0.05, rng.uniform(0.9, 1.5) * size)
+            g = rng.uniform(0.84, 0.95) * g0
+            self.soft.spawn(p, v, rng.uniform(0.18, 0.28) * size, (g, g, g * 0.98, 0.34), rng.uniform(2.6, 3.8),
+                            -0.05, 0.35, 0.40 * size)
 
     def pipe_smoke(self, pos, push=(0.0, 0.0, 0.0), n=3, size=0.05):
         """Tobacco smoke: pale, slow, and it hangs in the air for a while."""
