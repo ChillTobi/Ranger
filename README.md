@@ -798,7 +798,7 @@ rate* for what each brings).
 | `tools/models/arrows.py` | builds the arrows (`models/arrow.glb`, `models/arrow_blunt.glb`) in Blender: an ash shaft with cresting, a horn nock, three bound feathers (a red cock feather), a forged broadhead or a knob of antler (the fire arrow's wrap is laid over the broadhead): `python tools/models/arrows.py` |
 | `tools/models/quiver.py` | builds the quiver the archers carry (`models/quiver.glb`) in Blender: stitched leather with a rawhide rim, tooled bands and a loop for the strap, six fletched arrows standing in it: `python tools/models/quiver.py` |
 | `tools/models/arms.py` | builds the ranger's own arm as he sees it (`models/ranger_arm.glb`) in Blender on the joints of `viewmodel.py`: a smooth hand with knuckles, nails and a padded thumb, the bracer and the sleeve (the game mirrors it for the left arm): `python tools/models/arms.py` |
-| `tools/models/people.py` | builds Rayna and Nareen (`models/rayna.glb`, `models/nareen.glb`) in Blender on the game's people's joints, with a jaw, eyelids and brows: `python tools/models/people.py` (add `--preview DIR` for pictures) |
+| `tools/models/people.py` | builds the people (the scouts Rayna and Nareen, the camp's Garrick, Mira, Lilly and Oswin, the farm's Amara, Bram and Tiko: `models/<name>.glb`) in Blender on the game's people's joints, with a jaw, eyelids and brows: `python tools/models/people.py` (add `--preview DIR` for pictures) |
 | `settings.json` | your settings |
 | `tests/` | scripted test sessions (see below) |
 
