@@ -104,7 +104,7 @@ number, and the two things in the belt pouch.
   without opening the pack. The two can change places, or go back into the pack; more of the same
   that you pick up goes into the pouch.
 - **The quiver.** Only arrows in the quiver can be shot. It has three places, one for each kind of
-  arrow (arrows, fire arrows, blunt arrows), and holds 20 arrows in all; the pack takes 20 more,
+  arrow (three of the four kinds: arrows, fire arrows, blunt arrows, bodkins), and holds 20 arrows in all; the pack takes 20 more,
   and no more (all kinds together). Arrows you buy, make or pick up go into the quiver while there
   is room, the rest into the pack; when both are full, no more are made, and what you find stays
   where it lies. From the pack they are put in with *Into the quiver*, but not while somebody is
@@ -417,6 +417,7 @@ number, and the two things in the belt pouch.
   | Bow: a reinforced string | 4 hides, 1 tallow, 1 fur | the bow is drawn in 25 % less time, the next arrow is on the string 30 % sooner |
   | Axe: a bound shaft | 2 leather (deer or goat hides), 2 ropes | the axe strikes 10 % harder and its edge wears down half as fast; the cord binding under the head and the leather grip show on the axe |
   | Blunt arrows | 1 firewood, 1 feather, 1 pine resin, 1 antler | 2 blunt arrows |
+  | Bodkin arrow | 1 iron tip (Garrick sells them), 1 firewood, 1 feather, 1 pine resin | 1 bodkin arrow: a narrow steel point that goes through armour (15 % harder, and armour takes only 30 % of what it takes from a plain arrow); a shot to a helmeted head pierces the helmet 3 times in 10, a headshot that kills. As sturdy as a plain arrow; blue and white rings under the feathers |
   | Rabbit stick | 1 firewood, and a burning fire close by to harden it | 1 rabbit stick (four throws) |
   | Rabbit stick bound with hide | 1 rabbit stick (a worn one is whole again), 1 hide | 1 bound rabbit stick (ten throws) |
   | Fox fur hat | 1 fox pelt, 1 rope | 1 fur hat |

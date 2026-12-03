@@ -1,5 +1,5 @@
-"""Build the ranger's arrows in Blender and export them to models/arrow.glb and models/arrow_blunt.glb (pip
-install bpy):
+"""Build the ranger's arrows in Blender and export them to models/arrow.glb, models/arrow_blunt.glb and
+models/arrow_bodkin.glb, and the bodkin's head alone to models/iron_tip.glb (pip install bpy):
 
     python tools/models/arrows.py
     python tools/models/arrows.py --preview DIR
@@ -15,7 +15,8 @@ there are many of them.
   * the fletching: three feathers, shield-cut, set a little turned along the shaft, bound at both ends with
     thread; the cock feather red, the others grey with dark bars;
   * the head: a forged broadhead of iron, leaf-shaped, on a socket, dark with a bright honed edge (narrow
-    enough to lie under the fire arrow's wrap); the blunt arrow has a knob of antler instead."""
+    enough to lie under the fire arrow's wrap); the blunt arrow has a knob of antler instead, the bodkin a
+    slender four-sided point of bright steel (and blue and white cresting, to be told apart)."""
 import math
 import os
 import sys
@@ -176,6 +177,35 @@ def broadhead():
     return tagged(kit._join([sock, blade], "head"), IRON)
 
 
+def bodkin():
+    """A bodkin: a socket over the shaft's end, and a slender point of steel, square in section (turned so
+    that its corners lie up, down and to the sides), drawn out to a needle: it parts the rings of mail and
+    goes through plate where a broad blade stops."""
+    sock = lathe_y([(L - 0.072, R * 1.02), (L - 0.070, R * 1.24), (L - 0.050, R * 1.18), (L - 0.046, R * 1.05)], SEG, "socket")
+    bm = bmesh.new()
+    n = 10
+    rows = []
+    for i in range(n + 1):
+        t = i / n
+        y = L - 0.047 + 0.046 * t
+        w = 0.0046 * (1.0 - t) ** 1.15 + 0.0003
+        rows.append([bm.verts.new(p) for p in ((w, y, 0.0), (0.0, y, w), (-w, y, 0.0), (0.0, y, -w))])
+    for a, b in zip(rows[:-1], rows[1:]):
+        for j in range(4):
+            bm.faces.new((a[j], b[j], b[(j + 1) % 4], a[(j + 1) % 4]))
+    bm.faces.new(list(reversed(rows[0])))
+    tip = bm.verts.new((0.0, L, 0.0))
+    for j in range(4):
+        bm.faces.new((rows[-1][j], tip, rows[-1][(j + 1) % 4]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("point")
+    bm.to_mesh(me)
+    bm.free()
+    point = bpy.data.objects.new("point", me)
+    bpy.context.scene.collection.objects.link(point)
+    return tagged(kit._join([sock, point], "head"), IRON)
+
+
 def antler_knob():
     """The blunt arrow's head: a knob of antler over the shaft's end, bound on with a turn of sinew."""
     knob = lathe_y([(L - 0.070, R * 1.05), (L - 0.064, R * 1.25), (L - 0.052, 0.0108), (L - 0.032, 0.0125),
@@ -183,7 +213,12 @@ def antler_knob():
     return tagged(knob, ANTLER)
 
 
-def paint(ob):
+# the cresting: (outer rings, middle ring) for each kind, so that they are told apart in the quiver
+CREST = {"arrow": ((0.62, 0.12, 0.08), (0.08, 0.07, 0.06)), "blunt": ((0.62, 0.12, 0.08), (0.08, 0.07, 0.06)),
+         "bodkin": ((0.12, 0.22, 0.52), (0.86, 0.84, 0.78))}
+
+
+def paint(ob, kind="arrow"):
     me = ob.data
     reg = me.attributes["region"].data
     col = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
@@ -195,9 +230,9 @@ def paint(ob):
             k = 0.90 + 0.10 * math.sin(p.y * 160.0 + 6.0 * noise(p, 60.0, 1.4)) + 0.04 * noise(p, 400.0, 2.1)
             c = (0.80 * k, 0.68 * k, 0.48 * k)
             if 0.138 < p.y < 0.146 or 0.156 < p.y < 0.160:      # the cresting under the fletching
-                c = (0.62, 0.12, 0.08)
+                c = CREST[kind][0]
             elif 0.148 < p.y < 0.154:
-                c = (0.08, 0.07, 0.06)
+                c = CREST[kind][1]
         elif r == NOCK:
             c = (0.24, 0.17, 0.11)
         elif r in (VANE_RED, VANE_GREY):
@@ -218,7 +253,10 @@ def paint(ob):
             base = 0.26 + 0.10 * n1
             c = (base * 1.05, base, base * 0.95)
             w = abs(p.x)
-            if p.y > L - 0.048 and w > 0.0016 and abs(p.z) < 0.0005 + 0.0002:   # the honed edges
+            if kind == "bodkin":
+                if p.y > L - 0.047:                              # bright steel, ground to a point
+                    c = (0.52 + 0.08 * n1, 0.53 + 0.08 * n1, 0.55 + 0.08 * n1)
+            elif p.y > L - 0.048 and w > 0.0016 and abs(p.z) < 0.0005 + 0.0002:   # the honed edges
                 c = (0.66, 0.67, 0.68)
         else:
             k = 0.90 + 0.12 * noise(p, 700.0, 5.0)
@@ -228,14 +266,15 @@ def paint(ob):
         col.data[v.index].color = (min(c[0], 1.0), min(c[1], 1.0), min(c[2], 1.0), 1.0)
 
 
-def arrow(blunt):
+def arrow(kind):
+    blunt = kind == "blunt"
     front = L - 0.060 if blunt else L - 0.050
     parts = [shaft(front), nock(), threads()]
     for i, ang in enumerate((0.0, 120.0, 240.0)):
         parts.append(vane(ang, VANE_RED if i == 0 else VANE_GREY))
-    parts.append(antler_knob() if blunt else broadhead())
-    ob = kit._join(parts, "ArrowBlunt" if blunt else "Arrow")
-    paint(ob)
+    parts.append({"blunt": antler_knob, "bodkin": bodkin}.get(kind, broadhead)())
+    ob = kit._join(parts, {"blunt": "ArrowBlunt", "bodkin": "ArrowBodkin"}.get(kind, "Arrow"))
+    paint(ob, kind)
     bpy.ops.object.shade_smooth()
     bpy.ops.object.shade_auto_smooth(angle=math.radians(40.0))
     return ob
@@ -254,12 +293,22 @@ def export(ob, path):
 
 def main():
     args = sys.argv[1:]
-    for blunt, name in ((False, "arrow"), (True, "arrow_blunt")):
+    for kind, name in (("arrow", "arrow"), ("blunt", "arrow_blunt"), ("bodkin", "arrow_bodkin")):
         kit.clear()
-        ob = arrow(blunt)
+        ob = arrow(kind)
         if "--preview" in args:
             preview(args[args.index("--preview") + 1], ob, name)
         export(ob, os.path.join(kit.ROOT, "models", name + ".glb"))
+    # the iron tip by itself (what a bodkin is made from): the head alone, its middle at the origin
+    kit.clear()
+    ob = bodkin()
+    paint(ob, "bodkin")
+    ob.data.transform(Matrix.Translation((0.0, -(L - 0.036), 0.0)))
+    bpy.context.view_layer.objects.active = ob
+    ob.select_set(True)
+    bpy.ops.object.shade_smooth()
+    bpy.ops.object.shade_auto_smooth(angle=math.radians(40.0))
+    export(ob, os.path.join(kit.ROOT, "models", "iron_tip.glb"))
 
 
 def preview(folder, ob, name):

@@ -237,6 +237,15 @@ ITEMS = {
     "fox_pelt": dict(name="Fox pelt", plural="Fox pelts", kind="loot", stack=10, value=14,
                      desc="Red and thick, very soft and fluffy, with a white tip to the tail: just the thing for "
                           "winter clothing, such as a hat. The hunter pays well for it."),
+    # ---- the bodkin
+    "iron_tip": dict(name="Iron tip", plural="Iron tips", kind="stuff", stack=40, value=3,
+                     desc="A slender, four-sided arrowhead of hardened steel on a socket: a bodkin point. Garrick "
+                          "sells them."),
+    "bodkin": dict(name="Bodkin arrow", plural="Bodkin arrows", kind="ammo", stack=99, value=4,
+                   desc="An arrow with a narrow steel point that goes through mail and plate where a broadhead "
+                        "stops: it strikes harder at men in armour, and a shot at the head pierces a helmet "
+                        "three times in ten. As sturdy as a plain arrow. Blue and white rings under the "
+                        "feathers."),
     # ---- black powder, and the bomb
     "charcoal": dict(name="Charcoal", plural="Charcoal", kind="stuff", stack=20, value=1,
                      desc="Black, light lumps of burnt wood. They are left in the ashes when a fire burns down, "
@@ -474,6 +483,10 @@ BLEED = dict(axe=dict(per_second=3.0, seconds=6.0), spear=dict(per_second=2.0, s
 # helmet also always keeps its wearer from being knocked senseless (a rabbit stick or a blunt arrow
 # from behind only holds him up for a moment). These kinds of people wear one:
 HELMETS = ("bandit_brute", "orc", "orc_archer")
+# The bodkin arrow: `damage` times what a plain arrow does; of what armour (ORC["armor"]) takes away from
+# an arrow it takes only `armor`; a shot that strikes a helmeted head pierces it `pierce` of the time (a
+# headshot: it kills, as an arrow to a bare head does)
+BODKIN = dict(damage=1.15, armor=0.30, pierce=0.30)
 # how far the crack of an arrow that hit nothing alive is heard (metres)
 NOISE = dict(arrow_people=14.0, arrow_animals=9.0)
 
@@ -715,6 +728,8 @@ RECIPES = dict(
                     where="craft", known=True),
     bomb=dict(name="Bomb", needs=dict(charcoal=1, sulfur=1, potassium=2, cloth=1, resin=1), gives=("bomb", 1),
               where="craft", known=True),
+    bodkin=dict(name="Bodkin arrow", needs=dict(iron_tip=1, wood=1, feather=1, resin=1), gives=("bodkin", 1),
+                where="craft", known=True),
     # (Mira teaches these two when she is shown a blue moonshine)
     moon_draught=dict(name="Moonlight draught", needs=dict(moonshine=1, potion=1, water=1), gives=("moon_draught", 1),
                       where="pot", teacher="mira"),
@@ -975,7 +990,7 @@ TRADERS = dict(
                  stock=(("arrow", 40, 1), ("flare", 3, 6), ("roast_meat", 5, 5), ("armor", 1, 60), ("blanket", 1, 20),
                         ("pot", 1, 25), ("rod", 1, 15), ("potato", 10, 2), ("oat", 8, 2), ("carrot", 8, 2),
                         ("whetstone", 1, 12), ("boots", 1, 30), ("cloak", 1, 28), ("feather", 12, 1), ("wire", 6, 3),
-                        ("sulfur", 6, 9), ("potassium", 8, 8))),
+                        ("sulfur", 6, 9), ("potassium", 8, 8), ("iron_tip", 12, 4))),
     mira=dict(title="Mira's basket",
               stock=(("potion", 3, 12), ("herb", 6, 4), ("yarrow", 4, 3), ("cloth", 8, 3), ("bandage", 1, 10),
                      ("antidote", 1, 14), ("herb_bag", 1, 30), ("honey", 3, 6))),

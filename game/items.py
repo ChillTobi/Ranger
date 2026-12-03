@@ -1716,6 +1716,16 @@ def build_bomb():
 BOMB_FUSE = (0.030, 0.0, 0.118)
 
 
+def build_bodkin():
+    """A bodkin arrow: origin at the nock, flying towards +Y (tools/models/arrows.py)."""
+    return _from_file("arrow_bodkin", build_arrow)
+
+
+def build_iron_tip():
+    return _from_file("iron_tip", lambda: tube([(0, -0.036, 0), (0, -0.012, 0), (0, 0.036, 0)], [0.005, 0.005, 0.0004],
+                                                   segs=4, color=STEEL))
+
+
 def build_charcoal():
     return _from_file("charcoal", lambda: blob(0.03, 0.018, 0.016, seed=5, subdiv=1, rough=0.2,
                                                color=(0.09, 0.085, 0.08, 1.0)))
@@ -1738,7 +1748,7 @@ def build_vent():
 
 BUILDERS = {
     "bomb": build_bomb, "charcoal": build_charcoal, "sulfur": build_sulfur, "potassium": build_potassium,
-    "vent": build_vent,
+    "vent": build_vent, "bodkin": build_bodkin, "iron_tip": build_iron_tip,
     "spear": build_spear, "horn": build_horn, "goat_hide": lambda: build_pelt(kind="goat"),
     "silver_ore": build_nugget, "gold_nugget": lambda: build_nugget((0.92, 0.72, 0.20, 1.0)),
     "rose_hip": build_rose_hip, "honey": build_honey, "honey_nest": build_honeycomb_nest, "rose_tea": build_rose_tea,
@@ -1786,6 +1796,7 @@ for _i in STICKS:
 
 # how an item lies on the ground: (heading, pitch, roll), lift above the ground
 GROUND_POSE = {
+    "bodkin": ((15, 0, 0), 0.012), "iron_tip": ((30, 0, 0), 0.006),
     "bomb": ((0, 0, 0), 0.052), "charcoal": ((0, 0, 0), 0.0), "sulfur": ((0, 0, 0), 0.0), "potassium": ((0, 0, 0), 0.0),
     "rope": ((0, 0, 0), 0.0), "trap": ((0, 0, 0), 0.0), "trap3": ((0, 0, 0), 0.0), "trap2": ((0, 0, 0), 0.0),
     "trap1": ((0, 0, 0), 0.0), "trap_fallen": ((0, 0, 0), 0.0), "meat_bait": ((0, 0, 0), 0.0),
@@ -1829,6 +1840,7 @@ for _i in STICKS:
 # how an item is shown in an inventory slot: model (heading, pitch, roll), turn in the screen plane,
 # and how much of the slot it fills. The viewer looks along +Y.
 ICON_POSE = {
+    "bodkin": ((-90, 0, 0), -42, 0.92), "iron_tip": ((-90, 0, 0), -42, 0.80),
     "bomb": ((0, 16, 0), 0, 0.82), "charcoal": ((0, 40, 0), 0, 0.72), "sulfur": ((0, 40, 0), 0, 0.70),
     "potassium": ((0, 20, 0), 0, 0.74),
     "horn": ((0, 70, 0), -30, 0.84), "goat_hide": ((0, 74, 0), 0, 0.84), "silver_ore": ((0, 46, 0), 0, 0.60),

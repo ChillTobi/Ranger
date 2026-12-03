@@ -756,6 +756,8 @@ class Game(ShowBase):
             self.message("A hit to the heart!")
         elif note == "crit":
             self.message("A critical hit!")
+        elif note == "headshot":
+            self.message("Headshot! The bodkin went through the helmet.")
         elif note == "deadly":
             self.message("A deadly hit!")
         elif note == "helmet":
