@@ -242,7 +242,7 @@ class Player:
         if kind not in self.inventory.quiver_kinds():
             return
         self.arrow_kind = kind
-        self.game.message({"fire_arrow": "Fire arrows", "blunt_arrow": "Blunt arrows"}.get(kind, "Plain arrows")
+        self.game.message({"fire_arrow": "Fire arrows", "blunt_arrow": "Blunt arrows", "bodkin": "Bodkin arrows"}.get(kind, "Plain arrows")
                           + " go on the string now.")
         self.game.hud.weapon_changed()
 
@@ -262,7 +262,7 @@ class Player:
         """Say why the bow cannot be drawn: the quiver is empty (and maybe the pack is not)."""
         game = self.game
         inv = self.inventory
-        if inv.count("arrow") + inv.count("fire_arrow") + inv.count("blunt_arrow") > 0:
+        if inv.count("arrow") + inv.count("fire_arrow") + inv.count("blunt_arrow") + inv.count("bodkin") > 0:
             game.message("Your quiver is empty. There are arrows in your pack: fill it %s." % (
                 "when nobody is after you" if game.hunted() else "from there (%s)" % game.key_label("pack")))
         else:
@@ -2027,7 +2027,7 @@ class Player:
         for k, v in d.get("edge", {}).items():
             if k in self.edge:
                 self.edge[k] = clamp(float(v), 0.0, 1.0)
-        self.arrow_kind = d["arrow_kind"] if d.get("arrow_kind") in ("arrow", "fire_arrow", "blunt_arrow") else "arrow"
+        self.arrow_kind = d["arrow_kind"] if d.get("arrow_kind") in ("arrow", "fire_arrow", "blunt_arrow", "bodkin") else "arrow"
         self.bow_ups = set(k for k in d.get("bow_ups", []) if k in BOW_UPGRADES)
         self.bow_changed()
         self.axe_ups = set(k for k in d.get("axe_ups", []) if k in AXE_UPGRADES)

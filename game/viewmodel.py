@@ -581,7 +581,8 @@ class ViewModel:
         self.flare_lit = False
         self.bow = BowModel(gfx, self.root)
         self.arrows = {"arrow": make_item(gfx, "arrow", self.bow.node), "fire_arrow": make_item(gfx, "fire_arrow", self.bow.node),
-                       "blunt_arrow": make_item(gfx, "blunt_arrow", self.bow.node)}
+                       "blunt_arrow": make_item(gfx, "blunt_arrow", self.bow.node),
+                       "bodkin": make_item(gfx, "bodkin", self.bow.node)}
         self.arrow = self.arrows["arrow"]
         self.arrow_kind = "arrow"       # the kind of arrow on the string
         self.arrow_lit = False          # a fire arrow burns once the bow is drawn

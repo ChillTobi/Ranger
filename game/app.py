@@ -17,7 +17,7 @@ from . import voices
 from .gfx import Gfx
 from .items import item_name
 from .mathutil import clamp, damp, heading_vec
-from .stats import FIRE, FIRE_ARROW, NIGHT, RECIPES, SLEEP, TRADERS, WATER
+from .stats import CAMP_CHEST, FIRE, FIRE_ARROW, NIGHT, RECIPES, SLEEP, TRADERS, WATER
 from .sky import START_HOUR, clock_text, time_name
 from .ui import GOLD, PARCH_DIM, Theme
 
@@ -374,12 +374,13 @@ class Game(ShowBase):
         self.pickups = Pickups(self)
         self.projectiles = Projectiles(self)
         self.chest = Chest.in_tower(gfx, world.root, world.tower)
-        # the ranger's own chest at the camp, by the crate and the barrel, its front to the fire: empty at the
-        # start, for whatever he wants to leave there
+        # the ranger's own chest at the camp, by the crate and the barrel, its front to the fire: a few bombs
+        # and bodkin arrows in it at the start (CAMP_CHEST), and room for whatever he wants to leave there
         cx, cy = cfg.CAMP_POS
         bx, by = cx - 5.6, cy - 1.1
         self.camp_chest = Chest(gfx, world.root, bx, by, world.camp.pos[2],
-                                math.degrees(math.atan2(cy - by, cx - bx)) - 90.0, (), "Your chest at the camp", places=30)
+                                math.degrees(math.atan2(cy - by, cx - bx)) - 90.0, CAMP_CHEST, "Your chest at the camp",
+                                places=30)
         self.chests = [self.chest, self.camp_chest]
         for c in self.chests:
             world.physics.add(Collider(c.collider_xy[0], c.collider_xy[1], 0.46, c.bottom, c.top, "prop"))
@@ -756,6 +757,8 @@ class Game(ShowBase):
             self.message("A hit to the heart!")
         elif note == "crit":
             self.message("A critical hit!")
+        elif note == "headshot":
+            self.message("Headshot! The bodkin went through the helmet.")
         elif note == "deadly":
             self.message("A deadly hit!")
         elif note == "helmet":
