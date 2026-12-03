@@ -640,7 +640,7 @@ class Wolf(FileBody, Beast):
         self.side = self.rng.choice((-1.0, 1.0))
         if first:
             game.flags["wolves_fought"] = True
-            game.sound.play("growl", 0.9, (self.x, self.y, self.z + 0.6), 1.55)
+            game.sound.play("wolf_snarl", 0.95, (self.x, self.y, self.z + 0.6))
             game.hud.spotted()
             game.message("The wolves come for you!")
 
@@ -814,7 +814,7 @@ class Wolf(FileBody, Beast):
             self.growl_t -= dt
             if self.growl_t <= 0.0:
                 self.growl_t = self.rng.uniform(1.5, 2.3)
-                game.sound.play("growl", 0.65, (self.x, self.y, self.z + 0.6), 1.5)
+                game.sound.play("wolf_growl", 0.75, (self.x, self.y, self.z + 0.6))
             pack = any(c.state in self.FIGHT for c in self._others())
             if not p.alive or afraid or d > keep:
                 self.state = "watch"

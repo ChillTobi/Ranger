@@ -136,6 +136,12 @@ check("the cuckoo calls a falling third", abs(f1 / 667.0 - 1.0) < 0.02 and abs(f
       "%.0f Hz, %.0f Hz" % (f1, f2))
 f = pitch(data[("owl", 0)], 100.0, 2000.0)
 check("the owl hoots low", 300.0 < f < 380.0, "%.0f Hz" % f)
+hw = [pitch(data[("howl", k)], 150.0, 1500.0) for k in range(3)]
+check("a wolf howls on a clear note, between the owl and the small birds", all(330.0 < f < 650.0 for f in hw),
+      str([round(f) for f in hw]))
+g, sn, br = (centre(data[(n, 0)]) for n in ("wolf_growl", "wolf_snarl", "growl"))
+check("a wolf growls low and rough, snarls sharper, and is not the bear", g < 1000.0 < sn
+      and share(data[("wolf_growl", 0)], 80.0, 1500.0) > 0.6 and abs(g - br) > 80.0, "%.0f / %.0f / %.0f Hz" % (g, sn, br))
 check("small birds whistle high", all(share(data[(n, 0)], 1500.0, 7500.0) > 0.9
                                       for n in ("bird_tit", "bird_finch", "bird_black", "bird_warble")))
 check("crickets sing in a narrow band", share(data[("crickets", 0)], 3500.0, 6000.0) > 0.85,

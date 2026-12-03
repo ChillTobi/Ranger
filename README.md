@@ -699,7 +699,9 @@ number, and the two things in the belt pouch.
   fish live in it.
 - **Sound.** Sounds come from where they happen: you can hear on which side a bandit runs up or
   where an arrow struck. Birds sing by day, crickets and an owl by night. The bear growls when it
-  comes for you, the wolves growl before they attack, the eagles cry, a wolf howls at night. The
+  comes for you; the wolves have their own voice: a low, rattling growl as a warning and a sharp
+  snarl when they spring. The eagles cry, and at night a wolf howls in the distance (now and then
+  a second one answers). The
   fall and the river are heard from near by. When another program is in front, the game is silent.
 - **Voices.** Garrick, Mira, Oswin and Lilly speak everything they say: greetings, advice, tales,
   recipes, and a line when Garrick or Mira lay out their wares (written under the title of the

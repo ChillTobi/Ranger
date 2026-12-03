@@ -38,6 +38,7 @@ SHOTS = {
     "bird_warble": (-20.0, 180.0, AIR), "cuckoo": (-19.0, 260.0, AIR), "woodpecker": (-19.0, 260.0, AIR),
     "owl": (-19.0, 240.0, AIR),
     "growl": (-17.0, 95.0, FX), "eagle": (-19.0, 430.0, AIR), "howl": (-18.0, 430.0, AIR),
+    "wolf_growl": (-18.0, 60.0, FX), "wolf_snarl": (-16.0, 80.0, FX),
     "quack": (-22.0, 110.0, AIR), "flutter": (-22.0, 70.0, FX), "song": (-24.0, 60.0, FX),
     "snore": (-27.0, 16.0, FX),
 }
