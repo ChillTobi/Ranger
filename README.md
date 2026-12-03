@@ -789,6 +789,7 @@ rate* for what each brings).
 | `voices/` | the spoken lines (WAV) and `index.json`, made by `tools/make_voices.py`; not rebuilt by the game |
 | `tools/make_voices.py` | speaks the lines of `game/voices.py` into `voices/` |
 | `models/` | the animals, the scouts, the ranger's arms, the knife, the axe, the bow, the arrows and the quiver as model files (`.glb`, made in Blender, see `tools/models/`), with `CREDITS.txt` |
+| `tools/viewer.py` | a viewer for the models: a gallery of a folder's `.glb`/`.gltf` files as pictures (click one to view it, click a folder to go into it), and the model turned with the left mouse button, moved with the right, zoomed with the wheel: `python tools/viewer.py [FOLDER or MODEL.glb]` |
 | `tools/models/animals.py`, `tools/models/kit.py` | build the wolf, fox, bear, doe, stag, goat, squirrel, boar, sow and the farm's two horses (`models/*.glb`) in Blender on the game's own joints: `pip install bpy`, then `python tools/models/animals.py [names]` (add `--preview DIR` for pictures) |
 | `tools/models/rabbit.py` | builds the rabbit (`models/rabbit.glb`) in Blender: `python tools/models/rabbit.py` (add `--preview DIR` for pictures of it) |
 | `tools/models/knife.py` | builds the hunting knife (`models/knife.glb`) in Blender: a plain working knife without a guard, one edge, a dark patina on the steel and a bright honed edge, wooden scales with brass pins: `python tools/models/knife.py` |
