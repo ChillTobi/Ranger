@@ -9,7 +9,7 @@ valley. An old trail climbs beside it to a lookout where a stranger waits, and g
 canyon to the top of the pass, between walls of ice under the glacier, past three orcs and down
 to a far meadow, and beyond it through a forest, over a great river on a wooden bridge, to open
 fields and a farm. From the orcs' place a path follows the glacier north to old diggings in the
-mountain. Behind the tower an old mine goes into the mountain. Day turns into night and back while
+mountain. Round the back of the tower stands what is left of its curtain wall, half way round and fallen at both ends; behind it an old mine goes into the mountain. Day turns into night and back while
 you play.
 
 The game is written in Python on the [Panda3D](https://www.panda3d.org) engine. Every model,
