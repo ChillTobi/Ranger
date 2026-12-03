@@ -891,6 +891,10 @@ def build_armor():
 
 def build_blanket():
     """A rolled blanket, tied with two straps."""
+    from .personfile import read_static
+    f = read_static("models/bedroll.glb")       # (made in Blender: tools/models/tents.py)
+    if f is not None:
+        return f.set_alpha(1.0)
     m = Mesh()
     m.add_mesh(tube([(-0.22, 0, 0.09), (0.22, 0, 0.09)], [0.09, 0.09], segs=12, cap_start=True, cap_end=True,
                     color=(0.55, 0.30, 0.22, 1.0)))
@@ -1013,6 +1017,10 @@ def build_wood():
 
 def build_pot(spoon=True):
     """An iron pot with a bail, and a wooden spoon in it."""
+    from .personfile import read_static
+    f = read_static("models/pot.glb" if spoon else "models/pot_plain.glb")     # (made in Blender: tools/models/pot.py)
+    if f is not None:
+        return f
     iron = (0.17, 0.17, 0.19, 1.0)
     m = lathe([(0.0, 0.0), (0.075, 0.004), (0.110, 0.045), (0.118, 0.095), (0.104, 0.140), (0.108, 0.150),
                (0.108, 0.150), (0.094, 0.150), (0.094, 0.150), (0.098, 0.090), (0.085, 0.050), (0.0, 0.040)],
@@ -1192,6 +1200,10 @@ def build_float():
 
 def build_blanket_flat():
     """The blanket rolled out on the ground: its middle at the origin, its length along Y."""
+    from .personfile import read_static
+    f = read_static("models/blanket.glb")       # (made in Blender: tools/models/tents.py)
+    if f is not None:
+        return f.set_alpha(1.0)
     m = Mesh()
     wool = (0.55, 0.30, 0.22, 1.0)
     cream = (0.74, 0.64, 0.50, 1.0)

@@ -1705,7 +1705,10 @@ class Game(ShowBase):
             for fire in self.world.fires:
                 fx, fy, fz = fire.pos
                 if fire.lit and (px - fx) ** 2 + (py - fy) ** 2 < 90.0 ** 2:
-                    self.effects.smoke((fx, fy, fz + 0.9))
+                    steam = fire.steam_at()
+                    self.effects.smoke((fx, fy, fz + (0.9 if steam is None else 1.15)))
+                    if steam is not None and (px - fx) ** 2 + (py - fy) ** 2 < 40.0 ** 2:
+                        self.effects.steam(steam)
                     if self.rng.random() < 0.6:
                         self.effects.ember((fx, fy, fz + 0.4))
         eye = player.eye_pos()

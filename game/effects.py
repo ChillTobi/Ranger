@@ -1,5 +1,6 @@
 """Small camera facing particles: dust, chips, sparks, splashes, smoke and item glints."""
 
+import math
 import numpy as np
 from panda3d.core import (BitMask32, ColorBlendAttrib, Geom, GeomNode, GeomTriangles, GeomVertexData,
                           OmniBoundingVolume, TransparencyAttrib)
@@ -286,6 +287,16 @@ class Effects:
         v = (rng.normal(0, 0.08) + 0.12, rng.normal(0, 0.08) + 0.06, rng.uniform(0.7, 1.0))
         g = rng.uniform(0.32, 0.42)
         self.soft.spawn(pos, v, 0.10, (g, g, g, 0.30), rng.uniform(2.4, 3.4), -0.05, 0.25, 0.20)
+
+    def steam(self, pos):
+        """A little steam off a simmering pot: white, thin, quick to rise and gone soon."""
+        rng = self.rng
+        for _ in range(2):
+            a, r = rng.uniform(0.0, math.tau), rng.uniform(0.0, 0.10)
+            p = (pos[0] + math.cos(a) * r, pos[1] + math.sin(a) * r, pos[2])
+            v = (rng.normal(0, 0.04) + 0.03, rng.normal(0, 0.04) + 0.02, rng.uniform(0.30, 0.50))
+            g = rng.uniform(0.86, 0.96) * (0.34 + 0.66 * self.daylight)
+            self.soft.spawn(p, v, rng.uniform(0.05, 0.08), (g, g, g, 0.26), rng.uniform(1.0, 1.7), -0.03, 0.5, 0.25)
 
     def pipe_smoke(self, pos, push=(0.0, 0.0, 0.0), n=3, size=0.05):
         """Tobacco smoke: pale, slow, and it hangs in the air for a while."""
