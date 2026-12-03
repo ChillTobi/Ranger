@@ -292,8 +292,9 @@ class Fire:
                 tri += [(a, b, b + segs), (a, b + segs, a + segs)]
         w.add(pos, (0, 0, 1), None, tri, col)
         self.water_np = self.pot_np.attachNewNode(w.to_node("pot_water"))
-        self.water_np.setShader(self.gfx.shaders.get("object"))
-        self.water_np.setTexture(self.gfx.tex.white)
+        self.water_np.setShader(self.gfx.shaders.get("potwater"))
+        self.water_np.setShaderInput("u_pot", LVecBase4f(x, y, top, 0.155))
+        self.water_np.setShaderInput("u_simmer", 1.0 if self.lit else 0.0)
         rng = np.random.default_rng(int(x * 7.0 + y * 3.0) & 0xFFFF)
         for k in range(7):
             a, r = rng.uniform(0.0, math.tau), rng.uniform(0.0, 0.12)
@@ -306,6 +307,7 @@ class Fire:
         self.time += dt
         if self.bubbles and self.pot_np is not None and self.pot is not None:
             hot = self.lit
+            self.water_np.setShaderInput("u_simmer", 1.0 if hot else 0.0)
             for node, ph, speed in self.bubbles:
                 if not hot:
                     node.hide()

@@ -536,8 +536,14 @@ void main() {
     float wdist = distance(v_wpos, u_cam_pos);
     vec3 n1 = texture(u_water_normal, uv * 0.052 + u_time * vec2(0.009, 0.005)).xyz * 2.0 - 1.0;
     vec3 n2 = texture(u_water_normal, uv * 0.019 + u_time * vec2(-0.004, 0.006)).xyz * 2.0 - 1.0;
-    float wstr = mix(0.22, 0.10, clamp(wdist / 120.0, 0.0, 1.0));
-    vec3 n = normalize(vec3((n1.xy + n2.xy) * wstr, 1.0));
+    // close by, the fine ripples the wind raises on the waves (they fade out before they could shimmer)
+    vec3 n3 = texture(u_water_normal, uv * 0.21 + u_time * vec2(0.021, -0.014)).xyz * 2.0 - 1.0;
+    float near = 1.0 - smoothstep(4.0, 26.0, wdist);
+    // gusts: darker patches of rougher water that drift across the lake, calmer stretches between them
+    float gust = texture(u_noise_tex, uv * 0.0061 + u_time * vec2(0.0042, 0.0027)).b;
+    gust = smoothstep(0.30, 0.78, gust);
+    float wstr = mix(0.22, 0.10, clamp(wdist / 120.0, 0.0, 1.0)) * (0.55 + 0.85 * gust);
+    vec3 n = normalize(vec3((n1.xy + n2.xy) * wstr + n3.xy * 0.07 * near * (0.5 + gust), 1.0));
     vec3 v = normalize(u_cam_pos - v_wpos);
     bool under = u_cam_pos.z < u_water.x;
     if (under) n.z = -n.z;
@@ -558,7 +564,15 @@ void main() {
     vec2 cuv = (v_wpos.xy + r.xy * k) * u_cloud.z + u_cloud.xy;
     float cov = cloud_cover(cuv) * smoothstep(0.0, 0.16, r.z);
     sky = mix(sky, u_sun_color * 0.30 + u_amb_sky * 0.9, cov * 0.85);
-    float spec = pow(max(dot(r, u_sun_dir), 0.0), 420.0) * 5.0 * sh;
+    // the sun on the water: a soft sheen, and glints off the ripples (fewer close by, where they were salt)
+    float rs = max(dot(r, u_sun_dir), 0.0);
+    float spec = (pow(rs, 300.0) * 2.6 * (0.45 + 0.55 * smoothstep(3.0, 30.0, wdist)) + pow(rs, 40.0) * 0.10) * sh;
+    if (u_refl.x <= 0.5) {
+        // (no mirror image of the shore: low down, it is the dark of the trees and banks that the water
+        // shows, not the sky)
+        vec3 banks = vec3(0.07, 0.11, 0.06) * (u_sun_color * 0.5 * max(u_sun_dir.z, 0.0) + u_amb_sky * 0.8);
+        sky = mix(banks, sky, smoothstep(0.02, 0.30, r.z));
+    }
 
     vec3 body_c = tonemap(apply_fog(body, v_wpos));
     vec3 refl_c = tonemap(apply_fog(sky, v_wpos));
@@ -576,6 +590,11 @@ void main() {
         refl_c = rc.rgb;
     }
     vec3 col = mix(body_c, refl_c, fres) + u_sun_color * spec * 0.4;
+    // in the shallows the sun, bent by the ripples, plays in bright lines over the bottom
+    float c1 = texture(u_noise_tex, uv * 0.83 + n.xy * 0.35 + u_time * vec2(0.031, 0.018)).g;
+    float c2 = texture(u_noise_tex, uv * 1.37 - n.xy * 0.25 + u_time * vec2(-0.022, 0.027)).r;
+    float caus = smoothstep(0.62, 0.92, 1.0 - abs(c1 - c2) * 2.2) * (1.0 - smoothstep(0.15, 1.3, depth));
+    col += tonemap(u_sun_color * max(u_sun_dir.z, 0.0)) * caus * sh * 0.10 * (1.0 - fres);
     alpha = clamp(smoothstep(0.0, 0.45, shallow) * 0.5 + smoothstep(0.0, 2.2, depth) * 0.42 + fres, 0.0, 1.0);
     // a soft line of foam where the water meets the shore
     float fn = texture(u_noise_tex, uv * 0.11 + u_time * vec2(0.01, -0.007)).a;
@@ -630,12 +649,24 @@ void main() {
     float under = cave_light(v_wpos);          // in a tunnel no sky shines on the water
     float sh = shadow_factor(v_wpos, vec3(0.0, 0.0, 1.0)) * cloud_shadow(v_wpos) * under;
     vec3 light = u_sun_color * max(u_sun_dir.z, 0.0) * sh + u_amb_sky * under;
-    vec3 body = vec3(0.11, 0.24, 0.20) * light * 0.5;
+    // clear water: greenish at the edges where the bed shows through it, deeper and darker toward the
+    // middle of the course, where it is deep (see the alpha below)
+    float mid = 1.0 - pow(abs(v_uv.x - 0.5) * 2.0, 2.0);
+    vec3 body = mix(vec3(0.13, 0.25, 0.17), vec3(0.025, 0.085, 0.085), mid) * light * 0.5;
     vec3 r = reflect(-v, n);
     r.z = abs(r.z);
     vec3 sky = sky_base(r) * under * under;
-    float spec = pow(max(dot(r, u_sun_dir), 0.0), 240.0) * 3.0 * sh;
+    // low down it mirrors the banks and the trees along them, not the sky: that made it milky white
+    vec3 banks = vec3(0.07, 0.11, 0.05) * light * 0.9;
+    sky = mix(banks, sky, smoothstep(0.03, 0.38, r.z));
+    float wdist = distance(v_wpos, u_cam_pos);
+    float spec = pow(max(dot(r, u_sun_dir), 0.0), 240.0) * 3.0 * sh * (0.35 + 0.65 * smoothstep(3.0, 25.0, wdist));
     vec3 col = mix(tonemap(apply_fog(body, v_wpos)), tonemap(apply_fog(sky, v_wpos)), fres) + u_sun_color * spec * 0.4;
+    // the sun playing over the stones of the bed, in lines that run with the water
+    float c1 = texture(u_noise_tex, vec2(v_uv.x * 0.9, v_uv.y * 0.6 - run * 0.5) + n.xy * 0.3).g;
+    float c2 = texture(u_noise_tex, vec2(v_uv.x * 1.6 + 0.2, v_uv.y * 0.9 - run * 0.8) - n.xy * 0.2).r;
+    float caus = smoothstep(0.62, 0.92, 1.0 - abs(c1 - c2) * 2.2);
+    col += tonemap(u_sun_color * max(u_sun_dir.z, 0.0)) * caus * sh * 0.07 * (1.0 - fres);
     // foam: white streaks that run with the water, thick where it falls, a thin line along the banks
     float f1 = texture(u_noise_tex, vec2(v_uv.x * 0.37, v_uv.y * 0.09 - run * 0.11)).a;
     float f2 = texture(u_noise_tex, vec2(v_uv.x * 1.1 + 0.5, v_uv.y * 0.27 - run * 0.36)).r;
@@ -644,7 +675,7 @@ void main() {
     float foam = amount * smoothstep(0.82 - amount * 0.75, 1.02 - amount * 0.55, f1 * 0.6 + f2 * 0.6);
     vec3 white = tonemap(apply_fog(vec3(0.80, 0.84, 0.86) * light * 0.62, v_wpos));
     col = mix(col, white, foam);
-    float alpha = clamp(0.46 + fres * 0.5 + foam * 0.6, 0.0, 1.0) * v_color.a;
+    float alpha = clamp(0.30 + 0.38 * mid + fres * 0.55 + foam * 0.6, 0.0, 1.0) * v_color.a;
     if (v_color.b > 0.5) {
         // falling water: long white threads with darker gaps between them, thinner towards the edges
         float s1 = texture(u_noise_tex, vec2(v_uv.x * 2.1, v_uv.y * 0.035 - run * 0.045)).g;
@@ -655,6 +686,43 @@ void main() {
         alpha = (0.50 + 0.50 * thread) * v_color.a;
     }
     frag_color = vec4(col, alpha);
+}
+"""
+
+# ---------------------------------------------------------------------------- water in a pot
+POT_FS = """
+uniform vec4 u_pot;                // xyz: the middle of the water, w: its radius
+uniform float u_simmer;            // 0: still .. 1: simmering on the fire
+in vec3 v_wpos;
+in vec4 v_color;
+in vec2 v_uv;
+out vec4 frag_color;
+
+void main() {
+    vec2 d = v_wpos.xy - u_pot.xy;
+    float r = length(d) / u_pot.w;
+    vec2 dir = d / max(length(d), 0.0001);
+    float t = u_time;
+    // rings running out from the middle where it boils, and a jostle of small waves over them
+    float ring = sin(r * 34.0 - t * 7.0) * u_simmer;
+    vec2 j1 = texture(u_noise_tex, v_wpos.xy * 2.7 + t * vec2(0.08, -0.05)).rg - 0.5;
+    vec2 j2 = texture(u_noise_tex, v_wpos.xy * 6.9 - t * vec2(0.12, 0.10)).ba - 0.5;
+    vec2 tilt = dir * ring * 0.09 + (j1 * 0.6 + j2 * 0.4) * (0.06 + 0.40 * u_simmer);
+    tilt += dir * smoothstep(0.84, 1.0, r) * 0.55;          // the edge climbs the iron a little
+    vec3 n = normalize(vec3(tilt, 1.0));
+    vec3 v = normalize(u_cam_pos - v_wpos);
+    float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+    float sh = shadow_factor(v_wpos, vec3(0.0, 0.0, 1.0));
+    // looking into it: dark, the black of the pot under it, lit by the sun and the fire beside it
+    vec3 body = shade(vec3(0.030, 0.034, 0.032), n, v_wpos, 0.0, 0.0);
+    vec3 rr = reflect(-v, n);
+    rr.z = abs(rr.z);
+    vec3 sky = sky_base(rr);
+    vec3 light = u_sun_color * max(u_sun_dir.z, 0.0) * sh + u_amb_sky;
+    sky = mix(vec3(0.05, 0.045, 0.04) * light, sky, smoothstep(0.08, 0.55, rr.z));   // low: its own iron wall
+    float spec = pow(max(dot(rr, u_sun_dir), 0.0), 180.0) * 3.0 * sh;
+    vec3 col = mix(body, sky, fres) + u_sun_color * spec * 0.5;
+    frag_color = vec4(tonemap(apply_fog(col, v_wpos)), 1.0);
 }
 """
 
@@ -805,6 +873,8 @@ class ShaderLib:
             return _build(WATER_VS, WATER_FS, [], fs_extra=LIGHTING)
         if name == "stream":
             return _build(STREAM_VS, STREAM_FS, [], fs_extra=LIGHTING)
+        if name == "potwater":
+            return _build(STREAM_VS, POT_FS, [], fs_extra=LIGHTING)
         if name == "sky":
             return _build(SKY_VS, SKY_FS, [], fs_extra=LIGHTING)
         if name == "sprite":
