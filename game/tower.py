@@ -8,7 +8,7 @@ import math
 import numpy as np
 
 from . import config as cfg
-from .mathutil import mat_chain, mat_rot_x, mat_rot_z, mat_translate
+from .mathutil import mat_chain, mat_rot_x, mat_rot_z, mat_scale, mat_translate
 from .meshgen import Mesh, blob, box, lathe
 
 RI = 3.4                    # inner radius
@@ -424,20 +424,29 @@ class Tower:
             b.transform(mat_chain(mat_translate(x, y, z), mat_rot_z(am + ANG0)))
             wood.add_mesh(b)
         colliders = []
+        stores = Mesh()                             # the barrels and crates from their model files
         for am, r, kind in ((262.0, 2.55, "barrel"), (277.0, 2.6, "crate"), (289.0, 2.45, "barrel"),
                             (300.0, 2.55, "crate")):
             x, y, z = self.point(am, r, 0.04)
+            f = store_model(kind)
             if kind == "barrel":
-                m = make_barrel()
+                m = f if f is not None else make_barrel()
                 m.transform(mat_chain(mat_translate(x, y, z), mat_rot_z(rng.random() * 360.0)))
                 colliders.append(Collider(x, y, 0.40, z, z + 0.95, "prop"))
             else:
                 s = rng.uniform(0.7, 0.9)
-                m = box(s, s, s, (0, 0, s * 0.5), uv_scale=1.2)
-                m.tint((0.92, 0.86, 0.74))
+                if f is not None:
+                    m = f.transform(mat_scale(s / 0.8, s / 0.8, s / 0.7))
+                else:
+                    m = box(s, s, s, (0, 0, s * 0.5), uv_scale=1.2)
+                    m.tint((0.92, 0.86, 0.74))
                 m.transform(mat_chain(mat_translate(x, y, z), mat_rot_z(rng.random() * 90.0)))
                 colliders.append(Collider(x, y, s * 0.62, z, z + s, "prop"))
-            wood.add_mesh(m)
+            (stores if f is not None else wood).add_mesh(m)
+        if len(stores.pos):
+            st_np = parent.attachNewNode(stores.to_node("tower_stores"))
+            st_np.setShader(gfx.shaders.get("object"))
+            st_np.setTexture(gfx.tex.white)
         wood_np = parent.attachNewNode(wood.to_node("tower_wood"))
         wood_np.setShader(gfx.shaders.get("object"))
         wood_np.setTexture(gfx.tex.wood)
@@ -507,6 +516,19 @@ class Tower:
 
     def _ground(self, x, y):
         return self._terrain.height(x, y)
+
+
+_STORES = {}
+
+
+def store_model(kind):
+    """The barrel or the crate from its model file (made in Blender: tools/models/stores.py, standing on the
+    ground at the origin, coloured in its vertices: draw it with the white texture), or None."""
+    if kind not in _STORES:
+        from .personfile import read_static
+        _STORES[kind] = read_static("models/%s.glb" % kind)
+    m = _STORES[kind]
+    return m.copy() if m is not None else None
 
 
 def make_barrel():

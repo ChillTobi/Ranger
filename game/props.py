@@ -9,7 +9,7 @@ from .mathutil import mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_scale, mat
 from .meshgen import Mesh, blob, box, card, cylinder, disc, flame_cards, quad, tube
 from .texgen import bark_u
 from .stats import FIRE
-from .tower import make_barrel
+from .tower import make_barrel, store_model
 from .vegetation import Collider, make_log, make_stump
 
 
@@ -485,15 +485,19 @@ class Camp:
         gear.transform(tm)
         bp = tm @ np.array([0.1, 0.45, 0.12, 1.0])
         self.bed_pos = (float(bp[0]), float(bp[1]), float(bp[2]))
-        barrel = make_barrel()
+        # the barrel and the crate: from their model files (tools/models/stores.py), else built here
+        barrel = store_model("barrel")
         bx, by = x - 5.3, y + 1.4
-        barrel.transform(mat_translate(bx, by, z))
-        gear.add_mesh(barrel)
+        (self.bedding if barrel is not None else gear).add_mesh(
+            (barrel if barrel is not None else make_barrel()).transform(mat_chain(mat_translate(bx, by, z), mat_rot_z(40.0))))
         self.colliders.append(Collider(bx, by, 0.42, z, z + 0.95, "prop"))
-        crate = box(0.8, 0.8, 0.7, (0, 0, 0.35), (0.9, 0.84, 0.72, 1.0), uv_scale=1.2)
+        crate = store_model("crate")
         cx2, cy2 = x - 5.0, y + 0.3
-        crate.transform(mat_chain(mat_translate(cx2, cy2, z), mat_rot_z(18.0)))
-        gear.add_mesh(crate)
+        if crate is None:
+            crate = box(0.8, 0.8, 0.7, (0, 0, 0.35), (0.9, 0.84, 0.72, 1.0), uv_scale=1.2)
+            gear.add_mesh(crate.transform(mat_chain(mat_translate(cx2, cy2, z), mat_rot_z(18.0))))
+        else:
+            self.bedding.add_mesh(crate.transform(mat_chain(mat_translate(cx2, cy2, z), mat_rot_z(18.0))))
         self.colliders.append(Collider(cx2, cy2, 0.52, z, z + 0.7, "prop"))
         gear_np = self.root.attachNewNode(gear.to_node("camp_gear"))
         gear_np.setShader(gfx.shaders.get("object"))
