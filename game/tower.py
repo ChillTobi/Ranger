@@ -1,5 +1,7 @@
 """The old ruined watch tower: a hollow stone shell with a doorway, a stair that winds up
-the inner wall to what is left of the upper floor, and a broken, climbable wall top.
+the inner wall to what is left of the upper floor, and a broken, climbable wall top. Round its back, five
+metres out, what is left of the curtain wall that once ringed it: five metres high, half way round, its
+ends crumbled down to the ground, broken stones lying along both its sides.
 
 The mesh and the collision are built from the same description (annular sector blocks),
 so what the player sees is what stops them."""
@@ -34,12 +36,21 @@ LEDGE_A0 = STAIR_A1
 LEDGE_A1 = LEDGE_A0 + LEDGE_COLS * COL_DEG
 LEDGE_RIN = 1.0
 
-# wall height above the doorway centre, going counter clockwise
-_PROFILE = [(0.0, 6.4), (30.0, 8.0), (70.0, 11.2), (120.0, 12.8), (170.0, 12.4), (215.0, 10.0),
-            (245.0, 7.2), (251.0, 6.0), (360.0, 6.4)]
+# wall height above the doorway centre, going counter clockwise (the parapet round the upper floor stays low)
+TALLER = 5.0                # the user's wish: the tower five metres higher than it was
+_PROFILE = [(a, h + TALLER) for a, h in ((0.0, 6.4), (30.0, 8.0), (70.0, 11.2), (120.0, 12.8), (170.0, 12.4),
+                                          (215.0, 10.0), (245.0, 7.2), (251.0, 6.0), (360.0, 6.4))]
 _PARAPET = [6.0, 5.6, 5.6, 5.2, 5.2, 5.6, 6.0, 5.6, 5.2, 5.6, 6.0]
 
 STONE = (0.92, 0.90, 0.86, 1.0)
+
+# the fallen curtain wall: from where to where round the back (angles relative to column 0, between the
+# mine track behind the tower and the lake path to its door), how far out, how thick, how high
+CURTAIN_A0, CURTAIN_A1 = 177.0, 351.0
+CURTAIN_R0 = RO + 5.0
+CURTAIN_R1 = CURTAIN_R0 + 1.0
+CURTAIN_H = 5.0
+CURTAIN_FALL = 32.0         # degrees over which each end crumbles down to the ground
 
 
 def _profile(phi):
@@ -373,7 +384,8 @@ class Tower:
                 self._block(stone, a0 + 1.0, a1 - 1.0, zc, zc + ROW, r0=RO - 0.05, r1=RO + rng.uniform(0.04, 0.09),
                             shade=shade * 1.06, faces="otbse")
         # ---- arrow slits (painted dark, set into a shallow frame)
-        for i, zc in ((9, 3.4), (17, 7.6), (25, 3.8), (31, 8.4), (41, 2.6), (13, 9.6)):
+        for i, zc in ((9, 3.4), (17, 7.6), (25, 3.8), (31, 8.4), (41, 2.6), (13, 9.6), (21, 12.6), (15, 14.4),
+                      (27, 13.8), (7, 12.0)):
             if tops[i] < zc + 1.4:
                 continue
             am = (i + 0.5) * COL_DEG
@@ -456,7 +468,7 @@ class Tower:
         rocks = Mesh()
         for _ in range(26):
             am = rng.uniform(60.0, 330.0)
-            r = RO + rng.uniform(0.5, 5.5)
+            r = RO + rng.uniform(0.5, 4.2)               # (inside the curtain wall)
             x, y, _z = self.point(am, r)
             z = self._ground(x, y)
             if rng.random() < 0.6:
@@ -497,10 +509,12 @@ class Tower:
         rock_np.setShader(gfx.shaders.get("object"))
         rock_np.setTexture(gfx.tex.rock)
 
+        colliders += self._curtain(gfx, parent, rng)
+
         # ---- ivy climbing the outside
         if vegetation is not None:
             rect = atlas_rect(LEAF_CELLS, "bush")
-            for am, hmax in ((75.0, 7.5), (140.0, 9.0), (200.0, 6.0), (318.0, 4.2), (20.0, 5.0)):
+            for am, hmax in ((75.0, 9.5), (140.0, 12.0), (200.0, 7.0), (318.0, 4.2), (20.0, 5.0)):
                 z = 0.2
                 a = am
                 while z < hmax:
@@ -516,6 +530,114 @@ class Tower:
 
     def _ground(self, x, y):
         return self._terrain.height(x, y)
+
+    def curtain_top(self, rel_deg):
+        """How high the curtain wall stands (above the tower's base) at an angle; 0 where there is none."""
+        if not CURTAIN_A0 <= rel_deg <= CURTAIN_A1:
+            return 0.0
+        d = min(rel_deg - CURTAIN_A0, CURTAIN_A1 - rel_deg)
+        t = min(1.0, d / CURTAIN_FALL)
+        # (crumbled: down to the ground at the ends, steeply at first, then in a long slope of fallen courses)
+        return CURTAIN_H * (t ** 1.4) * (0.75 + 0.25 * t)
+
+    def _curtain(self, gfx, parent, rng):
+        """The fallen curtain wall round the back of the tower: courses of stone five metres high, half way
+        round, its top broken and ragged; at each end it crumbles down, column after column lower, to a stub
+        on the ground. Broken stones lie along both sides of it, the most where it has come down."""
+        from .vegetation import Collider
+        wall = Mesh()
+        colliders = []
+        step = 2.4                                      # degrees a column (about 0.42 m at the wall)
+        n = int(round((CURTAIN_A1 - CURTAIN_A0) / step))
+        rm = (CURTAIN_R0 + CURTAIN_R1) * 0.5
+        tops, foots = [], []
+        # the broken top: not battlements but a wandering line, the courses gone a few at a time, with a
+        # notch here and there where more has fallen out
+        drift = 0.0
+        for i in range(n):
+            a0 = CURTAIN_A0 + i * step
+            am = a0 + step * 0.5
+            ground = [self._ground(*self.point(a, r)[:2]) - self.base for a in (a0, a0 + step)
+                      for r in (CURTAIN_R0, CURTAIN_R1)]
+            if rng.random() < 0.35:
+                drift = min(0.4, max(-1.6, drift + rng.choice([-0.4, 0.4])))
+            h = self.curtain_top(am)
+            if h > 0.6:
+                h += drift * min(1.0, h / 2.5)
+                if rng.random() < 0.06:
+                    h -= rng.uniform(0.8, 1.6)
+            top = max(sum(ground) / 4.0 + round(h / ROW) * ROW, max(ground) + 0.25)
+            tops.append(top)
+            foots.append(min(ground) - 0.6)
+        for i in range(n):
+            a0 = CURTAIN_A0 + i * step
+            a1 = a0 + step
+            top, foot = tops[i], foots[i]
+            faces = "oit"
+            if i == 0 or tops[i - 1] < top:
+                faces += "s"
+            if i == n - 1 or tops[i + 1] < top:
+                faces += "e"
+            shade = rng.uniform(0.84, 1.0)
+            z = foot
+            while z < top - 1e-6:                       # (in lifts, so that the light falls on it course by course)
+                z2 = min(z + 1.6, top)
+                f = faces.replace("t", "") if z2 < top - 1e-6 else faces
+                self._block(wall, a0, a1, z, z2, r0=CURTAIN_R0, r1=CURTAIN_R1,
+                            shade=shade * (0.88 + 0.12 * min(max(z, 0.0) / 2.0, 1.0)), faces=f)
+                z = z2
+            # a stone or two standing proud of the faces, a loose one sitting on the broken top
+            if rng.random() < 0.35 and top > 1.2:
+                zc = round(rng.uniform(0.4, top - 0.6) / ROW) * ROW
+                side = rng.random() < 0.5
+                self._block(wall, a0 + 0.3, a1 - 0.3, zc, zc + ROW,
+                            r0=(CURTAIN_R1 - 0.05) if side else (CURTAIN_R0 - rng.uniform(0.04, 0.08)),
+                            r1=(CURTAIN_R1 + rng.uniform(0.04, 0.08)) if side else (CURTAIN_R0 + 0.05),
+                            shade=shade * 1.06, faces="oitbse")
+            if rng.random() < 0.25 and top > 1.0:
+                ra = rng.uniform(CURTAIN_R0 + 0.15, CURTAIN_R1 - 0.45)
+                self._block(wall, a0 + 0.2, a1 - 0.6, top, top + ROW * rng.uniform(0.6, 1.0), r0=ra, r1=ra + 0.35,
+                            shade=shade * 0.95, faces="oitbse")
+        # the colliders: a row of posts along the wall, as high as it stands (the low stubs at its ends can
+        # be stepped over)
+        a = CURTAIN_A0
+        while a <= CURTAIN_A1:
+            i = min(int((a - CURTAIN_A0) / step), n - 1)
+            x, y, _z = self.point(a, rm)
+            if tops[i] > 0.45:
+                colliders.append(Collider(x, y, 0.56, self.base + foots[i], self.base + tops[i], "rock"))
+            a += 2.4
+        wall_np = parent.attachNewNode(wall.to_node("curtain_wall"))
+        wall_np.setShader(gfx.shaders.get("object"))
+        wall_np.setTexture(gfx.tex.stone)
+
+        # ---- broken stones: squared blocks fallen from it, lying along both sides, thickest where it came down
+        rubble = Mesh()
+        for _ in range(70):
+            am = rng.uniform(CURTAIN_A0 - 6.0, CURTAIN_A1 + 6.0)
+            missing = CURTAIN_H - self.curtain_top(min(max(am, CURTAIN_A0), CURTAIN_A1))
+            if rng.random() > 0.35 + 0.65 * missing / CURTAIN_H:
+                am = rng.uniform(CURTAIN_A0 + CURTAIN_FALL * 0.4, CURTAIN_A1 - CURTAIN_FALL * 0.4)
+            out = rng.random() < 0.6
+            r = (CURTAIN_R1 + rng.uniform(0.2, 3.2)) if out else (CURTAIN_R0 - rng.uniform(0.2, 2.2))
+            x, y, _z = self.point(am, r)
+            z = self._ground(x, y)
+            big = rng.random() < 0.15
+            if big:                                     # a slab of several courses come down whole
+                sx, sy, sz = rng.uniform(1.0, 1.8), rng.uniform(0.7, 1.0), rng.uniform(0.6, 0.9)
+            else:
+                sx, sy, sz = rng.uniform(0.3, 0.7), rng.uniform(0.25, 0.5), rng.uniform(0.2, 0.4)
+            m = box(sx, sy, sz, uv_scale=0.5)
+            m.tint((0.86, 0.84, 0.79) if rng.random() < 0.7 else (0.74, 0.73, 0.69))
+            m.transform(mat_chain(mat_translate(x, y, z + sz * 0.22), mat_rot_z(rng.random() * 360.0),
+                                  mat_rot_x(rng.normal(0, 18 if not big else 10))))
+            rubble.add_mesh(m)
+            if max(sx, sy) > 0.6:
+                colliders.append(Collider(x, y, max(sx, sy) * 0.5, z - 0.3, z + sz * 0.75, "rock"))
+        rub_np = parent.attachNewNode(rubble.to_node("curtain_rubble"))
+        rub_np.setShader(gfx.shaders.get("object"))
+        rub_np.setTexture(gfx.tex.stone)
+        return colliders
 
 
 _STORES = {}
