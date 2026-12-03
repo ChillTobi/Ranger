@@ -192,22 +192,24 @@ LOOKS = {
                    eye_size=1.25,
                    scout_knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10), scarf=(0.20, 0.36, 0.64), detail=True,
                    seed=23, file="models/nareen.glb"),
-    # the farm east of the fields (the user's wish): dark-skinned folk. Amara keeps the kitchen: a long dress
-    # with an apron, black hair loose down to her hips
-    "farmwife": dict(skin=(0.36, 0.24, 0.17), hair=(0.05, 0.045, 0.045), tunic=(0.58, 0.36, 0.20),
-                     sleeves=(0.60, 0.40, 0.24), trousers=(0.40, 0.26, 0.16), boots=(0.20, 0.14, 0.10),
-                     belt=(0.80, 0.76, 0.66), robe=True, skirt=(0.50, 0.30, 0.17), hair_hips=True,
-                     apron=(0.86, 0.83, 0.74), eyes=(0.12, 0.08, 0.06), build=0.92),
+    # the farm east of the fields (the user's wish): brown-skinned folk (a little lighter, the user's wish too).
+    # Amara keeps the kitchen: a long dress of a deep madder red with an apron, black hair loose down to her hips
+    "farmwife": dict(skin=(0.50, 0.34, 0.24), hair=(0.05, 0.045, 0.045), tunic=(0.56, 0.24, 0.15),
+                     sleeves=(0.58, 0.27, 0.17), trousers=(0.40, 0.26, 0.16), boots=(0.20, 0.14, 0.10),
+                     belt=(0.80, 0.76, 0.66), robe=True, skirt=(0.46, 0.20, 0.13), hair_hips=True,
+                     apron=(0.86, 0.83, 0.74), eyes=(0.12, 0.08, 0.06), build=0.92,
+                     file="models/amara.glb"),
     # Bram, the farmer: bald, a wide-brimmed hat of felt, a linen shirt with rolled sleeves, braces
-    "farmer": dict(skin=(0.33, 0.22, 0.15), hair=(0.06, 0.05, 0.05), tunic=(0.80, 0.76, 0.64),
+    "farmer": dict(skin=(0.47, 0.32, 0.22), hair=(0.06, 0.05, 0.05), tunic=(0.80, 0.76, 0.64),
                    sleeves=(0.80, 0.76, 0.64), trousers=(0.34, 0.27, 0.18), boots=(0.22, 0.16, 0.11),
                    belt=(0.30, 0.20, 0.12), bald=True, hat=(0.30, 0.24, 0.17), hat_style="brim",
-                   short_tunic=True, braces=(0.28, 0.20, 0.12), eyes=(0.12, 0.08, 0.06), build=1.06),
+                   short_tunic=True, braces=(0.28, 0.20, 0.12), eyes=(0.12, 0.08, 0.06), build=1.06,
+                   file="models/bram.glb"),
     # Tiko, their son: short black hair under a straw hat, a blue-grey shirt
-    "farmboy": dict(skin=(0.35, 0.235, 0.16), hair=(0.04, 0.035, 0.035), tunic=(0.42, 0.50, 0.58),
+    "farmboy": dict(skin=(0.49, 0.335, 0.235), hair=(0.04, 0.035, 0.035), tunic=(0.42, 0.50, 0.58),
                     sleeves=(0.42, 0.50, 0.58), trousers=(0.36, 0.30, 0.22), boots=(0.24, 0.17, 0.11),
                     belt=(0.30, 0.20, 0.12), hat=(0.88, 0.76, 0.46), hat_style="straw", short_tunic=True,
-                    eyes=(0.12, 0.08, 0.06), build=0.88),
+                    eyes=(0.12, 0.08, 0.06), build=0.88, file="models/tiko.glb"),
     "bandit": dict(skin=(0.78, 0.60, 0.48), hair=(0.12, 0.10, 0.09), tunic=(0.22, 0.20, 0.19),
                    sleeves=(0.30, 0.24, 0.20), trousers=(0.20, 0.18, 0.16), boots=(0.12, 0.10, 0.09),
                    belt=(0.32, 0.12, 0.10), hood=(0.17, 0.15, 0.15), mask=(0.34, 0.10, 0.09),
