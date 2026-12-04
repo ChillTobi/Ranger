@@ -46,12 +46,13 @@ OUT = os.path.join(kit.ROOT, "models")
 CZ = 1.668                  # the middle of the head (humanoid.py)
 WHO = dict(rayna="scout", nareen="scout2", garrick="hunter", mira="herbalist", lilly="lilly", oswin="elder",
            amara="farmwife", bram="farmer", tiko="farmboy",
-           bandit="bandit", bandit_archer="bandit_archer", bandit_brute="bandit_brute", selene="witch")
+           bandit="bandit", bandit_archer="bandit_archer", bandit_brute="bandit_brute", selene="witch",
+           ranger="ranger", ranger_f="ranger_f")
 # what the looks do not say: a man's face and shoulders, an old one's, a grown woman's figure
 PEOPLE = dict(garrick=dict(male=True), oswin=dict(male=True, old=True), mira=dict(bust=True), amara=dict(bust=True),
               bram=dict(male=True, rolled=True), tiko=dict(rolled=True),
               bandit=dict(male=True), bandit_archer=dict(male=True), bandit_brute=dict(male=True),
-              selene=dict(bust=True))
+              selene=dict(bust=True), ranger=dict(male=True), ranger_f=dict(bust=True))
 
 # the parts, each with its own number (a vertex attribute, so the colours and weights know what a vertex is)
 TORSO, HEAD, LEG_L, LEG_R, ARM_L, ARM_R, HAIR, CUIRASS, SKIRT, EYE_L, EYE_R, LID_L, LID_R, BROW_L, BROW_R, \
@@ -353,10 +354,10 @@ def build(name):
             pts.append((x, skull_y(x * 0.98, z, CZ) + 0.0030 - 0.004 * t, z))
         parts.append(part([curve(pts, [0.0006, 0.0011, 0.0013, 0.0013, 0.0012, 0.0011, 0.0008, 0.0004], 2)], SCAR))
 
-    if not look.get("hood"):                            # (under a hood the hair does not show)
+    if not look.get("hood") or look.get("hood_down"):   # (under a hood the hair does not show)
         parts += hair(look, who)
     if look.get("hood"):
-        parts += hood()
+        parts += hood(look.get("hood_down", False))
     if look.get("mask"):
         parts += face_mask(e, male)
     if look.get("helmet"):
@@ -528,8 +529,20 @@ def sheet_tube(prof, segs, name, yc=0.0):
     return ob
 
 
-def hood():
-    """A bandit's hood: a cowl over the head, open round the face, and its cape over the shoulders."""
+def hood(down=False):
+    """A bandit's hood: a cowl over the head, open round the face, and its cape over the shoulders. Down (the
+    ranger's): the cape, and the cowl lying folded behind the neck."""
+    if down:
+        cape = sheet_tube([(1.415, 0.250, 0.158), (1.455, 0.243, 0.152), (1.50, 0.192, 0.132), (1.55, 0.112, 0.106),
+                           (1.585, 0.080, 0.084)], 36, "cape", yc=-0.006)
+        sub = cape.modifiers.new("s", "SUBSURF")
+        sub.levels = 1
+        bpy.context.view_layer.objects.active = cape
+        bpy.ops.object.modifier_apply(modifier=sub.name)
+        solid(cape, 0.006, 1.0)
+        roll = [blob((0.0, -0.105, 1.545), (0.105, 0.060, 0.050), segs=28, rings=16),
+                blob((0.0, -0.145, 1.505), (0.085, 0.040, 0.060), segs=24, rings=14)]
+        return [part([cape] + roll, HOOD, 0.004, 2400)]
     cowl = blob((0.0, -0.006, CZ + 0.022), (0.113, 0.126, 0.136), segs=36, rings=26)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     cut(cowl, lambda c: c.z < CZ - 0.095 or

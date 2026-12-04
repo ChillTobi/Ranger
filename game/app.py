@@ -802,7 +802,10 @@ class Game(ShowBase):
         self.hud.set_prompt("")
         self.sound.play("body_fall", delay=0.5)
 
-    def new_game(self):
+    def new_game(self, sex=None):
+        """sex: "man" or "woman" (the menu asks); None keeps who the ranger was."""
+        if sex is not None:
+            self.player.set_sex(sex)
         self._reset_world()
         self.player.reset()
         self.creatures.spawn_all()

@@ -50,8 +50,9 @@ class Player:
         gfx = game.gfx
         self.inventory = Inventory()
         self.view = ViewModel(gfx)
-        self.body = Humanoid(gfx, gfx.render, "ranger")
-        self.body.set_first_person(True)
+        self.sex = None                     # "man" or "woman": chosen for a new game (set_sex)
+        self.body = None
+        self.set_sex("man")
         hide = BitMask32(cfg.MASK_MAIN)
         self.body_items = {"knife": make_item(gfx, "knife"), "axe": make_item(gfx, "axe"),
                            "stick": make_item(gfx, "rabbit_stick"), "spear": make_item(gfx, "javelin"),
@@ -65,6 +66,27 @@ class Player:
         self.float.setScale(2.4)                            # larger than life, to be seen from the shore
         self.float.hide()
         self.reset()
+
+    # ------------------------------------------------------------------ who the ranger is
+    def set_sex(self, sex):
+        """The ranger as a man or as a woman: the body seen in the shadow, in the lake's mirror and when he or
+        she looks down (models/ranger.glb or ranger_f.glb)."""
+        sex = "woman" if sex == "woman" else "man"
+        if sex == self.sex and self.body is not None:
+            return
+        self.sex = sex
+        old = self.body
+        gfx = self.game.gfx
+        self.body = Humanoid(gfx, gfx.render, "ranger_f" if sex == "woman" else "ranger")
+        self.body.set_first_person(True)
+        if old is not None:
+            for side in list(old.held):                 # (what it held goes into the new hands)
+                old.hold(side, None)
+            if old.root.isHidden():
+                self.body.root.hide()
+            old.destroy()
+            self._body_weapon = None
+            self._sync_body_weapon()
 
     # ------------------------------------------------------------------ state
     def reset(self, x=None, y=None, yaw=None):
@@ -2032,9 +2054,11 @@ class Player:
                 "buffs": {k: [v[0], round(v[1], 1)] for k, v in self.buffs.items()},
                 "breath": round(self.breath, 3),
                 "edge": {k: round(v, 3) for k, v in self.edge.items()}, "arrow_kind": self.arrow_kind,
-                "bow_ups": sorted(self.bow_ups), "axe_ups": sorted(self.axe_ups), "inventory": self.inventory.to_save()}
+                "bow_ups": sorted(self.bow_ups), "axe_ups": sorted(self.axe_ups), "inventory": self.inventory.to_save(),
+                "sex": self.sex}
 
     def from_save(self, d):
+        self.set_sex(d.get("sex", "man"))               # (a game saved before the choice: a man)
         self.reset(float(d["x"]), float(d["y"]), float(d.get("yaw", 0.0)))
         self.z = float(d.get("z", self.z))
         self.pitch = float(d.get("pitch", 0.0))
