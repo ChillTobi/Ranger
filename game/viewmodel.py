@@ -339,8 +339,10 @@ PIPE_CURL = 0.60                        # how far the fingers close round it
 # the bomb lies in the hand: its pot on the fingers, a little forward of the grip, the fuse up
 GRIP_BOMB = LMatrix4f.scaleMat(0.72) * LMatrix4f.translateMat(0.0, 0.030, 0.022) * GRIP_R
 GRIP_PIPE = LMatrix4f(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, PIPE_AT[0], PIPE_AT[1], PIPE_AT[2], 1)
-# (the hand holds the bow a little below its middle, so that the arrow lies on top of the fist)
-GRIP_L_BOW = LMatrix4f(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0.044, 0.066, -0.029, 1)
+# (the hand holds the bow below its middle, the grip's upper end at the top of the fist, so that the arrow,
+# on the rest above the grip, lies on the fist (on the index finger and the thumb) and not above it)
+BOW_HAND_UP = 0.076         # how much higher on the bow the hand holds it than it did (it held it too low)
+GRIP_L_BOW = LMatrix4f(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0.044 - BOW_HAND_UP, 0.066, -0.029, 1)
 ARROW_REST_X = -0.017        # the arrow lies on the left side of the stave, on the rest above the grip
 ARROW_REST_Z = BOW_NOCK_Z    # (not through the bow hand)
 
@@ -359,6 +361,14 @@ def _fist_r(pos, kn=(-0.22, 0.90, 0.38), th=(-0.38, -0.25, 0.89)):
 
 def _fist_l(pos, kn=(0.22, 0.90, 0.38), th=(0.38, -0.25, 0.89)):
     return hand(L, pos, th, kn, 1.0)
+
+
+def _bow_l(pos, th, kn):
+    """The bow hand, BOW_HAND_UP further up the bow (along the thumb: the hand's X, the bow's length), so that
+    with GRIP_L_BOW the bow itself stays where it was and the fist comes up under the arrow."""
+    t = LVector3f(*th)
+    t.normalize()
+    return hand(L, tuple(LVector3f(*pos) + t * BOW_HAND_UP), th, kn)
 
 
 REST_L = hand(L, (-0.25, 0.33, -0.30), (0.5, 0.5, 0.7), (0.2, 0.85, 0.3), 0.45, 0.3)
@@ -410,11 +420,12 @@ POSES = {
         "charge": _p(hand(R, (0.29, 0.33, 0.03), (0.34, -0.38, 0.86), (0.0, 0.90, 0.44)), REST_L),
     },
     "bow": {
-        # carried low on the right and canted; drawn, it comes to the middle and stands upright
-        "idle": _p(REST_R, hand(L, (0.13, 0.52, -0.20), (0.74, 0.10, 0.66), (0.06, 0.98, 0.12))),
-        "sprint": _p(REST_R, hand(L, (0.06, 0.44, -0.26), (0.86, 0.15, 0.48), (0.04, 0.96, 0.28))),
-        "draw": _p(REST_R, hand(L, (0.035, 0.66, -0.100), (0.05, 0.03, 0.998), (-0.106, 0.993, 0.045))),
-        "block": _p(REST_R, hand(L, (0.13, 0.52, -0.20), (0.74, 0.10, 0.66), (0.06, 0.98, 0.12))),
+        # carried low on the right and canted; drawn, it comes to the middle and stands upright (the bow
+        # hand's poses are where the bow is: _bow_l moves the hand up it, so that the bow stays where it was)
+        "idle": _p(REST_R, _bow_l((0.13, 0.52, -0.20), (0.74, 0.10, 0.66), (0.06, 0.98, 0.12))),
+        "sprint": _p(REST_R, _bow_l((0.06, 0.44, -0.26), (0.86, 0.15, 0.48), (0.04, 0.96, 0.28))),
+        "draw": _p(REST_R, _bow_l((0.035, 0.66, -0.100), (0.05, 0.03, 0.998), (-0.106, 0.993, 0.045))),
+        "block": _p(REST_R, _bow_l((0.13, 0.52, -0.20), (0.74, 0.10, 0.66), (0.06, 0.98, 0.12))),
     },
 }
 
