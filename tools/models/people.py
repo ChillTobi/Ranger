@@ -430,7 +430,10 @@ def build(name):
     if look.get("vest"):
         parts += vest(k)
     if look.get("cloak"):
-        parts += cloak(robe, k)
+        cl = cloak(robe, k)
+        if look.get("gold"):                    # (Selene's cloak has no clasp over her necklace)
+            bpy.data.objects.remove(cl.pop(), do_unlink=True)
+        parts += cl
 
     # ---- the scarf: a roll round the neck, a knot at the left of the throat, two ends hanging
     if look.get("scarf"):
