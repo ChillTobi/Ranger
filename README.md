@@ -29,7 +29,7 @@ the land is shaped once and stored in the `cache` folder (about 70 MB). Later st
 6 seconds. After a change to the game's code the part it concerns is made once more.
 
 When you start a new game (**New** in the menu) you choose who the ranger is: **a man** (short
-brown hair and a beard) or **a woman** (brown hair bound in a tail). Both wear the ranger's green
+brown hair, clean-shaven, heavy brows) or **a woman** (brown hair bound in a tail). Both wear the ranger's green
 tunic with the hood down on the shoulders, bracers, a knife on the belt and the quiver on the back
 (`models/ranger.glb` and `models/ranger_f.glb`). You see the body in your shadow, in the lake's
 mirror and when you look down. The choice is kept in the saved game (a game saved before it loads

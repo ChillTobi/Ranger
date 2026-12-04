@@ -210,7 +210,7 @@ def nose(p, male=False):
     return np.where(front, smax(y, shape, 0.0060), y)
 
 
-def sculpted_head(e, male=False, old=False):
+def sculpted_head(e, male=False, old=False, edgy=False):
     """The skull and the face, sculpted from one dense sphere by moving its points: the jaw narrowed and
     brought forward, cheekbones, brows and chin pushed out, the sockets of the eyes, the hollows under the
     cheekbones and under the lower lip pressed in, a groove along the line between the lips."""
@@ -241,7 +241,8 @@ def sculpted_head(e, male=False, old=False):
     nrm = u / np.array([rx, ry, rz])
     nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
     below = np.clip(-u[:, 2], 0.0, 1.0)
-    p[:, 0] = c[0] + (p[:, 0] - c[0]) * (1.0 - (0.20 if male else 0.30) * below ** 1.5)   # the jaw narrows
+    narrow = (0.14 if edgy else 0.20) if male else (0.26 if edgy else 0.30)
+    p[:, 0] = c[0] + (p[:, 0] - c[0]) * (1.0 - narrow * below ** 1.5)   # the jaw narrows
     p[:, 1] += 0.012 * below                                                   # ... and comes a little forward
 
     def bump(centre, sigma, amount):
@@ -258,6 +259,13 @@ def sculpted_head(e, male=False, old=False):
         for s in (-1.0, 1.0):
             out += bump((s * 0.030, 0.104, CZ + 0.040), 0.016, 0.0040)         # a heavier brow
             out += bump((s * 0.066, 0.040, CZ - 0.085), 0.020, 0.0045)         # the angle of the jaw
+    if edgy:                                                                   # a harder, leaner face
+        for s in (-1.0, 1.0):
+            out += bump((s * 0.058, 0.078, CZ - 0.002), 0.016, 0.0040)          # higher, sharper cheekbones
+            out += bump((s * 0.072, 0.058, CZ - 0.045), 0.016, -0.0035)         # deeper hollows under them
+            out += bump((s * 0.034, 0.104, CZ + 0.042), 0.013, 0.0030 if male else 0.0015)   # the brow ridge
+            out += bump((s * 0.064, 0.040, CZ - 0.088), 0.016, 0.0050 if male else 0.0022)   # the angle of the jaw
+            out += bump((s * 0.013, 0.100, CZ - 0.106), 0.010, 0.0030 if male else 0.0015)   # a square chin
     if old:
         for s in (-1.0, 1.0):
             out += bump((s * 0.068, 0.068, CZ - 0.045), 0.016, -0.0035)        # the cheeks fallen in
@@ -322,7 +330,7 @@ def build(name):
     # ---- the head: one dense sphere sculpted into a skull and a face (no remesh: clean, even skin), with the
     # nose, the lips and the ears as smooth shapes of their own on it
     shapes, lips = face_shapes(male)
-    parts.append(part([sculpted_head(e, male, old)] + shapes, HEAD))
+    parts.append(part([sculpted_head(e, male, old, look.get("edgy", False))] + shapes, HEAD))
     parts += lips
 
     # ---- the eyes, the upper lids (which close), the lashes, the brows
@@ -342,9 +350,11 @@ def build(name):
         low = [(ex + s * 0.0118 * e * math.cos(a), ey + (0.0068 + 0.0020 * math.sin(a)) * e,
                 ez - (0.0060 + 0.0016 * math.sin(a)) * e) for a in [0.3 + i * (math.pi - 0.6) / 6 for i in range(7)]]
         parts.append(part([curve(low, [0.0014] * 7, 2)], HEAD))
-        bw = 1.35 if male else 1.0                                      # (a man's brows heavier, and lower)
-        bpts = [(s * (0.016 + 0.034 * t), 0.108 - 0.012 * t * t,
-                 CZ + 0.040 - (0.004 if male else 0.0) + 0.010 * (e - 1.0) + (0.006 if male else 0.010) * math.sin(t * math.pi * 0.85))
+        bw = look.get("brows", 1.35 if male else 1.0)                   # (a man's brows heavier, and lower)
+        arch = (0.006 if male else 0.010) * (0.6 if look.get("edgy") else 1.0)     # (an edgy face: straighter brows)
+        low_ = (0.004 if male else 0.0) + (0.002 if look.get("edgy") else 0.0)
+        bpts = [(s * (0.016 + 0.034 * t), 0.108 + 0.0016 * (bw - 1.0) + ((0.0055 if male else 0.0030) if look.get("edgy") else 0.0) - 0.012 * t * t,
+                 CZ + 0.040 - low_ + 0.010 * (e - 1.0) + arch * math.sin(t * math.pi * 0.85))
                 for t in [i / 5.0 for i in range(6)]]
         parts.append(part([curve(bpts, [r * bw for r in (0.0034, 0.0036, 0.0032, 0.0028, 0.0022, 0.0010)], 3)], brow))
     if look.get("scar"):
@@ -1098,6 +1108,21 @@ def paint(mesh, look, name):
             for s in (-1.0, 1.0):
                 if (p - Vector((s * 0.0056, 0.1290, CZ - 0.0285))).length < 0.0032:
                     c = (0.22, 0.13, 0.11)
+            if look.get("stubble") and p.y > 0.0:
+                # a shaved beard: the dark of the stubble over the jaw, the chin, the upper lip and the cheeks
+                jaw = min(1.0, max(0.0, (CZ - 0.018 - p.z) / 0.026)) ** 1.2           # (from under the cheekbones down)
+                lipzone = abs(p.x) < 0.024 and CZ - 0.050 < p.z < CZ - 0.036   # (the moustache's place)
+                side = max(0.0, min(1.0, (p.y + 0.0) / 0.03))
+                if (dz > 0 and abs(p.x) < 0.017 and dz < 0.0064) or (dz <= 0 and abs(p.x) < 0.016 and dz > -0.0075):
+                    k_ = 0.0                                                   # (not on the lips)
+                else:
+                    k_ = max(jaw, 0.85 if lipzone else 0.0) * side
+                if p.z < CZ - 0.125:
+                    k_ *= max(0.0, 1.0 - (CZ - 0.125 - p.z) / 0.012)            # (fading down the throat)
+                if k_ > 0.0:
+                    sc = look["stubble"]
+                    k_ *= 0.44 * (0.85 + 0.3 * noise(p, 420.0))
+                    c = tuple(c[i] * (1.0 - k_) + sc[i] * k_ for i in range(3))
             if dots and p.y > 0.05:
                 for fx_, fz_, fr_, fk_ in dots:
                     d_ = ((p.x - fx_) ** 2 + (p.z - fz_) ** 2) / (fr_ * fr_)
