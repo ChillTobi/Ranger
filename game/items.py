@@ -194,6 +194,7 @@ BOW_BRACE = 0.165             # distance from the grip to the string at rest
 BOW_DRAW_LENGTH = 0.50        # how far the string comes back at full draw
 BOW_DRAW_BODY = 0.60          # ... in the hands of a body seen from outside: back to the archer's chin
 BOW_LIMB_BEND = 15.0          # degrees each limb flexes at full draw
+BOW_NOCK_Z = 0.084            # how high the arrow lies: on the rest above the grip; the string is nocked there
 
 
 def _bow_limb_y(z):
@@ -1481,7 +1482,12 @@ def build_wire():
 
 
 def build_fire_arrow():
-    """An arrow with a wrapped head of resin-soaked linen (origin at the nock, flying towards +Y)."""
+    """An arrow with a wrapped head of resin-soaked linen (origin at the nock, flying towards +Y): made in
+    Blender (tools/models/arrows.py), else built here."""
+    from .personfile import read_static
+    f = read_static("models/arrow_fire.glb")
+    if f is not None:
+        return f
     m = build_arrow().copy()
     L = ARROW_LENGTH
     wrap = tube([(0, L - 0.115, 0), (0, L - 0.100, 0), (0, L - 0.040, 0), (0, L - 0.028, 0)],
