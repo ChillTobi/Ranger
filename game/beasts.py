@@ -590,6 +590,11 @@ class Wolf(FileBody, Beast):
         super().steer_clear(speed)
         self.heading = self.around(self.heading, speed)
         look = 6.0 + speed
+        if self.state in self.FIGHT:
+            # going for him: it looks no further than to where he stands. (Beyond him the look fell into the
+            # people's places when he stood a little outside them, and it turned away just before the bite;
+            # where he stands is not shunned, or it would not have come for him.)
+            look = min(look, max(1.0, self.threat_dist - 1.0))
         fx, fy = heading_vec(self.heading)
         if not self.shunned(self.x + fx * look, self.y + fy * look):
             return

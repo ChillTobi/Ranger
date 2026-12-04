@@ -257,6 +257,60 @@ LINES = {
     },
 }
 
+# the stranger on the lookout: a man who waits, and says little
+LINES["stranger"] = {
+    "met": "So you found the way up. Few do. Warm yourself at the fire, if you are cold. I am only watching.",
+    "back_1": "Still here. And so are you. Good.",
+    "back_2": "You again. The wind is from the west today. The eagles like that.",
+    "back_3": "Sit, if you like. There is nothing to say, and that is fine too.",
+    "tower": "The tower is quiet. I saw the crows leave it. That was your doing, I think.",
+    "bear": "The cave in the cliff is empty now. The old one lived there long before either of us came. Well. "
+            "It is done.",
+    "eagle_fed": "You bound its wing? Good. But it has not eaten for days. Bring it a fish from the lake, or "
+                 "it will never leave the ground.",
+    "freed": "I saw it rise. Three, again. Then there is nothing more to keep me here. Go down and look at "
+             "your valley, ranger. It is in good hands.",
+    "who": "A man who waits. Names are for those who mean to be remembered.",
+    "what": "The valley. The tower, the smoke of the hunter's fire, the water, the eagles going home. And "
+            "lately, you.",
+    "why": "For something to change. It usually does. Ask me what you can do, if you are the kind who asks.",
+    "task": "There is one thing. Three eagles rode the wind over this valley. One has not flown for days. A "
+            "bandit's arrow, I think: I saw it come down by the spring, where the river starts, high above "
+            "the fall. I am too old for that slope. It lets nobody near with empty hands. Bind its wing with "
+            "a healing bandage, and bring it a fish, so that it finds the strength to rise. From the ford on "
+            "the trail, climb the mountainside along the water: keep to its northern bank where the rocks are "
+            "too steep.",
+}
+
+# what the bandits call out (Bandit.bark in npc.py): the same words in four voices; nothing is
+# written on the screen for these
+BARKS = {
+    "spot_1": "There! Get him!",
+    "spot_2": "Over here! Someone's sneaking about!",
+    "spot_3": "A ranger! Cut him down!",
+    "spot_4": "Intruder! To me, lads!",
+    "noise_1": "What was that?",
+    "noise_2": "Who's there? Show yourself!",
+    "noise_3": "Did you hear that?",
+    "lost_1": "Where did he go?",
+    "lost_2": "Spread out! Find him!",
+    "lost_3": "He can't have gone far.",
+    "gave_up_1": "Must have been a fox.",
+    "gave_up_2": "Nothing. Back to your posts.",
+    "gave_up_3": "Bah. Jumping at shadows.",
+    "attack_1": "Die!",
+    "attack_2": "Come here!",
+    "attack_3": "Hold still!",
+    "attack_4": "Got you now!",
+    "hurt_1": "You'll pay for that!",
+    "hurt_2": "Argh! Curse you!",
+    "hurt_3": "Is that all you've got?",
+    "wake_1": "Ugh. My head.",
+    "wake_2": "Who hit me? Where is he?",
+}
+for _who in ("bandit_1", "bandit_2", "brute", "cutthroat"):
+    LINES[_who] = dict(BARKS)
+
 # how each one sounds (for tools/make_voices.py): the Piper voice and how it is spoken
 # the farm east of the fields (the user's wish): Amara at her kitchen fire, Bram and their son Tiko in the
 # garden. Friendly folk, but the ranger is a stranger to them.
@@ -311,6 +365,18 @@ SPEAKERS = {
                  pause=0.25, pitch=0.90),
     "tiko": dict(model="en_US-joe-medium", length_scale=0.98, noise_scale=0.62, noise_w_scale=0.75,
                  pause=0.16, pitch=1.10),
+    # the stranger: deep, slow, older than anyone in the valley would guess
+    "stranger": dict(model="en_US-norman-medium", length_scale=1.22, noise_scale=0.55, noise_w_scale=0.70,
+                     pause=0.38, pitch=0.90),
+    # the bandits: rough men; the brute deep and slow, the cut-throat quick and thin
+    "bandit_1": dict(model="en_US-john-medium", length_scale=0.95, noise_scale=0.70, noise_w_scale=0.80,
+                     pause=0.15, pitch=0.92),
+    "bandit_2": dict(model="en_US-bryce-medium", length_scale=0.95, noise_scale=0.70, noise_w_scale=0.80,
+                     pause=0.15, pitch=0.94),
+    "brute": dict(model="en_US-ryan-high", length_scale=1.08, noise_scale=0.65, noise_w_scale=0.80,
+                  pause=0.20, pitch=0.80),
+    "cutthroat": dict(model="en_US-kusal-medium", length_scale=0.90, noise_scale=0.70, noise_w_scale=0.80,
+                      pause=0.12, pitch=1.02),
     "garrick": dict(model="en_GB-northern_english_male-medium", length_scale=1.10, noise_scale=0.62,
                     noise_w_scale=0.75, pause=0.22, pitch=0.94),
     "oswin": dict(model="en_GB-alan-medium", length_scale=1.18, noise_scale=0.70, noise_w_scale=0.85,

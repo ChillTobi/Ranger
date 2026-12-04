@@ -163,6 +163,7 @@ class Bandit(Person):
     strike_range = 2.35
 
     footwork = True                 # he fights on his feet: round the ranger, in and out (archers do not)
+    voice = "bandit"                # whose words he shouts (voices.py); "bandit" picks one of two voices
 
     def __init__(self, game, cid, x, y, yaw=0.0, look="bandit", weapon="axe", patrol=None, post=False):
         super().__init__(game, cid, x, y, yaw, look)
@@ -207,6 +208,29 @@ class Bandit(Person):
         return self.state in ("alert", "chase", "engage", "attack", "stagger")
 
     # ------------------------------------------------------------------ senses
+    BARK_GAP = 5.0                  # seconds between two shouts of one man
+    BARK_SAME = 2.5                 # seconds in which nobody repeats what another just shouted
+
+    def bark(self, kind, chance=1.0):
+        """Call out (voices.py, "<kind>_<n>"): when he sees the ranger, hears something, loses him, gives
+        up, strikes, is hurt, comes round. Not too often, and not all of them the same thing at once."""
+        who = self.voice
+        if who is None or not self.alive or self.rng.random() > chance:
+            return
+        if who == "bandit":
+            who = "bandit_%d" % (1 + self.seed % 2)
+        g = self.game
+        now = g.clock
+        last = getattr(g, "_barked", None)
+        if last is None:
+            last = g._barked = {}
+        if now - getattr(self, "bark_t", -99.0) < self.BARK_GAP or now - last.get(kind, -99.0) < self.BARK_SAME:
+            return
+        self.bark_t = now
+        last[kind] = now
+        self.bark_last = voices.pick(who, kind, getattr(self, "bark_last", None))
+        g.sound.bark(who, self.bark_last, (self.x, self.y, self.z + 1.6 * self.size))
+
     def perceive(self, dt):
         self.sense_timer -= dt
         if self.sense_timer > 0.0:
@@ -260,11 +284,14 @@ class Bandit(Person):
             self.last_seen = p.feet()
             if shout:
                 self.game.creatures.alert_hostiles(self.x, self.y, 24.0, self)
+                self.bark("spot")
             self.game.on_spotted(self)
 
     def on_hurt(self, amount, attacker, origin, kind):
         self.body.flinch = 1.0
         self.aware = 1.0
+        if self.state not in ("out", "guard", "return", "search", "lamps") and self.health > 0.0:
+            self.bark("hurt", 0.35)
         if self.state == "out":
             self.out_t = min(self.out_t, 0.6)       # a blow brings him round
         if self.state in ("guard", "return", "search", "lamps"):
@@ -277,6 +304,8 @@ class Bandit(Person):
         if self.state in ("guard", "return", "search", "lamps") and not self.post:
             self.last_seen = (x, y, z)
             self.lost = 0.0
+            if self.state != "search":
+                self.bark("noise", 0.8)
             self.state = "search"
             self.timer = 9.0
             self.aware = max(self.aware, 0.45)
@@ -326,6 +355,7 @@ class Bandit(Person):
         if self.out_t <= 0.0:
             b.death = 0.0
             self.state = "search"
+            self.bark("wake")
             self.timer = 10.0
             self.aware = max(self.aware, 0.6)
             self.last_seen = (self.x, self.y, self.z)
@@ -404,6 +434,7 @@ class Bandit(Person):
                 self.timer = min(self.timer, 4.0) - dt
                 if self.timer <= 0.0:
                     self.state = "return"
+                    self.bark("gave_up", 0.7)
         elif st == "lamps":
             self.lamps(dt)
         elif st == "return":
@@ -522,6 +553,7 @@ class Bandit(Person):
         if self.lost > 9.0 or math.hypot(self.x - hx, self.y - hy) > 75.0:
             self.state = "search"
             self.timer = 12.0
+            self.bark("lost", 0.8)
             return
         d = self.dist
         dz = abs(pz - self.z)
@@ -556,6 +588,7 @@ class Bandit(Person):
         self.go_to(dt, tx, ty, tz, self.run_speed if d > 2.6 else 2.4, weave)
 
     def begin_attack(self):
+        self.bark("attack", 0.3)
         self.state = "attack"
         self.timer = 0.0
         self.strike_done = False
@@ -710,6 +743,7 @@ class Bandit(Person):
 
 class Brute(Bandit):
     name = "Bandit brute"
+    voice = "brute"
     foe = "brute"
     max_health = 115.0
     damage = 26.0
@@ -724,6 +758,7 @@ class Brute(Bandit):
 
 class Cutpurse(Bandit):
     name = "Bandit cut-throat"
+    voice = "cutthroat"
     foe = "cutthroat"
     max_health = 55.0
     damage = 10.0
@@ -737,6 +772,7 @@ class Cutpurse(Bandit):
 
 class Archer(Bandit):
     name = "Bandit archer"
+    voice = "bandit_2"
     foe = "archer"
     footwork = False                # (an archer keeps his distance, see chase)
     max_health = 50.0
@@ -845,6 +881,7 @@ class Scout(Bandit):
     gets away she goes back to her place on the road and is calm again, but she remembers. Their numbers
     are in stats.SCOUT."""
     name = "Rayna"
+    voice = None                    # (she does not shout like a bandit)
     look = "scout"
     partner = "nareen"              # the id of the scout she rides with
     band = "scout"                  # (not one of the tower's bandits: she does not count for freeing it)
@@ -1261,6 +1298,7 @@ class Orc(Bandit):
     """One of the three that hold the trail beyond the glacier: bigger than a man, strong, in iron.
     His spear reaches far."""
     name = "Orc"
+    voice = None                    # (orcs have no words for the ranger)
     band = "orcs"
     foe = "orc"
     free = True                     # he lives in the heights, outside the valley's ring
@@ -1332,6 +1370,7 @@ class Orc(Bandit):
 
 class OrcArcher(Archer):
     name = "Orc archer"
+    voice = None
     band = "orcs"
     foe = "orc_archer"
     free = True
@@ -2421,47 +2460,40 @@ class Stranger(Friend):
     def dialogue(self, game):
         f = game.flags
         if f.get("eagle_freed"):
-            return ("I saw it rise. Three, again. Then there is nothing more to keep me here. Go down and look at "
-                    "your valley, ranger. It is in good hands.", [("Farewell.", None)])
+            return (voices.line("stranger", "freed"), [("Farewell.", None)])
         if not f.get("stranger_met"):
             f["stranger_met"] = True
-            return ("So you found the way up. Few do. Warm yourself at the fire, if you are cold. I am only "
-                    "watching.", self.answers(game))
+            return (voices.line("stranger", "met"), self.answers(game))
         if game.creatures.hostiles_left() == 0 and not f.get("stranger_tower"):
             f["stranger_tower"] = True
-            return ("The tower is quiet. I saw the crows leave it. That was your doing, I think.",
+            return (voices.line("stranger", "tower"),
                     self.answers(game))
         if f.get("bear_dead") and not f.get("stranger_bear"):
             f["stranger_bear"] = True
-            return ("The cave in the cliff is empty now. The old one lived there long before either of us "
-                    "came. Well. It is done.", self.answers(game))
+            return (voices.line("stranger", "bear"), self.answers(game))
         if f.get("eagle_bound") and not f.get("eagle_fed"):
-            return ("You bound its wing? Good. But it has not eaten for days. Bring it a fish from the lake, or it "
-                    "will never leave the ground.", self.answers(game))
-        return "Still here. And so are you. Good.", self.answers(game)
+            return (voices.line("stranger", "eagle_fed"), self.answers(game))
+        return voices.line("stranger", self._greeting()), self.answers(game)
+
+    def _greeting(self):
+        self.greeted = voices.pick("stranger", "back", getattr(self, "greeted", None))
+        return self.greeted
 
     def answers(self, game):
         f = game.flags
 
         def who():
-            return ("A man who waits. Names are for those who mean to be remembered.", self.answers(game))
+            return (voices.line("stranger", "who"), self.answers(game))
 
         def what():
-            return ("The valley. The tower, the smoke of the hunter's fire, the water, the eagles going home. "
-                    "And lately, you.", self.answers(game))
+            return (voices.line("stranger", "what"), self.answers(game))
 
         def why():
-            return ("For something to change. It usually does. Ask me what you can do, if you are the kind who "
-                    "asks.", self.answers(game))
+            return (voices.line("stranger", "why"), self.answers(game))
 
         def task():
             f["eagle_asked"] = True
-            return ("There is one thing. Three eagles rode the wind over this valley. One has not flown for days. "
-                    "A bandit's arrow, I think: I saw it come down by the spring, where the river starts, high "
-                    "above the fall. I am too old for that slope. It lets nobody near with empty hands. Bind its "
-                    "wing with a healing bandage, and bring it a fish, so that it finds the strength to rise. "
-                    "From the ford on the trail, climb the mountainside along the water: keep to its northern bank "
-                    "where the rocks are too steep.", self.answers(game))
+            return (voices.line("stranger", "task"), self.answers(game))
         opts = [("Who are you?", who), ("What are you watching?", what), ("What are you waiting for?", why)]
         if not f.get("eagle_asked"):
             opts.append(("Is there something I can do for you?", task))
