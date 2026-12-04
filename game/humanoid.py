@@ -136,9 +136,18 @@ EAT_A = ([8.4, 55.3, -13.2], [47.1, 86.4, 0.0], [60.4, 17.8, 28.5])
 EAT_B = ([-8.8, 70.7, -4.9], [49.0, 121.9, 0.0], [16.6, -26.6, 7.7])
 
 LOOKS = {
+    # the ranger: a man or a woman (chosen for a new game): a green tunic, the green hood down on the
+    # shoulders, bracers and the quiver; he with short brown hair and a beard, she with her hair in a tail
     "ranger": dict(skin=(0.86, 0.66, 0.52), hair=(0.30, 0.20, 0.12), tunic=(0.24, 0.36, 0.20),
                    sleeves=(0.20, 0.30, 0.17), trousers=(0.33, 0.25, 0.17), boots=(0.20, 0.14, 0.10),
-                   belt=(0.16, 0.11, 0.08), hood=(0.20, 0.31, 0.17), bracers=(0.30, 0.20, 0.13), quiver=True),
+                   belt=(0.16, 0.11, 0.08), hood=(0.20, 0.31, 0.17), hood_down=True, bracers=(0.30, 0.20, 0.13),
+                   quiver=True, stubble=(0.24, 0.19, 0.16), brows=1.75, edgy=True, knife=True, eyes=(0.30, 0.40, 0.26), eye_size=1.25,
+                   file="models/ranger.glb"),
+    "ranger_f": dict(skin=(0.88, 0.68, 0.55), hair=(0.34, 0.21, 0.11), tunic=(0.24, 0.36, 0.20),
+                     sleeves=(0.20, 0.30, 0.17), trousers=(0.33, 0.25, 0.17), boots=(0.20, 0.14, 0.10),
+                     belt=(0.16, 0.11, 0.08), hood=(0.20, 0.31, 0.17), hood_down=True, bracers=(0.30, 0.20, 0.13),
+                     quiver=True, ponytail=True, edgy=True, knife=True, build=0.92, eyes=(0.30, 0.40, 0.26), eye_size=1.25,
+                     file="models/ranger_f.glb"),
     # Garrick: a black beard, a dark green cloak, an axe on his belt and the quiver on his back
     "hunter": dict(skin=(0.82, 0.62, 0.50), hair=(0.11, 0.10, 0.09), tunic=(0.44, 0.32, 0.20),
                    sleeves=(0.52, 0.47, 0.38), trousers=(0.27, 0.26, 0.22), boots=(0.19, 0.14, 0.10),

@@ -28,6 +28,13 @@ The first start takes about 30 seconds because the textures are painted, the sou
 the land is shaped once and stored in the `cache` folder (about 70 MB). Later starts take about
 6 seconds. After a change to the game's code the part it concerns is made once more.
 
+When you start a new game (**New** in the menu) you choose who the ranger is: **a man** (short
+brown hair, clean-shaven, heavy brows) or **a woman** (brown hair bound in a tail). Both wear the ranger's green
+tunic with the hood down on the shoulders, bracers, a knife on the belt and the quiver on the back
+(`models/ranger.glb` and `models/ranger_f.glb`). You see the body in your shadow, in the lake's
+mirror and when you look down. The choice is kept in the saved game (a game saved before it loads
+as a man). What people say still calls the ranger "he" in places.
+
 ## Controls
 The keys in the first table are the ones the game starts with. They can be changed under
 `Esc` → Settings → Keys.
@@ -817,7 +824,7 @@ rate* for what each brings).
 | `tools/models/candles.py` | builds candles in three sizes, unlit and lit (`models/candle_small.glb`, `candle_medium.glb`, `candle_tall.glb` and each `_lit`): a tallow stub in a clay dish, a tallow candle with old drips, a beeswax taper on an iron pricket stand; lit, the top is melted into a cup with fresh drips, the wick glows and a flame burns over it: `python tools/models/candles.py` |
 | `tools/models/quiver.py` | builds the quiver the archers carry (`models/quiver.glb`) in Blender: stitched leather with a rawhide rim, tooled bands and a loop for the strap, six fletched arrows standing in it: `python tools/models/quiver.py` |
 | `tools/models/arms.py` | builds the ranger's own arm as he sees it (`models/ranger_arm.glb`) in Blender on the joints of `viewmodel.py`: a smooth hand with knuckles, nails and a padded thumb, the bracer and the sleeve (the game mirrors it for the left arm): `python tools/models/arms.py` |
-| `tools/models/people.py` | builds the people (the scouts Rayna and Nareen, the camp's Garrick, Mira, Lilly and Oswin, the farm's Amara, Bram and Tiko, Selene the witch, and the bandits: `models/bandit.glb`, `bandit_archer.glb`, `bandit_brute.glb` and `models/<name>.glb`) in Blender on the game's people's joints, with a jaw, eyelids and brows: `python tools/models/people.py` (add `--preview DIR` for pictures) |
+| `tools/models/people.py` | builds the people (the scouts Rayna and Nareen, the camp's Garrick, Mira, Lilly and Oswin, the farm's Amara, Bram and Tiko, Selene the witch, the ranger as a man and as a woman, and the bandits: `models/bandit.glb`, `bandit_archer.glb`, `bandit_brute.glb` and `models/<name>.glb`) in Blender on the game's people's joints, with a jaw, eyelids and brows: `python tools/models/people.py` (add `--preview DIR` for pictures) |
 | `settings.json` | your settings |
 | `tests/` | scripted test sessions (see below) |
 
