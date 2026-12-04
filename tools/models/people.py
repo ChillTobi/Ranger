@@ -1047,6 +1047,17 @@ def paint(mesh, look, name):
     def noise(p, s):
         return 0.5 + 0.5 * math.sin(p.x * s * 1.7 + math.sin(p.z * s * 0.9) * 2.0 + p.y * s * 1.3)
 
+    # freckles: round brown dots over the bridge of the nose and the upper cheeks, (x, z, radius, depth)
+    dots = []
+    if look.get("freckles"):
+        import random as _r
+        fr = _r.Random(77)
+        while len(dots) < 30:
+            side = fr.choice((-1.0, 0.0, 1.0))
+            cx_, cz_, sx_, sz_ = (0.0, CZ - 0.004, 0.016, 0.014) if side == 0.0 else (side * 0.044, CZ - 0.014, 0.020, 0.014)
+            x_, z_ = fr.gauss(cx_, sx_), fr.gauss(cz_, sz_)
+            if abs(x_) < 0.075 and CZ - 0.040 < z_ < CZ + 0.008 and all((x_ - q[0]) ** 2 + (z_ - q[1]) ** 2 > 0.0085 ** 2 for q in dots):
+                dots.append((x_, z_, fr.uniform(0.0050, 0.0068), fr.uniform(0.26, 0.36)))
     for v in me.vertices:
         p = v.co
         r = int(round(reg[v.index].value))
@@ -1066,6 +1077,13 @@ def paint(mesh, look, name):
             for s in (-1.0, 1.0):
                 if (p - Vector((s * 0.0056, 0.1290, CZ - 0.0285))).length < 0.0032:
                     c = (0.22, 0.13, 0.11)
+            if dots and p.y > 0.05:
+                for fx_, fz_, fr_, fk_ in dots:
+                    d_ = ((p.x - fx_) ** 2 + (p.z - fz_) ** 2) / (fr_ * fr_)
+                    if d_ < 1.0:
+                        k_ = 1.0 - fk_ * (1.0 - d_) ** 0.6
+                        c = (c[0] * k_, c[1] * (k_ - 0.05 * (1.0 - d_)), c[2] * (k_ - 0.09 * (1.0 - d_)))
+                        break
             if p.y < 0.07:
                 c = shade(c, 0.96)
             if old and p.y > 0.06 and CZ + 0.050 < p.z < CZ + 0.095 and abs(p.x) < 0.05:

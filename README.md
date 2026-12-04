@@ -617,7 +617,7 @@ number, and the two things in the belt pouch.
   they are up again (in the garden from 7:00). Their words are shown, not yet spoken (see *Voices*).
 - **Selene, the witch.** Deep in the western wood, about 50 m west of the tower ruin, lies a glade
   with a fire and a cauldron over it, candles burning on a stump and on a flat stone, and herbs
-  drying on a pole. Selene lives there: a woman in her thirties, pale, with long black curly hair, a
+  drying on a pole. Selene lives there: a woman in her thirties, fair and freckled, with long black curly hair, a
   dark violet dress, a black cloak, belt and boots. The wolves keep away from her glade. She knows
   spells: for 12 silver she heals you (all your health, the poison out of your blood, your wounds
   closed), and for 18 silver she lays a hex on your weapons (blows 40 % harder for 5 minutes). She
