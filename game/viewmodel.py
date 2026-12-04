@@ -580,6 +580,7 @@ class ViewModel:
         self.flare_key = "flare"        # which stick is in the hand: "flare" or "burnt_stick"
         self.flare_lit = False
         self.bow = BowModel(gfx, self.root)
+        self.eye = gfx.vm_cam
         self.arrows = {"arrow": make_item(gfx, "arrow", self.bow.node), "fire_arrow": make_item(gfx, "fire_arrow", self.bow.node),
                        "blunt_arrow": make_item(gfx, "blunt_arrow", self.bow.node),
                        "bodkin": make_item(gfx, "bodkin", self.bow.node)}
@@ -775,6 +776,7 @@ class ViewModel:
         self.left.solve(pl)
         if wpn == "bow":
             self.bow.node.setMat(GRIP_L_BOW * self.left.hand_mat())
+            self._turn_arrow()
             if bow_draw > 0.02 or loose > 0.0:
                 # the string hand rides on the nocking point
                 m = self.bow.node.getMat()
@@ -862,6 +864,22 @@ class ViewModel:
         node.setHpr(NodePath(), vm.getH(), vm.getP(), 4.0 * math.sin(t * 5.3))
         tall = 1.0 + 0.10 * math.sin(t * 17.0) + 0.07 * math.sin(t * 29.0 + 1.3) + 0.05 * math.sin(t * 7.1)
         node.setScale(0.95 + 0.06 * math.sin(t * 11.0), 1.0, tall)
+
+    def _turn_arrow(self):
+        """Roll the arrow on the string about its shaft so that its cock feather (the red one, at the arrow's
+        +Z) points towards the eye, as the archer nocks it."""
+        node = self.arrows.get(self.arrow_kind)
+        if node is None or node.isHidden():
+            return
+        eye = self.bow.node.getRelativePoint(self.eye, LPoint3f(0.0, 0.0, 0.0))
+        dx, dz = eye.x - ARROW_REST_X, eye.z
+        if dx * dx + dz * dz < 1e-8:
+            return
+        r = math.degrees(math.atan2(dx, dz))
+        node.setR(r)
+        v = node.getMat().xformVec(LVector3f(0.0, 0.0, 1.0))
+        if v.x * dx + v.z * dz < 0.0:               # (whichever way the roll turns)
+            node.setR(-r)
 
     def arrow_head_world(self):
         """Where the head of the arrow on the string is, in the world (for the sparks of a burning one)."""
