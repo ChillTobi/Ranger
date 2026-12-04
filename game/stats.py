@@ -87,6 +87,19 @@ ITEMS = {
                   wear=dict(protect=0.30, bleed=0.5),
                   desc="Boiled leather over the chest and shoulders. Worn, it takes the edge off every blow "
                        "and arrow."),
+    # shields: worn on the left arm (the place "shield"); see SHIELDS for what each does
+    "shield_buckler": dict(name="Iron buckler", plural="Iron bucklers", kind="shield", stack=1, value=35,
+                           desc="A small round shield of oak planks with an iron boss, an iron rim and four iron plates. "
+                                "Light and quick: raised with the guard it catches blows well, and an arrow now "
+                                "and then."),
+    "shield_round": dict(name="Round shield", plural="Round shields", kind="shield", stack=1, value=55,
+                         desc="A round shield of oak planks bound with two iron bands, with an iron boss and rim. "
+                              "Raised with the guard it takes most of a blow and stops many arrows. A little heavy "
+                              "on the arm."),
+    "shield_kite": dict(name="Kite shield", plural="Kite shields", kind="shield", stack=1, value=85,
+                        desc="A tall shield of oak, rounded above and pointed below, with an iron cross, iron corners "
+                             "and an iron rim. Raised with the guard hardly a blow gets through it and almost "
+                             "no arrow, but it is heavy to carry."),
     "blanket": dict(name="Blanket", plural="Blankets", kind="blanket", stack=1, value=20,
                     desc="A rolled woollen blanket. With it you can sleep through the night wherever you are."),
     # plants: `water` is what eating them does against thirst
@@ -312,7 +325,24 @@ ITEMS = {
 #   warm     points of health a sleep without a fire gives on top (up to what a fire gives)
 #   hide     how far enemies see the ranger, as a part of the usual distance
 #   keen     how much more often an arrow is a critical hit
-WEAR_SLOTS = (("armor", "Armour"), ("amulet", "Amulet"), ("boots", "Boots"), ("cloak", "Cloak"), ("hat", "Hat"))
+WEAR_SLOTS = (("armor", "Armour"), ("amulet", "Amulet"), ("boots", "Boots"), ("cloak", "Cloak"), ("hat", "Hat"),
+              ("shield", "Shield"))
+
+# ====================================================================== shields
+# A shield worn on the left arm is held up with the guard (the middle button) while the right hand holds a
+# weapon of one hand (SHIELD_HANDS; with the bow it hangs on the back and does nothing).
+# A blow it catches (blocked or parried) does no harm at all, as long as he has the stamina for it (else
+# the guard is beaten down, as without a shield).
+#   arc    half the width, in degrees, of where the guard catches blows (and arrows) from
+#   arrow  the chance that an arrow from within the arc stops in the shield
+#   cost   the stamina a blocked blow takes, as a part of the usual (15)
+#   speed  how fast he walks and runs while he wears it, as a part of the usual
+SHIELDS = {
+    "shield_buckler": dict(arc=80.0, arrow=0.35, cost=0.80, speed=1.00),
+    "shield_round": dict(arc=90.0, arrow=0.70, cost=0.65, speed=0.96),
+    "shield_kite": dict(arc=100.0, arrow=0.92, cost=0.55, speed=0.91),
+}
+SHIELD_HANDS = ("fist", "knife", "axe", "flare", "stick", "spear")
 
 # ====================================================================== the rabbit stick
 # A short club of fire-hardened wood with a light bend, made to be thrown (left button: a blow with it;
@@ -995,7 +1025,8 @@ TRADERS = dict(
     garrick=dict(title="Garrick's wares",
                  stock=(("arrow", 40, 1), ("flare", 3, 6), ("roast_meat", 5, 5), ("armor", 1, 60), ("blanket", 1, 20),
                         ("pot", 1, 25), ("rod", 1, 15), ("potato", 10, 2), ("oat", 8, 2), ("carrot", 8, 2),
-                        ("whetstone", 1, 12), ("boots", 1, 30), ("cloak", 1, 28), ("feather", 12, 1), ("wire", 6, 3),
+                        ("whetstone", 1, 12), ("shield_buckler", 1, 35), ("shield_round", 1, 55),
+                        ("shield_kite", 1, 85), ("boots", 1, 30), ("cloak", 1, 28), ("feather", 12, 1), ("wire", 6, 3),
                         ("sulfur", 6, 9), ("potassium", 8, 8), ("iron_tip", 12, 4))),
     mira=dict(title="Mira's basket",
               stock=(("potion", 3, 12), ("herb", 6, 4), ("yarrow", 4, 3), ("cloth", 8, 3), ("bandage", 1, 10),

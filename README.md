@@ -656,7 +656,7 @@ number, and the two things in the belt pouch.
   while you swim.
 - **People and trade.** Garrick the hunter (at the camp near the start) has arrows, flares, roast
   meat, a leather jerkin, a blanket, a pot and spoon, a fishing rod, potatoes, oats, carrots, a
-  whetstone, boots, a cloak, feathers and wire. Mira the herb woman has healing draughts, herbs,
+  whetstone, three shields (a buckler, a round shield, a kite shield), boots, a cloak, feathers and wire. Mira the herb woman has healing draughts, herbs,
   yarrow, linen, a bandage, an anti-poison, a herb bag and honey. Her father Oswin, an old ranger,
   sits by the camp fire and carves; in the evening, from 18:00, he smokes his pipe. He trades
   nothing, but he teaches the ranger's stew, tells how arrows, the Paiute trap and a better bow
@@ -722,6 +722,14 @@ number, and the two things in the belt pouch.
   | Cloak | Wool cloak (Garrick, 28 silver) | a sleep without a fire gives 25 health more, bandits and orcs see you at 90 % of the distance |
   | Cloak | Watcher's cloak (from the stranger) | a sleep without a fire gives 40 health more, they see you at 72 % of the distance |
   | Hat | Fox fur hat (made from a fox pelt and a rope) | a sleep without a fire gives 20 health more |
+  | Shield | Iron buckler (Garrick, 35 silver) | small and light: held up with the guard, it catches blows within 80° to either side; it stops 35 % of the arrows from in front; a blocked blow costs 20 % less stamina |
+  | Shield | Round shield (Garrick, 55 silver) | catches blows within 90°; it stops 70 % of the arrows; blocks cost 35 % less stamina; you walk 4 % slower |
+  | Shield | Kite shield (Garrick, 85 silver) | catches blows within 100°; it stops 92 % of the arrows; blocks cost 45 % less stamina; you walk 9 % slower |
+
+  A shield is oak planks with iron on them (a rim, a boss, bands or plates). It sits on the left
+  arm and works with a weapon of one hand: fists, knife, axe, flare, rabbit stick or spear. Hold the
+  guard (middle button) to raise it. A blow the shield blocks or parries does no harm at all, as
+  long as you have the stamina for it; when you are too tired the guard is beaten down. With the bow in your hands it hangs on your back and does nothing.
 
 - **Quest book.** `Q` shows what you have been asked to do or have set your mind on, and what is
   done: the titles on the left, and on the right what the book says about the one you click. The
@@ -818,6 +826,7 @@ rate* for what each brings).
 | `tools/models/animals.py`, `tools/models/kit.py` | build the wolf, fox, bear, doe, stag, goat, squirrel, boar, sow and the farm's two horses (`models/*.glb`) in Blender on the game's own joints: `pip install bpy`, then `python tools/models/animals.py [names]` (add `--preview DIR` for pictures) |
 | `tools/models/rabbit.py` | builds the rabbit (`models/rabbit.glb`) in Blender: `python tools/models/rabbit.py` (add `--preview DIR` for pictures of it) |
 | `tools/models/knife.py` | builds the hunting knife (`models/knife.glb`) in Blender: a plain working knife without a guard, one edge, a dark patina on the steel and a bright honed edge, wooden scales with brass pins: `python tools/models/knife.py` |
+| `tools/models/shield.py` | builds the three shields (`models/shield_buckler.glb`, `shield_round.glb`, `shield_kite.glb`) in Blender: oak planks with an iron rim; the buckler with an iron boss and four iron plates, the round shield with a boss and two riveted bands, the kite shield with an iron cross and iron corners, leather straps behind: `python tools/models/shield.py` |
 | `tools/models/axe.py` | builds the woodsman's axe (`models/axe_ranger.glb`) in Blender: a slim head with a modest beard and a bright edge on an ash haft with a leather grip: `python tools/models/axe.py` |
 | `tools/models/bow.py` | builds the yew longbow (`models/bow.glb`) in Blender on the bow's joints and line: sapwood back, heartwood belly, horn tips, a stitched leather grip with an arrow pad, a string with loops and a serving; and the two upgrades, the rawhide on the back bound with sinew and the stronger cord with its loops and serving (`models/bow_backing.glb`, `models/bow_cord.glb`): `python tools/models/bow.py` |
 | `tools/models/arrows.py` | builds the arrows (`models/arrow.glb`, `models/arrow_blunt.glb`, `models/arrow_bodkin.glb`, `models/arrow_fire.glb`) in Blender: an ash shaft with cresting, a horn nock, three bound feathers (a red cock feather), a forged broadhead, a bodkin or a knob of antler; the fire arrow has a lumpy wrap of resin-soaked linen bound with twine behind its broadhead: `python tools/models/arrows.py` |
