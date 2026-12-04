@@ -1482,7 +1482,12 @@ def build_wire():
 
 
 def build_fire_arrow():
-    """An arrow with a wrapped head of resin-soaked linen (origin at the nock, flying towards +Y)."""
+    """An arrow with a wrapped head of resin-soaked linen (origin at the nock, flying towards +Y): made in
+    Blender (tools/models/arrows.py), else built here."""
+    from .personfile import read_static
+    f = read_static("models/arrow_fire.glb")
+    if f is not None:
+        return f
     m = build_arrow().copy()
     L = ARROW_LENGTH
     wrap = tube([(0, L - 0.115, 0), (0, L - 0.100, 0), (0, L - 0.040, 0), (0, L - 0.028, 0)],

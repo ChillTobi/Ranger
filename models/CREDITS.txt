@@ -11,7 +11,7 @@ The animals and the two scouts are made for the game in Blender, by scripts in t
   python tools/models/knife.py        the hunting knife
   python tools/models/axe.py          the woodsman's axe
   python tools/models/bow.py          the yew longbow, its hide backing and its stronger cord
-  python tools/models/arrows.py       the arrows (the hunting arrow, the blunt one and the bodkin) and the bodkin's iron tip
+  python tools/models/arrows.py       the arrows (the hunting arrow, the blunt one, the bodkin and the fire arrow) and the bodkin's iron tip
   python tools/models/quiver.py       the quiver on the archers' backs
   python tools/models/torch.py        the torch (the flare), and its burnt stump
   python tools/models/campfire.py     the camp fire: its stones and ash, the wood laid on, the charcoal
