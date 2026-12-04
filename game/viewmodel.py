@@ -345,6 +345,9 @@ BOW_HAND_UP = 0.076         # how much higher on the bow the hand holds it than 
 GRIP_L_BOW = LMatrix4f(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0.044 - BOW_HAND_UP, 0.066, -0.029, 1)
 ARROW_REST_X = -0.017        # the arrow lies on the left side of the stave, on the rest above the grip
 ARROW_REST_Z = BOW_NOCK_Z    # (not through the bow hand)
+# where the string runs through the drawing hand, from the hand's middle towards its thumb side: between the
+# index finger and the middle finger (FINGERS: index at 0.031, middle at 0.010 across the hand)
+STRING_BELOW_INDEX = 0.5 * (-FINGERS[0][1][0] - FINGERS[1][1][0])
 
 
 # ====================================================================== poses
@@ -792,16 +795,20 @@ class ViewModel:
             if bow_draw > 0.02 or loose > 0.0:
                 # the string hand rides on the nocking point
                 m = self.bow.node.getMat()
-                nock = m.xformPoint(LPoint3f(ARROW_REST_X * 0.3, bow_nock_y(bow_draw) - 0.012, ARROW_REST_Z + 0.012))
+                nock = m.xformPoint(LPoint3f(ARROW_REST_X * 0.3, bow_nock_y(bow_draw) - 0.012, ARROW_REST_Z))
                 fwd = m.xformVec(LVector3f(0, 1, 0))
                 up = m.xformVec(LVector3f(0, 0, 1))
                 side = m.xformVec(LVector3f(1, 0, 0))
-                grab = hand(R, nock + side * 0.058 + fwd * 0.012, up * 1.0 + fwd * -0.25, side * -1.0 + fwd * 0.25,
-                            0.62, 0.35)
+                thumb = up * 1.0 + fwd * -0.25
+                thumb.normalize()
+                # the string is held between the index finger (above the arrow's nock) and the other fingers
+                # (below it): the hand sits lower by the step from its middle to between index and middle finger
+                grab = hand(R, nock + side * 0.058 + fwd * 0.012 - thumb * STRING_BELOW_INDEX, thumb,
+                            side * -1.0 + fwd * 0.25, 0.62, 0.35)
                 w = smoothstep(0.02, 0.22, bow_draw) if loose <= 0.0 else 0.0
                 if loose > 0.0:
                     # the fingers fly open and the hand recoils
-                    grab = hand(R, nock + side * 0.09 - fwd * 0.05, up * 1.0 + fwd * -0.2,
+                    grab = hand(R, nock + side * 0.09 - fwd * 0.05 - thumb * STRING_BELOW_INDEX, up * 1.0 + fwd * -0.2,
                                 side * -1.0 + fwd * 0.3, 0.12, 0.1)
                     w = clamp(loose, 0.0, 1.0)
                 mix_hand(pr, grab, w, pr)
