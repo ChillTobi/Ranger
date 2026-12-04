@@ -193,6 +193,15 @@ class World:
         self.farm_fire.hang_pot("camp")
         self.fires.append(self.farm_fire)
         veg.colliders.append(self.farm_fire.collider)
+        # Selene's glade in the western wood: her fire with the cauldron over it, candles, her potions
+        from .selene import Glade
+        self.glade = Glade(gfx, ter, self.root)
+        veg.colliders.extend(self.glade.colliders)
+        wx, wy = cfg.WITCH_POS
+        self.witch_fire = Fire(gfx, self.root, wx, wy, ter.height(wx, wy), light=0, radius=8.0, seed=13, size=0.8)
+        self.witch_fire.hang_pot("camp")
+        self.fires.append(self.witch_fire)
+        veg.colliders.append(self.witch_fire.collider)
         # what lies beyond the far meadow is drawn only while the eye is not far away in the west
         holder = self.beyond_holder = self.root.attachNewNode("beyond")
         veg.grain_root.reparentTo(holder)

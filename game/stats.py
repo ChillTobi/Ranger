@@ -1000,7 +1000,14 @@ TRADERS = dict(
     mira=dict(title="Mira's basket",
               stock=(("potion", 3, 12), ("herb", 6, 4), ("yarrow", 4, 3), ("cloth", 8, 3), ("bandage", 1, 10),
                      ("antidote", 1, 14), ("herb_bag", 1, 30), ("honey", 3, 6))),
+    selene=dict(title="Selene's potions",
+                stock=(("potion", 4, 14), ("antidote", 2, 16), ("rose_tea", 3, 9), ("acorn_brew", 2, 9),
+                       ("moon_ward", 1, 55), ("moon_draught", 1, 75))),
 )
+# Selene's spells and her cauldron: silver for her mending (all health, no poison, no bleeding) and for a hex
+# on the ranger's weapons (blows this much harder, for so many seconds); how long she casts; what is sold
+# she brews again, one potion every so many hours of the game's day
+SELENE = dict(heal_price=12, hex_price=18, hex=(1.4, 300.0), cast=2.2, brew_hours=3.0)
 # what lies in the tower's chest
 CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1), ("wire", 2))
 # what lies in the ranger's own chest at the camp at the start

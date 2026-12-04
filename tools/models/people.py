@@ -46,11 +46,12 @@ OUT = os.path.join(kit.ROOT, "models")
 CZ = 1.668                  # the middle of the head (humanoid.py)
 WHO = dict(rayna="scout", nareen="scout2", garrick="hunter", mira="herbalist", lilly="lilly", oswin="elder",
            amara="farmwife", bram="farmer", tiko="farmboy",
-           bandit="bandit", bandit_archer="bandit_archer", bandit_brute="bandit_brute")
+           bandit="bandit", bandit_archer="bandit_archer", bandit_brute="bandit_brute", selene="witch")
 # what the looks do not say: a man's face and shoulders, an old one's, a grown woman's figure
 PEOPLE = dict(garrick=dict(male=True), oswin=dict(male=True, old=True), mira=dict(bust=True), amara=dict(bust=True),
               bram=dict(male=True, rolled=True), tiko=dict(rolled=True),
-              bandit=dict(male=True), bandit_archer=dict(male=True), bandit_brute=dict(male=True))
+              bandit=dict(male=True), bandit_archer=dict(male=True), bandit_brute=dict(male=True),
+              selene=dict(bust=True))
 
 # the parts, each with its own number (a vertex attribute, so the colours and weights know what a vertex is)
 TORSO, HEAD, LEG_L, LEG_R, ARM_L, ARM_R, HAIR, CUIRASS, SKIRT, EYE_L, EYE_R, LID_L, LID_R, BROW_L, BROW_R, \
@@ -626,7 +627,7 @@ def hair(look, who):
         return []
     out = []
     style = ("long" if look.get("long_hair") else "loose" if look.get("hair_loose") else "tail" if look.get("ponytail")
-             else "hips" if look.get("hair_hips") else "short")
+             else "hips" if look.get("hair_hips") else "curls" if look.get("curls") else "short")
     cap = blob((0.0, -0.008, CZ + 0.024), (0.100, 0.110, 0.118))
     obs = [cap]
     if style == "long":
@@ -650,6 +651,14 @@ def hair(look, who):
         for s in (-1.0, 1.0):
             obs += chain([(s * 0.080, 0.000, CZ - 0.000), (s * 0.096, 0.008, CZ - 0.110), (s * 0.124, 0.030, 1.44),
                           (s * 0.120, 0.060, 1.32)], [0.026, 0.026, 0.022, 0.010], step=0.006)
+    elif style == "curls":
+        # (a heavy mass of curls, fuller than the head, down to between the shoulder blades and over them)
+        obs.append(blob((0.0, -0.014, CZ + 0.028), (0.110, 0.119, 0.126)))
+        obs += chain([(0.0, -0.075, CZ + 0.030), (0.0, -0.128, CZ - 0.070), (0.0, -0.198, 1.44), (0.0, -0.215, 1.30),
+                      (0.0, -0.212, 1.20)], [0.074, 0.080, 0.074, 0.060, 0.034], step=0.008, squash=(1.85, 0.66))
+        for s in (-1.0, 1.0):
+            obs += chain([(s * 0.090, 0.000, CZ - 0.000), (s * 0.112, 0.004, CZ - 0.110), (s * 0.140, 0.020, 1.45),
+                          (s * 0.136, 0.050, 1.35)], [0.034, 0.034, 0.028, 0.012], step=0.006)
     elif style == "tail":
         obs += chain([(0.0, -0.090, CZ + 0.000), (0.0, -0.104, CZ - 0.040)], [0.050, 0.040], step=0.006, squash=(1.2, 0.9))
     else:
@@ -697,6 +706,44 @@ def hair(look, who):
             locks.append(curve([(x0, -0.05 - 0.04 * math.cos(a), CZ + 0.06), (x0 * 1.15, -0.120 - 0.02 * math.cos(a), CZ - 0.07),
                                 (x0 * 1.3 + 0.006 * (i % 2), -0.160, 1.40), (x0 * 1.25, -0.172, 1.18),
                                 (x0 * 1.15 + 0.010 * (i % 3 - 1), -0.180, end)], [0.012, 0.014, 0.013, 0.011, 0.003], 2))
+    elif style == "curls":
+        def ringlet(path, r, turns, phase, thick):
+            """A lock twisting down a path: a corkscrew of radius r round it."""
+            pts, rad = [], []
+            n = len(path) - 1
+            steps = int(turns * 5) + 2
+            for j in range(steps):
+                t = j / (steps - 1)
+                k_ = min(int(t * n), n - 1)
+                u = t * n - k_
+                a_, b_ = Vector(path[k_]), Vector(path[k_ + 1])
+                c_ = a_ + (b_ - a_) * u
+                w = phase + t * turns * math.tau
+                rr = r * min(1.0, 0.3 + t * 2.0)
+                pts.append((c_.x + math.cos(w) * rr, c_.y + math.sin(w) * rr * 0.8, c_.z + math.sin(w * 0.5) * rr * 0.3))
+                rad.append(thick * (1.0 - 0.75 * t ** 3))
+            return curve(pts, rad, 2)
+        for s in (-1.0, 1.0):                                                                       # the curls on the brow
+            for j in range(3):
+                x = s * (0.018 + 0.026 * j)
+                locks.append(ringlet([(x, 0.088 - 0.010 * j, CZ + 0.104 - 0.008 * j), (x + s * 0.020, 0.100 - 0.012 * j, CZ + 0.070 - 0.010 * j),
+                                      (x + s * 0.040, 0.090 - 0.016 * j, CZ + 0.050 - 0.012 * j)], 0.007, 1.4, j * 1.3, 0.0105))
+        for i in range(15):                                                                         # down the back
+            a = -1.25 + i * (2.5 / 14)
+            x0 = math.sin(a) * 0.125
+            end = 1.16 + 0.035 * ((i * 7) % 3) - 0.02 * math.cos(a)
+            back = -0.09 - 0.06 * math.cos(a)
+            locks.append(ringlet([(x0 * 0.8, back + 0.04, CZ + 0.06), (x0 * 1.1, back - 0.06, CZ - 0.07),
+                                  (x0 * 1.35, -0.205 * math.cos(a) + 0.04 * abs(math.sin(a)), 1.42),
+                                  (x0 * 1.30 + 0.008 * (i % 3 - 1), -0.215 * math.cos(a) + 0.05 * abs(math.sin(a)), end)],
+                                 0.014 + 0.002 * (i % 2), 3.5 + (i % 2), i * 1.7, 0.017))
+        for s in (-1.0, 1.0):                                                                       # by the cheeks, over the shoulders
+            for j in range(3):
+                locks.append(ringlet([(s * (0.088 + 0.010 * j), 0.012 + 0.010 * j, CZ + 0.03),
+                                      (s * (0.112 + 0.010 * j), 0.006 + 0.010 * j, CZ - 0.10),
+                                      (s * (0.142 + 0.006 * j), 0.030 + 0.010 * j, 1.44),
+                                      (s * (0.140 + 0.006 * j), 0.060 + 0.006 * j, 1.31 + 0.02 * j)],
+                                     0.012, 3.0 + j * 0.5, j * 2.1 + (s + 1.0), 0.014))
     elif style == "tail":
         locks.append(curve([(-0.070, 0.070, CZ + 0.090), (-0.020, 0.100, CZ + 0.082), (0.040, 0.096, CZ + 0.070),
                             (0.080, 0.060, CZ + 0.040)], [0.009, 0.010, 0.008, 0.003], 3))         # a short fringe

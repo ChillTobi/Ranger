@@ -884,6 +884,24 @@ def kak(rng, i):
     return far(rng, out[:secs(at + 0.03)], 0.3, 0.8)
 
 
+def spell(rng, i):
+    """Selene's spell: a shimmer of high, bell-like tones rising out of a soft rush of air."""
+    n = secs(2.0)
+    t = times(n)
+    out = hiss(rng, n, 1500.0, 9000.0, -2.0) * 0.10 * swell(n, 0.35, 1.2)
+    base = rng.uniform(620.0, 700.0)
+    for k, ratio in enumerate((1.0, 1.5, 2.0, 2.52, 3.0, 4.0)):
+        at = 0.08 + 0.13 * k
+        m = n - secs(at)
+        u = times(m)
+        f = base * ratio * (1.0 + 0.04 * u)
+        ph = TAU * np.cumsum(f) / SR
+        tone = (np.sin(ph) + 0.3 * np.sin(2.76 * ph)) * (1.0 - np.exp(-u / 0.01)) * np.exp(-u / 0.55)
+        tone *= 1.0 + 0.3 * np.sin(TAU * 6.0 * u + k)
+        put(out, tone, at, 0.42 / (1.0 + 0.25 * k))
+    return far(rng, out, 0.35, 1.0)
+
+
 # ====================================================================== bear, eagle, wolves
 def growl(rng, i):
     """The bear: a deep rattle from the chest, swelling and falling."""
@@ -1342,6 +1360,7 @@ SOUNDS = (
     ("bird_warble", 3, bird_warble, False), ("cuckoo", 1, cuckoo, False), ("woodpecker", 2, woodpecker, False),
     ("owl", 2, owl, False),
     ("croak", 3, croak, False), ("coo", 3, coo, False), ("kak", 2, kak, False),
+    ("spell", 2, spell, False),
     ("growl", 2, growl, False), ("eagle", 2, eagle, False), ("howl", 3, howl, False),
     ("wolf_growl", 3, wolf_growl, False), ("wolf_snarl", 2, wolf_snarl, False),
     ("quack", 3, quack, False), ("flutter", 2, flutter, False), ("song", 3, song, False), ("snore", 3, snore, False),
