@@ -83,7 +83,8 @@ def _trap_text(g):
     return ("The Paiute trap: a flat stone on three sticks. It takes two lengths of rope and three branches, and "
             "the knife (craft, from the knife in your pack). Rope is cut from hides: one from a rabbit pelt, two or "
             "three from a deer hide, eight from a bear's. Set the trap up, bait it (a carrot for a rabbit, bread "
-            "for a duck near the water, meat bait for a fox), and go well away: nothing comes while you stand by, "
+            "for a duck near the water or a pigeon by the farm, meat bait for a fox, or for a raven by the tower "
+            "ruin and the orc post), and go well away: nothing comes while you stand by, "
             "and nothing comes near the camp. A trap falls four times; then it is worn out.")
 
 

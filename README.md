@@ -331,7 +331,8 @@ number, and the two things in the belt pouch.
   post, croaking; come within about 14 m and they get up, wheel over the place and come down again
   somewhere else. Pigeons live at the farm, in the yard and on the ridges of the house and stable
   roofs: they coo and peck, now and then take a turn round the farm together, and scatter when you
-  walk into them (about 7 m). High over the farm fields a peregrine falcon circles and cries
+  walk into them (about 7 m). Both can be caught in the Paiute trap: pigeons with bread, ravens with
+  meat bait. High over the farm fields a peregrine falcon circles and cries
   "kek-kek-kek"; now and then it stoops on the pigeons, which burst away, and climbs back up again.
 - **Eagles.** Two eagles circle high over the valley. Now and then one flies home to the nest on
   the crag above the lookout, sits there for a while and takes off again. A third one needs help
@@ -436,11 +437,13 @@ number, and the two things in the belt pouch.
 - **The Paiute trap** is a flat stone on three sticks that falls on small game. Use it in the
   pack to set it up on the ground before you, then bait it (`E`): a carrot brings a rabbit, bread
   a duck, meat bait a fox. A duck comes only to a trap within 14 m of the water of the lake or the
-  river, and nothing comes to one within 30 m of the camp, the tower or Mira's shore. Nothing
+  river. By the farm (within 50 m of the yard) bread brings one of its pigeons instead, and near
+  the tower ruin or the orc post (within 70 m) meat brings a raven instead of a fox. Nothing comes to one within 30 m of the camp, the tower or Mira's shore. Nothing
   comes while you are nearer than 22 m either: go away, and after 1 to 3 minutes the trap has
-  fallen (it also does while you sleep). Three times in four there is game under the stone: a
-  rabbit gives 1 meat and a pelt, a duck 1 meat and 3 feathers, a fox its pelt (14 silver).
-  Otherwise only the bait is gone. A fallen trap can be baited again where it stands, or taken up
+  fallen (it also does while you sleep). Three times in four there is game under the stone (for a
+  rabbit, a duck or a pigeon; a fox or a raven is cleverer and is caught only one time in four): a
+  rabbit gives 1 meat and a pelt, a duck 1 meat and 3 feathers, a pigeon 1 meat and 2 feathers, a
+  raven 5 black feathers, a fox its pelt (14 silver). Otherwise only the bait is gone. A fallen trap can be baited again where it stands, or taken up
   and carried on. It falls four times; then it is worn out, and one stick of it is still good for
   the fire.
 - **The practice target** stands at the edge of the camp: a butt of straw with rings on it.
