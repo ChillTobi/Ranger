@@ -20,8 +20,8 @@ from .personfile import read_static
 # (stand: from the feet to the middle of the body; shoulder: where the wing root sits on the body, the
 # right one; cruise: m/s; turn: degrees a second at speed; glide: how much of the time it sails)
 KINDS = dict(
-    raven=dict(stand=0.150, shoulder=(0.050, 0.050, 0.030), cruise=9.0, turn=110.0, beat=7.0, lift=40.0, glide=0.6,
-               scale=1.0),
+    raven=dict(stand=0.150, shoulder=(0.050, 0.050, 0.030), cruise=9.0, turn=110.0, beat=6.0, lift=40.0, glide=0.6,
+               scale=1.4),          # (a big bird: well over a metre across the wings, much more than the falcon)
     pigeon=dict(stand=0.085, shoulder=(0.036, 0.030, 0.022), cruise=12.0, turn=150.0, beat=11.0, lift=55.0, glide=0.15,
                 scale=1.0),
     falcon=dict(stand=0.120, shoulder=(0.046, 0.040, 0.028), cruise=13.0, turn=70.0, beat=6.0, lift=38.0, glide=0.8,
@@ -46,7 +46,8 @@ class Flyer:
     """One bird: the perched model on the ground, the flying body and two wings on pivots in the air."""
 
     def __init__(self, parent, kind, parts, rng):
-        k = KINDS[kind]
+        k = dict(KINDS[kind])
+        k["stand"] *= k["scale"]                    # (the feet stay on the ground at any size)
         self.kind, self.k, self.rng = kind, k, rng
         self.node = parent.attachNewNode(kind)
         self.node.setScale(k["scale"])
