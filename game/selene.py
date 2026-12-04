@@ -1,5 +1,6 @@
-"""Selene, the witch in the western wood (the user's wish): a woman in her thirties, fair and freckled, with long black
-curly hair, a dark violet dress, a black cloak, belt and boots (models/selene.glb, made in Blender by
+"""Selene, the witch in the western wood (the user's wish): a woman in her thirties with long black
+curly hair, a dark violet dress, a black cloak, belt and boots, a red stone in gold at her throat
+(models/selene.glb, made in Blender by
 tools/models/people.py). She lives in a glade west of the lake (cfg.WITCH_POS), by a fire with a cauldron
 over it, among candles on a stump and a flat stone.
 
@@ -197,7 +198,7 @@ class Selene(Friend):
         if not f.get("selene_met"):
             f["selene_met"] = True
             return ("A woman stands at the cauldron, stirring, and does not look up at once. Black curls fall over "
-                    "her black cloak and over a freckled face; her dress is the violet of dusk. \"A ranger, this deep in the wood. Few find "
+                    "her black cloak; a red stone set in gold glints at her throat, and her dress is the violet of dusk. \"A ranger, this deep in the wood. Few find "
                     "their way to my fire, and fewer come back.\" She smiles a little. \"I am Selene. I mend what is "
                     "torn, I put a little fire into the arms of those who fight, and I brew. Sit, if you like. The "
                     "wolves keep away from here.\"", self._options(game))

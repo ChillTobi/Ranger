@@ -450,6 +450,11 @@ def build(name):
             cord.append((math.cos(a) * 0.070, 0.012 + math.sin(a) * 0.068 + 0.040 * front ** 2, 1.505 - 0.080 * front ** 2))
         parts.append(part([curve(cord, [0.0022] * len(cord), 2)], NECKLACE))
         parts.append(part([blob((0.0, 0.128, 1.405), (0.011, 0.007, 0.016), segs=12, rings=8)], STONE))
+        if look.get("gold"):                    # a golden setting round the stone, and a little loop for the chain
+            rim = [(math.sin(a) * 0.0135, 0.1265 + 0.0015 * math.cos(2.0 * a), 1.405 + math.cos(a) * 0.0195)
+                   for a in [i / 20 * math.tau for i in range(21)]]
+            loop = [(0.0, 0.124 + 0.004 * math.sin(a), 1.4285 + 0.0045 + 0.0045 * math.cos(a)) for a in [i / 10 * math.tau for i in range(11)]]
+            parts.append(part([curve(rim, [0.0030] * len(rim), 2), curve(loop, [0.0014] * len(loop), 2)], CLASP))
 
     # ---- the bedroll across the back, from the right shoulder to the left hip; its ties and its strap
     if look.get("bedroll"):
@@ -1201,7 +1206,7 @@ def paint(mesh, look, name):
         elif r == CLASP:
             c, m = (0.70, 0.58, 0.28), "metal"
         elif r == NECKLACE:
-            c = (0.30, 0.22, 0.14)
+            c, m = ((0.70, 0.58, 0.28), "metal") if look.get("gold") else ((0.30, 0.22, 0.14), m)
         elif r == STONE:
             c = look["necklace"]
         elif r == SHEATH:

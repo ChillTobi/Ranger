@@ -210,10 +210,9 @@ LOOKS = {
                     sleeves=(0.42, 0.50, 0.58), trousers=(0.36, 0.30, 0.22), boots=(0.24, 0.17, 0.11),
                     belt=(0.30, 0.20, 0.12), hat=(0.88, 0.76, 0.46), hat_style="straw", short_tunic=True,
                     eyes=(0.28, 0.18, 0.10), build=0.88, eye_size=1.25, file="models/tiko.glb"),
-    # Selene, the witch in the wood (in her thirties): fair skin with freckles over the nose and cheeks, long
-    # black curly hair, a dark violet dress to the ankles, black boots, a black belt and a black cloak;
-    # grey-green eyes
-    "witch": dict(skin=(0.86, 0.66, 0.54), freckles=True, hair=(0.035, 0.03, 0.035), tunic=(0.21, 0.08, 0.27),
+    # Selene, the witch in the wood (in her thirties): long black curly hair, a dark violet dress to the
+    # ankles, black boots, a black belt and a black cloak, a red stone in gold on a golden chain; grey-green eyes
+    "witch": dict(skin=(0.86, 0.66, 0.54), necklace=(0.62, 0.05, 0.07), gold=True, hair=(0.035, 0.03, 0.035), tunic=(0.21, 0.08, 0.27),
                   sleeves=(0.19, 0.075, 0.25), trousers=(0.17, 0.065, 0.22), boots=(0.045, 0.04, 0.045),
                   belt=(0.05, 0.045, 0.05), robe=True, skirt=(0.185, 0.07, 0.245), curls=True,
                   cloak=(0.05, 0.045, 0.055), eyes=(0.36, 0.46, 0.40), build=0.92, eye_size=1.25,
