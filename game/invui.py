@@ -19,7 +19,7 @@ SIZE = 0.150
 GRID_X = -1.24
 GRID_Y = 0.40
 WORN_X = -0.12              # the middle of the column of worn things
-WORN_PITCH = 0.165
+WORN_PITCH = 0.146
 BAG_CELL = 0.096
 BAG_SIZE = 0.090
 BAG_Y = -0.505
@@ -283,7 +283,7 @@ class InventoryScreen:
         self.d_name.setText(d["name"])
         kinds = {"weapon": "Weapon", "ammo": "Ammunition", "food": "Food and remedies", "loot": "Goods",
                  "coin": "Coin", "tool": "Tool", "bottle": "Drink", "armor": "Armour", "amulet": "Amulet",
-                 "boots": "Boots", "cloak": "Cloak", "blanket": "Gear", "wood": "Firewood", "stuff": "Supplies",
+                 "boots": "Boots", "cloak": "Cloak", "shield": "Shield", "blanket": "Gear", "wood": "Firewood", "stuff": "Supplies",
                  "bait": "Bait", "remedy": "Remedy", "trap": "Trap"}
         worn = WORN0 <= i < BELT0
         on_belt = i >= BELT0

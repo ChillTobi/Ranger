@@ -6,13 +6,17 @@ The animals and the two scouts are made for the game in Blender, by scripts in t
                                       horse_bay, horse_grey (the farm's horses)
   python tools/models/rabbit.py       rabbit
   python tools/models/people.py       Rayna and Nareen, the scouts; Garrick, Mira, Lilly and Oswin of the camp;
-                                      Amara, Bram and Tiko of the farm
+                                      Amara, Bram and Tiko of the farm; Selene, the witch in the western
+                                      wood; the ranger as a man and as a woman; the bandits (the hooded
+                                      bandit, the archer and the brute)
   python tools/models/arms.py         the ranger's own arms, as he sees them
   python tools/models/knife.py        the hunting knife
   python tools/models/axe.py          the woodsman's axe
+  python tools/models/shield.py       the buckler, the round shield and the kite shield
   python tools/models/bow.py          the yew longbow, its hide backing and its stronger cord
   python tools/models/arrows.py       the arrows (the hunting arrow, the blunt one, the bodkin and the fire arrow) and the bodkin's iron tip
   python tools/models/candles.py      candles in three sizes (a stub in a clay dish, a tallow candle, a beeswax taper on an iron pricket), unlit and lit
+  python tools/models/birds.py       the raven, the pigeon and the peregrine falcon: perched, flying (wings off) and the spread wing
   python tools/models/quiver.py       the quiver on the archers' backs
   python tools/models/torch.py        the torch (the flare), and its burnt stump
   python tools/models/campfire.py     the camp fire: its stones and ash, the wood laid on, the charcoal

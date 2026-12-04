@@ -9,7 +9,7 @@ from .collision import MAX_SLOPE, segment_capsule
 from .humanoid import Humanoid
 from .inventory import Inventory
 from .items import BOW_DRAW_BODY, BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
-from .stats import (BLUNT, BOMB, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
+from .stats import (SHIELDS, SHIELD_HANDS, BLUNT, BOMB, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
                     START_PACK, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
@@ -50,8 +50,9 @@ class Player:
         gfx = game.gfx
         self.inventory = Inventory()
         self.view = ViewModel(gfx)
-        self.body = Humanoid(gfx, gfx.render, "ranger")
-        self.body.set_first_person(True)
+        self.sex = None                     # "man" or "woman": chosen for a new game (set_sex)
+        self.body = None
+        self.set_sex("man")
         hide = BitMask32(cfg.MASK_MAIN)
         self.body_items = {"knife": make_item(gfx, "knife"), "axe": make_item(gfx, "axe"),
                            "stick": make_item(gfx, "rabbit_stick"), "spear": make_item(gfx, "javelin"),
@@ -65,6 +66,27 @@ class Player:
         self.float.setScale(2.4)                            # larger than life, to be seen from the shore
         self.float.hide()
         self.reset()
+
+    # ------------------------------------------------------------------ who the ranger is
+    def set_sex(self, sex):
+        """The ranger as a man or as a woman: the body seen in the shadow, in the lake's mirror and when he or
+        she looks down (models/ranger.glb or ranger_f.glb)."""
+        sex = "woman" if sex == "woman" else "man"
+        if sex == self.sex and self.body is not None:
+            return
+        self.sex = sex
+        old = self.body
+        gfx = self.game.gfx
+        self.body = Humanoid(gfx, gfx.render, "ranger_f" if sex == "woman" else "ranger")
+        self.body.set_first_person(True)
+        if old is not None:
+            for side in list(old.held):                 # (what it held goes into the new hands)
+                old.hold(side, None)
+            if old.root.isHidden():
+                self.body.root.hide()
+            old.destroy()
+            self._body_weapon = None
+            self._sync_body_weapon()
 
     # ------------------------------------------------------------------ state
     def reset(self, x=None, y=None, yaw=None):
@@ -625,6 +647,11 @@ class Player:
         """Health that food already eaten will still give."""
         return sum(e[0] for e in self.healing)
 
+    def shield(self):
+        """The shield he wears, if he can hold it up now (a weapon of one hand in the right): its id, or None."""
+        item = self.inventory.worn.get("shield")
+        return item if item in SHIELDS and self.weapon in SHIELD_HANDS else None
+
     def take_hit(self, damage, attacker=None, kind="melee", foe=None):
         """A blow or an arrow reaches the ranger. Returns parried / blocked / hit / dead.
         foe names the entry of FOES in stats.py that says what else the blow may do: strike
@@ -633,15 +660,27 @@ class Player:
             return "dead"
         game = self.game
         snd = game.sound
-        armed = self.weapon != "fist"
+        shield = self.shield()
+        sh = SHIELDS.get(shield)
+        armed = self.weapon != "fist" or sh is not None
         result = "hit"
+        if kind == "arrow" and sh and self.wstate == "block" and attacker is not None:
+            to = heading_to(attacker.x - self.x, attacker.y - self.y)
+            if abs(angle_diff(to, self.yaw)) < sh["arc"] and game.rng.random() < sh["arrow"]:
+                ex, ey, ez = self.eye_pos()
+                fx, fy, fz = self.forward()
+                game.effects.burst("puff", (ex + fx * 0.6, ey + fy * 0.6, ez - 0.2), (fx, fy, 0.3))
+                self.view.punch(0.7)
+                snd.play("arrow_wood", 1.1)
+                game.message("The arrow strikes your shield.")
+                return "blocked"
         if kind == "melee" and self.wstate == "block" and attacker is not None:
             to = heading_to(attacker.x - self.x, attacker.y - self.y)
-            if abs(angle_diff(to, self.yaw)) < 75.0:
+            if abs(angle_diff(to, self.yaw)) < (sh["arc"] if sh else 75.0):
                 ex, ey, ez = self.eye_pos()
                 fx, fy, fz = self.forward()
                 spot = (ex + fx * 0.6, ey + fy * 0.6, ez + fz * 0.6 - 0.15)
-                if self.block_time <= PARRY_WINDOW:
+                if self.block_time <= PARRY_WINDOW and (not sh or self.stamina >= 4.0):
                     game.effects.burst("spark", spot, (fx, fy, 0.3))
                     self.view.punch(0.8)
                     self.shake = max(self.shake, 0.25)
@@ -649,13 +688,16 @@ class Player:
                     game.message("Parried!")
                     snd.play("clang" if armed else "punch", 1.25, pitch=1.12)
                     return "parried"
-                cost = 15.0
-                if self.stamina >= cost * 0.5:
-                    damage *= WEAPONS[self.weapon]["block"]
+                cost = 15.0 * (sh["cost"] if sh else 1.0)
+                if self.stamina >= (cost if sh else cost * 0.5):
+                    # a shield takes the whole blow, as long as the arm has the strength for it
+                    damage = 0.0 if sh else damage * WEAPONS[self.weapon]["block"]
                     self.use_stamina(cost)
-                    game.effects.burst("spark" if self.weapon != "fist" else "puff", spot, (fx, fy, 0.3))
+                    game.effects.burst("spark" if armed else "puff", spot, (fx, fy, 0.3))
                     self.view.punch(1.0)
-                    snd.play("clang" if armed else "punch", 0.9, pitch=0.94)
+                    if sh:
+                        snd.play("hit_wood", 1.0, pitch=0.9)
+                    snd.play("clang" if armed else "punch", 0.9 if not sh else 0.6, pitch=0.94)
                     result = "blocked"
                 else:
                     damage *= 0.7
@@ -794,6 +836,9 @@ class Player:
             top = cfg.SPEED_WALK
         if my < -0.1 and not self.swimming:
             top *= 0.78
+        worn_shield = self.inventory.worn.get("shield")
+        if worn_shield in SHIELDS and not self.swimming:
+            top *= SHIELDS[worn_shield]["speed"]                         # (a shield is heavy on the arm)
         if self.draw > 0.05:
             top *= 0.55
         elif self.wstate == "block":
@@ -1914,6 +1959,7 @@ class Player:
             self.view.stick_key = "hide_stick" if stick_left(stick)[0] else "rabbit_stick"
         self.view.bomb_lit = self.weapon == "bomb" and self.wstate == "aim"
         self.view.arrow_kind = self.nocked()
+        self.view.shield = self.shield()
         self.view.arrow_lit = self.arrow_lit and self.weapon == "bow"
         if self.weapon == "pipe" and self.wstate == "slash":
             u = self.wt / WEAPONS["pipe"]["slash"]["dur"]     # the pipe is at the mouth: the leaf glows
@@ -2032,9 +2078,11 @@ class Player:
                 "buffs": {k: [v[0], round(v[1], 1)] for k, v in self.buffs.items()},
                 "breath": round(self.breath, 3),
                 "edge": {k: round(v, 3) for k, v in self.edge.items()}, "arrow_kind": self.arrow_kind,
-                "bow_ups": sorted(self.bow_ups), "axe_ups": sorted(self.axe_ups), "inventory": self.inventory.to_save()}
+                "bow_ups": sorted(self.bow_ups), "axe_ups": sorted(self.axe_ups), "inventory": self.inventory.to_save(),
+                "sex": self.sex}
 
     def from_save(self, d):
+        self.set_sex(d.get("sex", "man"))               # (a game saved before the choice: a man)
         self.reset(float(d["x"]), float(d["y"]), float(d.get("yaw", 0.0)))
         self.z = float(d.get("z", self.z))
         self.pitch = float(d.get("pitch", 0.0))

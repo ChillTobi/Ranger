@@ -527,6 +527,20 @@ ANIMS = {
              (0.76, "slash_c", ease_in_out), (1.0, "idle", ease_in_out)],
 }
 PUFF_GLOW = (0.30, 0.42, 0.57, 0.66)    # the leaf glows: from, full from, full until, gone (of the draw)
+# a shield strapped to the left forearm (the arm runs along the back of it, the hand in the grip): where
+# the left hand is, carried low at the side and held up with the guard, and where the face of the shield
+# then looks. With the guard the arm comes across before the body and the shield turns in, its face
+# from the side round to the front and a little over to the right.
+SHIELD_ARM = dict(
+    carry=((-0.27, 0.34, -0.40), (-1.0, 0.25, 0.05)),
+    guard=((0.03, 0.42, -0.11), (0.35, 1.0, 0.06)),
+)
+# (a bigger shield is held further out and more to the left: the eye looks past its right edge)
+SHIELD_GUARD = {"shield_buckler": (0.03, 0.42, -0.11), "shield_round": (-0.15, 0.56, -0.33),
+                "shield_kite": (-0.13, 0.56, -0.41)}
+SHIELD_ALONG = {"shield_buckler": 0.06, "shield_round": 0.11, "shield_kite": 0.11}   # hand to the middle
+SHIELD_OFF = {"shield_buckler": 0.040, "shield_round": 0.044, "shield_kite": 0.046}   # forearm to the board
+SHIELDS_SEEN = tuple(SHIELD_ALONG)
 
 
 class ViewModel:
@@ -545,6 +559,9 @@ class ViewModel:
                        "rabbit_stick": make_item(gfx, "rabbit_stick", self.root),
                        "hide_stick": make_item(gfx, "hide_stick", self.root),
                        "javelin": make_item(gfx, "javelin", self.root), "bomb": make_item(gfx, "bomb", self.root)}
+        self.shields = {k: make_item(gfx, k, self.root) for k in SHIELDS_SEEN}
+        self.shield = None                  # the shield on the left arm (None: none, or not with this weapon)
+        self.guard = 0.0                    # 0 carried low .. 1 held up
         self.stick_key = "rabbit_stick"     # which rabbit stick is in the hand: bound with hide or not
         self.stick_out = False              # it has left the hand (thrown) and the next is not there yet
         self.spear_out = False              # (the same for the throwing spear)
@@ -637,7 +654,7 @@ class ViewModel:
             n.setDepthWrite(False)
             n.setBin("fixed", 21)
         self.fuse_at.hide()
-        for n in list(self.models.values()) + [self.bow.node]:
+        for n in list(self.models.values()) + list(self.shields.values()) + [self.bow.node]:
             n.node().setBounds(OmniBoundingVolume())
             n.node().setFinal(True)
             n.hide()
@@ -738,7 +755,8 @@ class ViewModel:
         else:
             self.raise_t = min(1.0, self.raise_t + dt / 0.22)
         wpn = self.shown
-        tr, tl = self._eval(wpn, state, t, draw)
+        shield = self.shield if wpn == self.weapon else None
+        tr, tl = self._eval(wpn, "idle" if (shield and state == "block") else state, t, draw)
         tr = tr.copy()
         tl = tl.copy()
 
@@ -787,8 +805,36 @@ class ViewModel:
         pr.pos += off
         pl.pos += off
 
+        # ---- the shield: the left hand goes where the arm carries it or holds it up
+        self.guard = damp(self.guard, 1.0 if (shield and state == "block") else 0.0, 16.0, dt)
+        g = ease_in_out(self.guard)
+        if shield:
+            c_pos, g_pos = SHIELD_ARM["carry"][0], SHIELD_GUARD[shield]
+            pl.pos = LVector3f(*[a + (b - a) * g for a, b in zip(c_pos, g_pos)]) + off
+            pl.pos.z -= 0.16 * self.sprint_w
+
         # ---- solve the arms
         self.left.solve(pl)
+        for k, n in self.shields.items():
+            if k != shield:
+                n.hide()
+                continue
+            n.show()
+            # strapped to the forearm, the board just before it; it stands upright (the arm bends at the wrist
+            # in the straps), its face turned from the side to the front as the guard comes up
+            w_ = self.left.world
+            elbow, wrist = LVector3f(w_[1].getRow3(3)), LVector3f(w_[2].getRow3(3))
+            ax = wrist - elbow
+            ax.normalize()
+            d0, d1 = SHIELD_ARM["carry"][1], SHIELD_ARM["guard"][1]
+            face = LVector3f(*[a + (b - a) * g for a, b in zip(d0, d1)])
+            face.normalize()
+            up = LVector3f(0.0, 0.0, 1.0) - face * face.z
+            up.normalize()
+            side = face.cross(up)
+            o = wrist - ax * SHIELD_ALONG[k] + face * SHIELD_OFF[k]
+            n.setMat(LMatrix4f(side[0], side[1], side[2], 0.0, face[0], face[1], face[2], 0.0,
+                               up[0], up[1], up[2], 0.0, o[0], o[1], o[2], 1.0))
         if wpn == "bow":
             self.bow.node.setMat(GRIP_L_BOW * self.left.hand_mat())
             self._turn_arrow()

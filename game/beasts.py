@@ -489,7 +489,7 @@ class Wolf(FileBody, Beast):
     wary = ("flee", "watch", "warn", "chase", "bite", "back", "circle")     # it has noticed the ranger: no blow out of nowhere
     FIGHT = ("chase", "bite", "back", "circle")             # the states of a wolf that is at him
     # places the wolves give a wide berth: the camp, the tower, the herb woman's shore
-    SHUN = (cfg.CAMP_POS, cfg.TOWER_POS, (21.0, -27.0))
+    SHUN = (cfg.CAMP_POS, cfg.TOWER_POS, (21.0, -27.0), cfg.WITCH_POS)
     pack = "valley"                             # which pack it belongs to (see beyond.py)
 
     def __init__(self, game, cid, x, y, yaw=0.0, leader=None):

@@ -445,6 +445,8 @@ class Game(ShowBase):
         self.wildlife = Wildlife(self)
         from .beyond import Birds
         self.birds = Birds(self)                # small birds on the meadows beyond the far meadow
+        from .skybirds import SkyBirds
+        self.skybirds = SkyBirds(self)          # ravens at the ruin and the orc post, pigeons and a falcon at the farm
         self.dialogue = DialogueBox(self)
         self.hud.weapon_changed()
 
@@ -800,7 +802,10 @@ class Game(ShowBase):
         self.hud.set_prompt("")
         self.sound.play("body_fall", delay=0.5)
 
-    def new_game(self):
+    def new_game(self, sex=None):
+        """sex: "man" or "woman" (the menu asks); None keeps who the ranger was."""
+        if sex is not None:
+            self.player.set_sex(sex)
         self._reset_world()
         self.player.reset()
         self.creatures.spawn_all()
@@ -1686,6 +1691,7 @@ class Game(ShowBase):
         self.creatures.update(dt)
         self.wildlife.update(dt)
         self.birds.update(dt)
+        self.skybirds.update(dt)
         self.projectiles.update(dt)
         self.world.update(dt)
         self.world.river.update(dt, self.effects, (player.x, player.y, player.z))

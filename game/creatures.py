@@ -243,6 +243,9 @@ class Creatures:
         # ---- the farm east of the fields: Amara, Bram and Tiko, and their horses (last: the older ones keep their ids)
         from .farmfolk import spawn as spawn_farm
         spawn_farm(self)
+        # ---- Selene, the witch, in her glade in the western wood (last: the older ones keep their ids)
+        from .selene import spawn as spawn_selene
+        spawn_selene(self)
         # ---- wild pigs: a sow with two piglets in the woods west of the lake, and a sounder beyond the far meadow
         from .animals import WildPig
         for i, (px, py, kind) in enumerate(((-78.0, 22.0, "sow"), (-75.0, 25.0, "piglet"), (-81.0, 25.0, "piglet"))):

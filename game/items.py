@@ -85,6 +85,20 @@ def build_knife():
     return m
 
 
+def build_shield(kind):
+    """A shield (from models/shield_<kind>.glb, made in Blender by tools/models/shield.py): its face to +Y,
+    the grip behind its middle at the origin. Without the file: a plain round board with an iron rim."""
+    from .personfile import read_static
+    m = read_static("models/shield_%s.glb" % kind)
+    if m is not None:
+        return m
+    r = {"buckler": 0.21, "round": 0.37, "kite": 0.40}[kind]
+    m = Mesh()
+    m.add_mesh(ellipsoid(r, 0.012, r * (1.3 if kind == "kite" else 1.0), 20, 6, WOOD, (0, 0, 0)))
+    m.add_mesh(ellipsoid(r * 0.22, 0.03, r * 0.22, 12, 5, STEEL_DARK, (0, 0.01, 0)))
+    return m
+
+
 def build_axe():
     """The woodsman's axe: from its model file (made in Blender by tools/models/axe.py, in the frame of the axe
     built here) when it is there; else from a file ITEM_MODELS in stats.py names (fileitems.py); else built here."""
@@ -1803,6 +1817,8 @@ BUILDERS = {
     "trap_fallen": lambda: build_trap(True), "meat_bait": build_meat_bait,
     "fox_pelt": lambda: build_pelt(kind="fox"), "flute": build_flute,
     "squirrel_pelt": lambda: build_pelt(kind="squirrel"),
+    "shield_buckler": lambda: build_shield("buckler"), "shield_round": lambda: build_shield("round"),
+    "shield_kite": lambda: build_shield("kite"),
 }
 
 for _i in STICKS:
@@ -1812,6 +1828,7 @@ for _i in STICKS:
 # how an item lies on the ground: (heading, pitch, roll), lift above the ground
 GROUND_POSE = {
     "bodkin": ((15, 0, 0), 0.012), "iron_tip": ((30, 0, 0), 0.006),
+    "shield_buckler": ((0, 90, 0), 0.040), "shield_round": ((0, 90, 0), 0.042), "shield_kite": ((0, 90, 0), 0.050),
     "bomb": ((0, 0, 0), 0.052), "charcoal": ((0, 0, 0), 0.0), "sulfur": ((0, 0, 0), 0.0), "potassium": ((0, 0, 0), 0.0),
     "rope": ((0, 0, 0), 0.0), "trap": ((0, 0, 0), 0.0), "trap3": ((0, 0, 0), 0.0), "trap2": ((0, 0, 0), 0.0),
     "trap1": ((0, 0, 0), 0.0), "trap_fallen": ((0, 0, 0), 0.0), "meat_bait": ((0, 0, 0), 0.0),
@@ -1856,6 +1873,8 @@ for _i in STICKS:
 # and how much of the slot it fills. The viewer looks along +Y.
 ICON_POSE = {
     "bodkin": ((-90, 0, 0), -42, 0.92), "iron_tip": ((-90, 0, 0), -42, 0.80),
+    "shield_buckler": ((160, 0, 0), 0, 0.84), "shield_round": ((160, 0, 0), 0, 0.88),
+    "shield_kite": ((160, 0, 0), 0, 0.90),
     "bomb": ((0, 16, 0), 0, 0.82), "charcoal": ((0, 40, 0), 0, 0.72), "sulfur": ((0, 40, 0), 0, 0.70),
     "potassium": ((0, 20, 0), 0, 0.74),
     "horn": ((0, 70, 0), -30, 0.84), "goat_hide": ((0, 74, 0), 0, 0.84), "silver_ore": ((0, 46, 0), 0, 0.60),

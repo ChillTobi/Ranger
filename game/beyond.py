@@ -231,7 +231,8 @@ class Bird:
         for side in (1.0, -1.0):
             pivot = self.node.attachNewNode("wing")
             pivot.setPos(side * 0.03, 0.0, 0.012)
-            w = pivot.attachNewNode(wing)
+            w = pivot.attachNewNode("w")            # (its own node: a transform on the shared wing would mirror all)
+            w.attachNewNode(wing)
             if side < 0:
                 w.setSx(-1.0)
             self.wings.append((pivot, side))

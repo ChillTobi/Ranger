@@ -949,6 +949,8 @@ class Terrain:
         f = f * np_smoothstep(9.0, 15.0, np.hypot(X - cx, Y - cy))
         tx, ty = cfg.TOWER_POS
         f = f * np_smoothstep(12.0, 19.0, np.hypot(X - tx, Y - ty))
+        wx, wy = cfg.WITCH_POS                  # Selene's glade
+        f = f * np_smoothstep(7.5, 13.0, np.hypot(X - wx, Y - wy))
         # beyond the far meadow: a forest of its own, but for the open meadow and the fields
         wb = np_smoothstep(398.0, 420.0, np.asarray(X, dtype=np.float64))
         if np.any(wb > 0.0):

@@ -136,9 +136,18 @@ EAT_A = ([8.4, 55.3, -13.2], [47.1, 86.4, 0.0], [60.4, 17.8, 28.5])
 EAT_B = ([-8.8, 70.7, -4.9], [49.0, 121.9, 0.0], [16.6, -26.6, 7.7])
 
 LOOKS = {
+    # the ranger: a man or a woman (chosen for a new game): a green tunic, the green hood down on the
+    # shoulders, bracers and the quiver; he with short brown hair and a beard, she with her hair in a tail
     "ranger": dict(skin=(0.86, 0.66, 0.52), hair=(0.30, 0.20, 0.12), tunic=(0.24, 0.36, 0.20),
                    sleeves=(0.20, 0.30, 0.17), trousers=(0.33, 0.25, 0.17), boots=(0.20, 0.14, 0.10),
-                   belt=(0.16, 0.11, 0.08), hood=(0.20, 0.31, 0.17), bracers=(0.30, 0.20, 0.13), quiver=True),
+                   belt=(0.16, 0.11, 0.08), hood=(0.20, 0.31, 0.17), hood_down=True, bracers=(0.30, 0.20, 0.13),
+                   quiver=True, stubble=(0.24, 0.19, 0.16), brows=1.75, edgy=True, knife=True, eyes=(0.30, 0.40, 0.26), eye_size=1.25,
+                   file="models/ranger.glb"),
+    "ranger_f": dict(skin=(0.88, 0.68, 0.55), hair=(0.34, 0.21, 0.11), tunic=(0.24, 0.36, 0.20),
+                     sleeves=(0.20, 0.30, 0.17), trousers=(0.33, 0.25, 0.17), boots=(0.20, 0.14, 0.10),
+                     belt=(0.16, 0.11, 0.08), hood=(0.20, 0.31, 0.17), hood_down=True, bracers=(0.30, 0.20, 0.13),
+                     quiver=True, ponytail=True, edgy=True, knife=True, build=0.92, eyes=(0.30, 0.40, 0.26), eye_size=1.25,
+                     file="models/ranger_f.glb"),
     # Garrick: a black beard, a dark green cloak, an axe on his belt and the quiver on his back
     "hunter": dict(skin=(0.82, 0.62, 0.50), hair=(0.11, 0.10, 0.09), tunic=(0.44, 0.32, 0.20),
                    sleeves=(0.52, 0.47, 0.38), trousers=(0.27, 0.26, 0.22), boots=(0.19, 0.14, 0.10),
@@ -210,19 +219,27 @@ LOOKS = {
                     sleeves=(0.42, 0.50, 0.58), trousers=(0.36, 0.30, 0.22), boots=(0.24, 0.17, 0.11),
                     belt=(0.30, 0.20, 0.12), hat=(0.88, 0.76, 0.46), hat_style="straw", short_tunic=True,
                     eyes=(0.28, 0.18, 0.10), build=0.88, eye_size=1.25, file="models/tiko.glb"),
+    # Selene, the witch in the wood (in her thirties): long black curly hair, a dark violet dress to the
+    # ankles, black boots, a black belt and a black cloak, a red stone in gold on a golden chain; grey-green eyes
+    "witch": dict(skin=(0.86, 0.66, 0.54), necklace=(0.62, 0.05, 0.07), gold=True, hair=(0.035, 0.03, 0.035), tunic=(0.21, 0.08, 0.27),
+                  sleeves=(0.19, 0.075, 0.25), trousers=(0.17, 0.065, 0.22), boots=(0.045, 0.04, 0.045),
+                  belt=(0.05, 0.045, 0.05), robe=True, skirt=(0.185, 0.07, 0.245), curls=True,
+                  cloak=(0.05, 0.045, 0.055), eyes=(0.36, 0.46, 0.40), build=0.92, eye_size=1.25,
+                  file="models/selene.glb"),
     "bandit": dict(skin=(0.78, 0.60, 0.48), hair=(0.12, 0.10, 0.09), tunic=(0.22, 0.20, 0.19),
                    sleeves=(0.30, 0.24, 0.20), trousers=(0.20, 0.18, 0.16), boots=(0.12, 0.10, 0.09),
                    belt=(0.32, 0.12, 0.10), hood=(0.17, 0.15, 0.15), mask=(0.34, 0.10, 0.09),
-                   bracers=(0.14, 0.12, 0.11)),
-    "bandit_archer": dict(skin=(0.80, 0.62, 0.50), hair=(0.25, 0.16, 0.10), tunic=(0.30, 0.26, 0.20),
+                   bracers=(0.14, 0.12, 0.11), eye_size=1.25, file="models/bandit.glb"),
+    "bandit_archer": dict(skin=(0.45, 0.31, 0.22), hair=(0.07, 0.06, 0.05), tunic=(0.30, 0.26, 0.20),
                           sleeves=(0.24, 0.22, 0.19), trousers=(0.22, 0.20, 0.17), boots=(0.13, 0.10, 0.09),
                           belt=(0.12, 0.10, 0.09), hood=(0.26, 0.22, 0.17), mask=(0.16, 0.16, 0.17),
-                          bracers=(0.14, 0.12, 0.11), quiver=True, build=0.96),
+                          bracers=(0.14, 0.12, 0.11), quiver=True, build=0.96, eye_size=1.25,
+                          file="models/bandit_archer.glb"),
     "bandit_brute": dict(skin=(0.74, 0.56, 0.45), hair=(0.10, 0.09, 0.08), tunic=(0.28, 0.17, 0.13),
                          sleeves=(0.74, 0.56, 0.45), trousers=(0.18, 0.17, 0.16), boots=(0.11, 0.09, 0.08),
                          belt=(0.10, 0.09, 0.08), beard=(0.11, 0.10, 0.09), mask=None, bracers=(0.12, 0.11, 0.10),
                          helmet=True,
-                         build=1.12),
+                         build=1.12, eye_size=1.25, file="models/bandit_brute.glb"),
 }
 
 
