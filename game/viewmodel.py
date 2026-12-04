@@ -526,7 +526,14 @@ ANIMS = {
     "puff": [(0.0, "idle", None), (0.28, "slash_a", ease_out), (0.40, "slash_b", ease_in_out), (0.60, "slash_b", None),
              (0.76, "slash_c", ease_in_out), (1.0, "idle", ease_in_out)],
 }
-PUFF_GLOW = (0.30, 0.42, 0.57, 0.66)    # the leaf glows: from, full from, full until, gone (of the draw)
+PUFF_GLOW = (0.30, 0.42, 0.57, 0.66)
+# a shield on the left arm, in the arms' space (X right, Y ahead, Z up): its middle and its turn (h, p, r),
+# carried low at the side, and held up before him with the guard
+SHIELD_VIEW = {
+    "shield_buckler": (((-0.30, 0.52, -0.30), (-28.0, -6.0, -10.0)), ((-0.10, 0.50, -0.08), (-6.0, 0.0, -4.0))),
+    "shield_round": (((-0.44, 0.62, -0.42), (-30.0, -6.0, -8.0)), ((-0.16, 0.60, -0.12), (-8.0, 0.0, -4.0))),
+    "shield_kite": (((-0.48, 0.66, -0.46), (-30.0, -4.0, -6.0)), ((-0.18, 0.64, -0.14), (-8.0, 0.0, -3.0))),
+}    # the leaf glows: from, full from, full until, gone (of the draw)
 
 
 class ViewModel:
@@ -545,6 +552,9 @@ class ViewModel:
                        "rabbit_stick": make_item(gfx, "rabbit_stick", self.root),
                        "hide_stick": make_item(gfx, "hide_stick", self.root),
                        "javelin": make_item(gfx, "javelin", self.root), "bomb": make_item(gfx, "bomb", self.root)}
+        self.shields = {k: make_item(gfx, k, self.root) for k in SHIELD_VIEW}
+        self.shield = None                  # the shield on the left arm (None: none, or not with this weapon)
+        self.guard = 0.0                    # 0 carried low .. 1 held up
         self.stick_key = "rabbit_stick"     # which rabbit stick is in the hand: bound with hide or not
         self.stick_out = False              # it has left the hand (thrown) and the next is not there yet
         self.spear_out = False              # (the same for the throwing spear)
@@ -637,7 +647,7 @@ class ViewModel:
             n.setDepthWrite(False)
             n.setBin("fixed", 21)
         self.fuse_at.hide()
-        for n in list(self.models.values()) + [self.bow.node]:
+        for n in list(self.models.values()) + list(self.shields.values()) + [self.bow.node]:
             n.node().setBounds(OmniBoundingVolume())
             n.node().setFinal(True)
             n.hide()
@@ -738,7 +748,8 @@ class ViewModel:
         else:
             self.raise_t = min(1.0, self.raise_t + dt / 0.22)
         wpn = self.shown
-        tr, tl = self._eval(wpn, state, t, draw)
+        shield = self.shield if wpn == self.weapon else None
+        tr, tl = self._eval(wpn, "idle" if (shield and state == "block") else state, t, draw)
         tr = tr.copy()
         tl = tl.copy()
 
@@ -786,6 +797,20 @@ class ViewModel:
         pl = self.cur_l.copy()
         pr.pos += off
         pl.pos += off
+
+        # ---- the shield: on the left arm, the hand in its grip
+        self.guard = damp(self.guard, 1.0 if (shield and state == "block") else 0.0, 14.0, dt)
+        for k, n in self.shields.items():
+            if k != shield:
+                n.hide()
+                continue
+            n.show()
+            (p0, h0), (p1, h1) = SHIELD_VIEW[k]
+            g = ease_in_out(self.guard)
+            pos = LVector3f(*[a + (b - a) * g for a, b in zip(p0, p1)]) + off
+            pos.z -= 0.18 * self.sprint_w
+            n.setPosHpr(pos, LVector3f(*[a + (b - a) * g for a, b in zip(h0, h1)]))
+            pl.pos = self.root.getRelativePoint(n, LPoint3f(0.0, -0.05, 0.0))
 
         # ---- solve the arms
         self.left.solve(pl)
