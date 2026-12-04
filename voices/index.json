@@ -3358,5 +3358,203 @@
    "db": -11.29,
    "seconds": 1.31
   }
+ },
+ "selene": {
+  "met": {
+   "file": "selene_met.wav",
+   "text": "A ranger, this deep in the wood. Few find their way to my fire, and fewer come back. I am Selene. I mend what is torn, I put a little fire into the arms of those who fight, and I brew. Sit, if you like. The wolves keep away from here.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -8.63,
+   "seconds": 15.27
+  },
+  "back_1": {
+   "file": "selene_back_1.wav",
+   "text": "Back again, ranger? The cauldron has not cooled since you left.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -11.03,
+   "seconds": 3.74
+  },
+  "back_2": {
+   "file": "selene_back_2.wav",
+   "text": "The candles told me someone was coming.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -10.62,
+   "seconds": 2.2
+  },
+  "back_3": {
+   "file": "selene_back_3.wav",
+   "text": "Mind the smoke. It is not all wood smoke.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -10.29,
+   "seconds": 2.89
+  },
+  "back_4": {
+   "file": "selene_back_4.wav",
+   "text": "What is it you need? Mending, a hex, or something in a bottle?",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -9.32,
+   "seconds": 3.95
+  },
+  "whole": {
+   "file": "selene_whole.wav",
+   "text": "There is nothing to mend. Come back when something has bitten you.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -9.93,
+   "seconds": 3.44
+  },
+  "heal_cost": {
+   "file": "selene_heal_cost.wav",
+   "text": "Mending costs 12 silver, ranger. Even a witch has to eat.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -9.79,
+   "seconds": 3.99
+  },
+  "healed": {
+   "file": "selene_healed.wav",
+   "text": "There. Whole again.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -9.17,
+   "seconds": 1.56
+  },
+  "hex_cost": {
+   "file": "selene_hex_cost.wav",
+   "text": "A hex costs 18 silver. Blood magic is not cheap.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -11.01,
+   "seconds": 3.52
+  },
+  "hexed": {
+   "file": "selene_hexed.wav",
+   "text": "Whatever you strike now will feel it the more. It wears off, by and by.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -12.35,
+   "seconds": 4.08
+  },
+  "who": {
+   "file": "selene_who.wav",
+   "text": "Who am I? A woman who did not want to live in a village where they count your candles, and ask whom you burn them for. I learned the herbs from my mother, and the rest from the dark. The draughts are honest. The red one heals, the green one draws poison, and the blue ones are moonshine work, and dear. What you buy, I brew again.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -9.43,
+   "seconds": 19.03
+  },
+  "trade_1": {
+   "file": "selene_trade_1.wav",
+   "text": "Look, but do not uncork them here.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -10.98,
+   "seconds": 1.67
+  },
+  "trade_2": {
+   "file": "selene_trade_2.wav",
+   "text": "Everything on the stump is fresh. Well. Fresh enough.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -9.03,
+   "seconds": 3.76
+  },
+  "trade_3": {
+   "file": "selene_trade_3.wav",
+   "text": "Silver for a bottle, and the bottle back when you are done with it.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -9.56,
+   "seconds": 3.09
+  }
  }
 }

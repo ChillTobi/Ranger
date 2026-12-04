@@ -12,6 +12,7 @@ import math
 from panda3d.core import BitMask32
 
 from . import config as cfg
+from . import voices
 from .items import make_item
 from .meshgen import Mesh, ellipsoid, tube
 from .npc import Friend
@@ -198,19 +199,13 @@ class Selene(Friend):
         if not f.get("selene_met"):
             f["selene_met"] = True
             return ("A woman stands at the cauldron, stirring, and does not look up at once. Black curls fall over "
-                    "her black cloak; a red stone set in gold glints at her throat, and her dress is the violet of dusk. \"A ranger, this deep in the wood. Few find "
-                    "their way to my fire, and fewer come back.\" She smiles a little. \"I am Selene. I mend what is "
-                    "torn, I put a little fire into the arms of those who fight, and I brew. Sit, if you like. The "
-                    "wolves keep away from here.\"", self._options(game))
+                    "her black cloak; a red stone set in gold glints at her throat, and her dress is the violet of "
+                    "dusk. " + _q("met"), self._options(game))
         return self.menu(game, self._greeting())
 
     def _greeting(self):
-        lines = ("\"Back again, ranger? The cauldron has not cooled since you left.\"",
-                 "\"The candles told me someone was coming.\" She wipes her hands on a cloth.",
-                 "\"Mind the smoke: it is not all wood smoke.\"",
-                 "\"What is it you need: mending, a hex, or something in a bottle?\"")
-        self.greeted = (getattr(self, "greeted", -1) + 1) % len(lines)
-        return lines[self.greeted]
+        self.greeted = voices.pick("selene", "back", getattr(self, "greeted", None))
+        return _q(self.greeted) + (" She wipes her hands on a cloth." if self.greeted == "back_2" else "")
 
     def menu(self, game, text):
         return text, self._options(game)
@@ -222,10 +217,9 @@ class Selene(Friend):
 
         def mend():
             if p.health >= cfg.MAX_HEALTH - 0.5 and not p.poison and not p.bleeding:
-                return self.menu(game, "She looks you over, from the boots up. \"There is nothing to mend. Come back "
-                                       "when something has bitten you.\"")
+                return self.menu(game, "She looks you over, from the boots up. " + _q("whole"))
             if not self._pay(heal):
-                return self.menu(game, "\"Mending costs %d silver, ranger. Even a witch has to eat.\"" % heal)
+                return self.menu(game, _q("heal_cost"))
             p.health = cfg.MAX_HEALTH
             p.poison = None
             p.bleeding = []
@@ -234,20 +228,19 @@ class Selene(Friend):
             game.flags["selene_healed"] = True
             game.message("Selene heals you: your wounds close and the poison leaves your blood.")
             return self.menu(game, "She lays two cold fingers on your brow and speaks a word you do not catch. Warmth "
-                                   "runs down through you like water, and the ache goes out of every wound. \"There. "
-                                   "Whole again.\"")
+                                   "runs down through you like water, and the ache goes out of every wound. "
+                                   + _q("healed"))
         opts.append(("Heal me.  (%d silver)" % heal, mend))
 
         def curse():
             if not self._pay(hex_):
-                return self.menu(game, "\"A hex costs %d silver. Blood magic is not cheap.\"" % hex_)
+                return self.menu(game, _q("hex_cost"))
             factor, lasts = SELENE["hex"]
             p.buffs["attack"] = [factor, lasts]
             self._cast("hex")
             game.message("Selene lays a hex on your weapons: harder blows for %d minutes." % round(lasts / 60.0))
             return self.menu(game, "She draws a sign in the air over your weapons with a sooty finger; for a moment it "
-                                   "hangs there, burning violet, then sinks into the wood and the steel. \"Whatever you "
-                                   "strike now will feel it the more. It wears off by and by.\"")
+                                   "hangs there, burning violet, then sinks into the wood and the steel. " + _q("hexed"))
         opts.append(("Lay a hex on my weapons.  (%d silver)" % hex_, curse))
 
         def trade():
@@ -256,14 +249,15 @@ class Selene(Friend):
         opts.append(("Show me your potions.", trade))
 
         def who():
-            return self.menu(game, "\"Who am I? A woman who did not want to live in a village where they count your "
-                                   "candles and ask whom you burn them for.\" She laughs, low. \"I learned the herbs "
-                                   "from my mother and the rest from the dark. The draughts are honest: the red one "
-                                   "heals, the green one draws poison, the blue ones are moonshine work and dear. What "
-                                   "you buy, I brew again.\"")
+            return self.menu(game, "She laughs, low. " + _q("who"))
         opts.append(("Who are you?", who))
         opts.append(("Farewell.", None))
         return opts
+
+
+def _q(key):
+    """One of her spoken lines (voices.py), in quotes: what is in quotes is what is heard."""
+    return '"%s"' % voices.line("selene", key)
 
 
 def spawn(creatures):
