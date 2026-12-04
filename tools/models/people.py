@@ -172,6 +172,38 @@ def curve(pts, radii, res=4):
     return bpy.context.active_object
 
 
+def nose(p, male=False):
+    """The nose, grown out of the face: a surface in front of it (how far forward, for each point across and
+    up the face) laid over the face with a soft join, so that it rises out of the cheeks and the brow with no
+    edge. The bridge from between the eyes, widening down to a round tip; under the tip it turns back in to
+    the lip; the wings of the nostrils swell on each side of the tip. Returns the new Y of the points."""
+    import numpy as np
+    m = 1.08 if male else 1.0
+    x, y, z = p[:, 0], p[:, 1], p[:, 2]
+    z_root, z_tip = CZ + 0.030, CZ - 0.016
+    d_root, d_tip = 0.1060, 0.1060 + 0.0300 * m
+    a = np.clip((z_root - z) / (z_root - z_tip), 0.0, 1.0)
+    depth = d_root + (d_tip - d_root) * (0.85 * a + 0.15 * a * a)
+    below = np.clip(z_tip - z, 0.0, None)
+    depth = depth - below ** 2 / 0.0018                             # (below the tip the ridge falls away fast)
+    w = (0.0062 + 0.0050 * a) * m                                   # half the width of the bridge
+    ridge = depth - x ** 2 / (1.4 * w)
+
+    def smax(a_, b_, k):
+        h = np.clip(0.5 + 0.5 * (a_ - b_) / k, 0.0, 1.0)
+        return b_ + (a_ - b_) * h + k * h * (1.0 - h)
+    r = 0.0088 * m                                                  # the tip: a ball the ridge runs into
+    q = r * r - x ** 2 - (z - (z_tip - 0.002)) ** 2
+    tip = np.where(q > 0.0, d_tip + 0.0012 - r + np.sqrt(np.clip(q, 0.0, None)), 0.0)
+    shape = smax(ridge, tip, 0.0030)
+    for s in (-1.0, 1.0):                                           # the wings of the nostrils
+        wing = 0.060 + 0.0665 * m * np.exp(-((x - s * 0.0105 * m) ** 2 / (2 * (0.0050 * m) ** 2) +
+                                             (z - (CZ - 0.0225)) ** 2 / (2 * (0.0046 * m) ** 2)))
+        shape = smax(shape, wing, 0.0030)
+    front = y > 0.085
+    return np.where(front, smax(y, shape, 0.0060), y)
+
+
 def sculpted_head(e, male=False, old=False):
     """The skull and the face, sculpted from one dense sphere by moving its points: the jaw narrowed and
     brought forward, cheekbones, brows and chin pushed out, the sockets of the eyes, the hollows under the
@@ -180,6 +212,19 @@ def sculpted_head(e, male=False, old=False):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=72, ring_count=54, radius=1.0)
     ob = bpy.context.active_object
     me = ob.data
+    # finer where the nose is to grow out of the face (cut into a finer grid there, back onto the sphere)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+
+    def at_nose(v):
+        return abs(v.co.x) < 0.30 and v.co.y > 0.70 and -0.42 < v.co.z < 0.40
+    edges = [ed for ed in bm.edges if at_nose(ed.verts[0]) and at_nose(ed.verts[1])]
+    bmesh.ops.subdivide_edges(bm, edges=edges, cuts=3, use_grid_fill=True)
+    for v in bm.verts:
+        v.co.normalize()
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bm.to_mesh(me)
+    bm.free()
     n = len(me.vertices)
     u = np.empty(n * 3)
     me.vertices.foreach_get("co", u)
@@ -213,23 +258,20 @@ def sculpted_head(e, male=False, old=False):
             out += bump((s * 0.070, 0.050, CZ + 0.055), 0.016, -0.0025)        # the temples
     out += bump((0.0, 0.106, CZ + 0.004), 0.012, 0.0050)                       # the root of the nose
     out += bump((0.0, 0.108, CZ - 0.078), 0.012, -0.0030)                      # under the lower lip
-    out += bump((0.0, 0.112, CZ - 0.012), 0.011, 0.0060)                       # where the nose grows out
     out += bump((0.0, 0.104, CZ - 0.054), 0.012, 0.0018)                       # the muzzle under the lips
     out += bump((0.0, 0.108, CZ - 0.0545), 0.0055, -0.0060)                    # the mouth, pressed in behind the lips
     p += nrm * out[:, None]
+    p[:, 1] = nose(p, male)
     me.vertices.foreach_set("co", p.reshape(-1))
     me.update()
     return ob
 
 
 def face_shapes(male=False):
-    """The nose (bridge, tip, wings), the lips (the upper with its bow) and the ears: smooth shapes laid on the
+    """The lips (the upper with its bow) and the ears: smooth shapes laid on the
     sculpted face, as the game's detailed heads have them (figure.py)."""
-    m = 1.08 if male else 1.0                       # (a man's nose a little bigger)
-    out = [curve([(0.0, 0.102, CZ + 0.032), (0.0, 0.118, CZ + 0.006), (0.0, 0.129, CZ - 0.013)], [0.0072 * m, 0.0080 * m, 0.0098 * m], 4),
-           blob((0.0, 0.1320, CZ - 0.019), (0.0102 * m, 0.0092 * m, 0.0090 * m), segs=20, rings=14)]
+    out = []                                        # (the nose is sculpted into the head: see nose())
     for s in (-1.0, 1.0):
-        out.append(blob((s * 0.0098, 0.1225, CZ - 0.024), (0.0062, 0.0066, 0.0055), segs=16, rings=10))
         ear = blob((s * 0.0905, 0.004, CZ - 0.002), (0.0095, 0.0195, 0.0290), (0.0, 0.0, s * -12.0), segs=18, rings=12)
         out.append(ear)
     up = blob((0.0, 0.1102, CZ - 0.0500), (0.0180, 0.0058, 0.0040), segs=28, rings=12)

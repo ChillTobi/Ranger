@@ -186,23 +186,40 @@ class Farm:
             if zb > max(za, plinth):
                 self._block(self.plain, bx[0], bx[1], bx[2], bx[3], max(za, plinth), zb, PLASTER)
 
-    def _frame(self, along_x, fixed, lo, hi, z0, z1, outward, braces=True):
-        """Timbers on the face of a wall: posts, a sill and a top plate, and braces."""
+    def _frame(self, along_x, fixed, lo, hi, z0, z1, outward, braces=True, holes=()):
+        """Timbers on the face of a wall: posts, a sill and a top plate, and braces; none of them across the
+        doors (`holes`: (a, b) along the wall), which get a post on each side instead."""
         off = outward * 0.035
         n = max(2, int(round((hi - lo) / 1.6)))
         xs = np.linspace(lo + 0.1, hi - 0.1, n + 1)
+        gaps = [(h0 - 0.12, h1 + 0.12) for h0, h1 in holes]
+
+        def free(a):
+            return all(not (g0 < a < g1) for g0, g1 in gaps)
 
         def bar(a0, z_0, a1, z_1, w=0.16):
             p0 = (a0, fixed + off, z_0) if along_x else (fixed + off, a0, z_0)
             p1 = (a1, fixed + off, z_1) if along_x else (fixed + off, a1, z_1)
             self.wood.add_mesh(tube([p0, p1], [w * 0.55, w * 0.55], segs=4, color=TIMBER))
         for a in xs:
-            bar(a, z0 + 0.5, a, z1)
+            if free(a):
+                bar(a, z0 + 0.5, a, z1)
+        for h0, h1 in holes:                                # the door posts
+            bar(h0 - 0.08, z0 + 0.02, h0 - 0.08, z1)
+            bar(h1 + 0.08, z0 + 0.02, h1 + 0.08, z1)
         bar(lo, z1 - 0.08, hi, z1 - 0.08)
-        bar(lo, z0 + 0.55, hi, z0 + 0.55)
+        a = lo                                              # the sill, broken at the doors
+        for h0, h1 in sorted(holes):
+            if h0 - 0.08 > a:
+                bar(a, z0 + 0.55, h0 - 0.08, z0 + 0.55)
+            a = h1 + 0.08
+        if hi > a:
+            bar(a, z0 + 0.55, hi, z0 + 0.55)
         if braces:
             for k in (0, n - 1):
                 a0, a1 = xs[k], xs[k + 1]
+                if not all(free(t) for t in np.linspace(a0, a1, 9)):
+                    continue
                 if k == 0:
                     bar(a0, z0 + 0.6, a1, z1 - 0.1, 0.13)
                 else:
@@ -245,8 +262,8 @@ class Farm:
         for x, out in ((x0, -1.0), (x1, 1.0)):
             _gable(self.plain, x, y0, y1, eave, ridge, PLASTER, out)
             b.add(x - (WALL if out > 0 else 0.0), x + (WALL if out < 0 else 0.0), y0, y1, eave, ridge)
-        for fixed, out in ((y0, -1.0), (y1, 1.0)):
-            self._frame(True, fixed, x0, x1, L, eave, out)
+        self._frame(True, y0, x0, x1, L, eave, -1.0, holes=[door])
+        self._frame(True, y1, x0, x1, L, eave, 1.0)
         for fixed, out in ((x0, -1.0), (x1, 1.0)):
             self._frame(False, fixed, y0, y1, L, eave, out)
         _gable_roof(self.plain, x0, x1, y0, y1, eave, ridge, 0.55, 0.32, THATCH)
@@ -351,8 +368,8 @@ class Farm:
         for x, out in ((x0, -1.0), (x1, 1.0)):
             _gable(self.wood, x, y0, y1, eave, ridge, PLANK, out)
             b.add(x - (WALL if out > 0 else 0.0), x + (WALL if out < 0 else 0.0), y0, y1, eave, ridge)
-        for fixed, out in ((y0, -1.0), (y1, 1.0)):
-            self._frame(True, fixed, x0, x1, L, eave, out, braces=False)
+        self._frame(True, y0, x0, x1, L, eave, -1.0, braces=False, holes=[big, small])
+        self._frame(True, y1, x0, x1, L, eave, 1.0, braces=False)
         for fixed, out in ((x0, -1.0), (x1, 1.0)):
             self._frame(False, fixed, y0, y1, L, eave, out)
         _gable_roof(self.wood, x0, x1, y0, y1, eave, ridge, 0.5, 0.2, SHINGLE, 0.8)
