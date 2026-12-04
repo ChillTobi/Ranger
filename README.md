@@ -440,10 +440,10 @@ number, and the two things in the belt pouch.
   river. By the farm (within 50 m of the yard) bread brings one of its pigeons instead, and near
   the tower ruin or the orc post (within 70 m) meat brings a raven instead of a fox. Nothing comes to one within 30 m of the camp, the tower or Mira's shore. Nothing
   comes while you are nearer than 22 m either: go away, and after 1 to 3 minutes the trap has
-  fallen (it also does while you sleep). Three times in four there is game under the stone: a
+  fallen (it also does while you sleep). Three times in four there is game under the stone (for a
+  rabbit, a duck or a pigeon; a fox or a raven is cleverer and is caught only one time in four): a
   rabbit gives 1 meat and a pelt, a duck 1 meat and 3 feathers, a pigeon 1 meat and 2 feathers, a
-  raven 5 black feathers, a fox its pelt (14 silver).
-  Otherwise only the bait is gone. A fallen trap can be baited again where it stands, or taken up
+  raven 5 black feathers, a fox its pelt (14 silver). Otherwise only the bait is gone. A fallen trap can be baited again where it stands, or taken up
   and carried on. It falls four times; then it is worn out, and one stick of it is still good for
   the fire.
 - **The practice target** stands at the edge of the camp: a butt of straw with rings on it.

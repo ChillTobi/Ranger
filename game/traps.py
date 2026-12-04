@@ -280,7 +280,7 @@ class Trap:
         self.bait = None
         self.uses -= 1
         self.told = False
-        if game.rng.random() < TRAP["chance"]:
+        if game.rng.random() < min(TRAP["chance"], TRAP["wary"].get(kind, 1.0)):
             self.catch = kind
             self.state = "caught"
         else:

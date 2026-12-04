@@ -750,7 +750,8 @@ TRAP = dict(
     baits=dict(carrot="rabbit", bread="duck", meat_bait="fox"),
     wait=(70.0, 200.0),         # seconds until something comes to a baited trap ...
     away=22.0,                  # ... which nothing does while the ranger is nearer than this (metres)
-    chance=0.75,                # how often what comes is caught
+    chance=0.75,                # how often what comes is caught ...
+    wary=dict(fox=0.25, raven=0.25),    # ... but the clever ones get away with the bait more often
     water=14.0,                 # a duck comes only to a trap this near the water of the lake or the river
     people=30.0,                # nothing comes to a trap this near the camp, the tower or the herb woman's shore
     pigeons=50.0,               # bread this near the farm yard brings a pigeon (before a duck)
