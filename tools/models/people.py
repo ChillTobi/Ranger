@@ -46,11 +46,12 @@ OUT = os.path.join(kit.ROOT, "models")
 CZ = 1.668                  # the middle of the head (humanoid.py)
 WHO = dict(rayna="scout", nareen="scout2", garrick="hunter", mira="herbalist", lilly="lilly", oswin="elder",
            amara="farmwife", bram="farmer", tiko="farmboy",
-           bandit="bandit", bandit_archer="bandit_archer", bandit_brute="bandit_brute")
+           bandit="bandit", bandit_archer="bandit_archer", bandit_brute="bandit_brute", selene="witch")
 # what the looks do not say: a man's face and shoulders, an old one's, a grown woman's figure
 PEOPLE = dict(garrick=dict(male=True), oswin=dict(male=True, old=True), mira=dict(bust=True), amara=dict(bust=True),
               bram=dict(male=True, rolled=True), tiko=dict(rolled=True),
-              bandit=dict(male=True), bandit_archer=dict(male=True), bandit_brute=dict(male=True))
+              bandit=dict(male=True), bandit_archer=dict(male=True), bandit_brute=dict(male=True),
+              selene=dict(bust=True))
 
 # the parts, each with its own number (a vertex attribute, so the colours and weights know what a vertex is)
 TORSO, HEAD, LEG_L, LEG_R, ARM_L, ARM_R, HAIR, CUIRASS, SKIRT, EYE_L, EYE_R, LID_L, LID_R, BROW_L, BROW_R, \
@@ -429,7 +430,10 @@ def build(name):
     if look.get("vest"):
         parts += vest(k)
     if look.get("cloak"):
-        parts += cloak(robe, k)
+        cl = cloak(robe, k)
+        if look.get("gold"):                    # (Selene's cloak has no clasp over her necklace)
+            bpy.data.objects.remove(cl.pop(), do_unlink=True)
+        parts += cl
 
     # ---- the scarf: a roll round the neck, a knot at the left of the throat, two ends hanging
     if look.get("scarf"):
@@ -449,6 +453,11 @@ def build(name):
             cord.append((math.cos(a) * 0.070, 0.012 + math.sin(a) * 0.068 + 0.040 * front ** 2, 1.505 - 0.080 * front ** 2))
         parts.append(part([curve(cord, [0.0022] * len(cord), 2)], NECKLACE))
         parts.append(part([blob((0.0, 0.128, 1.405), (0.011, 0.007, 0.016), segs=12, rings=8)], STONE))
+        if look.get("gold"):                    # a golden setting round the stone, and a little loop for the chain
+            rim = [(math.sin(a) * 0.0135, 0.1265 + 0.0015 * math.cos(2.0 * a), 1.405 + math.cos(a) * 0.0195)
+                   for a in [i / 20 * math.tau for i in range(21)]]
+            loop = [(0.0, 0.124 + 0.004 * math.sin(a), 1.4285 + 0.0045 + 0.0045 * math.cos(a)) for a in [i / 10 * math.tau for i in range(11)]]
+            parts.append(part([curve(rim, [0.0030] * len(rim), 2), curve(loop, [0.0014] * len(loop), 2)], CLASP))
 
     # ---- the bedroll across the back, from the right shoulder to the left hip; its ties and its strap
     if look.get("bedroll"):
@@ -626,7 +635,7 @@ def hair(look, who):
         return []
     out = []
     style = ("long" if look.get("long_hair") else "loose" if look.get("hair_loose") else "tail" if look.get("ponytail")
-             else "hips" if look.get("hair_hips") else "short")
+             else "hips" if look.get("hair_hips") else "curls" if look.get("curls") else "short")
     cap = blob((0.0, -0.008, CZ + 0.024), (0.100, 0.110, 0.118))
     obs = [cap]
     if style == "long":
@@ -650,6 +659,14 @@ def hair(look, who):
         for s in (-1.0, 1.0):
             obs += chain([(s * 0.080, 0.000, CZ - 0.000), (s * 0.096, 0.008, CZ - 0.110), (s * 0.124, 0.030, 1.44),
                           (s * 0.120, 0.060, 1.32)], [0.026, 0.026, 0.022, 0.010], step=0.006)
+    elif style == "curls":
+        # (a heavy mass of curls, fuller than the head, down to between the shoulder blades and over them)
+        obs.append(blob((0.0, -0.014, CZ + 0.028), (0.110, 0.119, 0.126)))
+        obs += chain([(0.0, -0.075, CZ + 0.030), (0.0, -0.128, CZ - 0.070), (0.0, -0.198, 1.44), (0.0, -0.215, 1.30),
+                      (0.0, -0.212, 1.20)], [0.074, 0.080, 0.074, 0.060, 0.034], step=0.008, squash=(1.85, 0.66))
+        for s in (-1.0, 1.0):
+            obs += chain([(s * 0.090, 0.000, CZ - 0.000), (s * 0.112, 0.004, CZ - 0.110), (s * 0.140, 0.020, 1.45),
+                          (s * 0.136, 0.050, 1.35)], [0.034, 0.034, 0.028, 0.012], step=0.006)
     elif style == "tail":
         obs += chain([(0.0, -0.090, CZ + 0.000), (0.0, -0.104, CZ - 0.040)], [0.050, 0.040], step=0.006, squash=(1.2, 0.9))
     else:
@@ -697,6 +714,44 @@ def hair(look, who):
             locks.append(curve([(x0, -0.05 - 0.04 * math.cos(a), CZ + 0.06), (x0 * 1.15, -0.120 - 0.02 * math.cos(a), CZ - 0.07),
                                 (x0 * 1.3 + 0.006 * (i % 2), -0.160, 1.40), (x0 * 1.25, -0.172, 1.18),
                                 (x0 * 1.15 + 0.010 * (i % 3 - 1), -0.180, end)], [0.012, 0.014, 0.013, 0.011, 0.003], 2))
+    elif style == "curls":
+        def ringlet(path, r, turns, phase, thick):
+            """A lock twisting down a path: a corkscrew of radius r round it."""
+            pts, rad = [], []
+            n = len(path) - 1
+            steps = int(turns * 5) + 2
+            for j in range(steps):
+                t = j / (steps - 1)
+                k_ = min(int(t * n), n - 1)
+                u = t * n - k_
+                a_, b_ = Vector(path[k_]), Vector(path[k_ + 1])
+                c_ = a_ + (b_ - a_) * u
+                w = phase + t * turns * math.tau
+                rr = r * min(1.0, 0.3 + t * 2.0)
+                pts.append((c_.x + math.cos(w) * rr, c_.y + math.sin(w) * rr * 0.8, c_.z + math.sin(w * 0.5) * rr * 0.3))
+                rad.append(thick * (1.0 - 0.75 * t ** 3))
+            return curve(pts, rad, 2)
+        for s in (-1.0, 1.0):                                                                       # the curls on the brow
+            for j in range(3):
+                x = s * (0.018 + 0.026 * j)
+                locks.append(ringlet([(x, 0.088 - 0.010 * j, CZ + 0.104 - 0.008 * j), (x + s * 0.020, 0.100 - 0.012 * j, CZ + 0.070 - 0.010 * j),
+                                      (x + s * 0.040, 0.090 - 0.016 * j, CZ + 0.050 - 0.012 * j)], 0.007, 1.4, j * 1.3, 0.0105))
+        for i in range(15):                                                                         # down the back
+            a = -1.25 + i * (2.5 / 14)
+            x0 = math.sin(a) * 0.125
+            end = 1.16 + 0.035 * ((i * 7) % 3) - 0.02 * math.cos(a)
+            back = -0.09 - 0.06 * math.cos(a)
+            locks.append(ringlet([(x0 * 0.8, back + 0.04, CZ + 0.06), (x0 * 1.1, back - 0.06, CZ - 0.07),
+                                  (x0 * 1.35, -0.205 * math.cos(a) + 0.04 * abs(math.sin(a)), 1.42),
+                                  (x0 * 1.30 + 0.008 * (i % 3 - 1), -0.215 * math.cos(a) + 0.05 * abs(math.sin(a)), end)],
+                                 0.014 + 0.002 * (i % 2), 3.5 + (i % 2), i * 1.7, 0.017))
+        for s in (-1.0, 1.0):                                                                       # by the cheeks, over the shoulders
+            for j in range(3):
+                locks.append(ringlet([(s * (0.088 + 0.010 * j), 0.012 + 0.010 * j, CZ + 0.03),
+                                      (s * (0.112 + 0.010 * j), 0.006 + 0.010 * j, CZ - 0.10),
+                                      (s * (0.142 + 0.006 * j), 0.030 + 0.010 * j, 1.44),
+                                      (s * (0.140 + 0.006 * j), 0.060 + 0.006 * j, 1.31 + 0.02 * j)],
+                                     0.012, 3.0 + j * 0.5, j * 2.1 + (s + 1.0), 0.014))
     elif style == "tail":
         locks.append(curve([(-0.070, 0.070, CZ + 0.090), (-0.020, 0.100, CZ + 0.082), (0.040, 0.096, CZ + 0.070),
                             (0.080, 0.060, CZ + 0.040)], [0.009, 0.010, 0.008, 0.003], 3))         # a short fringe
@@ -1000,6 +1055,17 @@ def paint(mesh, look, name):
     def noise(p, s):
         return 0.5 + 0.5 * math.sin(p.x * s * 1.7 + math.sin(p.z * s * 0.9) * 2.0 + p.y * s * 1.3)
 
+    # freckles: round brown dots over the bridge of the nose and the upper cheeks, (x, z, radius, depth)
+    dots = []
+    if look.get("freckles"):
+        import random as _r
+        fr = _r.Random(77)
+        while len(dots) < 22:
+            side = fr.choice((-1.0, 0.0, 1.0))
+            cx_, cz_, sx_, sz_ = (0.0, CZ - 0.004, 0.016, 0.014) if side == 0.0 else (side * 0.044, CZ - 0.014, 0.020, 0.014)
+            x_, z_ = fr.gauss(cx_, sx_), fr.gauss(cz_, sz_)
+            if abs(x_) < 0.075 and CZ - 0.040 < z_ < CZ + 0.008 and all((x_ - q[0]) ** 2 + (z_ - q[1]) ** 2 > 0.0085 ** 2 for q in dots):
+                dots.append((x_, z_, fr.uniform(0.0048, 0.0062), fr.uniform(0.12, 0.19)))
     for v in me.vertices:
         p = v.co
         r = int(round(reg[v.index].value))
@@ -1019,6 +1085,13 @@ def paint(mesh, look, name):
             for s in (-1.0, 1.0):
                 if (p - Vector((s * 0.0056, 0.1290, CZ - 0.0285))).length < 0.0032:
                     c = (0.22, 0.13, 0.11)
+            if dots and p.y > 0.05:
+                for fx_, fz_, fr_, fk_ in dots:
+                    d_ = ((p.x - fx_) ** 2 + (p.z - fz_) ** 2) / (fr_ * fr_)
+                    if d_ < 1.0:
+                        k_ = 1.0 - fk_ * (1.0 - d_) ** 0.6
+                        c = (c[0] * k_, c[1] * (k_ - 0.05 * (1.0 - d_)), c[2] * (k_ - 0.09 * (1.0 - d_)))
+                        break
             if p.y < 0.07:
                 c = shade(c, 0.96)
             if old and p.y > 0.06 and CZ + 0.050 < p.z < CZ + 0.095 and abs(p.x) < 0.05:
@@ -1136,7 +1209,7 @@ def paint(mesh, look, name):
         elif r == CLASP:
             c, m = (0.70, 0.58, 0.28), "metal"
         elif r == NECKLACE:
-            c = (0.30, 0.22, 0.14)
+            c, m = ((0.70, 0.58, 0.28), "metal") if look.get("gold") else ((0.30, 0.22, 0.14), m)
         elif r == STONE:
             c = look["necklace"]
         elif r == SHEATH:

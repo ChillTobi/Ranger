@@ -215,7 +215,8 @@ class MapScreen:
                                           ("Far meadow", cfg.FAR_MEADOW, 0.040, ("seen_far",)),
                                           ("Great river", (548.0, 6.0), 0.0, ("seen_river",)),
                                           ("Fields", cfg.FIELDS["centre"], 0.040, ("seen_fields",)),
-                                          ("Farm", cfg.FARM["house"], 0.030, ("seen_farm",))):
+                                          ("Farm", cfg.FARM["house"], 0.030, ("seen_farm",)),
+                                          ("Witch's glade", cfg.WITCH_POS, 0.030, ("selene_met",))):
             sx, sz = to_map(wx, wy)
             label = th.label(self.root, text, (sx, sz + dz), 0.034, INK, "center", shadow=False)
             label.hide()

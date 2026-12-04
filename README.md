@@ -615,6 +615,15 @@ number, and the two things in the belt pouch.
   he wants to know whether you have fought a wolf. From 19:00 the two sit at the table in the house,
   at 22:00 Amara and Bram lie down in the bed and Tiko goes up to sleep in the loft, and at 6:00
   they are up again (in the garden from 7:00). Their words are shown, not yet spoken (see *Voices*).
+- **Selene, the witch.** Deep in the western wood, about 50 m west of the tower ruin, lies a glade
+  with a fire and a cauldron over it, candles burning on a stump and on a flat stone, and herbs
+  drying on a pole. Selene lives there: a woman in her thirties with long black curly hair, a red stone in gold on a golden chain, a
+  dark violet dress, a black cloak, belt and boots. The wolves keep away from her glade. She knows
+  spells: for 12 silver she heals you (all your health, the poison out of your blood, your wounds
+  closed), and for 18 silver she lays a hex on your weapons (blows 40 % harder for 5 minutes). She
+  brews potions and sells them (healing draughts, anti-poison, wild rose tea, oak brew, a starlight
+  ward and a moonlight draught); what you buy she brews again, one potion every 3 hours. Once you
+  have met her, the glade is written on the map.
 - **The old mine.** Behind the tower, away from the lake, an old cart track leads to a tunnel in
   the cliff. It is low, narrow and dark, 27 m long, and its end stands under water. Somebody is
   still in there, and what he found. A flare stands in a holder before the gate and another in the
@@ -808,7 +817,7 @@ rate* for what each brings).
 | `tools/models/candles.py` | builds candles in three sizes, unlit and lit (`models/candle_small.glb`, `candle_medium.glb`, `candle_tall.glb` and each `_lit`): a tallow stub in a clay dish, a tallow candle with old drips, a beeswax taper on an iron pricket stand; lit, the top is melted into a cup with fresh drips, the wick glows and a flame burns over it: `python tools/models/candles.py` |
 | `tools/models/quiver.py` | builds the quiver the archers carry (`models/quiver.glb`) in Blender: stitched leather with a rawhide rim, tooled bands and a loop for the strap, six fletched arrows standing in it: `python tools/models/quiver.py` |
 | `tools/models/arms.py` | builds the ranger's own arm as he sees it (`models/ranger_arm.glb`) in Blender on the joints of `viewmodel.py`: a smooth hand with knuckles, nails and a padded thumb, the bracer and the sleeve (the game mirrors it for the left arm): `python tools/models/arms.py` |
-| `tools/models/people.py` | builds the people (the scouts Rayna and Nareen, the camp's Garrick, Mira, Lilly and Oswin, the farm's Amara, Bram and Tiko, and the bandits: `models/bandit.glb`, `bandit_archer.glb`, `bandit_brute.glb` and `models/<name>.glb`) in Blender on the game's people's joints, with a jaw, eyelids and brows: `python tools/models/people.py` (add `--preview DIR` for pictures) |
+| `tools/models/people.py` | builds the people (the scouts Rayna and Nareen, the camp's Garrick, Mira, Lilly and Oswin, the farm's Amara, Bram and Tiko, Selene the witch, and the bandits: `models/bandit.glb`, `bandit_archer.glb`, `bandit_brute.glb` and `models/<name>.glb`) in Blender on the game's people's joints, with a jaw, eyelids and brows: `python tools/models/people.py` (add `--preview DIR` for pictures) |
 | `settings.json` | your settings |
 | `tests/` | scripted test sessions (see below) |
 
