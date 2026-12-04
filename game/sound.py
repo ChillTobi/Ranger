@@ -46,6 +46,7 @@ SHOTS = {
 # the loops lie well under the single sounds: a bed for them, not a rival
 LOOPS = {"wind": -33.0, "crickets": -34.0, "lake": -30.0, "fire": -22.0, "underwater": -25.0, "waterfall": -21.0,
          "brook": -27.0}
+BARK = (-15.0, 70.0)    # a shout in a fight: louder, and heard further
 SPEECH = (-17.0, 35.0)  # a spoken line: how loud (dB, as SHOTS) and how far it carries; ruled by "Voices"
 SIDE = 0.56             # a sound straight to one side is played 50 degrees to that side, see _place()
 FIRE_REACH = 28.0
@@ -93,6 +94,7 @@ class Sound:
         self.last_take = {}
         self.loops = {}                 # key -> [AudioSound, strength now]
         self.speech = None              # the line someone is speaking: AudioSound
+        self.shouts = []                # bandits' shouts still sounding
         self.speech_who = None          # ... who speaks it, and how loud it is, moment by moment (see voice_level)
         self.speech_env = None
         self._envelopes = {}
@@ -233,6 +235,26 @@ class Sound:
         self.speech = v
         self.speech_who = who
         self.speech_env = self._envelope(os.path.join(voices.FOLDER, entry["file"]))
+
+    def bark(self, who, key, pos):
+        """A shout in a fight (a bandit's): like say(), but it cuts nobody off, and it carries further."""
+        target, reach = BARK
+        ex, ey, ez = self.ear
+        d = math.sqrt((pos[0] - ex) ** 2 + (pos[1] - ey) ** 2 + (pos[2] - ez) ** 2)
+        strength = self.muffle * carry(d, reach)
+        self.log.append(("voice:%s/%s" % (who, key), strength, pos))
+        del self.log[:-400]
+        entry = self.spoken.get(who, {}).get(key)
+        if not self.active or entry is None or strength < 0.004:
+            return
+        from . import voices
+        self.shouts = [v for v in self.shouts if v.status() == AudioSound.PLAYING][-2:]
+        v = self.mgr.getSound(Filename.fromOsSpecific(os.path.join(voices.FOLDER, entry["file"])), True)
+        v.setVolume(min(1.0, strength * gain_for(target, entry["db"])) * self.game.settings["voices"])
+        x, y, z = self._place(pos)
+        v.set3dAttributes(x, y, z, 0.0, 0.0, 0.0)
+        v.play()
+        self.shouts.append(v)
 
     def hush(self):
         """Whoever was speaking stops (the talk is over)."""
