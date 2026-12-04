@@ -819,6 +819,71 @@ def owl(rng, i):
     return far(rng, out, 0.3, 0.8)
 
 
+# ====================================================================== raven, pigeon, falcon
+def _harsh(f, dur, formants, rasp=0.0, rasp_rate=70.0, bend=0.0, attack=0.04, release=0.4):
+    """A rough, buzzy call: a tone rich in overtones, coloured by a few broad humps (the throat), with
+    an optional rattle on it. f may glide by `bend` (a fraction) over the call."""
+    n = secs(dur)
+    u = np.arange(n) / n
+    fr = f * (1.0 + bend * (np.sin(np.pi * u) - 0.5))
+    ph = TAU * np.cumsum(fr) / SR
+    tone = np.zeros(n)
+    for h in range(1, int(min(40, 6000.0 / f)) + 1):
+        fh = f * h
+        g = sum(a * math.exp(-0.5 * (math.log2(fh / fc) / w) ** 2) for fc, a, w in formants) + 0.03
+        tone += g / h ** 0.35 * np.sin(h * ph + 0.9 * h)
+    if rasp:
+        tone *= 1.0 - rasp + rasp * (0.5 + 0.5 * np.sin(TAU * rasp_rate * times(n))) ** 2
+    env = np.minimum(1.0, u / attack) * np.clip((1.0 - u) / release, 0.0, 1.0) ** 0.8
+    return tone * env
+
+
+def croak(rng, i):
+    """The raven: one to three deep, hollow 'krok's."""
+    out = np.zeros(secs(1.8))
+    at = 0.02
+    f = rng.uniform(260.0, 320.0)
+    for k in range(int(rng.integers(1, 4))):
+        d = rng.uniform(0.22, 0.32)
+        call = _harsh(f * (1.0 - 0.04 * k), d, ((900.0, 1.0, 0.45), (1600.0, 0.6, 0.35), (2600.0, 0.2, 0.3)),
+                      rasp=0.55, rasp_rate=rng.uniform(55.0, 75.0), bend=0.12, attack=0.12)
+        call += hiss(rng, len(call), 600.0, 3000.0, -3.0) * 0.08 * np.max(np.abs(call))
+        put(out, call, at, 1.0 - 0.1 * k)
+        at += d + rng.uniform(0.18, 0.35)
+    return far(rng, out[:secs(at + 0.05)], 0.28, 0.7)
+
+
+def coo(rng, i):
+    """A pigeon: a soft, throaty 'hoo-roo-coo', swelling in the middle."""
+    out = np.zeros(secs(1.6))
+    f = rng.uniform(320.0, 360.0)
+    at = 0.02
+    for d, rise, fall, g in ((0.16, 1.00, 1.04, 0.6), (0.42, 1.06, 0.92, 1.0), (0.22, 0.95, 0.90, 0.7)):
+        n = secs(d)
+        u = np.arange(n) / n
+        ph = TAU * np.cumsum(f * (rise + (fall - rise) * u)) / SR
+        tone = np.sin(ph) + 0.35 * np.sin(2.0 * ph) + 0.1 * np.sin(3.0 * ph)
+        tone *= 0.8 + 0.2 * np.sin(TAU * 32.0 * times(n))           # the purr in the throat
+        put(out, tone * np.sin(np.pi * u) ** 0.8, at, g)
+        at += d + 0.04
+    return far(rng, out[:secs(at + 0.05)], 0.14, 0.4)
+
+
+def kak(rng, i):
+    """The peregrine: a harsh, rapid 'kek-kek-kek-kek'."""
+    out = np.zeros(secs(1.6))
+    at = 0.02
+    f = rng.uniform(1500.0, 1750.0)
+    count = int(rng.integers(5, 10))
+    for k in range(count):
+        d = 0.075
+        call = _harsh(f * (1.0 + 0.02 * math.sin(k)), d, ((2200.0, 1.0, 0.4), (3600.0, 0.5, 0.3)),
+                      rasp=0.4, rasp_rate=180.0, bend=0.15, attack=0.15, release=0.5)
+        put(out, call, at, 0.85 + 0.15 * math.sin(k * 0.7))
+        at += d + rng.uniform(0.045, 0.06)
+    return far(rng, out[:secs(at + 0.03)], 0.3, 0.8)
+
+
 # ====================================================================== bear, eagle, wolves
 def growl(rng, i):
     """The bear: a deep rattle from the chest, swelling and falling."""
@@ -1276,6 +1341,7 @@ SOUNDS = (
     ("bird_tit", 3, bird_tit, False), ("bird_finch", 3, bird_finch, False), ("bird_black", 4, bird_black, False),
     ("bird_warble", 3, bird_warble, False), ("cuckoo", 1, cuckoo, False), ("woodpecker", 2, woodpecker, False),
     ("owl", 2, owl, False),
+    ("croak", 3, croak, False), ("coo", 3, coo, False), ("kak", 2, kak, False),
     ("growl", 2, growl, False), ("eagle", 2, eagle, False), ("howl", 3, howl, False),
     ("wolf_growl", 3, wolf_growl, False), ("wolf_snarl", 2, wolf_snarl, False),
     ("quack", 3, quack, False), ("flutter", 2, flutter, False), ("song", 3, song, False), ("snore", 3, snore, False),

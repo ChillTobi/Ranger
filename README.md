@@ -327,6 +327,12 @@ number, and the two things in the belt pouch.
   a burning flare, and a fire arrow drives them off. They give the camp, the tower and Mira's
   shore a berth of 30 m. At night one of them howls. A wolf has 60 health and gives a pelt (16
   silver) and 2 pieces of meat.
+- **Ravens, pigeons and a falcon.** A few ravens walk and hop about the tower ruin and the orc
+  post, croaking; come within about 14 m and they get up, wheel over the place and come down again
+  somewhere else. Pigeons live at the farm, in the yard and on the ridges of the house and stable
+  roofs: they coo and peck, now and then take a turn round the farm together, and scatter when you
+  walk into them (about 7 m). High over the farm fields a peregrine falcon circles and cries
+  "kek-kek-kek"; now and then it stoops on the pigeons, which burst away, and climbs back up again.
 - **Eagles.** Two eagles circle high over the valley. Now and then one flies home to the nest on
   the crag above the lookout, sits there for a while and takes off again. A third one needs help
   (see *The stranger*).
@@ -715,7 +721,7 @@ number, and the two things in the belt pouch.
 - **Sound.** Sounds come from where they happen: you can hear on which side a bandit runs up or
   where an arrow struck. Birds sing by day, crickets and an owl by night. The bear growls when it
   comes for you; the wolves have their own voice: a low, rattling growl as a warning and a sharp
-  snarl when they spring. The eagles cry, and at night a wolf howls in the distance (now and then
+  snarl when they spring. The eagles cry, ravens croak, pigeons coo, the falcon calls, and at night a wolf howls in the distance (now and then
   a second one answers). The
   fall and the river are heard from near by. When another program is in front, the game is silent.
 - **Voices.** Garrick, Mira, Oswin and Lilly speak everything they say: greetings, advice, tales,
