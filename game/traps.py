@@ -1,9 +1,11 @@
 """The Paiute trap: a flat stone on a figure of sticks, set up on the ground and baited. What comes to
-it depends on the bait (a carrot: a rabbit; bread: a duck; meat: a fox) and on the place; nothing comes
+it depends on the bait (a carrot: a rabbit; bread: a duck, or a pigeon by the farm; meat: a fox, or a
+raven by the tower ruin and the orc post) and on the place; nothing comes
 while the ranger is near. When something has come the stone has fallen: with luck there is game under
 it. A fallen trap is baited again where it stands or taken along; after four falls it breaks."""
 import math
 
+from . import config as cfg
 from .items import ITEMS, make_item
 from .mathutil import mat_chain, mat_rot_z, mat_translate
 from .meshgen import Mesh, ellipsoid, tube
@@ -11,12 +13,24 @@ from .stats import TRAP
 
 ITEM_BY_USES = {4: "trap", 3: "trap3", 2: "trap2", 1: "trap1"}
 BAIT_WORD = {"carrot": "a carrot", "bread": "bread", "meat_bait": "meat"}
-GAME_WORD = {"rabbit": "rabbits", "duck": "ducks", "fox": "a fox"}
+GAME_WORD = {"rabbit": "rabbits", "duck": "ducks", "fox": "a fox", "pigeon": "pigeons", "raven": "ravens"}
+BIRD_FILE = {"pigeon": "models/pigeon_perched.glb", "raven": "models/raven_perched.glb"}
 
 
 def _catch_mesh(kind):
     """What lies beside the fallen stone: a small body, enough of it to tell what it was."""
     m = Mesh()
+    if kind in BIRD_FILE:                       # the bird from Blender, on its side
+        from .mathutil import mat_rot_y, mat_scale
+        from .personfile import read_static
+        bird = read_static(BIRD_FILE[kind])
+        if bird is not None:
+            big = 1.4 if kind == "raven" else 1.0
+            bird.transform(mat_chain(mat_translate(0.0, -0.36, 0.0), mat_rot_z(12.0), mat_translate(0.0, 0.0, 0.05 * big),
+                                     mat_scale(big), mat_rot_y(80.0)))
+            bird.translate(0.0, 0.0, -0.01 - float(bird.pos[:, 2].min()))     # (on the ground, not in it)
+            return bird
+        kind = "duck"
     if kind == "rabbit":
         fur = (0.55, 0.47, 0.38, 1.0)
         m.add_mesh(ellipsoid(0.16, 0.09, 0.075, 8, 6, fur, (0.0, 0.0, 0.07)))
@@ -67,7 +81,8 @@ class TrapTalk:
         inv = game.player.inventory
         opts = []
         if t.state in ("empty", "fallen") and t.uses > 0:
-            for bait, kind in TRAP["baits"].items():
+            for bait in TRAP["baits"]:
+                kind = t.game_for(bait)
                 if inv.has(bait):
                     opts.append(("%s it with %s  (%s)" % ("Bait" if t.state == "empty" else "Set it up again and bait",
                                                          BAIT_WORD[bait], GAME_WORD[kind]),
@@ -81,7 +96,7 @@ class TrapTalk:
         elif t.state == "fallen":
             text = "The stone has fallen. " + left
         else:
-            text = "The trap is set, and wants bait: a carrot for rabbits, bread for ducks, meat for a fox. " + left
+            text = "The trap is set, and wants bait: %s. %s" % (t.wants(), left)
         if not any(o[0].startswith(("Bait", "Set")) for o in opts) and t.state != "baited":
             text += " You have nothing to bait it with."
         return text, opts + [("Leave it.", None)]
@@ -166,17 +181,36 @@ class Trap:
                     return True
         return False
 
+    def near_pigeons(self):
+        x, y = cfg.FARM["yard"]
+        return math.hypot(self.pos[0] - x, self.pos[1] - y) < TRAP["pigeons"]
+
+    def near_ravens(self):
+        return any(math.hypot(self.pos[0] - x, self.pos[1] - y) < TRAP["ravens"] for x, y in (cfg.TOWER_POS, cfg.ORC_POST))
+
+    def game_for(self, bait):
+        """What this bait brings to the trap where it stands: the farm's pigeons come to bread, and the
+        ravens of the tower ruin and the orc post to meat before any fox does."""
+        if bait == "bread" and self.near_pigeons():
+            return "pigeon"
+        if bait == "meat_bait" and self.near_ravens():
+            return "raven"
+        return TRAP["baits"][bait]
+
+    def wants(self):
+        return ", ".join("%s for %s" % (BAIT_WORD[b], GAME_WORD[self.game_for(b)]) for b in TRAP["baits"])
+
     def will_come(self):
         """Can the game this bait is meant for come to the trap where it stands?"""
         if self.bait is None or self.near_people():
             return False
-        return TRAP["baits"][self.bait] != "duck" or self.near_water()
+        return self.game_for(self.bait) != "duck" or self.near_water()
 
     def place_word(self):
         if self.near_people():
             return "But there are too many people about here: no game will come."
-        if self.bait == "bread" and not self.near_water():
-            return "But ducks keep to the water: none will find it here."
+        if self.bait == "bread" and self.game_for("bread") == "duck" and not self.near_water():
+            return "But ducks keep to the water, and pigeons to the farm: none will find it here."
         return "Nothing will come while you stand by."
 
     # ------------------------------------------------------------------ what the ranger does
@@ -242,7 +276,7 @@ class Trap:
         if self.wait > 0.0:
             return
         game = self.game
-        kind = TRAP["baits"][self.bait]
+        kind = self.game_for(self.bait)
         self.bait = None
         self.uses -= 1
         self.told = False
@@ -297,7 +331,7 @@ class Traps:
         t = Trap(game, x, y, z, p.yaw + 180.0, ITEMS[item]["uses"])
         self.all.append(t)
         game.sound.play("hit_wood", 0.5, t.pos, 1.1)
-        game.message("You set the trap up. Now it wants bait: a carrot for rabbits, bread for ducks, meat for a fox."
+        game.message("You set the trap up. Now it wants bait: %s." % t.wants()
                      + (" (Too many people about here: no game will come.)" if t.near_people() else ""))
         game.flags["trap_set"] = True
         p.pack_changed()
