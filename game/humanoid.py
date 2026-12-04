@@ -213,16 +213,17 @@ LOOKS = {
     "bandit": dict(skin=(0.78, 0.60, 0.48), hair=(0.12, 0.10, 0.09), tunic=(0.22, 0.20, 0.19),
                    sleeves=(0.30, 0.24, 0.20), trousers=(0.20, 0.18, 0.16), boots=(0.12, 0.10, 0.09),
                    belt=(0.32, 0.12, 0.10), hood=(0.17, 0.15, 0.15), mask=(0.34, 0.10, 0.09),
-                   bracers=(0.14, 0.12, 0.11)),
-    "bandit_archer": dict(skin=(0.80, 0.62, 0.50), hair=(0.25, 0.16, 0.10), tunic=(0.30, 0.26, 0.20),
+                   bracers=(0.14, 0.12, 0.11), eye_size=1.25, file="models/bandit.glb"),
+    "bandit_archer": dict(skin=(0.45, 0.31, 0.22), hair=(0.07, 0.06, 0.05), tunic=(0.30, 0.26, 0.20),
                           sleeves=(0.24, 0.22, 0.19), trousers=(0.22, 0.20, 0.17), boots=(0.13, 0.10, 0.09),
                           belt=(0.12, 0.10, 0.09), hood=(0.26, 0.22, 0.17), mask=(0.16, 0.16, 0.17),
-                          bracers=(0.14, 0.12, 0.11), quiver=True, build=0.96),
+                          bracers=(0.14, 0.12, 0.11), quiver=True, build=0.96, eye_size=1.25,
+                          file="models/bandit_archer.glb"),
     "bandit_brute": dict(skin=(0.74, 0.56, 0.45), hair=(0.10, 0.09, 0.08), tunic=(0.28, 0.17, 0.13),
                          sleeves=(0.74, 0.56, 0.45), trousers=(0.18, 0.17, 0.16), boots=(0.11, 0.09, 0.08),
                          belt=(0.10, 0.09, 0.08), beard=(0.11, 0.10, 0.09), mask=None, bracers=(0.12, 0.11, 0.10),
                          helmet=True,
-                         build=1.12),
+                         build=1.12, eye_size=1.25, file="models/bandit_brute.glb"),
 }
 
 

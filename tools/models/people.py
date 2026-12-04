@@ -23,7 +23,9 @@ scabbard of a sword; fair hair (Rayna) or black (Nareen) falling below the shoul
 scar on the left cheek (Rayna) or dark brown eyes (Nareen). The farm (LOOKS["farmwife"], "farmer", "farmboy"):
 Amara a long madder-red dress under a linen apron tied behind, black hair loose down to her hips; Bram bald
 under a wide felt hat, a linen shirt with its sleeves rolled up, braces; Tiko short black hair under a straw
-hat, a blue-grey shirt with rolled sleeves."""
+hat, a blue-grey shirt with rolled sleeves. The bandits (LOOKS["bandit"], "bandit_archer", "bandit_brute"): a
+hood over the head with its cape over the shoulders and a cloth over the lower face (the archer's quiver is
+added by the game), or the brute: bare arms, a black beard and an iron cap with a nose guard."""
 import math
 import os
 import sys
@@ -43,16 +45,18 @@ from game.humanoid import JOINTS, LOOKS  # noqa: E402
 OUT = os.path.join(kit.ROOT, "models")
 CZ = 1.668                  # the middle of the head (humanoid.py)
 WHO = dict(rayna="scout", nareen="scout2", garrick="hunter", mira="herbalist", lilly="lilly", oswin="elder",
-           amara="farmwife", bram="farmer", tiko="farmboy")
+           amara="farmwife", bram="farmer", tiko="farmboy",
+           bandit="bandit", bandit_archer="bandit_archer", bandit_brute="bandit_brute")
 # what the looks do not say: a man's face and shoulders, an old one's, a grown woman's figure
 PEOPLE = dict(garrick=dict(male=True), oswin=dict(male=True, old=True), mira=dict(bust=True), amara=dict(bust=True),
-              bram=dict(male=True, rolled=True), tiko=dict(rolled=True))
+              bram=dict(male=True, rolled=True), tiko=dict(rolled=True),
+              bandit=dict(male=True), bandit_archer=dict(male=True), bandit_brute=dict(male=True))
 
 # the parts, each with its own number (a vertex attribute, so the colours and weights know what a vertex is)
 TORSO, HEAD, LEG_L, LEG_R, ARM_L, ARM_R, HAIR, CUIRASS, SKIRT, EYE_L, EYE_R, LID_L, LID_R, BROW_L, BROW_R, \
     BELT, BEDROLL, STRAP, SCARF, LACES, GUARD_L, GUARD_R, LASH_L, LASH_R, SCAR, LIP_UP, LIP_LOW, \
     BEARD, MOUSTACHE, HAT, HATBAND, FEATHER, VEST, HEM, CLOAK, CLASP, NECKLACE, STONE, SHEATH, KNIFEGRIP, AXEHAFT, \
-    AXEHEAD, BAG, HERBS, BAGSTRAP, TIE, APRON, BRACES = range(48)
+    AXEHEAD, BAG, HERBS, BAGSTRAP, TIE, APRON, BRACES, HOOD, MASK, HELMET, NOSEGUARD = range(52)
 
 
 def clamp(v, a, b):
@@ -348,7 +352,14 @@ def build(name):
             pts.append((x, skull_y(x * 0.98, z, CZ) + 0.0030 - 0.004 * t, z))
         parts.append(part([curve(pts, [0.0006, 0.0011, 0.0013, 0.0013, 0.0012, 0.0011, 0.0008, 0.0004], 2)], SCAR))
 
-    parts += hair(look, who)
+    if not look.get("hood"):                            # (under a hood the hair does not show)
+        parts += hair(look, who)
+    if look.get("hood"):
+        parts += hood()
+    if look.get("mask"):
+        parts += face_mask(e, male)
+    if look.get("helmet"):
+        parts += helmet()
     if look.get("beard"):
         parts += beard(old)
     if look.get("hat"):
@@ -479,6 +490,130 @@ def build(name):
     mesh = kit._join(parts, name.capitalize())
     bpy.ops.object.shade_smooth()
     return mesh, look
+
+
+def solid(ob, thick, offset=-1.0):
+    """Give a sheet a thickness (so that it is not seen through from behind or from inside)."""
+    m = ob.modifiers.new("solid", "SOLIDIFY")
+    m.thickness = thick
+    m.offset = offset
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.modifier_apply(modifier=m.name)
+    return ob
+
+
+def sheet_tube(prof, segs, name, yc=0.0):
+    """An open tube of elliptical rings (z, rx, ry), bottom to top."""
+    bm = bmesh.new()
+    rows = [[bm.verts.new((rx * math.cos(i / segs * math.tau), yc + ry * math.sin(i / segs * math.tau), z)) for i in range(segs)]
+            for z, rx, ry in prof]
+    for a, b in zip(rows[:-1], rows[1:]):
+        for i in range(segs):
+            bm.faces.new((a[i], a[(i + 1) % segs], b[(i + 1) % segs], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def hood():
+    """A bandit's hood: a cowl over the head, open round the face, and its cape over the shoulders."""
+    cowl = blob((0.0, -0.006, CZ + 0.022), (0.113, 0.126, 0.136), segs=36, rings=26)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    cut(cowl, lambda c: c.z < CZ - 0.095 or
+        (c.y > 0.02 and (c.x / 0.072) ** 2 + ((c.z - (CZ - 0.012)) / 0.094) ** 2 < 1.0))
+    # the cut leaves a stepped edge: lay the edge round the face on a clean oval, the hem level
+    bm = bmesh.new()
+    bm.from_mesh(cowl.data)
+    c0 = Vector((0.0, -0.006, CZ + 0.022))
+    rad = Vector((0.113, 0.126, 0.136))
+    for v in bm.verts:
+        if not any(e.is_boundary for e in v.link_edges):
+            continue
+        x, z = v.co.x, v.co.z
+        if v.co.y > 0.0 and z > CZ - 0.105:                        # round the face
+            dz = z - (CZ - 0.012)
+            q = math.sqrt((x / 0.072) ** 2 + (dz / 0.094) ** 2) or 1.0
+            x, z = x / q, CZ - 0.012 + dz / q
+        else:                                                       # the hem round the neck
+            z = CZ - 0.095
+        t = 1.0 - ((x - c0.x) / rad.x) ** 2 - ((z - c0.z) / rad.z) ** 2
+        y = c0.y + rad.y * math.sqrt(max(t, 0.0)) * (1.0 if v.co.y >= c0.y else -1.0)
+        v.co = Vector((x, y, z))
+    bm.to_mesh(cowl.data)
+    bm.free()
+    for v in cowl.data.vertices:                                   # (it sags a little to a soft point at the back)
+        v.co.y -= 0.018 * sstep(CZ + 0.06, CZ + 0.15, v.co.z) * sstep(0.0, -0.10, v.co.y)
+    solid(cowl, 0.006)
+    cape = sheet_tube([(1.415, 0.250, 0.158), (1.455, 0.243, 0.152), (1.50, 0.192, 0.132), (1.55, 0.102, 0.100),
+                       (1.592, 0.068, 0.078)], 36, "cape", yc=-0.006)
+    sub = cape.modifiers.new("s", "SUBSURF")
+    sub.levels = 1
+    bpy.context.view_layer.objects.active = cape
+    bpy.ops.object.modifier_apply(modifier=sub.name)
+    solid(cape, 0.006, 1.0)
+    return [part([cowl, cape], HOOD)]
+
+
+def face_mask(e, male):
+    """A cloth over the lower face, from the bridge of the nose to under the chin, hanging straight down from
+    the tip of the nose (not pressed into the mouth): a regular sheet laid onto the face and smoothed."""
+    face = sculpted_head(e, male)
+    bm = bmesh.new()
+    na, nz = 40, 26
+    rows = []
+    for j in range(nz + 1):
+        row = []
+        for i in range(na + 1):
+            u = -1.0 + 2.0 * i / na
+            a = u * 1.55                                            # round the face, to the ears
+            top = CZ + 0.004 - 0.030 * u * u
+            z = CZ - 0.132 + (top - (CZ - 0.132)) * j / nz
+            row.append(bm.verts.new((0.20 * math.sin(a), 0.012 + 0.20 * math.cos(a), z)))
+        rows.append(row)
+    for a_, b_ in zip(rows[:-1], rows[1:]):
+        for i in range(na):
+            bm.faces.new((a_[i], a_[i + 1], b_[i + 1], b_[i]))
+    me = bpy.data.meshes.new("mask")
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("mask", me)
+    bpy.context.scene.collection.objects.link(ob)
+    bpy.context.view_layer.update()
+    for v in ob.data.vertices:                                     # each point straight in onto the face
+        out = Vector((v.co.x, v.co.y - 0.012, 0.0)).normalized()
+        hit, loc, _n, _i = face.ray_cast(v.co, -out)
+        if hit:
+            v.co = loc + out * 0.0065
+        else:                                                       # (past the ears: close round the head)
+            v.co = Vector((0.0, 0.012, v.co.z)) + out * 0.100
+    bpy.data.objects.remove(face, do_unlink=True)
+    bpy.context.view_layer.objects.active = ob
+    for v in ob.data.vertices:                                     # hung from the nose
+        lin = 0.1440 + (0.1220 - 0.1440) * clamp((CZ - 0.016 - v.co.z) / 0.085, 0.0, 1.0)
+        drape = lin - v.co.x ** 2 / 0.05
+        if v.co.z < CZ - 0.008:
+            v.co.y = max(v.co.y, drape)
+    sm = ob.modifiers.new("smooth", "LAPLACIANSMOOTH")
+    sm.iterations = 3
+    sm.lambda_factor = 0.4
+    bpy.ops.object.modifier_apply(modifier=sm.name)
+    solid(ob, 0.003)
+    return [part([ob], MASK)]
+
+
+def helmet():
+    """The brute's iron cap: round, with a rim at the brow, and a nose guard down over the bridge of the nose."""
+    prof = [(0.0, 0.114), (0.010, 0.113), (0.013, 0.106), (0.050, 0.105), (0.090, 0.089), (0.118, 0.062),
+            (0.136, 0.032), (0.143, 0.001)]
+    cap = sheet_tube([(CZ + 0.030 + z, r, r * 1.10) for z, r in prof], 40, "cap", yc=-0.004)
+    solid(cap, 0.004)
+    guard = curve([(0.0, 0.120, CZ + 0.042), (0.0, 0.118, CZ + 0.020), (0.0, 0.130, CZ + 0.000), (0.0, 0.138, CZ - 0.012)],
+                  [0.0050, 0.0050, 0.0046, 0.0040], 2)
+    return [part([cap], HELMET), part([guard], NOSEGUARD)]
 
 
 def hair(look, who):
@@ -978,6 +1113,16 @@ def paint(mesh, look, name):
             c, m = ((0.36, 0.14, 0.10), "cloth") if look.get("hat_style") == "straw" else ((0.14, 0.11, 0.09), "leather")
         elif r == APRON:
             c, m = shade(look["apron"], 0.94 + 0.06 * noise(p, 220.0)), "cloth"
+        elif r == HOOD:
+            c, m = shade(look["hood"], 0.90 + 0.12 * noise(p, 160.0)), "wool"
+        elif r == MASK:
+            c, m = shade(look["mask"], 0.88 + 0.14 * noise(p, 300.0)), "cloth"
+        elif r == HELMET:
+            c, m = shade((0.46, 0.47, 0.50), 0.82 + 0.22 * noise(p, 120.0)), "metal"
+            if p.z < CZ + 0.050:
+                c = shade(c, 0.85)                                      # the rim
+        elif r == NOSEGUARD:
+            c, m = (0.38, 0.39, 0.42), "metal"
         elif r == BRACES:
             c, m = (look["braces"], "leather") if math.hypot(p.x, p.y) > 0.02 else ((0.62, 0.52, 0.26), "metal")
         elif r == FEATHER:
@@ -1042,7 +1187,13 @@ def weights(mesh):
         elif r == BAGSTRAP:
             w = sstep(1.05, 1.25, p.z)
             out.append((("chest", w), ("pelvis", 1.0 - w)))
-        elif r in (HAT, HATBAND, FEATHER, MOUSTACHE, TIE):
+        elif r == HOOD:
+            w = sstep(1.50, 1.585, p.z)
+            out.append((("head", w), ("chest", 1.0 - w)))
+        elif r == MASK:
+            w = sstep(CZ - 0.040, CZ - 0.075, p.z) * sstep(0.000, 0.050, p.y)
+            out.append((("jaw", w), ("head", 1.0 - w)))
+        elif r in (HAT, HATBAND, FEATHER, MOUSTACHE, TIE, HELMET, NOSEGUARD):
             out.append((("head", 1.0),))
         elif r == BEARD:
             # below the mouth it goes with the jaw (the chin, and a long beard's length); over the cheeks with the head
