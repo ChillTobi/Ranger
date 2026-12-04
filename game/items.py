@@ -194,6 +194,7 @@ BOW_BRACE = 0.165             # distance from the grip to the string at rest
 BOW_DRAW_LENGTH = 0.50        # how far the string comes back at full draw
 BOW_DRAW_BODY = 0.60          # ... in the hands of a body seen from outside: back to the archer's chin
 BOW_LIMB_BEND = 15.0          # degrees each limb flexes at full draw
+BOW_NOCK_Z = 0.084            # how high the arrow lies: on the rest above the grip; the string is nocked there
 
 
 def _bow_limb_y(z):

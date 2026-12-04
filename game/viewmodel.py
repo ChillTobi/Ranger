@@ -11,7 +11,7 @@ from panda3d.core import (BitMask32, ColorBlendAttrib, NodePath, TransparencyAtt
                           LMatrix3f, LMatrix4f, LPoint3f, LQuaternionf, LVecBase3f, LVector3f,
                           OmniBoundingVolume, composeMatrix)
 
-from .items import ARROW_LENGTH, BOMB_FUSE, BowModel, ROD_LENGTH, bow_nock_y, make_item
+from .items import ARROW_LENGTH, BOMB_FUSE, BOW_NOCK_Z, BowModel, ROD_LENGTH, bow_nock_y, make_item
 from . import config as cfg
 from .mathutil import clamp, damp, ease_in, ease_in_out, ease_out, mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_translate, smoothstep
 from .meshgen import Mesh, card, ellipsoid, flame_cards, tube
@@ -341,7 +341,8 @@ GRIP_BOMB = LMatrix4f.scaleMat(0.72) * LMatrix4f.translateMat(0.0, 0.030, 0.022)
 GRIP_PIPE = LMatrix4f(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, PIPE_AT[0], PIPE_AT[1], PIPE_AT[2], 1)
 # (the hand holds the bow a little below its middle, so that the arrow lies on top of the fist)
 GRIP_L_BOW = LMatrix4f(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0.044, 0.066, -0.029, 1)
-ARROW_REST_X = -0.017        # the arrow lies on the left side of the stave
+ARROW_REST_X = -0.017        # the arrow lies on the left side of the stave, on the rest above the grip
+ARROW_REST_Z = BOW_NOCK_Z    # (not through the bow hand)
 
 
 # ====================================================================== poses
@@ -588,7 +589,7 @@ class ViewModel:
         self.arrow_kind = "arrow"       # the kind of arrow on the string
         self.arrow_lit = False          # a fire arrow burns once the bow is drawn
         for a in self.arrows.values():
-            a.setPos(ARROW_REST_X, bow_nock_y(0.0), 0.0)
+            a.setPos(ARROW_REST_X, bow_nock_y(0.0), ARROW_REST_Z)
             a.hide()
         # the flame on the head of a fire arrow: layered tongues of fire turned to face the eye each frame
         # (see update), so that no edge of a card is ever seen
@@ -741,7 +742,7 @@ class ViewModel:
             for kind, node in self.arrows.items():
                 if kind == self.arrow_kind and has_arrow and loose <= 0.0:
                     node.show()
-                    node.setPos(ARROW_REST_X, bow_nock_y(bow_draw), 0.0)
+                    node.setPos(ARROW_REST_X, bow_nock_y(bow_draw), ARROW_REST_Z)
                 else:
                     node.hide()
             if self.arrow_lit and self.arrow_kind == "fire_arrow":
@@ -780,7 +781,7 @@ class ViewModel:
             if bow_draw > 0.02 or loose > 0.0:
                 # the string hand rides on the nocking point
                 m = self.bow.node.getMat()
-                nock = m.xformPoint(LPoint3f(ARROW_REST_X * 0.3, bow_nock_y(bow_draw) - 0.012, 0.012))
+                nock = m.xformPoint(LPoint3f(ARROW_REST_X * 0.3, bow_nock_y(bow_draw) - 0.012, ARROW_REST_Z + 0.012))
                 fwd = m.xformVec(LVector3f(0, 1, 0))
                 up = m.xformVec(LVector3f(0, 0, 1))
                 side = m.xformVec(LVector3f(1, 0, 0))
@@ -872,7 +873,7 @@ class ViewModel:
         if node is None or node.isHidden():
             return
         eye = self.bow.node.getRelativePoint(self.eye, LPoint3f(0.0, 0.0, 0.0))
-        dx, dz = eye.x - ARROW_REST_X, eye.z
+        dx, dz = eye.x - ARROW_REST_X, eye.z - ARROW_REST_Z
         if dx * dx + dz * dz < 1e-8:
             return
         r = math.degrees(math.atan2(dx, dz))
