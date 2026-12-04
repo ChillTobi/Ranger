@@ -153,7 +153,7 @@ p.stamina = 100.0
 check("food is not wasted at full health", not p.use_item("bread") and inv.count("bread") >= 1)
 
 # ---------------------------------------------------------------- arrows stay where they hit, also in a save
-place(game, 64.0, -40.0, 0.0, -20.0)
+place(game, 64.0, -52.0, 180.0, -20.0)      # (back along the road from Rayna, shooting away from her)
 p.select("bow")
 step(game, 40)
 for k in range(2):
@@ -275,8 +275,8 @@ step(game, 5)
 game.new_game()
 step(game, 5)
 check("starting over does not pile things up", game.creature_root.getNumChildren() == n_nodes
-      and len([c for c in game.creatures.all if not c.id.startswith(("beyond_", "pack_"))]) == 48     # (Lilly)
-      and len(game.creatures.all) == 63, "%d nodes (%d before), %d creatures" % (
+      and len([c for c in game.creatures.all if not c.id.startswith(("beyond_", "pack_"))]) == 65     # (Lilly)
+      and len(game.creatures.all) == 80, "%d nodes (%d before), %d creatures" % (
           game.creature_root.getNumChildren(), n_nodes, len(game.creatures.all)))
 print("FAILS:", fails)
 sys.exit(1 if fails else 0)
