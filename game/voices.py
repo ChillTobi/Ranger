@@ -9,7 +9,7 @@ import json
 import os
 import random
 
-from .stats import CONTEST, TANNING
+from .stats import CONTEST, SELENE, TANNING
 
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "voices")
 
@@ -357,7 +357,33 @@ LINES["tiko"] = {
     "back_1": "You came back! Did you see any wolves?",
     "back_2": "Hello again, ranger!",
 }
+# Selene, the witch in the western wood (the user's wish): only the words in quotes of what is shown are
+# spoken (see spoken()); low and unhurried, amused
+LINES["selene"] = {
+    "met": "A ranger, this deep in the wood. Few find their way to my fire, and fewer come back. I am Selene. "
+           "I mend what is torn, I put a little fire into the arms of those who fight, and I brew. Sit, if you "
+           "like. The wolves keep away from here.",
+    "back_1": "Back again, ranger? The cauldron has not cooled since you left.",
+    "back_2": "The candles told me someone was coming.",
+    "back_3": "Mind the smoke. It is not all wood smoke.",
+    "back_4": "What is it you need? Mending, a hex, or something in a bottle?",
+    "whole": "There is nothing to mend. Come back when something has bitten you.",
+    "heal_cost": "Mending costs %d silver, ranger. Even a witch has to eat." % SELENE["heal_price"],
+    "healed": "There. Whole again.",
+    "hex_cost": "A hex costs %d silver. Blood magic is not cheap." % SELENE["hex_price"],
+    "hexed": "Whatever you strike now will feel it the more. It wears off, by and by.",
+    "who": "Who am I? A woman who did not want to live in a village where they count your candles, and ask "
+           "whom you burn them for. I learned the herbs from my mother, and the rest from the dark. The "
+           "draughts are honest. The red one heals, the green one draws poison, and the blue ones are moonshine "
+           "work, and dear. What you buy, I brew again.",
+    "trade_1": "Look, but do not uncork them here.",
+    "trade_2": "Everything on the stump is fresh. Well. Fresh enough.",
+    "trade_3": "Silver for a bottle, and the bottle back when you are done with it.",
+}
 SPEAKERS = {
+    # Selene: a woman's voice, low and slow, a little amused
+    "selene": dict(model="en_GB-southern_english_female-low", length_scale=1.10, noise_scale=0.55,
+                   noise_w_scale=0.70, pause=0.30, pitch=0.94),
     # (not yet spoken into files: tools/make_voices.py speaks them once their models can be fetched)
     "amara": dict(model="en_US-kristin-medium", length_scale=1.06, noise_scale=0.60, noise_w_scale=0.75,
                   pause=0.22, pitch=0.96),

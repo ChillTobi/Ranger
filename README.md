@@ -623,7 +623,7 @@ number, and the two things in the belt pouch.
   closed), and for 18 silver she lays a hex on your weapons (blows 40 % harder for 5 minutes). She
   brews potions and sells them (healing draughts, anti-poison, wild rose tea, oak brew, a starlight
   ward and a moonlight draught); what you buy she brews again, one potion every 3 hours. Once you
-  have met her, the glade is written on the map.
+  have met her, the glade is written on the map. Her words are spoken (see *Voices*).
 - **The old mine.** Behind the tower, away from the lake, an old cart track leads to a tunnel in
   the cliff. It is low, narrow and dark, 27 m long, and its end stands under water. Somebody is
   still in there, and what he found. A flare stands in a holder before the gate and another in the
@@ -971,7 +971,8 @@ with `en_GB-cori-high`, a little slower, Oswin with `en_GB-alan-medium`, slower 
 `en_GB-jenny_dioco-medium`, a little higher, Rayna with `en_GB-alba-medium` and Nareen with
 `en_US-hfc_female-medium`, both lower, clipped and steady (`SPEAKERS` in `voices.py`). The farm
 folk's lines (Amara: `en_US-kristin-medium`, Bram: `en_US-ryan-medium`, lower, Tiko:
-`en_US-joe-medium`, higher) are written but not yet spoken: run the script once to make them. Lines that contain numbers
+`en_US-joe-medium`, higher) are written but not yet spoken: run the script once to make them. Selene speaks with
+`en_GB-southern_english_female-low`, lower and slower than the model's own voice. Lines that contain numbers
 from `stats.py` (Lilly's tanning and prize) are written with those numbers, so changing one there
 makes the line silent until the script has been run again. The game plays a file only while its words still match the line in
 `voices.py`; a changed line is silent until the script has been run again.
