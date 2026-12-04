@@ -331,15 +331,16 @@ WEAR_SLOTS = (("armor", "Armour"), ("amulet", "Amulet"), ("boots", "Boots"), ("c
 # ====================================================================== shields
 # A shield worn on the left arm is held up with the guard (the middle button) while the right hand holds a
 # weapon of one hand (SHIELD_HANDS; with the bow it hangs on the back and does nothing).
-#   block  the part of a blow that still gets through (the better of this and the weapon's own block)
+# A blow it catches (blocked or parried) does no harm at all, as long as he has the stamina for it (else
+# the guard is beaten down, as without a shield).
 #   arc    half the width, in degrees, of where the guard catches blows (and arrows) from
 #   arrow  the chance that an arrow from within the arc stops in the shield
-#   cost   the stamina a blocked blow takes, as a part of the usual
+#   cost   the stamina a blocked blow takes, as a part of the usual (15)
 #   speed  how fast he walks and runs while he wears it, as a part of the usual
 SHIELDS = {
-    "shield_buckler": dict(block=0.22, arc=80.0, arrow=0.35, cost=0.80, speed=1.00),
-    "shield_round": dict(block=0.12, arc=90.0, arrow=0.70, cost=0.65, speed=0.96),
-    "shield_kite": dict(block=0.06, arc=100.0, arrow=0.92, cost=0.55, speed=0.91),
+    "shield_buckler": dict(arc=80.0, arrow=0.35, cost=0.80, speed=1.00),
+    "shield_round": dict(arc=90.0, arrow=0.70, cost=0.65, speed=0.96),
+    "shield_kite": dict(arc=100.0, arrow=0.92, cost=0.55, speed=0.91),
 }
 SHIELD_HANDS = ("fist", "knife", "axe", "flare", "stick", "spear")
 

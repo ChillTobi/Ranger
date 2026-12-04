@@ -680,7 +680,7 @@ class Player:
                 ex, ey, ez = self.eye_pos()
                 fx, fy, fz = self.forward()
                 spot = (ex + fx * 0.6, ey + fy * 0.6, ez + fz * 0.6 - 0.15)
-                if self.block_time <= PARRY_WINDOW:
+                if self.block_time <= PARRY_WINDOW and (not sh or self.stamina >= 4.0):
                     game.effects.burst("spark", spot, (fx, fy, 0.3))
                     self.view.punch(0.8)
                     self.shake = max(self.shake, 0.25)
@@ -689,8 +689,9 @@ class Player:
                     snd.play("clang" if armed else "punch", 1.25, pitch=1.12)
                     return "parried"
                 cost = 15.0 * (sh["cost"] if sh else 1.0)
-                if self.stamina >= cost * 0.5:
-                    damage *= min(WEAPONS[self.weapon]["block"], sh["block"]) if sh else WEAPONS[self.weapon]["block"]
+                if self.stamina >= (cost if sh else cost * 0.5):
+                    # a shield takes the whole blow, as long as the arm has the strength for it
+                    damage = 0.0 if sh else damage * WEAPONS[self.weapon]["block"]
                     self.use_stamina(cost)
                     game.effects.burst("spark" if armed else "puff", spot, (fx, fy, 0.3))
                     self.view.punch(1.0)

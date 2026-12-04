@@ -722,13 +722,14 @@ number, and the two things in the belt pouch.
   | Cloak | Wool cloak (Garrick, 28 silver) | a sleep without a fire gives 25 health more, bandits and orcs see you at 90 % of the distance |
   | Cloak | Watcher's cloak (from the stranger) | a sleep without a fire gives 40 health more, they see you at 72 % of the distance |
   | Hat | Fox fur hat (made from a fox pelt and a rope) | a sleep without a fire gives 20 health more |
-  | Shield | Iron buckler (Garrick, 35 silver) | small and light: held up with the guard, a blow gets 22 % through and the guard catches it within 80° to either side; it stops 35 % of the arrows from in front; a blocked blow costs 20 % less stamina |
-  | Shield | Round shield (Garrick, 55 silver) | 12 % of a blow gets through, within 90°; it stops 70 % of the arrows; blocks cost 35 % less stamina; you walk 4 % slower |
-  | Shield | Kite shield (Garrick, 85 silver) | 6 % of a blow gets through, within 100°; it stops 92 % of the arrows; blocks cost 45 % less stamina; you walk 9 % slower |
+  | Shield | Iron buckler (Garrick, 35 silver) | small and light: held up with the guard, it catches blows within 80° to either side; it stops 35 % of the arrows from in front; a blocked blow costs 20 % less stamina |
+  | Shield | Round shield (Garrick, 55 silver) | catches blows within 90°; it stops 70 % of the arrows; blocks cost 35 % less stamina; you walk 4 % slower |
+  | Shield | Kite shield (Garrick, 85 silver) | catches blows within 100°; it stops 92 % of the arrows; blocks cost 45 % less stamina; you walk 9 % slower |
 
   A shield is oak planks with iron on them (a rim, a boss, bands or plates). It sits on the left
   arm and works with a weapon of one hand: fists, knife, axe, flare, rabbit stick or spear. Hold the
-  guard (middle button) to raise it. With the bow in your hands it hangs on your back and does nothing.
+  guard (middle button) to raise it. A blow the shield blocks or parries does no harm at all, as
+  long as you have the stamina for it; when you are too tired the guard is beaten down. With the bow in your hands it hangs on your back and does nothing.
 
 - **Quest book.** `Q` shows what you have been asked to do or have set your mind on, and what is
   done: the titles on the left, and on the right what the book says about the one you click. The
