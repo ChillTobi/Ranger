@@ -44,22 +44,21 @@ def pitch(x, lo=50.0, hi=8000.0):
     return float(f[int(np.argmax(s))])
 
 
-def beat_gaps(x):
-    """The time between the beats of a growl (ms): the peaks of its low part."""
-    env = np.abs(sg.spectral(mono(x), lambda f: sg.band_gain(f, 60.0, 600.0, 0.5)))
-    k = int(0.0035 * sg.SR)
+def knock_gaps(x):
+    """The time between the knocks of a growl (ms): the peaks of its loudness, at least 25 ms apart."""
+    x = sg.spectral(mono(x), lambda f: sg.band_gain(f, 90.0, 3000.0, 0.5))
+    env = np.sqrt(np.convolve(x * x, np.hanning(int(0.004 * sg.SR)), "same"))
+    k = int(0.025 * sg.SR)
     idx = []
     i = 0
     while i < len(env) - k:
         j = i + int(np.argmax(env[i:i + k]))
-        if j == i or env[j] >= env[max(0, j - k):j + k].max():
-            if env[j] > 0.2 * env.max():
-                idx.append(j)
-            i = j + k
+        if env[j] >= env[max(0, j - k):j + k].max() and env[j] > 0.15 * env.max():
+            idx.append(j)
+            i = j + k // 2
         else:
-            i = j
-    d = np.diff(idx) / sg.SR * 1000.0
-    return d[(d > 3.0) & (d < 25.0)]
+            i = j + 1 if j <= i else j
+    return np.diff(idx) / sg.SR * 1000.0
 
 
 def centre(x):
@@ -157,19 +156,19 @@ check("the owl hoots low", 300.0 < f < 380.0, "%.0f Hz" % f)
 hw = [pitch(data[("howl", k)], 150.0, 1500.0) for k in range(3)]
 check("a wolf howls on a clear note, between the owl and the small birds", all(330.0 < f < 650.0 for f in hw),
       str([round(f) for f in hw]))
-g, br = centre(data[("wolf_growl", 0)]), centre(data[("growl", 0)])
+g, sn = centre(data[("wolf_growl", 0)]), centre(data[("wolf_snarl", 0)])
 gl, sl = (data[(n, 0)].shape[-1] / sg.SR for n in ("wolf_growl", "wolf_snarl"))
-check("a wolf growls long, low and rough, snarls short, and is not the bear", gl > 2.0 and sl < 1.0
-      and share(data[("wolf_growl", 0)], 80.0, 1500.0) > 0.85 and abs(g - br) > 80.0,
-      "%.1f s, %.1f s, %.0f / %.0f Hz" % (gl, sl, g, br))
-gaps = [beat_gaps(data[("wolf_growl", k)][int(0.3 * sg.SR):-int(0.3 * sg.SR)]) for k in range(3)]
+check("a wolf growls long and low, and snarls short and harsh", gl > 2.0 and sl < 1.1
+      and share(data[("wolf_growl", 0)], 70.0, 1500.0) > 0.85 and sn > 1.5 * g,
+      "%.1f s, %.1f s, %.0f / %.0f Hz" % (gl, sl, g, sn))
+gaps = [knock_gaps(data[("wolf_growl", k)][int(0.2 * sg.SR):-int(0.2 * sg.SR)]) for k in range(3)]
+med = [float(np.median(d)) for d in gaps]
 jit = [float(np.mean(np.abs(np.diff(d))) / np.mean(d)) for d in gaps]
-longs = [float(np.mean(d > 12.0)) for d in gaps]
-# measured on recorded growls of big dogs: jitter 58 to 60 %, a long gap every 7th beat. A growl
-# whose beats come evenly sounds like an engine (that one had 40 % and one in 16)
-check("the beats of a growl come at random, as in recorded growls, not evenly like an engine",
-      min(jit) > 0.50 and all(0.10 < v < 0.30 for v in longs),
-      "jitter %s, long gaps %s" % ([round(v, 2) for v in jit], [round(v, 2) for v in longs]))
+# measured on two recordings of growling wolves: the throat knocks every 55 to 57 ms, give or take
+# 27 to 37 %. (A steady buzz under it, or knocks that come evenly, make an engine of it)
+check("a wolf's growl is slow, uneven knocks of the throat, as in recordings of wolves",
+      all(45.0 < v < 65.0 for v in med) and all(0.25 < v < 0.50 for v in jit),
+      "gaps %s ms, jitter %s" % ([round(v) for v in med], [round(v, 2) for v in jit]))
 fd, fk, fl, ft = (pitch(data[(n, 0)], 100.0, 4000.0) for n in ("owl_deep", "owl_kewick", "owl_little", "owl_tawny"))
 check("the other owls: a deep one, a whistler, the tawny owl's clear song and the hen's sharp call",
       fd < 300.0 < f < 600.0 < fl < 800.0 < ft < 950.0 < fk < 1200.0, "%.0f, %.0f, %.0f, %.0f Hz" % (fd, fl, ft, fk))
