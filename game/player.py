@@ -1770,6 +1770,31 @@ class Player:
             s += min(2.0, (self.full_time - 2.5) * 0.6)         # a long hold makes the arm tremble
         return s
 
+    def sight_range(self, most):
+        """How far off the first thing under the crosshair is (a creature, the archery butt, the ground, a
+        wall or a tree), or `most` if there is nothing nearer."""
+        game = self.game
+        p0 = self.eye_pos()
+        d = self.forward()
+        best = most
+        for c in game.creatures.all:
+            if c.removed:
+                continue
+            ex, ey = c.x - p0[0], c.y - p0[1]
+            if ex * ex + ey * ey > (most + 2.5) ** 2:
+                continue
+            h = c.ray_hit(p0, d, most)
+            if h is not None and h[0] < best:
+                best = h[0]
+        p1 = (p0[0] + d[0] * most, p0[1] + d[1] * most, p0[2] + d[2] * most)
+        w = game.world.physics.segment_hit(p0, p1)
+        if w is not None:
+            best = min(best, w[0] * most)
+        tg = game.butt.ray_hit(p0, d, most)
+        if tg is not None:
+            best = min(best, tg[0])
+        return best
+
     def _loose(self, power, extra_spread=0.0):
         game = self.game
         kind = self.nocked()
@@ -1781,9 +1806,11 @@ class Player:
         fx, fy, fz = self.forward()
         hx, hy = heading_vec(self.yaw)
         rx, ry = hy, -hx
-        # its arc passes through the point under the crosshair BOW["zero"] metres off
+        # its arc passes through the point under the crosshair: what is there (a beast, a man, a tree, the
+        # ground) if it is nearer than BOW["zero"] metres, else that far off (a weak snap shot, sent off up to a
+        # point twenty metres away, would fly well over anything nearer)
         speed = arrow_speed(power) * self.bow_factor("speed") * (BLUNT["speed"] if kind == "blunt_arrow" else 1.0)
-        far = BOW["zero"]
+        far = max(2.0, self.sight_range(BOW["zero"]))
         tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
         ox = ex + fx * 0.55 + rx * 0.07
         oy = ey + fy * 0.55 + ry * 0.07
