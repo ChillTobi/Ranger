@@ -120,6 +120,9 @@ class Selene(Friend):
     def think(self, dt):
         game = self.game
         self._brew()
+        fire = game.world.witch_fire                    # (her cauldron hangs over it: a new game takes pots down)
+        if fire.pot is None and fire.lit:
+            fire.hang_pot("camp")
         if self.cast_t > 0.0:
             self.cast_t -= dt
             b = self.body
