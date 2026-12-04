@@ -533,8 +533,11 @@ PUFF_GLOW = (0.30, 0.42, 0.57, 0.66)    # the leaf glows: from, full from, full 
 # from the side round to the front and a little over to the right.
 SHIELD_ARM = dict(
     carry=((-0.27, 0.34, -0.40), (-1.0, 0.25, 0.05)),
-    guard=((0.04, 0.40, -0.17), (0.35, 1.0, 0.08)),
+    guard=((0.03, 0.42, -0.11), (0.35, 1.0, 0.06)),
 )
+# (a bigger shield is held further out and more to the left: the eye looks past its right edge)
+SHIELD_GUARD = {"shield_buckler": (0.03, 0.42, -0.11), "shield_round": (-0.15, 0.56, -0.33),
+                "shield_kite": (-0.13, 0.56, -0.41)}
 SHIELD_ALONG = {"shield_buckler": 0.06, "shield_round": 0.11, "shield_kite": 0.11}   # hand to the middle
 SHIELD_OFF = {"shield_buckler": 0.040, "shield_round": 0.044, "shield_kite": 0.046}   # forearm to the board
 SHIELDS_SEEN = tuple(SHIELD_ALONG)
@@ -806,7 +809,7 @@ class ViewModel:
         self.guard = damp(self.guard, 1.0 if (shield and state == "block") else 0.0, 16.0, dt)
         g = ease_in_out(self.guard)
         if shield:
-            c_pos, g_pos = SHIELD_ARM["carry"][0], SHIELD_ARM["guard"][0]
+            c_pos, g_pos = SHIELD_ARM["carry"][0], SHIELD_GUARD[shield]
             pl.pos = LVector3f(*[a + (b - a) * g for a, b in zip(c_pos, g_pos)]) + off
             pl.pos.z -= 0.16 * self.sprint_w
 
@@ -817,19 +820,20 @@ class ViewModel:
                 n.hide()
                 continue
             n.show()
-            # strapped to the forearm: the arm along the shield's back (its X), the face turned from the
-            # side to the front as the guard comes up
+            # strapped to the forearm, the board just before it; it stands upright (the arm bends at the wrist
+            # in the straps), its face turned from the side to the front as the guard comes up
             w_ = self.left.world
             elbow, wrist = LVector3f(w_[1].getRow3(3)), LVector3f(w_[2].getRow3(3))
             ax = wrist - elbow
             ax.normalize()
             d0, d1 = SHIELD_ARM["carry"][1], SHIELD_ARM["guard"][1]
             face = LVector3f(*[a + (b - a) * g for a, b in zip(d0, d1)])
-            face -= ax * face.dot(ax)
             face.normalize()
-            up = ax.cross(face)
+            up = LVector3f(0.0, 0.0, 1.0) - face * face.z
+            up.normalize()
+            side = face.cross(up)
             o = wrist - ax * SHIELD_ALONG[k] + face * SHIELD_OFF[k]
-            n.setMat(LMatrix4f(ax[0], ax[1], ax[2], 0.0, face[0], face[1], face[2], 0.0,
+            n.setMat(LMatrix4f(side[0], side[1], side[2], 0.0, face[0], face[1], face[2], 0.0,
                                up[0], up[1], up[2], 0.0, o[0], o[1], o[2], 1.0))
         if wpn == "bow":
             self.bow.node.setMat(GRIP_L_BOW * self.left.hand_mat())
