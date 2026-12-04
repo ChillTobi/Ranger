@@ -445,6 +445,8 @@ class Game(ShowBase):
         self.wildlife = Wildlife(self)
         from .beyond import Birds
         self.birds = Birds(self)                # small birds on the meadows beyond the far meadow
+        from .skybirds import SkyBirds
+        self.skybirds = SkyBirds(self)          # ravens at the ruin and the orc post, pigeons and a falcon at the farm
         self.dialogue = DialogueBox(self)
         self.hud.weapon_changed()
 
@@ -1686,6 +1688,7 @@ class Game(ShowBase):
         self.creatures.update(dt)
         self.wildlife.update(dt)
         self.birds.update(dt)
+        self.skybirds.update(dt)
         self.projectiles.update(dt)
         self.world.update(dt)
         self.world.river.update(dt, self.effects, (player.x, player.y, player.z))
