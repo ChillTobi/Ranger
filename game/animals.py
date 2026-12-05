@@ -921,7 +921,7 @@ class Deer(FileBody, Animal):
         if beat != self.beat:
             self.beat = beat
             if run > 0.3 and self.alive:            # a deer in flight drums on the ground
-                self.game.sound.step("grass", 0.85, (self.x, self.y, self.z + 0.1), 0.78)
+                self.game.sound.play("hoof", 0.85, (self.x, self.y, self.z + 0.1), 1.0 / max(0.8, size), 0.08)
         grazing = 1.0 if (self.state == "idle" and self.alive) else 0.0
         if self.state == "idle" and math.sin(t * 0.23 + self.seed % 7) > 0.72:
             grazing = 0.0               # lifts its head now and then

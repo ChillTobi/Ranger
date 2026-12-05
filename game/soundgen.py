@@ -789,12 +789,20 @@ def _hoot(f0, f1, dur, rise=0.2, fall=0.45, harm=(0.25, 0.08), trem=0.0):
 
 
 def cuckoo(rng, i):
-    out = np.zeros(secs(2.6))
+    """The cuckoo's 'cu-coo': two soft, hollow notes, a third apart, each swelling in gently and sliding a
+    little down at its end; nearly pure, with a breath of air on them (the user's wish: the old one, two flat
+    tones with overtones that came on at once, sounded like a horn's honk)."""
+    out = np.zeros(secs(2.8))
     at = 0.03
-    for _ in range(2):
-        put(out, _hoot(667.0, 667.0, 0.20), at)
-        put(out, _hoot(545.0, 545.0, 0.27), at + 0.34, 0.9)
-        at += 1.15
+    f = rng.uniform(640.0, 690.0)
+    for k in range(2):
+        cu = _hoot(f, f * 0.95, 0.17, 0.45, 0.5, (0.05, 0.0))
+        coo = _hoot(f * 0.80, f * 0.74, 0.30, 0.35, 0.6, (0.05, 0.0))
+        for part in (cu, coo):
+            part += hiss(rng, len(part), f * 0.7, f * 1.5) * 0.04 * np.abs(part)
+        put(out, cu, at, 0.85)
+        put(out, coo, at + 0.27, 0.9)
+        at += 1.05 + rng.uniform(-0.05, 0.08)
     return far(rng, out[:secs(at)], 0.3, 0.7)
 
 
@@ -851,6 +859,98 @@ def croak(rng, i):
         put(out, call, at, 1.0 - 0.1 * k)
         at += d + rng.uniform(0.18, 0.35)
     return far(rng, out[:secs(at + 0.05)], 0.28, 0.7)
+
+
+def _raven_call(rng, f, dur, kind="kraa"):
+    """One call of a raven (the user's wish: the old one was a plain buzz). A raven's voice is hoarse: its
+    pulses come unevenly, every other one weaker (that roughness is what makes it a croak), with breath
+    rushing through, and it rings in a long throat. kind: "kraa" (open, the pitch rising and falling
+    away), "kronk" (deep, short, pressed), "rrok" (deep and rolling: the voice rattles)."""
+    n = secs(dur)
+    u = np.arange(n) / n
+    if kind == "kraa":
+        contour = 1.0 + 0.10 * np.sin(np.pi * np.clip(u / 0.5, 0.0, 1.0)) - 0.16 * _edge((u - 0.5) / 0.5)
+        open_part, rough, breath = 0.42, 0.45, 0.30
+        throat = [(700.0, 170.0), (1320.0, 210.0), (2250.0, 260.0), (3350.0, 340.0)]
+    else:
+        contour = 1.05 - 0.12 * u
+        open_part, rough, breath = 0.30, 0.60, 0.22
+        throat = [(540.0, 140.0), (1080.0, 180.0), (2050.0, 240.0), (3000.0, 320.0)]
+    fr = f * contour * _wander(rng, n, 30.0, 0.035)
+    src = _folds(fr, open_part)
+    cyc = np.floor(np.cumsum(fr) / SR) % 2.0                # every other pulse weaker: the hoarseness
+    src = src * (1.0 - rough * cyc)
+    src += hiss(rng, n, 500.0, 5000.0, -3.0) * rms(src) * breath
+    voice = _tract(src, throat)
+    env = np.minimum(1.0, u / 0.05) * np.clip((1.0 - u) / 0.3, 0.0, 1.0) ** 0.7
+    if kind == "rrok":
+        env = env * (0.5 + 0.5 * np.abs(np.sin(TAU * 14.0 * times(n))))     # the rattle
+    return voice * env
+
+
+def _raven_tok(rng):
+    """The raven's knock: a hollow 'tok', like a stick on a hollow log."""
+    n = secs(0.07)
+    out = ring(rng, n, (1150.0, 1900.0, 2900.0), (0.011, 0.007, 0.004), (1.0, 0.55, 0.3))
+    out += hiss(rng, n, 900.0, 4000.0) * strike(n, 0.004) * 0.35
+    return out
+
+
+def croak(rng, i):
+    """The raven: a few hoarse 'kraa's falling away, a deep 'kronk' or two, a 'kraa' and a rolling 'rrok',
+    or its knocking 'tok-tok-tok' and a 'kronk' after it (one take each)."""
+    out = np.zeros(secs(2.4))
+    at = 0.02
+    f = rng.uniform(420.0, 500.0)
+    if i % 4 == 0:
+        for k in range(int(rng.integers(2, 5))):
+            d = rng.uniform(0.30, 0.42)
+            put(out, _raven_call(rng, f * (1.0 - 0.035 * k), d, "kraa"), at, 1.0 - 0.08 * k)
+            at += d + rng.uniform(0.22, 0.36)
+    elif i % 4 == 1:
+        for k in range(int(rng.integers(1, 3))):
+            d = rng.uniform(0.18, 0.25)
+            put(out, _raven_call(rng, f * 0.72, d, "kronk"), at)
+            at += d + rng.uniform(0.25, 0.4)
+    elif i % 4 == 2:
+        d = rng.uniform(0.32, 0.40)
+        put(out, _raven_call(rng, f, d, "kraa"), at)
+        at += d + 0.3
+        d = rng.uniform(0.38, 0.5)
+        put(out, _raven_call(rng, f * 0.68, d, "rrok"), at, 0.9)
+        at += d
+    else:
+        for k in range(int(rng.integers(3, 5))):
+            put(out, _raven_tok(rng), at, 0.8)
+            at += rng.uniform(0.11, 0.15)
+        at += 0.2
+        d = rng.uniform(0.2, 0.26)
+        put(out, _raven_call(rng, f * 0.74, d, "kronk"), at)
+        at += d
+    return far(rng, out[:secs(at + 0.05)], 0.3, 0.8)
+
+
+def hoof(rng, i):
+    """A running deer, goat or pig: two hooves striking the forest floor close together, a sharp knock
+    of horn on earth, and the leaves flying (not a man's boot: the old sound was that, pitched down, and
+    from far off it was a dull thump nobody could place)."""
+    n = secs(0.22)
+    out = np.zeros(n)
+    for at, g in ((0.0, 1.0), (rng.uniform(0.035, 0.06), 0.75)):
+        m = secs(0.08)
+        knock = ring(rng, m, (rng.uniform(420.0, 520.0), rng.uniform(900.0, 1100.0)), (0.008, 0.005), (1.0, 0.5))
+        knock += _press(rng, m, 120.0, 1600.0, 0.0015, 0.014) * 0.8
+        put(out, knock, at, g)
+    out += _crunch(rng, n, int(rng.integers(8, 13)), 0.0, 0.1, 900.0, 7000.0) * 0.4
+    return out
+
+
+def paw(rng, i):
+    """The bear walking: a heavy, soft pad on the ground and the litter under it."""
+    n = secs(0.3)
+    out = _press(rng, n, 60.0, 600.0, 0.008, 0.05) * 0.8
+    out += _crunch(rng, n, int(rng.integers(6, 10)), 0.01, 0.12, 700.0, 5000.0) * 0.3
+    return out
 
 
 def coo(rng, i):
@@ -1359,7 +1459,7 @@ SOUNDS = (
     ("bird_tit", 3, bird_tit, False), ("bird_finch", 3, bird_finch, False), ("bird_black", 4, bird_black, False),
     ("bird_warble", 3, bird_warble, False), ("cuckoo", 1, cuckoo, False), ("woodpecker", 2, woodpecker, False),
     ("owl", 2, owl, False),
-    ("croak", 3, croak, False), ("coo", 3, coo, False), ("kak", 2, kak, False),
+    ("croak", 4, croak, False), ("hoof", 3, hoof, False), ("paw", 3, paw, False), ("coo", 3, coo, False), ("kak", 2, kak, False),
     ("spell", 2, spell, False),
     ("growl", 2, growl, False), ("eagle", 2, eagle, False), ("howl", 3, howl, False),
     ("wolf_growl", 3, wolf_growl, False), ("wolf_snarl", 2, wolf_snarl, False),

@@ -63,6 +63,10 @@ class Creatures:
     def add(self, c):
         self.all.append(c)
         self.by_id[c.id] = c
+        # (put it where it stands at once: until its first update its node stood at the world's middle, in the
+        # lake, and the start screen showed the far animals, never updated, lying there)
+        if hasattr(c, "place"):
+            c.place()
         return c
 
     def _adder_places(self):

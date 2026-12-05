@@ -44,6 +44,7 @@ SHOTS = {
     "wolf_growl": (-18.0, 60.0, FX), "wolf_snarl": (-16.0, 80.0, FX),
     "quack": (-22.0, 110.0, AIR), "flutter": (-22.0, 70.0, FX), "song": (-24.0, 60.0, FX),
     "snore": (-27.0, 16.0, FX),
+    "hoof": (-24.0, 26.0, FX), "paw": (-26.0, 18.0, FX),       # (a deer in flight; the bear walking)
 }
 # the loops lie well under the single sounds: a bed for them, not a rival
 LOOPS = {"wind": -33.0, "crickets": -34.0, "lake": -30.0, "fire": -22.0, "underwater": -25.0, "waterfall": -21.0,
