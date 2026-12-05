@@ -1105,6 +1105,8 @@ class WildPig(Deer):
         self.loot = list(a["loot"])
         self.tallow = a.get("tallow")
         self.node.setScale(self.small)
+        self.voice_t = self.rng.uniform(1.0, 8.0)       # (when it grunts next)
+        self.snorted = False
 
     def loot_verb(self):
         return "Skin the " + {"boar": "boar", "sow": "sow", "piglet": "piglet"}[self.pig]
@@ -1128,6 +1130,26 @@ class WildPig(Deer):
         head = (self.x + fx * 0.60 * k, self.y + fy * 0.60 * k, self.z + lerp(0.58, 0.30, self.graze) * k)
         heart = (self.x + fx * 0.22 * k, self.y + fy * 0.22 * k, self.z + 0.45 * k)
         return head, heart
+
+    def think(self, dt):
+        """As a deer, and it is heard: grunting now and then as it roots about, a snort when it bolts (the
+        user's wish)."""
+        super().think(dt)
+        if not self.alive:
+            return
+        game = self.game
+        pitch = {"boar": 0.85, "sow": 1.0, "piglet": 1.55}[self.pig]
+        pos = (self.x, self.y, self.z + 0.5 * self.small)
+        if self.state == "flee":
+            if not self.snorted:
+                self.snorted = True
+                game.sound.play("snort", 0.9 * self.small ** 0.5, pos, pitch)
+            return
+        self.snorted = False
+        self.voice_t -= dt
+        if self.voice_t <= 0.0:
+            self.voice_t = self.rng.uniform(4.0, 12.0)
+            game.sound.play("grunt", self.rng.uniform(0.5, 0.85) * self.small ** 0.5, pos, pitch * self.rng.uniform(0.94, 1.06))
 
     def respawn(self):
         super().respawn()

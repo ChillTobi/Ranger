@@ -817,14 +817,60 @@ def woodpecker(rng, i):
     return far(rng, out[:secs(at + 0.05)], 0.35, 0.7)
 
 
+def _owl_hoot(rng, f0, f1, dur, quaver=0.0, rise=0.3, fall=0.5):
+    """One hoot of a tawny owl: a hollow, breathy tone, swelling in; quaver: the pitch and the strength
+    shake, as at the end of its song."""
+    n = secs(dur)
+    u = np.arange(n) / n
+    t = times(n)
+    f = (f0 + (f1 - f0) * u) * (1.0 + quaver * 0.035 * np.sin(TAU * 9.0 * t) * u)
+    ph = TAU * np.cumsum(f) / SR
+    tone = np.sin(ph) + 0.12 * np.sin(2.0 * ph) + 0.03 * np.sin(3.0 * ph)
+    env = _edge(u / rise) * _edge((1.0 - u) / fall) * (1.0 + quaver * 0.35 * np.sin(TAU * 9.0 * t) * u)
+    air = hiss(rng, n, f0 * 0.6, f0 * 2.4) * 0.10
+    return (tone + air) * env
+
+
+def _kewick(rng):
+    """The female tawny owl's 'ke-wick': sharp, hoarse, rising."""
+    n = secs(0.34)
+    u = np.arange(n) / n
+    out = np.zeros(n)
+    for at, d, f0, f1, g in ((0.0, 0.07, 1500.0, 1650.0, 0.6), (0.11, 0.2, 1350.0, 1850.0, 1.0)):
+        m = secs(d)
+        call = _harsh(f0, d, ((1700.0, 1.0, 0.5), (3200.0, 0.4, 0.4)), rasp=0.35, rasp_rate=120.0,
+                      bend=(f1 - f0) / f0, attack=0.1, release=0.5)
+        put(out, call, at, g)
+    return out
+
+
 def owl(rng, i):
-    out = np.zeros(secs(1.9))
-    f = rng.uniform(325.0, 360.0)
-    put(out, _hoot(f, f * 0.98, 0.30, 0.22, 0.35, (0.18, 0.05)), 0.03)
-    put(out, _hoot(f, f, 0.11, 0.3, 0.4, (0.18, 0.05)), 0.75, 0.8)
-    put(out, _hoot(f, f, 0.11, 0.3, 0.4, (0.18, 0.05)), 0.93, 0.8)
-    put(out, _hoot(f * 1.01, f * 0.93, 0.62, 0.18, 0.4, (0.18, 0.05), 0.12), 1.15)
-    return far(rng, out, 0.3, 0.8)
+    """A tawny owl in the night (the user's wish: something one hears and knows): the male's long
+    'hoooo', a pause, a short 'hu' and the quavering 'hu-hu-hoooo'; or the female's sharp 'ke-wick'; or
+    the two answering each other."""
+    out = np.zeros(secs(4.6))
+    f = rng.uniform(380.0, 420.0)
+    at = 0.03
+    if i % 3 in (0, 2):
+        put(out, _owl_hoot(rng, f, f * 0.97, 0.55, 0.0, 0.25, 0.45), at)
+        at += 0.55 + rng.uniform(0.9, 1.3)
+        put(out, _owl_hoot(rng, f * 1.02, f, 0.12, 0.0, 0.3, 0.5), at, 0.7)
+        at += 0.20
+        for k in range(3):
+            put(out, _owl_hoot(rng, f * 1.03, f * 1.0, 0.08, 0.0, 0.3, 0.5), at, 0.6)
+            at += 0.13
+        put(out, _owl_hoot(rng, f * 1.04, f * 0.95, 0.85, 1.0, 0.15, 0.4), at)
+        at += 0.85
+        if i % 3 == 2:
+            at += 0.4
+            put(out, _kewick(rng), at, 0.55)
+            at += 0.34
+    else:
+        put(out, _kewick(rng), at)
+        at += 0.34 + rng.uniform(0.8, 1.2)
+        put(out, _kewick(rng), at, 0.85)
+        at += 0.34
+    return far(rng, out[:secs(at + 0.05)], 0.35, 0.9)
 
 
 # ====================================================================== raven, pigeon, falcon
@@ -928,6 +974,37 @@ def croak(rng, i):
         put(out, _raven_call(rng, f * 0.74, d, "kronk"), at)
         at += d
     return far(rng, out[:secs(at + 0.05)], 0.3, 0.8)
+
+
+def grunt(rng, i):
+    """A wild pig rooting about: a few short, rough, nasal grunts through the snout (the user's wish)."""
+    out = np.zeros(secs(1.4))
+    at = 0.02
+    f = rng.uniform(95.0, 130.0)
+    for k in range(int(rng.integers(2, 5))):
+        d = rng.uniform(0.11, 0.2)
+        n = secs(d)
+        u = np.arange(n) / n
+        fr = f * (1.08 - 0.15 * u) * _wander(rng, n, 25.0, 0.05)
+        src = _folds(fr, 0.35)
+        src = src * (1.0 - 0.6 * (np.floor(np.cumsum(fr) / SR) % 2.0))         # rough
+        src += hiss(rng, n, 300.0, 3500.0, -3.0) * rms(src) * 0.6                # breath through the snout
+        v = _tract(src, [(420.0, 130.0), (1050.0, 200.0), (2300.0, 300.0)])
+        env = np.minimum(1.0, u / 0.12) * np.clip((1.0 - u) / 0.45, 0.0, 1.0)
+        env = env * (0.65 + 0.35 * np.abs(np.sin(TAU * 22.0 * times(n))))      # the rattle in it
+        put(out, v * env, at, 1.0 - 0.1 * k)
+        at += d + rng.uniform(0.08, 0.22)
+    return out[:secs(at + 0.03)]
+
+
+def snort(rng, i):
+    """A wild pig that bolts: one hard blow of air through the snout, fluttering."""
+    n = secs(0.32)
+    u = np.arange(n) / n
+    x = hiss(rng, n, 250.0, 3200.0, -2.0)
+    x = _tract(x, [(500.0, 180.0), (1300.0, 260.0)])
+    env = (1.0 - np.exp(-times(n) / 0.006)) * np.exp(-times(n) / 0.11)
+    return x * env * (0.7 + 0.3 * np.sin(TAU * 38.0 * times(n)))
 
 
 def hoof(rng, i):
@@ -1458,8 +1535,8 @@ SOUNDS = (
     ("lute_intro", 1, lute_intro, False), ("lute_win", 1, lute_win, False), ("flute", 3, flute, False),
     ("bird_tit", 3, bird_tit, False), ("bird_finch", 3, bird_finch, False), ("bird_black", 4, bird_black, False),
     ("bird_warble", 3, bird_warble, False), ("cuckoo", 1, cuckoo, False), ("woodpecker", 2, woodpecker, False),
-    ("owl", 2, owl, False),
-    ("croak", 4, croak, False), ("hoof", 3, hoof, False), ("paw", 3, paw, False), ("coo", 3, coo, False), ("kak", 2, kak, False),
+    ("owl", 3, owl, False),
+    ("croak", 4, croak, False), ("hoof", 3, hoof, False), ("paw", 3, paw, False), ("grunt", 4, grunt, False), ("snort", 2, snort, False), ("coo", 3, coo, False), ("kak", 2, kak, False),
     ("spell", 2, spell, False),
     ("growl", 2, growl, False), ("eagle", 2, eagle, False), ("howl", 3, howl, False),
     ("wolf_growl", 3, wolf_growl, False), ("wolf_snarl", 2, wolf_snarl, False),
