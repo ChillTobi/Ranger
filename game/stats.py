@@ -843,7 +843,7 @@ FIRE_ARROW = dict(
 FOOTWORK = dict(engage=1.9, keep=0.55, side_speed=1.15, in_speed=1.5, circle=(0.9, 2.4), attack_wait=(0.5, 1.6),
                 parry_time=0.55, dodge_time=0.32, dodge_speed=4.2, weave=30.0, weave_time=0.7)
 # how often they ward off a blow, and how often they spring away from one: (parry, dodge), by who they are
-FIGHT = dict(bandit=(0.25, 0.10), cutthroat=(0.22, 0.20), brute=(0.15, 0.05), orc=(0.30, 0.08), scout=(0.42, 0.24))
+FIGHT = dict(bandit=(0.25, 0.10), cutthroat=(0.22, 0.20), brute=(0.15, 0.05), orc=(0.30, 0.08), scout=(0.52, 0.20))
 # a blunt blow from behind (a thrown rabbit stick, a blunt arrow): how long a man lies senseless, and how
 # long one who is after the ranger, or who wears a helmet (see HELMETS), is held up instead
 KNOCK = dict(out=30.0, slow=0.8)
@@ -879,10 +879,16 @@ SNAKE_QUEST = dict(hides=2, antidotes=2, coins=20)
 # ====================================================================== Rayna, the scout on the meadow road
 # She is friendly until the ranger strikes her, or insults her a second time after she warned him; then
 # she fights, and well: a sword she knows how to use (quick, and she wards off or springs away from many
-# blows), and a short spear she throws once from `throw` metres away. If the ranger gets away she goes
-# back to her place on the road and calms down, but does not forget.
-SCOUT = dict(health=125.0, damage=19.0, windup=0.40, recover=0.42, run_speed=5.4, attack_range=1.85,
-             strike_range=2.45, throw=(7.0, 19.0), spear_damage=30.0, spear_speed=21.0)
+# blows), and `spears` short spears she throws from `throw` metres away, one after the other (`rethrow`
+# seconds between). If the ranger gets away she goes back to her place on the road and calms down, but does
+# not forget.
+# Stronger since 2026-12-05 (the user's wish): `armor` is the part of every blow and arrow her leather and
+# mail take away (as the orcs'), and she carries a buckler in her left hand: while she fights, an arrow (or a
+# thrown thing) from in front of her (within `shield_arc` degrees) stops in it, once in so many
+# (`shield_arrow`); and it helps her ward off his blows (FIGHT["scout"]).
+SCOUT = dict(health=140.0, damage=19.0, windup=0.40, recover=0.42, run_speed=5.4, attack_range=1.85,
+             strike_range=2.45, throw=(7.0, 19.0), spear_damage=30.0, spear_speed=21.0, spears=2, rethrow=1.4,
+             armor=0.30, shield_arc=75.0, shield_arrow=0.40)
 
 # ====================================================================== the orcs on the pass
 # Three of them hold the trail beyond the glacier: two with spears, one with a bow. They are bigger
