@@ -22,7 +22,8 @@ DOOR_COLS = 3
 DOOR_H = 2.5
 ANG0 = DOOR_ANGLE - DOOR_COLS * COL_DEG * 0.5       # angle where column 0 starts
 ROW = 0.4                   # height of one course of stones
-FLOOR_H = 5.0               # the upper floor
+FLOOR_H = 10.0              # the upper floor (the user's wish: five metres higher, so that the archer on it
+                            # sees well over the curtain wall)
 SLAB = 0.28                 # thickness of stair treads and of the floor
 STAIR_W = 1.15
 RS = RI - STAIR_W           # inner edge of the stair
@@ -30,7 +31,7 @@ STAIR_COL0 = 5
 STAIR_COLS = 30
 STAIR_A0 = STAIR_COL0 * COL_DEG                 # relative to ANG0
 STAIR_A1 = (STAIR_COL0 + STAIR_COLS) * COL_DEG
-STEPS = 25
+STEPS = 50                  # (as many as before per metre: each still 0.2 m high)
 LEDGE_COLS = 11
 LEDGE_A0 = STAIR_A1
 LEDGE_A1 = LEDGE_A0 + LEDGE_COLS * COL_DEG
@@ -73,7 +74,7 @@ class Tower:
                 phi += 360.0
             k = i - (STAIR_COL0 + STAIR_COLS)
             if 0 <= k < LEDGE_COLS:
-                h = _PARAPET[k]
+                h = _PARAPET[k] + FLOOR_H - 5.0     # (the parapet stands on the floor)
             else:
                 h = _profile(phi)
                 if i >= DOOR_COLS + 1:
