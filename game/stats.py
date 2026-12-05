@@ -620,7 +620,8 @@ PIG_HIT = dict(base=0.6, head=1.1, heart=1.3, head_width=0.13, heart_width=0.22)
 # all, then it runs. Parried, it is stunned for `stun` seconds. A boar further off than `charge_range` when hit
 # runs instead.
 BOAR = dict(near=8.0, near_chance=0.4, charge_range=35.0, windup=0.6, speed=8.5, overrun=6.0, damage=18.0,
-            reach=1.25, slow=(0.45, 1.5), turn=1.0, passes=(2, 3), stun=1.2)
+            reach=1.25, slow=(0.45, 1.5), turn=1.0, passes=(2, 3), stun=1.2,
+            mother=40.0)            # (a sow this near a piglet that the ranger hurts charges him the same way)
 
 # ====================================================================== the flare
 FLARE = dict(
