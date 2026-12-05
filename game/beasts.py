@@ -13,7 +13,8 @@ from .mathutil import (angle_diff, clamp, damp, ease_in_out, four_legs, heading_
 from .meshgen import Mesh, ellipsoid, tube
 from .skeleton import Skeleton
 from .filebody import FileBody
-from .stats import ANIMALS, BEAR, BEAR_MODEL, FOX, FOX_MODEL, SNEAK, WOLF, WOLF_MODEL
+from .stats import (ANIMALS, BEAR, BEAR_MODEL, FOX, FOX_MODEL, LION, LION_MODEL, SNEAK, WARG, WARG_MODEL, WOLF,
+                    WOLF_MODEL)
 
 # ====================================================================== the measures
 # rings of the trunk, neck, head and tail: (y, z, half width, half height); +Y is forward
@@ -77,6 +78,36 @@ def _fox_body():
 
 
 FOX_BODY = _fox_body()
+
+
+def _warg_body():
+    """A warg is a wolf half as big again, heavier in the chest and the head, and near black."""
+    b = _scaled(WOLF_BODY, WARG["size"])
+    b["trunk"] = [(y, z, rx * 1.12, rz * 1.06) for y, z, rx, rz in b["trunk"]]
+    b["neck"] = [(y, z, rx * 1.15, rz * 1.10) for y, z, rx, rz in b["neck"]]
+    b["head"] = [(y, z, rx * 1.10, rz * 1.08) for y, z, rx, rz in b["head"]]
+    for leg in ("front", "hind"):
+        b[leg] = {n: (q * 1.15 if n.startswith("r_") or n == "paw" else q) for n, q in b[leg].items()}
+    b.update(coat=(0.22, 0.21, 0.20), back=(0.12, 0.11, 0.11), belly=(0.34, 0.31, 0.28), muzzle=(0.28, 0.26, 0.24))
+    return b
+
+
+WARG_BODY = _warg_body()
+# the mountain lion: long and low, a small round head, short round ears, big paws and a long, thick tail
+LION_BODY = dict(
+    z=0.58,
+    trunk=[(-0.58, 0.60, 0.05, 0.07), (-0.50, 0.60, 0.125, 0.150), (-0.30, 0.585, 0.135, 0.160),
+           (-0.02, 0.565, 0.135, 0.160), (0.24, 0.575, 0.145, 0.175), (0.42, 0.60, 0.095, 0.135)],
+    neck=[(0.36, 0.62, 0.115, 0.135), (0.50, 0.665, 0.100, 0.110), (0.60, 0.70, 0.092, 0.095)],
+    head=[(0.56, 0.72, 0.100, 0.096), (0.65, 0.73, 0.108, 0.100), (0.74, 0.705, 0.068, 0.060),
+          (0.785, 0.69, 0.048, 0.040), (0.805, 0.685, 0.030, 0.026)],
+    ear=dict(x=0.068, y=0.625, z=0.820, rx=0.040, ry=0.014, rz=0.040, lean=22.0),
+    tail=[(-0.56, 0.60, 0.045, 0.045), (-0.72, 0.49, 0.042, 0.042), (-0.84, 0.32, 0.040, 0.040),
+          (-0.90, 0.17, 0.040, 0.040), (-0.88, 0.08, 0.042, 0.042)],
+    front=dict(x=0.090, y=0.30, top=0.54, knee=0.27, r_top=0.064, r_knee=0.032, r_foot=0.028, paw=0.048),
+    hind=dict(x=0.100, y=-0.42, y_knee=-0.52, top=0.58, knee=0.30, r_top=0.090, r_knee=0.030, r_foot=0.027, paw=0.045),
+    coat=(0.62, 0.47, 0.30), back=(0.52, 0.38, 0.23), belly=(0.86, 0.80, 0.70), muzzle=(0.90, 0.86, 0.78),
+)
 
 
 def beast_joints(b):
@@ -203,9 +234,13 @@ def build_fox():
 WOLF_SKEL = Skeleton(beast_joints(WOLF_BODY))
 BEAR_SKEL = Skeleton(beast_joints(BEAR_BODY))
 FOX_SKEL = Skeleton(beast_joints(FOX_BODY))
+WARG_SKEL = Skeleton(beast_joints(WARG_BODY))
+LION_SKEL = Skeleton(beast_joints(LION_BODY))
 animals.MODELS["wolf"] = lambda: build_beast(WOLF_BODY, WOLF_SKEL)
 animals.MODELS["bear"] = lambda: build_beast(BEAR_BODY, BEAR_SKEL)
 animals.MODELS["fox"] = build_fox
+animals.MODELS["warg"] = lambda: build_beast(WARG_BODY, WARG_SKEL)
+animals.MODELS["lion"] = lambda: build_beast(LION_BODY, LION_SKEL)
 
 
 # ====================================================================== the body in motion
@@ -491,8 +526,14 @@ class Wolf(FileBody, Beast):
     # places the wolves give a wide berth: the camp, the tower, the herb woman's shore
     SHUN = (cfg.CAMP_POS, cfg.TOWER_POS, (21.0, -27.0), cfg.WITCH_POS)
     pack = "valley"                             # which pack it belongs to (see beyond.py)
+    S = WOLF                                    # its numbers (the warg and the mountain lion have their own)
+    voice = 1.0                                 # the pitch of its growl, snarl and howl
+    TXT = dict(growl="A wolf growls at you. Back away, slowly.", come="The wolves come for you!",
+               fire="The wolves shy back from the fire.", here="The wolves will not follow you here.",
+               off="The wolves break off.", let="The wolves let you go.")
 
     def __init__(self, game, cid, x, y, yaw=0.0, leader=None):
+        self.pouncing = False               # (the mountain lion's first leap: see the bite)
         self.leader = leader
         super().__init__(game, cid, x, y, yaw)
         self.loot = list(ANIMALS["wolf"]["loot"])
@@ -515,17 +556,20 @@ class Wolf(FileBody, Beast):
     def hit_shapes(self):
         fx, fy = heading_vec(self.yaw)
         z = self.z
+        k = self.body["z"] / 0.60                   # (a warg is a wolf, only bigger)
         if not self.alive:
-            return [("body", (self.x - fx * 0.35, self.y - fy * 0.35, z + 0.16), (self.x + fx * 0.35, self.y + fy * 0.35, z + 0.16), 0.20)]
-        return [("body", (self.x - fx * 0.38, self.y - fy * 0.38, z + 0.60), (self.x + fx * 0.30, self.y + fy * 0.30, z + 0.60), 0.19),
-                ("head", (self.x + fx * 0.62, self.y + fy * 0.62, z + 0.80), None, 0.12)]
+            return [("body", (self.x - fx * 0.35 * k, self.y - fy * 0.35 * k, z + 0.16 * k),
+                     (self.x + fx * 0.35 * k, self.y + fy * 0.35 * k, z + 0.16 * k), 0.20 * k)]
+        return [("body", (self.x - fx * 0.38 * k, self.y - fy * 0.38 * k, z + 0.60 * k),
+                 (self.x + fx * 0.30 * k, self.y + fy * 0.30 * k, z + 0.60 * k), 0.19 * k),
+                ("head", (self.x + fx * 0.62 * k, self.y + fy * 0.62 * k, z + 0.80 * k), None, 0.12 * k)]
 
     def hit_factor(self, pos, direction, zone, kind):
         return (1.6, "head") if zone == "head" else (1.0, None)
 
     # ------------------------------------------------------------------ where a wolf will not go
     def shunned(self, x, y, margin=0.0):
-        r = WOLF["shun"] + margin
+        r = self.S["shun"] + margin
         for sx, sy in self.SHUN:
             if (x - sx) ** 2 + (y - sy) ** 2 < r * r:
                 return True
@@ -621,11 +665,11 @@ class Wolf(FileBody, Beast):
             return True
         if self.shunned(p.x, p.y):
             return True
-        r2 = WOLF["fire_fear"] ** 2
+        r2 = self.S["fire_fear"] ** 2
         return any(f.lit and (f.pos[0] - p.x) ** 2 + (f.pos[1] - p.y) ** 2 < r2 for f in game.world.fires)
 
     def _others(self):
-        return [c for c in self.game.creatures.all if c.kind == "wolf" and c is not self and c.alive and c.pack == self.pack]
+        return [c for c in self.game.creatures.all if c.kind == self.kind and c is not self and c.alive and c.pack == self.pack]
 
     def _warn(self):
         game = self.game
@@ -634,7 +678,7 @@ class Wolf(FileBody, Beast):
         self.warn_t = 0.0
         self.growl_t = 0.0
         if first:
-            game.message("A wolf growls at you. Back away, slowly.")
+            game.message(self.TXT["growl"])
 
     def _attack(self):
         game = self.game
@@ -645,9 +689,9 @@ class Wolf(FileBody, Beast):
         self.side = self.rng.choice((-1.0, 1.0))
         if first:
             game.flags["wolves_fought"] = True
-            game.sound.play("wolf_snarl", 0.95, (self.x, self.y, self.z + 0.6))
+            game.sound.play("wolf_snarl", 0.95, (self.x, self.y, self.z + 0.6), self.voice)
             game.hud.spotted()
-            game.message("The wolves come for you!")
+            game.message(self.TXT["come"])
 
     def _break_off(self, why=None):
         p = self.game.player
@@ -655,7 +699,8 @@ class Wolf(FileBody, Beast):
             self.game.message(why)
         self.flee_from(p.x, p.y)
         self.timer = self.rng.uniform(5.0, 8.0)
-        self.strike = 0.0
+        self.strike = self.rear = 0.0
+        self.pouncing = False
 
     def on_hurt(self, amount, attacker, origin, kind):
         game = self.game
@@ -663,7 +708,7 @@ class Wolf(FileBody, Beast):
         if not self.alive:
             return
         p = game.player
-        if self.health < WOLF["flee_health"] * self.max_health:
+        if self.health < self.S["flee_health"] * self.max_health:
             self._break_off()
             self.timer = 9.0
             return
@@ -686,7 +731,7 @@ class Wolf(FileBody, Beast):
             self.threat_dist = math.hypot(px - self.x, py - self.y) if p.alive else 999.0
         d = self.threat_dist
         k = SNEAK["animals"] + 0.15 if p.ducked else 1.0
-        keep = WOLF["keep_away"] * k
+        keep = self.S["keep_away"] * k
         st = self.state
         self.timer -= dt
         self.head_low = 0.0
@@ -709,39 +754,45 @@ class Wolf(FileBody, Beast):
                     self.state = "watch"
                     self.timer = 4.0
                     return
-                if self.health < WOLF["flee_health"] * self.max_health:
+                if self.health < self.S["flee_health"] * self.max_health:
                     self._break_off()
                     return
                 if self._afraid():
-                    self._break_off("The wolves shy back from the fire." if (p.flare_lit or not self.shunned(p.x, p.y))
-                                    else "The wolves will not follow you here.")
+                    self._break_off(self.TXT["fire"] if (p.flare_lit or not self.shunned(p.x, p.y)) else self.TXT["here"])
                     return
-                if self.chase_t > WOLF["chase_seconds"] or d > WOLF["lose"] or p.swimming:
-                    self._break_off("The wolves break off.")
+                if self.chase_t > self.S["chase_seconds"] or d > self.S["lose"] or p.swimming:
+                    self._break_off(self.TXT["off"])
                     return
         if st == "bite":
             self.bite_t += dt
             t = self.bite_t
-            wind, rec = WOLF["windup"], WOLF["recover"]
+            S = self.S
+            # (the mountain lion's first leap from hiding is longer, faster and harder than a bite)
+            pounce = self.pouncing
+            wind, rec = (S["pounce_windup"], S["pounce_recover"]) if pounce else (S["windup"], S["recover"])
             self.strike = clamp(t / wind, 0.0, 1.0) if t < wind else clamp(1.0 - (t - wind) / 0.3, 0.0, 1.0)
             if t < wind:
                 # the leap: straight at him, its face to him, and not into him
                 self.heading = heading_to(px - self.x, py - self.y)
                 self.face(px, py, dt, 600.0)
+                if pounce:
+                    self.rear = 0.45 * math.sin(math.pi * t / wind)       # (in the air: the fore legs up)
                 if d > 1.15:
-                    self.walk(dt, self.heading, 3.0)
+                    self.walk(dt, self.heading, S["pounce_speed"] if pounce else 3.0)
                 else:
                     self.settle(dt)
             else:
+                self.rear = 0.0
                 self.settle(dt)
                 if not self.bitten:
                     self.bitten = True
                     ang = abs(angle_diff(heading_to(px - self.x, py - self.y), self.yaw))
                     game.sound.play("swing_light", 0.8, (self.x, self.y, self.z + 0.6), 1.3)
-                    if p.alive and d < WOLF["reach"] + 0.35 and ang < 70.0 and abs(pz - self.z) < 1.5:
-                        if p.take_hit(WOLF["damage"], self, foe="wolf") == "parried":
+                    if p.alive and d < S["reach"] + 0.35 and ang < 70.0 and abs(pz - self.z) < 1.5:
+                        if p.take_hit(S["pounce_damage"] if pounce else S["damage"], self, foe=self.kind) == "parried":
                             self.stun = 1.0
             if t >= wind + rec:
+                self.pouncing = False
                 self.state = "back"
                 self.back_t = 0.0
             return
@@ -754,31 +805,31 @@ class Wolf(FileBody, Beast):
                 return
             self.back_t += dt
             away = heading_to(self.x - px, self.y - py)
-            if self.back_t < WOLF["back_time"]:
+            if self.back_t < self.S["back_time"]:
                 self.face(px, py, dt, 400.0)
                 self.heading = away
-                self.walk(dt, away, WOLF["back_speed"])
+                self.walk(dt, away, self.S["back_speed"])
             else:
                 # then it turns and trots out to its ring, a little to one side
                 self.heading = wrap_angle(away + 35.0 * self.side)
-                self.go(dt, WOLF["out_speed"])
-            if d >= WOLF["circle_at"] - 0.6 or self.back_t > WOLF["back_time"] + 1.6:
+                self.go(dt, self.S["out_speed"])
+            if d >= self.S["circle_at"] - 0.6 or self.back_t > self.S["back_time"] + 1.6:
                 self.state = "circle"
                 self.round_t = 0.0
-                self.circle_t = self.rng.uniform(*WOLF["circle"])
+                self.circle_t = self.rng.uniform(*self.S["circle"])
                 if self.rng.random() < 0.35:
                     self.side = -self.side
             return
         if st == "circle":
             # round him at a few paces, to a point a little further on the ring each moment
             self.round_t += dt
-            ring = WOLF["circle_at"]
+            ring = self.S["circle_at"]
             a = math.atan2(self.y - py, self.x - px) + self.side * 0.7
             self.heading = heading_to(px + math.cos(a) * ring - self.x, py + math.sin(a) * ring - self.y)
-            self.go(dt, WOLF["circle_speed"])
+            self.go(dt, self.S["circle_speed"])
             # it comes in again when it has gone round long enough (not while the other wolf is at
             # him, for a moment or two), or sooner if he turns his back to it
-            turned = abs(angle_diff(heading_to(self.x - px, self.y - py), p.yaw)) > WOLF["behind"]
+            turned = abs(angle_diff(heading_to(self.x - px, self.y - py), p.yaw)) > self.S["behind"]
             busy = any(c.state in ("chase", "bite") and c.threat_dist < 4.0 for c in self._others())
             if (self.round_t > self.circle_t and not (busy and self.round_t < self.circle_t + 1.5)) \
                     or (turned and self.round_t > 0.8):
@@ -789,7 +840,7 @@ class Wolf(FileBody, Beast):
                 self.stun -= dt
                 self.settle(dt)
                 return
-            if d < WOLF["reach"] and abs(pz - self.z) < 1.5:
+            if d < self.S["reach"] and abs(pz - self.z) < 1.5:
                 self.state = "bite"
                 self.bite_t = 0.0
                 self.bitten = False
@@ -799,7 +850,7 @@ class Wolf(FileBody, Beast):
             off = 2.2 * self.side * clamp((d - 2.0) / 6.0, 0.0, 1.0)
             self.heading = heading_to(px - fy * off - self.x, py + fx * off - self.y)
             x0, y0 = self.x, self.y
-            sp = WOLF["run"] if d > 3.5 else 4.2
+            sp = self.S["run"] if d > 3.5 else 4.2
             self.go(dt, sp)
             # (no headway, something in the way: the other side round it)
             if dt > 0.0 and math.hypot(self.x - x0, self.y - y0) < 0.2 * sp * dt:
@@ -819,25 +870,25 @@ class Wolf(FileBody, Beast):
             self.growl_t -= dt
             if self.growl_t <= 0.0:
                 self.growl_t = self.rng.uniform(1.5, 2.3)
-                game.sound.play("wolf_growl", 0.75, (self.x, self.y, self.z + 0.6))
+                game.sound.play("wolf_growl", 0.75, (self.x, self.y, self.z + 0.6), self.voice)
             pack = any(c.state in self.FIGHT for c in self._others())
             if not p.alive or afraid or d > keep:
                 self.state = "watch"
                 self.timer = self.rng.uniform(3.0, 6.0)
                 if p.alive and not afraid and not any(c.state == "warn" for c in self._others()):
-                    game.message("The wolves let you go.")
-            elif d < WOLF["attack_at"] * k or self.warn_t > WOLF["warn_seconds"] or pack:
+                    game.message(self.TXT["let"])
+            elif d < self.S["attack_at"] * k or self.warn_t > self.S["warn_seconds"] or pack:
                 self._attack()
             return
         if p.alive and not afraid:
             pack = [c.state for c in self._others() if c.threat_dist < keep + 20.0]
-            if d < WOLF["warn"] * k or ("warn" in pack and d < keep):
+            if d < self.S["warn"] * k or ("warn" in pack and d < keep):
                 self._warn()
                 return
-            if any(s in self.FIGHT for s in pack) and d < WOLF["lose"]:
+            if any(s in self.FIGHT for s in pack) and d < self.S["lose"]:
                 self._attack()
                 return
-        elif afraid and d < WOLF["flee"]:
+        elif afraid and d < self.S["flee"]:
             self.flee_from(px, py)                      # fire: it keeps well away
             self.timer = self.rng.uniform(3.0, 5.0)
             return
@@ -870,7 +921,7 @@ class Wolf(FileBody, Beast):
             self.stall = 0.0
         elif far >= 2.0 and self.pause <= 0.0:
             self.stall += dt
-            if self.stall > WOLF["give_up"]:
+            if self.stall > self.S["give_up"]:
                 self.target = None
                 self.timer = 0.0
                 return
@@ -885,14 +936,14 @@ class Wolf(FileBody, Beast):
             return
         self.heading = heading_to(tx - self.x, ty - self.y)
         lead = self.leader is not None and self.leader.alive
-        speed = WOLF["trot"] if (far > 25.0 or (lead and far > 9.0)) else self.walk_speed
+        speed = self.S["trot"] if (far > 25.0 or (lead and far > 9.0)) else self.walk_speed
         self.go(dt, speed)
         # the night belongs to them
         self.howl_t -= dt
         if self.howl_t <= 0.0:
             self.howl_t = self.rng.uniform(70.0, 170.0)
             if game.world.sky.daylight < 0.15 and self.leader is None:
-                game.sound.play("howl", self.rng.uniform(0.8, 1.0), (self.x, self.y, self.z + 0.8), vary=0.03)
+                game.sound.play("howl", self.rng.uniform(0.8, 1.0), (self.x, self.y, self.z + 0.8), self.voice, vary=0.03)
 
     def respawn(self):
         super().respawn()
@@ -903,6 +954,252 @@ class Wolf(FileBody, Beast):
         super().from_save(d)
         self.state = "prowl" if self.alive else "dead"
         self.target = None
+
+
+# ====================================================================== the warg (the user's wish)
+class Warg(Wolf):
+    """A wolf half as big again, near black, of a pack in the mountains up the north path (beyond.py). It
+    warns only for a moment, comes from further off, bites harder and chases longer: the wolf's mind on
+    the warg's numbers (stats.WARG)."""
+    kind = "warg"
+    name = "Warg"
+    model = "warg"
+    file_spec = WARG_MODEL
+    skeleton = WARG_SKEL
+    body = WARG_BODY
+    radius = 0.42
+    height = 1.30
+    max_health = ANIMALS["warg"]["health"]
+    walk_speed = WARG["walk"]
+    flee_speed = WARG["run"]
+    turn_rate = 150.0
+    respawn_time = 900.0
+    reach = 3.0
+    S = WARG
+    voice = 0.72
+    bound = (2.0, 0.17)
+    swing_walk, swing_run = 20.0, 40.0
+    walk_ref = 1.6
+    run_from, run_full = 3.6, 7.2
+    TXT = dict(growl="A warg growls at you, deep in its chest. Back away, now.", come="The wargs come for you!",
+               fire="The wargs shy back from the fire.", here="The wargs will not follow you here.",
+               off="The wargs break off.", let="The wargs let you go.")
+
+    def __init__(self, game, cid, x, y, yaw=0.0, leader=None):
+        super().__init__(game, cid, x, y, yaw, leader)
+        self.loot = list(ANIMALS["warg"]["loot"])
+        self.tallow = ANIMALS["warg"].get("tallow")
+
+    def loot_verb(self):
+        return "Skin the warg"
+
+
+# ====================================================================== the mountain lion (the user's wish)
+class Lion(Wolf):
+    """A mountain lion in the heights along the high trail, where the goats live. It gives no warning:
+    it stalks the ranger, crouched, and leaps on him from behind when it is near enough. When he looks at
+    it, it freezes; stared at long enough, it slinks off and leaves him be for a while. Once it has leapt,
+    or when he hurts it, it fights like a wolf (stats.LION); it gives up sooner."""
+    kind = "lion"
+    name = "Mountain lion"
+    model = "lion"
+    file_spec = LION_MODEL
+    skeleton = LION_SKEL
+    body = LION_BODY
+    radius = 0.30
+    height = 0.80
+    max_health = ANIMALS["lion"]["health"]
+    walk_speed = LION["walk"]
+    flee_speed = LION["run"]
+    turn_rate = 220.0
+    respawn_time = 1200.0
+    reach = 2.6
+    free = True                                 # it lives in the heights, outside the valley's ring
+    S = LION
+    voice = 1.35
+    walk_ref = 1.3
+    run_from, run_full = 3.0, 7.0
+    swing_walk, swing_run = 22.0, 48.0
+    bound = (2.3, 0.20)
+    TXT = dict(growl="", come="The mountain lion turns on you!", fire="The mountain lion shies back from the fire.",
+               here="The mountain lion will not follow you here.", off="The mountain lion breaks off and is gone.",
+               let="")
+
+    def __init__(self, game, cid, x, y, yaw=0.0):
+        super().__init__(game, cid, x, y, yaw)
+        self.loot = list(ANIMALS["lion"]["loot"])
+        self.calm = 0.0                     # seconds it leaves the ranger alone yet
+        self.stare = 0.0                    # how long he has looked at it
+        self.unwatched = 0.0                   # how long he has not looked at it (while it keeps still)
+        self.told = False
+
+    def loot_verb(self):
+        return "Skin the mountain lion"
+
+    def hit_shapes(self):
+        fx, fy = heading_vec(self.yaw)
+        z = self.z
+        if not self.alive:
+            return [("body", (self.x - fx * 0.42, self.y - fy * 0.42, z + 0.16), (self.x + fx * 0.36, self.y + fy * 0.36, z + 0.16), 0.19)]
+        low = 0.16 * self._lie
+        return [("body", (self.x - fx * 0.46, self.y - fy * 0.46, z + 0.57 - low), (self.x + fx * 0.36, self.y + fy * 0.36, z + 0.57 - low), 0.18),
+                ("head", (self.x + fx * 0.70, self.y + fy * 0.70, z + 0.71 - low), None, 0.11)]
+
+    # ------------------------------------------------------------------ where it goes
+    def blocked(self, x, y):
+        """Off the land, in water, on the ice, too steep even for it, down in the valley, or too far from home."""
+        world = self.game.world
+        ter = world.terrain
+        if world.physics.roam(x, y) != (x, y) or math.hypot(x, y) < cfg.PLAY_RADIUS + 3.0:
+            return True
+        if math.hypot(x - self.home[0], y - self.home[1]) > self.S["roam"]:
+            return True
+        if ter.in_river(x, y) or ter.ice_at(x, y) > 0.5:
+            return True
+        gx, gy = ter.gradient(x, y)
+        return gx * gx + gy * gy > 1.05
+
+    def _pick(self):
+        hx, hy = self.home
+        for _ in range(40):
+            a = self.rng.uniform(0.0, math.tau)
+            d = self.S["roam"] * math.sqrt(self.rng.random())
+            x, y = hx + math.cos(a) * d, hy + math.sin(a) * d
+            if 12.0 < math.hypot(x - self.x, y - self.y) and not self.blocked(x, y) and self.clear_way(x, y):
+                return x, y
+        return self.home
+
+    # ------------------------------------------------------------------ mind
+    def _watched(self, px, py, d):
+        """Does the ranger look at it?"""
+        p = self.game.player
+        return d < self.S["stare_dist"] and abs(angle_diff(heading_to(self.x - px, self.y - py), p.yaw)) < self.S["eyes"]
+
+    def _give_up(self, px, py):
+        self.flee_from(px, py)
+        self.timer = self.rng.uniform(4.0, 6.0)
+        self.calm = self.S["calm"]
+        self.lie = 0.0
+        self.game.message("The mountain lion turns and slinks away.")
+
+    def _pounce(self):
+        game = self.game
+        self.state = "bite"
+        self.pouncing = True
+        self.bite_t = 0.0
+        self.bitten = False
+        self.chase_t = 0.0
+        self.stun = 0.0
+        self.lie = 0.0
+        self.side = self.rng.choice((-1.0, 1.0))
+        game.sound.play("wolf_snarl", 1.0, (self.x, self.y, self.z + 0.6), self.voice)
+        game.hud.spotted()
+        game.message("A mountain lion leaps at you!")
+
+    def on_hurt(self, amount, attacker, origin, kind):
+        self.calm = 0.0
+        self.lie = 0.0
+        super().on_hurt(amount, attacker, origin, kind)
+
+    def think(self, dt):
+        st = self.state
+        self.calm = max(0.0, self.calm - dt)
+        if st == "flee" or st in self.FIGHT:
+            self.lie = 0.0
+            Wolf.think(self, dt)
+            return
+        game = self.game
+        p = game.player
+        px, py, pz = p.feet()
+        d = self.threat_dist
+        S = self.S
+        self.timer -= dt
+        self.strike = 0.0
+        self.rear = 0.0
+        sneak = SNEAK["animals"] + 0.15 if p.ducked else 1.0
+        afraid = self._afraid()
+        near = d < S["notice"] * sneak or (st in ("stalk", "freeze") and d < S["notice"] * 1.4)
+        hunt = (p.alive and not afraid and not p.swimming and self.calm <= 0.0 and near and abs(pz - self.z) < 6.0
+                and not self.blocked(px, py))
+        if st in ("stalk", "freeze") and not hunt:
+            self.state = st = "prowl"
+            self.target = None
+            self.lie = self.head_low = 0.0
+            if afraid and d < S["flee"]:
+                self.flee_from(px, py)
+                return
+        if hunt and st not in ("stalk", "freeze"):
+            self.state = st = "stalk"
+            self.stare = self.unwatched = 0.0
+            self.told = False
+        if st in ("stalk", "freeze"):
+            self.alert = damp(self.alert, 1.0, 4.0, dt)
+            watched = self._watched(px, py, d)
+            if not self.told and d < 22.0:
+                self.told = True
+                game.message("You have the feeling that something is watching you.")
+            if st == "freeze":
+                # he looks at it: it keeps still, low, its eyes on him
+                self.lie, self.head_low = 0.55, 0.25
+                self.face(px, py, dt, 90.0)
+                self.settle(dt)
+                if watched:
+                    self.stare += dt
+                    self.unwatched = 0.0
+                else:
+                    self.unwatched += dt
+                if self.stare > S["stare"]:
+                    self._give_up(px, py)
+                elif d < S["pounce_at"] * 0.6:
+                    self._pounce()                      # he walks up to it: it springs
+                elif self.unwatched > 0.7:
+                    self.state = "stalk"
+                return
+            # stalking: crouched, nearer, and nearer
+            if watched:
+                self.state = "freeze"
+                self.unwatched = 0.0
+                return
+            if d < S["pounce_at"]:
+                self._pounce()
+                return
+            self.lie, self.head_low = 0.35, 0.3
+            self.heading = heading_to(px - self.x, py - self.y)
+            self.go(dt, S["stalk_far"] if d > 20.0 else S["stalk"])
+            return
+        self.alert = damp(self.alert, 0.0, 2.0, dt)
+        # resting: by day it lies up a good while now and then
+        if st == "rest":
+            self.lie, self.head_low = 1.0, 0.0
+            self.settle(dt)
+            if self.timer <= 0.0:
+                self.state = "prowl"
+                self.target = None
+                self.lie = 0.0
+            return
+        self.lie = 0.0
+        if st != "prowl":
+            self.state = "prowl"
+            self.target = None
+        if self.target is None and self.timer > -1.0 and game.world.sky.daylight > 0.5 and self.rng.random() < 0.35:
+            self.state = "rest"                         # (arrived somewhere, by day: it may lie up there)
+            self.timer = self.rng.uniform(40.0, 110.0)
+            return
+        # prowling: the wolf's way of going from place to place (it does not howl, nor warn)
+        self.howl_t = 999.0
+        self.timer += dt                                # (the wolf's mind counts it down itself)
+        Wolf.think(self, dt)
+        if self.state == "watch":                      # (the wolf's watching is not the lion's way)
+            self.state = "prowl"
+
+    def respawn(self):
+        super().respawn()
+        self.calm = 0.0
+        self.lie = 0.0
+
+    def from_save(self, d):
+        super().from_save(d)
+        self.calm = 0.0
 
 
 # ====================================================================== the bear

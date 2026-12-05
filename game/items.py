@@ -684,7 +684,7 @@ def build_flute():
 
 
 def build_pelt(big=False, kind=None):
-    rng = np.random.default_rng({"bear": 9, "wolf": 10, "fox": 11}.get(kind, 7 if big else 8))
+    rng = np.random.default_rng({"bear": 9, "wolf": 10, "fox": 11, "warg": 13, "lion": 14}.get(kind, 7 if big else 8))
     n = 20
     pts = []
     for i in range(n):
@@ -700,6 +700,10 @@ def build_pelt(big=False, kind=None):
         s, c0, c1 = 0.28, (0.80, 0.78, 0.72, 1.0), (0.94, 0.93, 0.89, 1.0)
     elif kind == "wolf":
         s, c0, c1 = 0.26, (0.40, 0.40, 0.41, 1.0), (0.72, 0.71, 0.68, 1.0)
+    elif kind == "warg":
+        s, c0, c1 = 0.36, (0.13, 0.12, 0.12, 1.0), (0.30, 0.28, 0.26, 1.0)
+    elif kind == "lion":
+        s, c0, c1 = 0.30, (0.62, 0.46, 0.28, 1.0), (0.84, 0.74, 0.58, 1.0)
     elif kind == "fox":
         s, c0, c1 = 0.19, (0.74, 0.36, 0.13, 1.0), (0.92, 0.66, 0.40, 1.0)
     elif kind == "squirrel":
@@ -1799,6 +1803,7 @@ BUILDERS = {
     "rod": build_rod, "worm": build_worm, "crumbs": build_crumbs, "fish": build_fish,
     "roast_fish": lambda: build_fish(True), "bear_hide": lambda: build_pelt(kind="bear"),
     "wolf_pelt": lambda: build_pelt(kind="wolf"), "blanket_flat": build_blanket_flat,
+    "warg_pelt": lambda: build_pelt(kind="warg"), "lion_pelt": lambda: build_pelt(kind="lion"),
     "pot_plain": lambda: build_pot(False), "fish_swim": lambda: build_fish(skinned=True), "float": build_float,
     "armor": build_armor, "blanket": build_blanket, "yarrow": build_yarrow, "dandelion": build_dandelion,
     "thistle": build_thistle, "wild_garlic": build_wild_garlic, "berries": build_berries,
@@ -1851,6 +1856,7 @@ GROUND_POSE = {
     "antidote": ((0, 0, 0), 0.0), "rod": ((25, 0, 0), 0.016), "worm": ((0, 0, 0), 0.0), "crumbs": ((0, 0, 0), 0.0),
     "fish": ((40, 0, 0), 0.0), "roast_fish": ((40, 0, 0), 0.0), "bear_hide": ((25, 0, 0), 0.014),
     "wolf_pelt": ((25, 0, 0), 0.012), "blanket_flat": ((0, 0, 0), 0.0),
+    "warg_pelt": ((25, 0, 0), 0.014), "lion_pelt": ((25, 0, 0), 0.013),
     "armor": ((0, 0, 0), 0.0), "blanket": ((30, 0, 0), 0.0), "yarrow": ((0, 0, 0), 0.0), "dandelion": ((0, 0, 0), 0.0),
     "porcini": ((0, 0, 0), 0.0), "chanterelle": ((0, 0, 0), 0.0), "fly_amanita": ((0, 0, 0), 0.0),
     "hemp": ((0, 0, 0), 0.0), "duckweed": ((0, 0, 0), 0.0), "moonshine": ((0, 0, 0), 0.0),
@@ -1898,7 +1904,7 @@ ICON_POSE = {
     "porridge": ((0, 36, 0), 0, 0.80), "bandage": ((30, 36, 0), 0, 0.78), "antidote": ((0, 10, 0), 0, 0.74),
     "rod": ((-90, 0, 0), -42, 0.96), "worm": ((0, 46, 0), 0, 0.70), "crumbs": ((0, 50, 0), 0, 0.60),
     "fish": ((0, 78, 0), -20, 0.90), "roast_fish": ((0, 78, 0), -20, 0.92), "bear_hide": ((0, 74, 0), 0, 0.90),
-    "wolf_pelt": ((0, 74, 0), 0, 0.84),
+    "wolf_pelt": ((0, 74, 0), 0, 0.84), "warg_pelt": ((0, 74, 0), 0, 0.90), "lion_pelt": ((0, 74, 0), 0, 0.88),
     "armor": ((180, 4, 0), 0, 0.84), "blanket": ((0, 10, 0), -14, 0.86), "yarrow": ((0, 8, 0), 0, 0.84),
     "dandelion": ((0, 12, 0), 0, 0.80),
     "porcini": ((30, 14, 0), 0, 0.72), "chanterelle": ((30, 18, 0), 0, 0.70), "fly_amanita": ((30, 12, 0), 0, 0.78),

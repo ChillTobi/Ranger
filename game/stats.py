@@ -181,6 +181,10 @@ ITEMS = {
                       desc="Heavy, dark and thick. The hunter will hardly believe his eyes."),
     "wolf_pelt": dict(name="Wolf pelt", plural="Wolf pelts", kind="loot", stack=10, value=16,
                       desc="Grey and dense. Worth good silver."),
+    "warg_pelt": dict(name="Warg pelt", plural="Warg pelts", kind="loot", stack=5, value=40,
+                      desc="Near black, coarse and as big as a blanket. Few have one to sell."),
+    "lion_pelt": dict(name="Mountain lion pelt", plural="Mountain lion pelts", kind="loot", stack=5, value=34,
+                      desc="Tawny, short and soft, with a long tail tipped in black."),
     # ---- round five: things to wear
     "boots": dict(name="Ranger's boots", plural="Ranger's boots", kind="boots", stack=1, value=20,
                   wear=dict(quiet=0.8, sprint=0.8, fall=0.7),
@@ -439,7 +443,7 @@ HERB_BAG = dict(places=6, holds=("herb", "yarrow", "dandelion", "thistle", "wild
 ANY = dict(
     any_hide=dict(name="Hide", plural="Hides", items=("goat_hide", "hide")),
     leather=dict(name="Leather (a hide)", plural="Leather (hides)", items=("goat_hide", "hide")),
-    any_fur=dict(name="Fur", plural="Furs", items=("pelt", "fox_pelt", "wolf_pelt")),
+    any_fur=dict(name="Fur", plural="Furs", items=("pelt", "fox_pelt", "wolf_pelt", "warg_pelt", "lion_pelt")),
     # (a worn stick is bound first: the binding makes it whole again)
     any_stick=dict(name="Rabbit stick", plural="Rabbit sticks", items=tuple(i for i in STICKS if not stick_left(i)[0])),
 )
@@ -566,6 +570,8 @@ ANIMALS = dict(
     doe=dict(health=90.0, loot=(("raw_meat", 4), ("hide", 1)), tallow=(0.5, (1, 2))),
     stag=dict(health=115.0, loot=(("raw_meat", 6), ("hide", 1), ("antlers", 1)), tallow=(0.5, (1, 2))),
     wolf=dict(health=60.0, loot=(("raw_meat", 2), ("wolf_pelt", 1))),
+    warg=dict(health=150.0, loot=(("raw_meat", 4), ("warg_pelt", 1)), tallow=(0.5, (1, 2))),
+    lion=dict(health=105.0, loot=(("raw_meat", 4), ("lion_pelt", 1))),
     bear=dict(health=520.0, loot=(("raw_meat", 16), ("bear_hide", 1)), tallow=(1.0, (4, 4))),
     goat=dict(health=48.0, loot=(("raw_meat", 3), ("goat_hide", 1), ("horn", 2))),
     fox=dict(health=22.0, loot=(("fox_pelt", 1),)),            # (no meat on a fox worth the name; the pelt is the thing)
@@ -839,6 +845,8 @@ FOES = dict(
     archer=dict(crit=(0.12, 1.6), bleed=(0.25, 1.5, 6.0)),
     bear=dict(crit=(0.15, 1.5), bleed=(0.60, 2.5, 8.0)),
     wolf=dict(crit=(0.10, 1.5), bleed=(0.35, 1.5, 6.0)),            # a bite
+    warg=dict(crit=(0.14, 1.6), bleed=(0.45, 2.0, 8.0)),            # a big bite
+    lion=dict(crit=(0.18, 1.7), bleed=(0.55, 2.0, 8.0)),            # claws and teeth
     orc=dict(crit=(0.12, 1.6), bleed=(0.45, 2.0, 8.0)),             # a spear
     orc_archer=dict(crit=(0.14, 1.6), bleed=(0.30, 1.5, 6.0)),
     scout=dict(crit=(0.16, 1.7), bleed=(0.40, 2.0, 8.0)),          # Rayna's sword
@@ -921,6 +929,37 @@ WOLF = dict(
     give_up=7.0,                # prowling, a wolf that comes no nearer to where it wants to go for this long goes elsewhere
 )
 
+# ====================================================================== the wargs (the user's wish)
+# A pack of three up the north path beyond the far meadow: wolves half as big again, near black. They
+# warn only for a moment, come from further off, bite harder, chase longer, and stand nearer a fire.
+WARG = dict(WOLF, size=1.45,
+            walk=1.6, trot=4.0, run=9.4,
+            keep_away=34.0, warn=24.0, warn_seconds=2.5, attack_at=11.0,
+            damage=16.0, reach=2.2, windup=0.36, recover=0.50,
+            back_speed=3.6, back_time=0.5, out_speed=5.0, circle_at=6.5, circle_speed=4.6, circle=(1.8, 3.4),
+            chase_seconds=32.0, lose=60.0, flee_health=0.20, fire_fear=5.5, flee=9.0)
+
+# ====================================================================== the mountain lion (the user's wish)
+# It lives in the mountains along the high trail, where the goats are. It does not warn: it stalks the
+# ranger, crouched, and leaps on him from behind. Looked at, it freezes; stared at long enough, it slinks
+# off and leaves him alone for a while. Once it has leapt it fights like a wolf (a bite and back out,
+# round him, in again), and gives up sooner.
+LION = dict(WOLF,
+            walk=1.3, trot=3.0, run=10.5,
+            roam=60.0,                  # how far from its home it goes
+            notice=42.0,                # it starts to stalk him this near (less if he goes ducked)
+            stalk=1.5, stalk_far=2.8,   # crouched it creeps at this speed (this one while more than 20 m away)
+            eyes=28.0,                  # he looks at it: it is within so many degrees of where he faces ...
+            stare_dist=30.0,            # ... and this near: it freezes
+            stare=4.0,                  # stared at for this long it gives up
+            calm=120.0,                 # and then it leaves him alone this long (unless he hurts it)
+            pounce_at=7.0,              # this near, and not looked at, it leaps
+            pounce_speed=11.0, pounce_windup=0.55, pounce_recover=0.7, pounce_damage=28.0,
+            damage=15.0, reach=1.9, windup=0.26, recover=0.45,
+            back_time=0.5, circle_at=5.0, circle=(1.6, 3.0),
+            chase_seconds=14.0, lose=34.0, flee_health=0.5,
+            keep_away=12.0, warn=-1.0, flee=14.0, shun=30.0)   # (warn: it never growls a warning)
+
 # Animals drawn from model files (game/filebody.py). The models are made for the game in Blender
 # (tools/models/animals.py) on the game's own joints: each joint of the file has the name of the game's joint
 # and lies where it lies, so the game moves the model as it moved the body it built from code (mode
@@ -937,6 +976,8 @@ def own_model(name, joints=QUAD_JOINTS, pins=("body", "neck", "head", "fl_u", "f
 
 
 WOLF_MODEL = own_model("wolf")
+WARG_MODEL = own_model("warg")
+LION_MODEL = own_model("lion")
 FOX_MODEL = own_model("fox")
 BEAR_MODEL = own_model("bear")
 DOE_MODEL = own_model("doe")
@@ -1074,7 +1115,7 @@ CONTEST = dict(arrows=3, distance=18.0, spread=0.10, prize=10, range=2.0)
 # water and `acorns` acorns; after `hours` (of the game's day) the leather can be taken out: so many
 # pieces from each kind of hide.
 TANNING = dict(hides=3, water=5, acorns=5, hours=48.0,
-               leather=dict(pelt=1, fox_pelt=2, goat_hide=3, wolf_pelt=3, hide=5, bear_hide=10))
+               leather=dict(pelt=1, fox_pelt=2, goat_hide=3, wolf_pelt=3, lion_pelt=4, warg_pelt=5, hide=5, bear_hide=10))
 # the stranger on the lookout: from `fire` on he sits by his fire with his pipe and sings now and then
 # (every so many seconds), at `sleep` he lies down on his bed, at `wake` he is up again
 STRANGER = dict(fire=19.5, sleep=23.0, wake=6.0, song=(15.0, 24.0))

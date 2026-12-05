@@ -11,7 +11,7 @@ from panda3d.core import BitMask32
 
 from . import config as cfg
 from .animals import Deer, Rabbit, WildPig
-from .beasts import Wolf
+from .beasts import Warg, Wolf
 from .mathutil import heading_to, heading_vec, mat_chain, mat_rot_x, mat_rot_z, mat_translate, turn_towards
 from .meshgen import Mesh, blob, ellipsoid
 from .vegetation import Collider, boulder
@@ -198,6 +198,29 @@ def spawn(creatures):
     for i, (x, y) in enumerate(((496.0, 14.0), (500.0, 10.0), (492.0, 8.0), (503.0, 17.0))):
         x, y = on_land(x, y)
         w = creatures.add(PackWolf(game, "pack_wolf_%d" % i, x, y, 120.0 + 30.0 * i, leader=lead))
+        lead = lead or w
+
+
+class NorthWarg(BeyondAnimal, Warg):
+    """A warg of the pack up the north path (the user's wish): it keeps to the heights where the path ends."""
+    pack = "north"
+    SHUN = ()
+    GROUND = (436.0, 494.0, 24.0, 80.0)         # where it prowls: x from, to, y from, to
+    _pick = PackWolf._pick
+
+
+def spawn_wargs(creatures):
+    """Three wargs up the north path (called after all the others, so that their ids are new)."""
+    game = creatures.game
+    ter = game.world.terrain
+    lead = None
+    for i, (x, y) in enumerate(((470.0, 62.0), (476.0, 58.0), (466.0, 68.0))):
+        for r in (0.0, 2.0, 4.0, 6.0, 8.0):
+            px, py = x + r, y - r
+            if math.hypot(*ter.gradient(px, py)) < 0.6:
+                x, y = px, py
+                break
+        w = creatures.add(NorthWarg(game, "warg_%d" % i, x, y, 200.0 + 25.0 * i, leader=lead))
         lead = lead or w
 
 
