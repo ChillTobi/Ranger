@@ -984,6 +984,22 @@ class Deer(FileBody, Animal):
         _set(pose, DJ["ear_l"], 0.0, -20.0 * self.watch + ear_twitch, 18.0 * (1.0 - self.watch))
         _set(pose, DJ["ear_r"], 0.0, -20.0 * self.watch + ear_twitch * 0.6, -18.0 * (1.0 - self.watch))
         _set(pose, DJ["tail"], 0.0, 70.0 * self.watch * run + tail_flick * 0.1 + 30.0 * self.watch, tail_flick)
+        sl = getattr(self, "sleep_w", 0.0)
+        if sl > 0.001 and self.alive:
+            # asleep (a wild pig at night): lying on its side, its legs out, its head down, breathing slowly
+            k = ease_in_out(sl)
+            side = self.death_side
+            breath = math.sin(t * 1.6) * 1.5
+            _set(pose, DJ["body"], 0.0, 0.0, (80.0 + breath) * k * side)
+            self.root_shift.set(0.0, 0.0, lerp(self.root_shift[2], -0.70, k))
+            _set(pose, DJ["neck"], 0.0, lerp(neck_p, -20.0, k), 0.0)
+            _set(pose, DJ["head"], 0.0, lerp(pose[DJ["head"]][1], 12.0, k), 0.0)
+            for j, a in (("fl_u", 22.0), ("fr_u", 14.0), ("hl_u", -14.0), ("hr_u", -24.0)):
+                v = pose[DJ[j]]
+                v.set(0.0, lerp(v[1], a, k), 0.0)
+            for j, a in (("fl_l", -26.0), ("fr_l", -16.0), ("hl_l", 22.0), ("hr_l", 32.0)):
+                v = pose[DJ[j]]
+                v.set(0.0, lerp(v[1], a, k), 0.0)
         if not self.alive:
             k = ease_in_out(self.death_anim)
             side = self.death_side
@@ -1105,6 +1121,10 @@ class WildPig(Deer):
         self.loot = list(a["loot"])
         self.tallow = a.get("tallow")
         self.node.setScale(self.small)
+        self.voice_t = self.rng.uniform(1.0, 8.0)       # (when it grunts next)
+        self.snorted = False
+        self.sleep_w = 0.0                              # 0 awake .. 1 lying asleep
+        self.snore_t = 0.0
 
     def loot_verb(self):
         return "Skin the " + {"boar": "boar", "sow": "sow", "piglet": "piglet"}[self.pig]
@@ -1128,6 +1148,51 @@ class WildPig(Deer):
         head = (self.x + fx * 0.60 * k, self.y + fy * 0.60 * k, self.z + lerp(0.58, 0.30, self.graze) * k)
         heart = (self.x + fx * 0.22 * k, self.y + fy * 0.22 * k, self.z + 0.45 * k)
         return head, heart
+
+    def think(self, dt):
+        """As a deer, and it is heard: grunting now and then as it roots about, a snort when it bolts (the
+        user's wish). At night it lies down on its side where it is and sleeps, snoring; a sleeping pig notices
+        the ranger later, and when it does, or is hurt, it is up and away."""
+        game = self.game
+        pitch = {"boar": 0.85, "sow": 1.0, "piglet": 1.55}[self.pig]
+        pos = (self.x, self.y, self.z + 0.5 * self.small)
+        night = game.world.sky.daylight < 0.25
+        asleep = self.state == "sleep"
+        self.sleep_w = damp(self.sleep_w, 1.0 if asleep else 0.0, 0.9 if asleep else 5.0, dt)
+        if night and self.alive and self.state not in ("flee", "watch"):
+            p = game.player
+            if not (p.alive and self.threat_dist < self.notice_radius() * 0.45):
+                if not asleep:
+                    self.state = "sleep"
+                    self.snore_t = self.rng.uniform(1.5, 4.0)
+                    self.death_side = self.rng.choice((-1.0, 1.0))
+                self.settle(dt)
+                if self.sleep_w > 0.8:
+                    self.snore_t -= dt
+                    if self.snore_t <= 0.0:
+                        self.snore_t = self.rng.uniform(2.4, 3.6)
+                        game.sound.play("pig_snore", self.rng.uniform(0.6, 0.85) * self.small ** 0.5, pos,
+                                        pitch * self.rng.uniform(0.96, 1.04))
+                return
+            if asleep:
+                self.state = "idle"
+                self.flee_from(p.x, p.y)                # woken: up and away
+        elif asleep:
+            self.state = "idle"                         # morning (or something else woke it)
+            self.timer = 0.0
+        super().think(dt)
+        if not self.alive:
+            return
+        if self.state == "flee":
+            if not self.snorted:
+                self.snorted = True
+                game.sound.play("snort", 0.9 * self.small ** 0.5, pos, pitch)
+            return
+        self.snorted = False
+        self.voice_t -= dt
+        if self.voice_t <= 0.0:
+            self.voice_t = self.rng.uniform(4.0, 12.0)
+            game.sound.play("grunt", self.rng.uniform(0.5, 0.85) * self.small ** 0.5, pos, pitch * self.rng.uniform(0.94, 1.06))
 
     def respawn(self):
         super().respawn()
