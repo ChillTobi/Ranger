@@ -351,7 +351,7 @@ STRING_BELOW_INDEX = 0.5 * (-FINGERS[0][1][0] - FINGERS[1][1][0])
 # how far the string comes back in the view at full draw: less than on the real bow, so that the drawing hand
 # stops in front of the eye and is seen holding the arrow (the user's wish; at the bow's own length it
 # came back to the eye itself, out of sight)
-VIEW_DRAW_LENGTH = 0.42
+VIEW_DRAW_LENGTH = 0.36
 
 
 # ====================================================================== poses
@@ -842,7 +842,9 @@ class ViewModel:
         if wpn == "bow":
             self.bow.node.setMat(GRIP_L_BOW * self.left.hand_mat())
             self._turn_arrow()
-            if bow_draw > 0.02 or loose > 0.0:
+            # (an arrow on the string: the string hand holds it there, drawn or not; the user's wish)
+            self.nocked_w = damp(getattr(self, "nocked_w", 0.0), 1.0 if (has_arrow and loose <= 0.0) else 0.0, 10.0, dt)
+            if bow_draw > 0.02 or loose > 0.0 or self.nocked_w > 0.01:
                 # the string hand rides on the nocking point
                 m = self.bow.node.getMat()
                 nock = m.xformPoint(LPoint3f(ARROW_REST_X * 0.3, bow_nock_y(bow_draw, VIEW_DRAW_LENGTH) - 0.012, ARROW_REST_Z))
@@ -852,10 +854,13 @@ class ViewModel:
                 thumb = up * 1.0 + fwd * -0.25
                 thumb.normalize()
                 # the string is held between the index finger (above the arrow's nock) and the other fingers
-                # (below it): the hand sits lower by the step from its middle to between index and middle finger
-                grab = hand(R, nock + side * 0.058 + fwd * 0.012 - thumb * STRING_BELOW_INDEX, thumb,
+                # (below it): the hand sits lower by the step from its middle to between index and middle finger.
+                # Its knuckles are just in front of the string and to the right of it, so that the fingers reach
+                # round it and it lies in their bend (side 0.118, fwd 0.016: measured on the hand's joints; with
+                # less the string ran through the palm)
+                grab = hand(R, nock + side * 0.118 + fwd * 0.016 - thumb * STRING_BELOW_INDEX, thumb,
                             side * -1.0 + fwd * 0.25, 0.62, 0.35)
-                w = smoothstep(0.02, 0.22, bow_draw) if loose <= 0.0 else 0.0
+                w = max(smoothstep(0.02, 0.22, bow_draw), self.nocked_w) if loose <= 0.0 else 0.0
                 if loose > 0.0:
                     # the fingers fly open and the hand recoils
                     grab = hand(R, nock + side * 0.09 - fwd * 0.05 - thumb * STRING_BELOW_INDEX, up * 1.0 + fwd * -0.2,
