@@ -1600,7 +1600,7 @@ class Bear(FileBody, Beast):
         if beat != self.beat:
             self.beat = beat
             if self.speed > 0.8 and self.alive:
-                self.game.sound.step("grass", 0.9 if self.speed > 3.0 else 0.5, (self.x, self.y, self.z + 0.1), 0.6)
+                self.game.sound.play("paw", 0.9 if self.speed > 3.0 else 0.5, (self.x, self.y, self.z + 0.1), 0.9, 0.08)
         return moved
 
     def to_save(self):
