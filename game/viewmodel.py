@@ -348,6 +348,10 @@ ARROW_REST_Z = BOW_NOCK_Z    # (not through the bow hand)
 # where the string runs through the drawing hand, from the hand's middle towards its thumb side: between the
 # index finger and the middle finger (FINGERS: index at 0.031, middle at 0.010 across the hand)
 STRING_BELOW_INDEX = 0.5 * (-FINGERS[0][1][0] - FINGERS[1][1][0])
+# how far the string comes back in the view at full draw: less than on the real bow, so that the drawing hand
+# stops in front of the eye and is seen holding the arrow (the user's wish; at the bow's own length it
+# came back to the eye itself, out of sight)
+VIEW_DRAW_LENGTH = 0.36
 
 
 # ====================================================================== poses
@@ -423,11 +427,11 @@ POSES = {
         "charge": _p(hand(R, (0.29, 0.33, 0.03), (0.34, -0.38, 0.86), (0.0, 0.90, 0.44)), REST_L),
     },
     "bow": {
-        # carried low on the right and canted; drawn, it comes to the middle and stands upright (the bow
+        # carried low on the right and canted; drawn, it comes to the middle, a little low so that the arm does not hide the mark, and stands upright (the bow
         # hand's poses are where the bow is: _bow_l moves the hand up it, so that the bow stays where it was)
         "idle": _p(REST_R, _bow_l((0.13, 0.52, -0.20), (0.74, 0.10, 0.66), (0.06, 0.98, 0.12))),
         "sprint": _p(REST_R, _bow_l((0.06, 0.44, -0.26), (0.86, 0.15, 0.48), (0.04, 0.96, 0.28))),
-        "draw": _p(REST_R, _bow_l((0.035, 0.66, -0.100), (0.05, 0.03, 0.998), (-0.106, 0.993, 0.045))),
+        "draw": _p(REST_R, _bow_l((0.035, 0.66, -0.155), (0.05, 0.03, 0.998), (-0.106, 0.993, 0.045))),
         "block": _p(REST_R, _bow_l((0.13, 0.52, -0.20), (0.74, 0.10, 0.66), (0.06, 0.98, 0.12))),
     },
 }
@@ -611,7 +615,7 @@ class ViewModel:
         self.flame.hide()
         self.flare_key = "flare"        # which stick is in the hand: "flare" or "burnt_stick"
         self.flare_lit = False
-        self.bow = BowModel(gfx, self.root)
+        self.bow = BowModel(gfx, self.root, VIEW_DRAW_LENGTH)
         self.eye = gfx.vm_cam
         self.arrows = {"arrow": make_item(gfx, "arrow", self.bow.node), "fire_arrow": make_item(gfx, "fire_arrow", self.bow.node),
                        "blunt_arrow": make_item(gfx, "blunt_arrow", self.bow.node),
@@ -774,7 +778,7 @@ class ViewModel:
             for kind, node in self.arrows.items():
                 if kind == self.arrow_kind and has_arrow and loose <= 0.0:
                     node.show()
-                    node.setPos(ARROW_REST_X, bow_nock_y(bow_draw), ARROW_REST_Z)
+                    node.setPos(ARROW_REST_X, bow_nock_y(bow_draw, VIEW_DRAW_LENGTH), ARROW_REST_Z)
                 else:
                     node.hide()
             if self.arrow_lit and self.arrow_kind == "fire_arrow":
@@ -838,20 +842,25 @@ class ViewModel:
         if wpn == "bow":
             self.bow.node.setMat(GRIP_L_BOW * self.left.hand_mat())
             self._turn_arrow()
-            if bow_draw > 0.02 or loose > 0.0:
+            # (an arrow on the string: the string hand holds it there, drawn or not; the user's wish)
+            self.nocked_w = damp(getattr(self, "nocked_w", 0.0), 1.0 if (has_arrow and loose <= 0.0) else 0.0, 10.0, dt)
+            if bow_draw > 0.02 or loose > 0.0 or self.nocked_w > 0.01:
                 # the string hand rides on the nocking point
                 m = self.bow.node.getMat()
-                nock = m.xformPoint(LPoint3f(ARROW_REST_X * 0.3, bow_nock_y(bow_draw) - 0.012, ARROW_REST_Z))
+                nock = m.xformPoint(LPoint3f(ARROW_REST_X * 0.3, bow_nock_y(bow_draw, VIEW_DRAW_LENGTH) - 0.012, ARROW_REST_Z))
                 fwd = m.xformVec(LVector3f(0, 1, 0))
                 up = m.xformVec(LVector3f(0, 0, 1))
                 side = m.xformVec(LVector3f(1, 0, 0))
                 thumb = up * 1.0 + fwd * -0.25
                 thumb.normalize()
                 # the string is held between the index finger (above the arrow's nock) and the other fingers
-                # (below it): the hand sits lower by the step from its middle to between index and middle finger
-                grab = hand(R, nock + side * 0.058 + fwd * 0.012 - thumb * STRING_BELOW_INDEX, thumb,
+                # (below it): the hand sits lower by the step from its middle to between index and middle finger.
+                # Its knuckles are just in front of the string and to the right of it, so that the fingers reach
+                # round it and it lies in their bend (side 0.118, fwd 0.016: measured on the hand's joints; with
+                # less the string ran through the palm)
+                grab = hand(R, nock + side * 0.118 + fwd * 0.016 - thumb * STRING_BELOW_INDEX, thumb,
                             side * -1.0 + fwd * 0.25, 0.62, 0.35)
-                w = smoothstep(0.02, 0.22, bow_draw) if loose <= 0.0 else 0.0
+                w = max(smoothstep(0.02, 0.22, bow_draw), self.nocked_w) if loose <= 0.0 else 0.0
                 if loose > 0.0:
                     # the fingers fly open and the hand recoils
                     grab = hand(R, nock + side * 0.09 - fwd * 0.05 - thumb * STRING_BELOW_INDEX, up * 1.0 + fwd * -0.2,

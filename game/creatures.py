@@ -8,6 +8,8 @@ from . import config as cfg
 from . import tower as tw
 from .animals import Goat, Animal, Deer, Rabbit, Snake, Squirrel
 from .beasts import Bear, Fox, Wolf
+
+LION_HOME = (226.0, -121.0)     # where the mountain lion lives: on the heights by the high trail, among the goats
 from .ducks import Duck, Flock
 from .mathutil import heading_to
 from .npc import Orc, OrcArcher, Elder, Archer, Bandit, Brute, Cutpurse, Herbalist, Hunter, Nareen, Scout, Stranger
@@ -253,6 +255,12 @@ class Creatures:
             self.add(WildPig(game, "pig_%d" % i, x, y, 60.0 * i, kind=kind))
         from .beyond import spawn_pigs
         spawn_pigs(self)
+        # ---- a mountain lion in the heights along the high trail, and wargs up the north path (the user's wish;
+        # last: the older ones keep their ids)
+        from .beasts import Lion
+        self.add(Lion(game, "lion_0", *LION_HOME, 200.0))
+        from .beyond import spawn_wargs
+        spawn_wargs(self)
 
     def clear(self):
         for c in self.all:
@@ -359,7 +367,7 @@ class Creatures:
             if c.state != "flee" and math.hypot(c.x - x, c.y - y) < radius:
                 if getattr(c, "shy", True):
                     c.flee_from(from_x, from_y)
-                elif fire and c.kind == "wolf":
+                elif fire and isinstance(c, Wolf):         # (wargs and the mountain lion too)
                     c._break_off()
 
     def hear_noise(self, x, y, z, radius):
