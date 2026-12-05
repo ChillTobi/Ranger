@@ -12,7 +12,7 @@ from .meshgen import SKINS, Mesh, ellipsoid, tube
 from .skeleton import Skeleton
 from . import config as cfg
 from .filebody import FileBody
-from .stats import (ADDER, GOAT, EDGE, ANIMALS, BLUNT, BOAR_MODEL, DEER_HIT, DOE_MODEL, FIRE_ARROW, GOAT_MODEL,
+from .stats import (ADDER, GOAT, EDGE, ANIMALS, BLUNT, BOAR_MODEL, BOAR, DEER_HIT, DOE_MODEL, PIG_HIT, FIRE_ARROW, GOAT_MODEL,
                     RABBIT_MODEL, SNEAK, SOW_MODEL, SQUIRREL_MODEL, STAG_MODEL, STALK)
 
 # ====================================================================== deer model
@@ -754,6 +754,9 @@ class Deer(FileBody, Animal):
     skeleton = DEER
     radius = 0.42
     height = 1.45
+    lie_drop = 0.74                 # how far the body comes down when it lies on its side (dead)
+    HIT = DEER_HIT                  # where a hit hurts it most (see hit_factor)
+    wound_slow = 0.38               # how much slower it runs, badly wounded
     max_health = ANIMALS["doe"]["health"]
     walk_speed = 1.25
     flee_speed = 9.6
@@ -817,7 +820,7 @@ class Deer(FileBody, Animal):
         reach = 0.35 if kind == "arrow" else 0.15       # how deep it goes in
         best = 0.0
         note = None
-        h = DEER_HIT
+        h = self.HIT
         for name, (vx, vy, vz), width, weight in zip(("head", "heart"), self.vitals(),
                                                      (h["head_width"], h["heart_width"]), (h["head"], h["heart"])):
             rx, ry, rz = vx - pos[0], vy - pos[1], vz - pos[2]
@@ -839,7 +842,7 @@ class Deer(FileBody, Animal):
         self.alarm = max(0.0, self.alarm - dt * 0.15)
         if st == "flee":
             sp = self.flee_speed * (1.0 if self.timer > 1.0 else 0.6)
-            sp *= 0.62 + 0.38 * self.health / self.max_health      # a wounded deer cannot run as fast
+            sp *= 1.0 - self.wound_slow + self.wound_slow * self.health / self.max_health      # a wounded deer cannot run as fast
             if d < 30.0:
                 # keep running away, but do not turn sharply at speed
                 away = heading_to(self.x - px, self.y - py)
@@ -991,7 +994,7 @@ class Deer(FileBody, Animal):
             side = self.death_side
             breath = math.sin(t * 1.6) * 1.5
             _set(pose, DJ["body"], 0.0, 0.0, (80.0 + breath) * k * side)
-            self.root_shift.set(0.0, 0.0, lerp(self.root_shift[2], -0.70, k))
+            self.root_shift.set(0.0, 0.0, lerp(self.root_shift[2], -self.lie_drop * 0.95, k))
             _set(pose, DJ["neck"], 0.0, lerp(neck_p, -20.0, k), 0.0)
             _set(pose, DJ["head"], 0.0, lerp(pose[DJ["head"]][1], 12.0, k), 0.0)
             for j, a in (("fl_u", 22.0), ("fr_u", 14.0), ("hl_u", -14.0), ("hr_u", -24.0)):
@@ -1004,7 +1007,7 @@ class Deer(FileBody, Animal):
             k = ease_in_out(self.death_anim)
             side = self.death_side
             _set(pose, DJ["body"], 0.0, 0.0, 86.0 * k * side)
-            self.root_shift.set(0.0, 0.0, -0.74 * k)
+            self.root_shift.set(0.0, 0.0, -self.lie_drop * k)
             _set(pose, DJ["neck"], 0.0, lerp(neck_p, -28.0, k), 0.0)
             _set(pose, DJ["head"], 0.0, lerp(0.0, 20.0, k), 0.0)
             for j, a in (("fl_u", 28.0), ("fr_u", 12.0), ("hl_u", -18.0), ("hr_u", -30.0)):
@@ -1109,6 +1112,9 @@ class WildPig(Deer):
     sense_speed = 3.6
     roam = 18.0
     respawn_time = 500.0
+    lie_drop = 0.31                 # (lying on its side: its body 0.56 m up comes down to half its width, 0.25 m)
+    HIT = PIG_HIT                   # tough: see stats.PIG_HIT
+    wound_slow = 0.0                # hit, it runs on as fast as ever (the user's wish)
 
     def __init__(self, game, cid, x, y, yaw=0.0, kind="sow"):
         self.pig = kind                         # boar, sow or piglet
@@ -1125,6 +1131,12 @@ class WildPig(Deer):
         self.snorted = False
         self.sleep_w = 0.0                              # 0 awake .. 1 lying asleep
         self.snore_t = 0.0
+        self.passes = 0                                 # (a boar: how many more times it charges)
+        self.rolled = False                             # (has it made up its mind about the ranger this time?)
+        self.stun = self.charge_t = self.charge_went = self.charge_len = self.stall = 0.0
+        self.charge_h = 0.0
+        self.charge_to = (x, y)
+        self.charge_hit = False
 
     def loot_verb(self):
         return "Skin the " + {"boar": "boar", "sow": "sow", "piglet": "piglet"}[self.pig]
@@ -1149,6 +1161,103 @@ class WildPig(Deer):
         heart = (self.x + fx * 0.22 * k, self.y + fy * 0.22 * k, self.z + 0.45 * k)
         return head, heart
 
+    # ------------------------------------------------------------------ the boar's charge (the user's wish)
+    def _charge(self):
+        """Lower the head, and then straight at where he stands now, and on past it."""
+        p = self.game.player
+        self.state = "charge"
+        self.charge_t = 0.0
+        self.charge_hit = False
+        h = heading_to(p.x - self.x, p.y - self.y)
+        fx, fy = heading_vec(h)
+        d = math.hypot(p.x - self.x, p.y - self.y)
+        self.charge_h = h
+        self.charge_to = (p.x + fx * BOAR["overrun"], p.y + fy * BOAR["overrun"])
+        self.charge_len = d + BOAR["overrun"]
+        self.charge_went = 0.0
+        self.stall = 0.0
+        self.game.sound.play("snort", 1.0, (self.x, self.y, self.z + 0.5), 0.8)
+
+    def _start_charging(self):
+        if self.passes <= 0:
+            self.passes = self.rng.randint(*BOAR["passes"])
+        self._charge()
+        if not self.game.flags.get("boar_charged"):
+            self.game.flags["boar_charged"] = True
+            self.game.message("The boar charges! Step aside.")
+
+    def on_hurt(self, amount, attacker, origin, kind):
+        if (self.pig == "boar" and self.alive and attacker is self.game.player and self.state not in ("charge", "turn")
+                and self.threat_dist < BOAR["charge_range"]):
+            self.sleep_w = 0.0
+            self.game.creatures.alarm_animals(self.x, self.y, 26.0, self.x, self.y, self)
+            self._start_charging()
+            return
+        super().on_hurt(amount, attacker, origin, kind)
+
+    def _charging(self, dt):
+        """The charge and the turn after it. Returns True while it is at it."""
+        game = self.game
+        p = game.player
+        if self.state == "turn":
+            self.settle(dt)
+            self.face(p.x, p.y, dt, 160.0)
+            self.charge_t += dt
+            if self.charge_t >= BOAR["turn"]:
+                if self.passes > 0 and p.alive and math.hypot(p.x - self.x, p.y - self.y) < BOAR["charge_range"] \
+                        and not p.flare_lit:
+                    self._charge()
+                else:
+                    self.state = "idle"
+                    self.flee_from(p.x, p.y)
+            return True
+        if self.state != "charge":
+            return False
+        self.charge_t += dt
+        if self.charge_t < BOAR["windup"]:
+            # head down, a scrape of the hoof: it faces the line it will run
+            self.settle(dt)
+            self.yaw = turn_towards(self.yaw, self.charge_h, 400.0 * dt)
+            return True
+        if self.stun > 0.0:
+            self.stun -= dt
+            self.settle(dt)
+            if self.stun <= 0.0:
+                self._end_pass()
+            return True
+        x0, y0 = self.x, self.y
+        self.heading = self.charge_h
+        self.yaw = turn_towards(self.yaw, self.charge_h, 400.0 * dt)
+        self.walk(dt, self.yaw, BOAR["speed"])
+        went = math.hypot(self.x - x0, self.y - y0)
+        self.charge_went += went
+        # (a tree or a rock stops it: then it turns)
+        self.stall = self.stall + dt if went < 0.3 * BOAR["speed"] * dt else 0.0
+        px, py, pz = p.feet()
+        if not self.charge_hit and p.alive and math.hypot(px - self.x, py - self.y) < BOAR["reach"] \
+                and abs(pz - self.z) < 1.2:
+            self.charge_hit = True
+            res = p.take_hit(BOAR["damage"], self, foe="boar")
+            if res == "parried":
+                self.stun = BOAR["stun"]
+                return True
+            if res == "hit":
+                p.buffs["dazed"] = list(BOAR["slow"])
+                p.shake = max(p.shake, 0.5)
+                p.view.punch(1.0)
+                if not game.flags.get("boar_hit"):
+                    game.flags["boar_hit"] = True
+                    game.message("The boar's tusks rip into you!")
+        if self.charge_went >= self.charge_len or self.stall > 0.4 or self.charge_t > 6.0:
+            self._end_pass()
+        return True
+
+    def _end_pass(self):
+        self.passes -= 1
+        self.state = "turn"
+        self.charge_t = 0.0
+        self.stun = 0.0
+
     def think(self, dt):
         """As a deer, and it is heard: grunting now and then as it roots about, a snort when it bolts (the
         user's wish). At night it lies down on its side where it is and sleeps, snoring; a sleeping pig notices
@@ -1156,6 +1265,22 @@ class WildPig(Deer):
         game = self.game
         pitch = {"boar": 0.85, "sow": 1.0, "piglet": 1.55}[self.pig]
         pos = (self.x, self.y, self.z + 0.5 * self.small)
+        if self.alive and self._charging(dt):
+            self.sleep_w = damp(self.sleep_w, 0.0, 5.0, dt)
+            return
+        # a boar that the ranger comes too near may go for him instead of running (once each time he comes)
+        if self.pig == "boar" and self.alive and self.state != "flee":
+            p = game.player
+            d = math.hypot(p.x - self.x, p.y - self.y)
+            if d < BOAR["near"] and p.alive and not p.flare_lit and self.threat_dist < self.notice_radius():
+                if not self.rolled:
+                    self.rolled = True
+                    if self.rng.random() < BOAR["near_chance"]:
+                        self.sleep_w = 0.0
+                        self._start_charging()
+                        return
+            elif d > BOAR["near"] + 4.0:
+                self.rolled = False
         night = game.world.sky.daylight < 0.25
         asleep = self.state == "sleep"
         self.sleep_w = damp(self.sleep_w, 1.0 if asleep else 0.0, 0.9 if asleep else 5.0, dt)

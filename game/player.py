@@ -401,6 +401,8 @@ class Player:
             out.append(("Poisoned", True))
         if self.exhausted:
             out.append(("Exhausted", True))
+        if "dazed" in self.buffs:
+            out.append(("Dazed", True))
         for what, label in (("attack", "Strong"), ("stamina", "Hearty"), ("tough", "Hardy"), ("clot", "Staunch"),
                             ("weary", "Weary")):
             b = self.buffs.get(what)
@@ -845,6 +847,8 @@ class Player:
             top *= 0.6
         if not self.swimming and 0.25 < depth:
             top *= 1.0 - 0.45 * clamp(depth / SWIM_DEPTH, 0.0, 1.0)      # wading
+        if "dazed" in self.buffs:
+            top *= self.buffs["dazed"][0]                                # (run down by a boar: a moment slow)
 
         # ---- too steep to stand on: slide down
         steep = False

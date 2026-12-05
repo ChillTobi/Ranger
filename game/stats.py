@@ -576,9 +576,10 @@ ANIMALS = dict(
     goat=dict(health=48.0, loot=(("raw_meat", 3), ("goat_hide", 1), ("horn", 2))),
     fox=dict(health=22.0, loot=(("fox_pelt", 1),)),            # (no meat on a fox worth the name; the pelt is the thing)
     # wild pigs: a boar is tough, a sow a little less; a piglet is soon dealt with
-    boar=dict(health=130.0, loot=(("raw_meat", 7), ("hide", 1)), tallow=(0.8, (1, 3))),
-    sow=dict(health=95.0, loot=(("raw_meat", 5), ("hide", 1)), tallow=(0.6, (1, 2))),
-    piglet=dict(health=26.0, loot=(("raw_meat", 2),)),
+    # (the user's wish: a pig gives 3 meat and 3 tallow, always; and it is tough, see PIG_HIT; a piglet, a third)
+    boar=dict(health=175.0, loot=(("raw_meat", 3), ("hide", 1)), tallow=(1.0, (3, 3))),
+    sow=dict(health=140.0, loot=(("raw_meat", 3), ("hide", 1)), tallow=(1.0, (3, 3))),
+    piglet=dict(health=40.0, loot=(("raw_meat", 1),), tallow=(1.0, (1, 1))),
     duck=dict(health=6.0, loot=(("raw_meat", 1), ("feather", 3))),
 )
 # foxes: shy and quick. By day they lie up near their den a good deal, from dusk to dawn they are about
@@ -608,6 +609,18 @@ STALK = dict(look=1.6, first=(0.3, 1.2), every=(1.5, 4.0), stare=(2.5, 5.0), gra
 GOAT = dict(sight=1.6, flee_speed=9.2)
 # a hit on a deer counts  base + the larger of  head * closeness to the head,  heart * closeness to the heart
 DEER_HIT = dict(base=0.7, head=2.3, heart=1.7, head_width=0.17, heart_width=0.28)
+# a wild pig is tough (the user's wish): a thick skull and a shield of gristle over its chest. A full-drawn arrow
+# through the heart no longer kills it outright (it takes two), in the belly it takes five or so
+PIG_HIT = dict(base=0.6, head=1.1, heart=1.3, head_width=0.13, heart_width=0.22)
+# The boar charges (the user's wish): when it is hit, and now and then when the ranger comes too near (`near`
+# metres: once in so many, `near_chance`). It does not chase: it lowers its head for `windup` seconds, then
+# runs in a straight line at where he stood and `overrun` metres on past it, at `speed`. If it catches him
+# (within `reach`), its tusks do `damage`, he is dazed (slow: `slow` = his speed is so much of itself, for so many
+# seconds) and he may bleed (FOES["boar"]). Then it turns (`turn` seconds) and comes again, `passes` times in
+# all, then it runs. Parried, it is stunned for `stun` seconds. A boar further off than `charge_range` when hit
+# runs instead.
+BOAR = dict(near=8.0, near_chance=0.4, charge_range=35.0, windup=0.6, speed=8.5, overrun=6.0, damage=18.0,
+            reach=1.25, slow=(0.45, 1.5), turn=1.0, passes=(2, 3), stun=1.2)
 
 # ====================================================================== the flare
 FLARE = dict(
@@ -845,6 +858,7 @@ FOES = dict(
     archer=dict(crit=(0.12, 1.6), bleed=(0.25, 1.5, 6.0)),
     bear=dict(crit=(0.15, 1.5), bleed=(0.60, 2.5, 8.0)),
     wolf=dict(crit=(0.10, 1.5), bleed=(0.35, 1.5, 6.0)),            # a bite
+    boar=dict(crit=(0.10, 1.5), bleed=(0.40, 2.0, 8.0)),            # its tusks
     warg=dict(crit=(0.14, 1.6), bleed=(0.45, 2.0, 8.0)),            # a big bite
     lion=dict(crit=(0.18, 1.7), bleed=(0.55, 2.0, 8.0)),            # claws and teeth
     orc=dict(crit=(0.12, 1.6), bleed=(0.45, 2.0, 8.0)),             # a spear
