@@ -2082,7 +2082,7 @@ class Player:
                 "sex": self.sex}
 
     def from_save(self, d):
-        self.set_sex(d.get("sex", "man"))               # (a game saved before the choice: a man)
+        self.set_sex("man")                             # (always a man now: also a game saved as a woman)
         self.reset(float(d["x"]), float(d["y"]), float(d.get("yaw", 0.0)))
         self.z = float(d.get("z", self.z))
         self.pitch = float(d.get("pitch", 0.0))

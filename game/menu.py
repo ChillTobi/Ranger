@@ -43,7 +43,6 @@ class Menu:
         self._build_slots()
         self._build_settings()
         self._build_confirm()
-        self._build_who()
         self._build_dead()
         # While a key is being chosen this plate lies over the whole screen and keeps the click away
         # from the buttons below. A mouse button pressed on a plate never arrives as a key event, so
@@ -161,22 +160,14 @@ class Menu:
         th.button(s, "Yes", (-0.22, -0.12), self._yes, width=0.36)
         th.button(s, "No", (0.22, -0.12), self.back, width=0.36)
 
-    def _build_who(self):
-        th = self.game.theme
-        s = self._screen("who")
-        th.label(s, "Who is the ranger?", (0, 0.12), 0.060, PARCH, "center")
-        th.button(s, "A man", (-0.22, -0.06), self._start, extra=["man"], width=0.36)
-        th.button(s, "A woman", (0.22, -0.06), self._start, extra=["woman"], width=0.36)
-        th.button(s, "Back", (0, -0.22), self.back, width=0.36)
-
-    def _start(self, sex):
-        self.game.new_game(sex)
+    def _start(self):
+        self.game.new_game("man")               # (the ranger is a man: no choice, the user's wish)
 
     def _build_dead(self):
         th = self.game.theme
         s = self._screen("dead")
         self.b_dead_load = th.button(s, "Load last save", (0, 0.10), self._load_newest)
-        th.button(s, "New", (0, -0.03), self.show, extra=["who"])
+        th.button(s, "New", (0, -0.03), self._start)
         th.button(s, "Load", (0, -0.16), self._open_slots, extra=["load"])
         th.button(s, "Exit", (0, -0.29), self.game.quit)
 
@@ -211,7 +202,7 @@ class Menu:
     def back(self):
         """Esc: one level up, or back into the game."""
         g = self.game
-        if self.current in ("slots", "settings", "confirm", "who"):
+        if self.current in ("slots", "settings", "confirm"):
             if self.current == "settings":
                 g.settings.save()
             self.show(self.came_from)
@@ -271,9 +262,9 @@ class Menu:
     def _new(self):
         g = self.game
         if g.in_game and g.player.alive:
-            self.confirm("Start a new game? Progress that is not saved will be lost.", lambda: self.show("who"))
+            self.confirm("Start a new game? Progress that is not saved will be lost.", self._start)
         else:
-            self.show("who")
+            self._start()
 
     def _exit(self):
         g = self.game
