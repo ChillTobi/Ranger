@@ -1194,6 +1194,34 @@ class WildPig(Deer):
             self._start_charging()
             return
         super().on_hurt(amount, attacker, origin, kind)
+        # a piglet hurt or killed by the ranger: its mother comes to defend it (the user's wish)
+        if self.pig == "piglet" and attacker is self.game.player:
+            sow = self._mother()
+            if sow is not None:
+                sow._defend()
+
+    def _mother(self):
+        """The nearest living sow within BOAR["mother"] metres (the sounder's sow)."""
+        best, far = None, BOAR["mother"]
+        for c in self.game.creatures.all:
+            if isinstance(c, WildPig) and c.pig == "sow" and c.alive:
+                d = math.hypot(c.x - self.x, c.y - self.y)
+                if d < far:
+                    best, far = c, d
+        return best
+
+    def _defend(self):
+        """A sow whose piglet was hurt: she goes for the ranger as a boar does."""
+        p = self.game.player
+        if self.state in ("charge", "turn") or not p.alive or math.hypot(p.x - self.x, p.y - self.y) > BOAR["charge_range"]:
+            return
+        self.sleep_w = 0.0
+        if self.passes <= 0:
+            self.passes = self.rng.randint(*BOAR["passes"])
+        self._charge()
+        if not self.game.flags.get("sow_defends"):
+            self.game.flags["sow_defends"] = True
+            self.game.message("The sow comes to defend her young!")
 
     def _charging(self, dt):
         """The charge and the turn after it. Returns True while it is at it."""
