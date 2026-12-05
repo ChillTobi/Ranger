@@ -505,6 +505,22 @@ class Projectiles:
             z = game.world.physics.ground(x, y, pos[2] + 0.4)
         game.pickups.add(a.item, 1, (x, y, z), hpr=(game.rng.uniform(0.0, 360.0), 0.0, 0.0))
 
+    def _caught(self, a, c, pos, d):
+        """It has stopped in a shield (a scout's buckler): no harm done; a thrown spear or stick falls by her."""
+        game = self.game
+        back = (-d[0], -d[1], -d[2])
+        a.node.removeNode()
+        game.effects.burst("wood", pos, back, 0.7)
+        game.sound.play("arrow_wood", 1.1, pos, 0.85)
+        game.sound.play("clang", 0.35, pos, 1.4)
+        if a.kind in ("javelin", "stick") and getattr(a, "item", None):
+            hl = math.hypot(d[0], d[1]) or 1.0
+            r = c.radius + 0.5
+            game.pickups.drop(a.item, 1, (c.x - d[0] / hl * r, c.y - d[1] / hl * r, c.z))
+        if a.owner is game.player and not game.flags.get("shield_caught"):
+            game.flags["shield_caught"] = True
+            game.message("%s catches it on her buckler!" % c.name)
+
     def _javelin_hit(self, a, what, pos, d):
         """A throwing spear (Rayna's or the ranger's) has struck. It wounds whom it strikes and falls by them;
         in the ground or a tree it sticks, in the straw of the practice target too; from stone it glances
@@ -634,6 +650,10 @@ class Projectiles:
         game = self.game
         fx = game.effects
         self.flying.remove(a)
+        kind, target, zone = what
+        if kind == "creature" and target.alive and getattr(target, "catches", None) and target.catches(a, d):
+            self._caught(a, target, pos, d)
+            return
         if a.kind == "stick":
             self._stick_hit(a, what, pos, d)
             return

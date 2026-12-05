@@ -873,6 +873,14 @@ class Archer(Bandit):
 
 
 # ====================================================================== Rayna and Nareen, the scouts
+# her buckler in her left hand, and her second throwing spear on her back beside the first (fitted by
+# screenshots)
+SHIELD_HPR = (0.0, 0.0, 0.0)
+SHIELD_POS = (0.0, 0.0, 0.0)
+SPEAR2_HPR = (-4.0, 64.0, -50.0)
+SPEAR2_POS = (0.02, -0.25, 0.09)
+
+
 class Scout(Bandit):
     """Rayna, a scout from beyond the pass, who stands on the road in the middle of the meadow (and,
     through Nareen below, any scout like her). She is friendly and can be talked to; but strike her (or
@@ -893,6 +901,7 @@ class Scout(Bandit):
     run_speed = SCOUT["run_speed"]
     attack_range = SCOUT["attack_range"]
     strike_range = SCOUT["strike_range"]
+    armor = SCOUT["armor"]
     sight = 30.0
 
     def __init__(self, game, cid, x, y, yaw=0.0):
@@ -901,13 +910,17 @@ class Scout(Bandit):
         self.angry = False              # she is fighting the ranger
         self.grudge = False             # she has fought him (and not forgiven him yet)
         self.warned = False             # she has told him to mind his words
-        self.has_spear = True           # her throwing spear is still on her back
+        self.spears = SCOUT["spears"]   # her throwing spears still on her back
         self.throw_t = 0.0
+        self.thrown = False
         self.talking = False            # (set by the conversation box)
         self.talk_t = 0.0
         gfx = game.gfx
         self.sword = make_item(gfx, "sword")
         self.spear = make_item(gfx, "javelin")
+        self.spear2 = make_item(gfx, "javelin")
+        self.shield = make_item(gfx, "shield_buckler")
+        self.body.hold("l", self.shield, hpr=SHIELD_HPR, pos=SHIELD_POS)
         self._sheathe()
         self._spear_on_back()
         self.loot = [("coin", 22), ("roast_meat", 1), ("bandage", 1)]
@@ -935,10 +948,30 @@ class Scout(Bandit):
         self.body.stance = "armed"
 
     def _spear_on_back(self):
-        if self.has_spear:
-            self.body.hold("back", self.spear, hpr=(8.0, 64.0, -42.0), pos=(-0.06, -0.235, 0.12), joint=CHEST)
+        """Her throwing spears across her back, the second beside the first."""
+        b = self.body
+        if self.spears >= 1:
+            b.hold("back", self.spear, hpr=(8.0, 64.0, -42.0), pos=(-0.06, -0.235, 0.12), joint=CHEST)
         else:
-            self.body.hold("back", None)
+            b.hold("back", None)
+        if self.spears >= 2:
+            b.hold("back2", self.spear2, hpr=SPEAR2_HPR, pos=SPEAR2_POS, joint=CHEST)
+        else:
+            b.hold("back2", None)
+
+    def catches(self, a, d):
+        """Does an arrow (or a thrown thing) flying along d stop in her buckler? Only while she fights, and
+        only one from in front of her, and not every one."""
+        if not self.angry or self.state in ("out", "stagger"):
+            return False
+        came_from = heading_to(-d[0], -d[1])
+        if abs(angle_diff(came_from, self.yaw)) > SCOUT["shield_arc"]:
+            return False
+        return self.rng.random() < SCOUT["shield_arrow"]
+
+    def take_damage(self, amount, attacker=None, origin=None, kind="melee", zone="body"):
+        # her leather and mail take part of every blow and arrow
+        return super().take_damage(amount * (1.0 - self.armor), attacker, origin, kind, zone)
 
     # ------------------------------------------------------------------ wronged
     def companion(self):
@@ -993,10 +1026,11 @@ class Scout(Bandit):
     def on_death(self, attacker):
         super().on_death(attacker)
         self.game.flags[self.id + "_dead"] = True
-        if self.has_spear:
-            self.loot.append(("javelin", 1))
-            self.has_spear = False
-            self.body.hold("back", None)
+        if self.spears > 0:
+            self.loot.append(("javelin", self.spears))
+            self.spears = 0
+            self._spear_on_back()
+        self.loot.append(("shield_buckler", 1))
 
     def loot_verb(self):
         return "Search " + self.name
@@ -1012,7 +1046,7 @@ class Scout(Bandit):
         super().think(dt)
         if self.state == "guard":                   # she went back to her place: the ranger got away
             self.calm_down()
-        elif (self.state == "chase" and self.has_spear and self.visible and self.attack_cd <= 0.0
+        elif (self.state == "chase" and self.spears > 0 and self.visible and self.attack_cd <= 0.0
               and SCOUT["throw"][0] < self.dist < SCOUT["throw"][1]):
             self._begin_throw()
 
@@ -1053,10 +1087,11 @@ class Scout(Bandit):
         """The spear from her back into her hand, the sword to her hip, and the arm back."""
         self.state = "throw"
         self.throw_t = 0.0
-        self.body.hold("back", None)
+        self.thrown = False
+        self.body.hold("back2" if self.spears >= 2 else "back", None)
         self.body.hold("r", None)
         self.body.hold("hip", self.sword, hpr=(0.0, -96.4, 0.0), pos=(-0.198, 0.012, 0.10), joint=PELVIS)
-        self.body.hold("r", self.spear, pos=(0.0, -0.12, 0.0))
+        self.body.hold("r", self.spear2 if self.spears >= 2 else self.spear, pos=(0.0, -0.12, 0.0))
         self.body.action = "slash"
         self.body.action_t = 0.0
 
@@ -1069,8 +1104,9 @@ class Scout(Bandit):
         self.face(px, py, dt, 260.0)
         self.settle(dt)
         b.action_t = min(1.0, t / 0.75)
-        if self.has_spear and t >= 0.42:
-            self.has_spear = False
+        if not self.thrown and t >= 0.42:
+            self.thrown = True
+            self.spears -= 1
             self.body.hold("r", None)
             fx, fy = heading_vec(self.yaw)
             ox, oy, oz = self.x + fx * 0.6, self.y + fy * 0.6, self.z + 1.62
@@ -1092,7 +1128,7 @@ class Scout(Bandit):
             b.action = None
             self._draw_sword()
             self.state = "chase"
-            self.attack_cd = 0.6
+            self.attack_cd = SCOUT["rethrow"] if self.spears > 0 else 0.6
 
     # ------------------------------------------------------------------ talk
     def prompt(self, game):
@@ -1198,7 +1234,7 @@ class Scout(Bandit):
     # ------------------------------------------------------------------ saving
     def to_save(self):
         d = super().to_save()
-        d["scout"] = dict(grudge=self.grudge, warned=self.warned, spear=self.has_spear)
+        d["scout"] = dict(grudge=self.grudge, warned=self.warned, spears=self.spears)
         d["state"] = "guard" if self.alive else "dead"
         return d
 
@@ -1208,7 +1244,7 @@ class Scout(Bandit):
         self.angry = False
         self.grudge = bool(sc.get("grudge", False))
         self.warned = bool(sc.get("warned", False))
-        self.has_spear = bool(sc.get("spear", True)) and self.alive
+        self.spears = int(sc.get("spears", SCOUT["spears"])) if self.alive else 0
         if self.alive:
             self._sheathe()
         self._spear_on_back()
