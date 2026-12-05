@@ -997,6 +997,25 @@ def grunt(rng, i):
     return out[:secs(at + 0.03)]
 
 
+def pig_snore(rng, i):
+    """A wild pig asleep (the user's wish): a slow, rattling snore through the snout as it breathes in,
+    and a soft puff of air as it breathes out."""
+    n_in = secs(rng.uniform(0.8, 1.05))
+    u = np.arange(n_in) / n_in
+    f = rng.uniform(62.0, 78.0) * (1.0 + 0.08 * np.sin(np.pi * u)) * _wander(rng, n_in, 8.0, 0.04)
+    src = _folds(f, 0.3)
+    src = src * (1.0 - 0.5 * (np.floor(np.cumsum(f) / SR) % 2.0))
+    src += hiss(rng, n_in, 200.0, 3000.0, -4.0) * rms(src) * 0.9
+    snore = _tract(src, [(380.0, 120.0), (900.0, 180.0), (2100.0, 260.0)])
+    snore *= swell(n_in, 0.55, 1.2) * (0.55 + 0.45 * np.abs(np.sin(TAU * 31.0 * times(n_in))))
+    n_out = secs(0.7)
+    puff = _tract(hiss(rng, n_out, 150.0, 2200.0, -4.0), [(420.0, 200.0), (1100.0, 300.0)]) * swell(n_out, 0.25, 1.5)
+    out = np.zeros(n_in + secs(0.12) + n_out)
+    put(out, snore, 0.0)
+    put(out, puff * rms(snore) / rms(puff) * 0.45, n_in / SR + 0.12)
+    return out
+
+
 def snort(rng, i):
     """A wild pig that bolts: one hard blow of air through the snout, fluttering."""
     n = secs(0.32)
@@ -1536,7 +1555,7 @@ SOUNDS = (
     ("bird_tit", 3, bird_tit, False), ("bird_finch", 3, bird_finch, False), ("bird_black", 4, bird_black, False),
     ("bird_warble", 3, bird_warble, False), ("cuckoo", 1, cuckoo, False), ("woodpecker", 2, woodpecker, False),
     ("owl", 3, owl, False),
-    ("croak", 4, croak, False), ("hoof", 3, hoof, False), ("paw", 3, paw, False), ("grunt", 4, grunt, False), ("snort", 2, snort, False), ("coo", 3, coo, False), ("kak", 2, kak, False),
+    ("croak", 4, croak, False), ("hoof", 3, hoof, False), ("paw", 3, paw, False), ("grunt", 4, grunt, False), ("snort", 2, snort, False), ("pig_snore", 3, pig_snore, False), ("coo", 3, coo, False), ("kak", 2, kak, False),
     ("spell", 2, spell, False),
     ("growl", 2, growl, False), ("eagle", 2, eagle, False), ("howl", 3, howl, False),
     ("wolf_growl", 3, wolf_growl, False), ("wolf_snarl", 2, wolf_snarl, False),
