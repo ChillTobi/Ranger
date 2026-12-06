@@ -11,7 +11,7 @@ from panda3d.core import LPoint3f, LVector3f
 
 from .mathutil import angle_diff, clamp, damp, heading_to, heading_vec, turn_towards, wrap_angle
 from . import voices
-from .stats import FIGHT, FIREBOMB, FOOTWORK, GARRICK, HELMETS, MIRA, ORC, OSWIN, SCOUT, SNAKE_QUEST, SNEAK, SNORE, STRANGER, WEAPONS
+from .stats import BRUTE, CHASE, FIGHT, FIREBOMB, FOOTWORK, GARRICK, HELMETS, MIRA, ORC, OSWIN, SCOUT, SNAKE_QUEST, SNEAK, SNORE, STRANGER, WEAPONS
 
 
 class Person(Creature):
@@ -207,6 +207,7 @@ class Bandit(Person):
     strike_range = 2.35
 
     footwork = True                 # he fights on his feet: round the ranger, in and out (archers do not)
+    pause = (0.25, 0.75)            # seconds between two of his blows
     voice = "bandit"                # whose words he shouts (voices.py); "bandit" picks one of two voices
 
     def __init__(self, game, cid, x, y, yaw=0.0, look="bandit", weapon="axe", patrol=None, post=False):
@@ -594,7 +595,7 @@ class Bandit(Person):
             self.state = "return"
             return
         hx, hy = self.home
-        if self.lost > 9.0 or math.hypot(self.x - hx, self.y - hy) > 75.0:
+        if self.lost > CHASE["lost"] or math.hypot(self.x - hx, self.y - hy) > CHASE["leash"]:
             self.state = "search"
             self.timer = 12.0
             self.bark("lost", 0.8)
@@ -605,7 +606,7 @@ class Bandit(Person):
                 and self.open_ground()):
             # face to face: now it is footwork (see engage)
             self.state = "engage"
-            self.wait_t = self.rng.uniform(*FOOTWORK["attack_wait"]) * 0.5
+            self.wait_t = self.rng.uniform(*FOOTWORK["attack_wait"]) * 0.3
             self.circle_t = self.rng.uniform(*FOOTWORK["circle"])
             self.engage(dt)
             return
@@ -629,7 +630,7 @@ class Bandit(Person):
                 self.weave_t = FOOTWORK["weave_time"] * self.rng.uniform(0.7, 1.3)
                 self.weave = -self.weave
             weave = FOOTWORK["weave"] * self.weave
-        self.go_to(dt, tx, ty, tz, self.run_speed if d > 2.6 else 2.4, weave)
+        self.go_to(dt, tx, ty, tz, self.run_speed if (d > 2.6 or not self.footwork) else 2.4, weave)
 
     def begin_attack(self):
         self.bark("attack", 0.3)
@@ -665,8 +666,8 @@ class Bandit(Person):
             return
         d = self.dist
         hx, hy = self.home
-        if (d > self.attack_range + fw["engage"] + 1.2 or abs(pz - self.z) > 1.3 or self.lost > 9.0
-                or math.hypot(self.x - hx, self.y - hy) > 75.0 or not self.open_ground()):
+        if (d > self.attack_range + fw["engage"] + 1.2 or abs(pz - self.z) > 1.3 or self.lost > CHASE["lost"]
+                or math.hypot(self.x - hx, self.y - hy) > CHASE["leash"] or not self.open_ground()):
             self.state = "chase"
             return
         to_p = heading_to(px - self.x, py - self.y)
@@ -768,7 +769,7 @@ class Bandit(Person):
                         return
         if t >= total:
             b.action = None
-            self.attack_cd = self.rng.uniform(0.25, 0.75)
+            self.attack_cd = self.rng.uniform(*self.pause)
             if self.footwork and not self.post and self.open_ground():
                 # back to footwork; and often a step back after the blow
                 self.state = "engage"
@@ -786,18 +787,44 @@ class Bandit(Person):
 
 
 class Brute(Bandit):
+    """The big one with the axe. The user's wish (2026-12-06): extremely aggressive. He does no footwork
+    (no going round, no waiting): he comes straight at the ranger and strikes again and again; and he
+    carries a round shield on his left arm that stops many an arrow from in front (see BRUTE)."""
     name = "Bandit brute"
     voice = "brute"
     foe = "brute"
     max_health = 115.0
     damage = 26.0
-    run_speed = 4.6
-    windup = 0.74
-    recover = 0.62
+    run_speed = 4.9
+    windup = 0.70
+    recover = 0.50
+    footwork = False
+    pause = BRUTE["pause"]
+    catch_msg = "The brute catches it on his shield!"
 
     def __init__(self, game, cid, x, y, yaw=0.0, **kw):
         super().__init__(game, cid, x, y, yaw, look="bandit_brute", weapon="axe", **kw)
+        self.shield = make_item(game.gfx, "shield_round")
+        self.body.hold("l", self.shield, hpr=BRUTE_SHIELD_HPR, pos=BRUTE_SHIELD_POS)
         self.loot = [("coin", self.rng.randint(14, 22)), ("roast_meat", 1), ("cloth", 2)]
+
+    def catches(self, a, d):
+        """Does an arrow (or a thrown thing) flying along d stop in his shield? Only one from in front of
+        him, while he is on his feet, and not every one."""
+        if self.state == "out" or self.aware < 1.0:
+            return False                    # (only while he fights: a shot from hiding is not seen coming)
+        came_from = heading_to(-d[0], -d[1])
+        if abs(angle_diff(came_from, self.yaw)) > BRUTE["shield_arc"]:
+            return False
+        return self.rng.random() < BRUTE["shield_arrow"]
+
+    def on_death(self, attacker):
+        super().on_death(attacker)
+        self.loot.append(("shield_round", 1))
+
+
+BRUTE_SHIELD_HPR = (0.0, 0.0, 0.0)
+BRUTE_SHIELD_POS = (0.0, 0.0, 0.0)
 
 
 class Cutpurse(Bandit):

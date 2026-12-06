@@ -584,9 +584,10 @@ class Projectiles:
             hl = math.hypot(d[0], d[1]) or 1.0
             r = c.radius + 0.5
             game.pickups.drop(a.item, 1, (c.x - d[0] / hl * r, c.y - d[1] / hl * r, c.z))
-        if a.owner is game.player and not game.flags.get("shield_caught"):
-            game.flags["shield_caught"] = True
-            game.message("%s catches it on her buckler!" % c.name)
+        told = "shield_caught" + ("" if c.id in ("rayna", "nareen") else "_" + c.id)
+        if a.owner is game.player and not game.flags.get(told):
+            game.flags[told] = True
+            game.message(getattr(c, "catch_msg", None) or "%s catches it on her buckler!" % c.name)
 
     def _javelin_hit(self, a, what, pos, d):
         """A throwing spear (Rayna's or the ranger's) has struck. It wounds whom it strikes and falls by them;

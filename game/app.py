@@ -163,6 +163,34 @@ class Bedroll:
         game.ask_sleep(False)
 
 
+class TowerBed:
+    """A blanket spread on the tower's stair, where the bandits sleep. The ranger may sleep on it, but
+    (the user's wish, 2026-12-06) not take it: it is not a find, only a bed."""
+    reach = 2.6
+
+    def __init__(self, game):
+        from . import tower as tw
+        from .items import make_item
+        world = game.world
+        tower = world.tower
+        a = tw.STAIR_A0 + 117.0
+        x, y, z = tower.point(a, (tw.RS + tw.RAIL_W + tw.RI) * 0.5 - 0.05, 0.0)
+        z = world.physics.ground(x, y, z + 0.6)
+        self.node = make_item(game.gfx, "blanket_flat", game.gfx.render)
+        self.node.setPos(x, y, z + 0.012)
+        self.node.setHpr(a + tw.ANG0, 0.0, 0.0)
+        self.pos = (x, y, z + 0.1)
+
+    def focus(self):
+        return self.pos
+
+    def prompt(self, game):
+        return "Sleep on the blanket"
+
+    def interact(self, game):
+        game.ask_sleep(False)
+
+
 class StrangerBed:
     """The stranger's bed on the lookout: a blanket on a fur beside his fire. The ranger may sleep on
     it whenever its owner does not lie on it himself, and (the user's wish) roll the blanket up and take
@@ -438,6 +466,7 @@ class Game(ShowBase):
         self.fires = [CampFire(f) for f in world.fires]
         self.bed = Bedroll(world.camp)
         self.stranger_bed = StrangerBed(self)
+        self.tower_bed = TowerBed(self)
         self.rest = Rest(self)
         from .traps import Traps, TrapTalk
         self.traps = Traps(self)
@@ -1960,6 +1989,7 @@ class Game(ShowBase):
         consider(self.pit)
         consider(self.bed)
         consider(self.stranger_bed)
+        consider(self.tower_bed)
         for t in self.traps.all:
             if abs(t.pos[0] - ex) < 4.0 and abs(t.pos[1] - ey) < 4.0:
                 consider(t)
