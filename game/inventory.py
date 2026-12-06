@@ -60,12 +60,13 @@ class Inventory:
         return room
 
     def quiver_room(self, item):
-        """How many more arrows of a kind the quiver takes (none, if it has no place for the kind)."""
+        """How many more arrows of a kind the quiver takes (none, if it has no place for the kind): up to so
+        many in all, but of each kind always up to QUIVER["each"], however full it is."""
         if ITEMS.get(item, {}).get("kind") != "ammo":
             return 0
         if not any(s is None or s[0] == item for s in self.quiver):
             return 0
-        return max(0, QUIVER["holds"] - self.quiver_total())
+        return max(0, QUIVER["holds"] - self.quiver_total(), QUIVER["each"] - self.quiver_count(item))
 
     def to_quiver(self, item, count):
         """Put arrows into the quiver. Returns how many found room in it."""
@@ -440,7 +441,7 @@ class Inventory:
         self._to_belt()                         # (a game saved when bottle and silver still lay in the pack)
         for i, s in enumerate(data.get("quiver", [])[:QUIVER_PLACES]):
             if s and ITEMS.get(s[0], {}).get("kind") == "ammo" and int(s[1]) > 0:
-                n = min(int(s[1]), QUIVER["holds"] - self.quiver_total())
+                n = min(int(s[1]), self.quiver_room(s[0])) if self.quiver[i] is None else 0
                 if n > 0:
                     self.quiver[i] = [s[0], n]
                 if int(s[1]) > n:               # (a game saved when the quiver held more: into the pack with the rest)

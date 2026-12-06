@@ -11,7 +11,7 @@ from panda3d.core import LPoint3f, LVector3f
 
 from .mathutil import angle_diff, clamp, damp, heading_to, heading_vec, turn_towards, wrap_angle
 from . import voices
-from .stats import BRUTE, CHASE, FIGHT, FIREBOMB, FOOTWORK, GARRICK, HELMETS, MIRA, ORC, OSWIN, SCOUT, SNAKE_QUEST, SNEAK, SNORE, STRANGER, WEAPONS
+from .stats import BRUTE, CHASE, FIGHT, FIREBOMB, FOOTWORK, GARRICK, HELMETS, MIRA, ORC, ORC_BRUTE, OSWIN, SCOUT, SNAKE_QUEST, SNEAK, SNORE, STRANGER, WEAPONS
 
 
 class Person(Creature):
@@ -640,7 +640,8 @@ class Bandit(Person):
         self.swish = False
         self.parry_t = self.dodge_t = 0.0
         self.attack_kind = "stab" if (self.weapon == "spear" or (self.weapon == "knife" and self.rng.random() < 0.6)
-                                      or (self.weapon == "sword" and self.rng.random() < 0.3)) else "slash"
+                                      or (self.weapon == "sword" and self.rng.random() < 0.3)
+                                      or (self.weapon == "orc_sword" and self.rng.random() < 0.15)) else "slash"
         self.body.action = "spear" if self.weapon == "spear" else self.attack_kind     # (a spear is thrust in both hands)
         self.body.action_t = 0.0
         self.body.block = 0.0
@@ -742,7 +743,7 @@ class Bandit(Person):
         b = self.body
         total = self.windup + self.recover
         hit_frac = 0.60 if self.attack_kind == "slash" else 0.52
-        heavy = self.weapon == "axe"
+        heavy = self.weapon in ("axe", "orc_sword")
         if not self.swish and t >= self.windup - (0.20 if heavy else 0.12):
             self.swish = True
             self.game.sound.play("swing_heavy" if heavy else "swing_light", 1.0, (self.x, self.y, self.z + 1.3), 0.95)
@@ -1412,9 +1413,10 @@ class Orc(Bandit):
     attack_range = ORC["reach"] - 0.65
     strike_range = ORC["reach"]
     armor = ORC["armor"]
+    orc_look, orc_weapon = "orc", "spear"
 
     def __init__(self, game, cid, x, y, yaw=0.0, leader=None, stops=None, **kw):
-        super().__init__(game, cid, x, y, yaw, look="orc", weapon="spear", **kw)
+        super().__init__(game, cid, x, y, yaw, look=self.orc_look, weapon=self.orc_weapon, **kw)
         self.loot = [("coin", self.rng.randint(16, 28)), ("roast_meat", 1), ("wire", 1)]
         self.leader = leader                # the one he walks behind on patrol
         self.stops = stops or {}            # where on the round he stops: "fire" (a rest) or "turn"
@@ -1466,6 +1468,49 @@ class Orc(Bandit):
     def take_damage(self, amount, attacker=None, origin=None, kind="melee", zone="body"):
         # his iron takes part of every blow and arrow
         return super().take_damage(amount * (1.0 - self.armor), attacker, origin, kind, zone)
+
+
+class OrcBrute(Orc):
+    """The orc brute (the user's wish, 2026-12-06): the biggest of the orcs, who keeps their fire on the pass.
+    Heavy iron armour, a kite shield on his left arm that stops many an arrow from in front, and a heavy sword
+    with a jagged edge whose wounds bleed. Like the tower's brute he does no footwork: he comes straight on
+    and strikes again and again. His numbers are in stats.ORC_BRUTE."""
+    name = "Orc brute"
+    foe = "orc_brute"
+    size = ORC_BRUTE["size"]
+    max_health = ORC_BRUTE["health"]
+    damage = ORC_BRUTE["damage"]
+    run_speed = ORC_BRUTE["run"]
+    windup = ORC_BRUTE["windup"]
+    recover = ORC_BRUTE["recover"]
+    sight = ORC_BRUTE["sight"]
+    attack_range = ORC_BRUTE["reach"] - 0.55
+    strike_range = ORC_BRUTE["reach"]
+    armor = ORC_BRUTE["armor"]
+    footwork = False
+    pause = ORC_BRUTE["pause"]
+    orc_look, orc_weapon = "orc_brute", "orc_sword"
+    catch_msg = "The orc brute catches it on his shield!"
+
+    def __init__(self, game, cid, x, y, yaw=0.0, **kw):
+        super().__init__(game, cid, x, y, yaw, **kw)
+        self.shield = make_item(game.gfx, "shield_kite")
+        self.body.hold_shield(self.shield, ahead=0.05)            # (his big fist would come through it)
+        self.loot = [("coin", self.rng.randint(30, 45)), ("roast_meat", 1), ("wire", 2)]
+
+    def catches(self, a, d):
+        """Does an arrow (or a thrown thing) flying along d stop in his shield? Only one from in front of
+        him, while he fights, and not every one."""
+        if self.state == "out" or self.aware < 1.0:
+            return False
+        came_from = heading_to(-d[0], -d[1])
+        if abs(angle_diff(came_from, self.yaw)) > ORC_BRUTE["shield_arc"]:
+            return False
+        return self.rng.random() < ORC_BRUTE["shield_arrow"]
+
+    def on_death(self, attacker):
+        super().on_death(attacker)
+        self.loot.append(("shield_kite", 1))
 
 
 class OrcArcher(Archer):
