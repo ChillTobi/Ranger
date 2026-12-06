@@ -1177,7 +1177,7 @@ SELENE = dict(heal_price=12, hex_price=18, hex=(1.4, 300.0), cast=2.2, brew_hour
 CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1), ("wire", 2), ("wine", 1),
          ("ale_bottle", 2), ("oil", 2))
 # what lies in the ranger's own chest at the camp at the start
-CAMP_CHEST = (("bomb", 3), ("bodkin", 5), ("rocket", 5), ("firebomb", 5))
+CAMP_CHEST = (("bomb", 3), ("bodkin", 10), ("fire_arrow", 5), ("rocket", 5), ("firebomb", 5), ("shield_round", 1))
 
 # ====================================================================== Mira's day
 # (hours of the day; the sun rises at 6 and sets at 20)

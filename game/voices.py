@@ -380,7 +380,29 @@ LINES["selene"] = {
     "trade_2": "Everything on the stump is fresh. Well. Fresh enough.",
     "trade_3": "Silver for a bottle, and the bottle back when you are done with it.",
 }
+# Bjorn, the barbarian on the pass trail (the user's wish, 2026-12-06)
+LINES["bjorn"] = {
+    "met": "Ha! A ranger, alone on the road to the pass. I am Bjorn, Halvar's son, from the cold coasts north of "
+           "the mountains. Do not fear the axe, little hunter. It only bites those who ask for it.",
+    "back_1": "Ranger! Still alive? Good. Speak.",
+    "back_2": "Ha, the little hunter again. What is it?",
+    "back_3": "Bjorn is listening. Say what you want.",
+    "who": "I sailed south with my brothers to trade, and stayed to fight. My brothers went home. I did not. Now "
+           "I walk where I please, and my axe works for silver and ale.",
+    "marks": "Every line is a fight I walked away from. The left side is full. The right side waits for the next "
+             "one.",
+    "tower": "The men in the old tower? Cut-throats and cowards. Only the big one is worth the trouble. Mind his "
+             "shield: he hides behind it like a turtle, and then the axe comes.",
+    "tower_done": "You cleared the tower, alone? Ha! Then you are no little hunter. I will drink to you, when I find "
+                  "ale worth the name.",
+    "pass": "Beyond the pass the land is hard and the people harder. Orcs hold the trail by the glacier. If you go, "
+            "go with arrows enough, and do not stop to talk.",
+    "bye": "Go well, ranger. If you find good ale, you know where I stand.",
+}
 SPEAKERS = {
+    # Bjorn: deep, slow and heavy, a big man's voice
+    "bjorn": dict(model="en_GB-northern_english_male-medium", length_scale=1.06, noise_scale=0.55,
+                  noise_w_scale=0.70, pause=0.26, pitch=0.78),
     # Selene: a woman's voice, low and slow, a little amused
     "selene": dict(model="en_GB-southern_english_female-low", length_scale=1.10, noise_scale=0.55,
                    noise_w_scale=0.70, pause=0.30, pitch=0.94),

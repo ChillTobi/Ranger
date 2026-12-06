@@ -75,6 +75,15 @@ def gait(v, crouch=0.0):
 
 # where a held item sits in the hand joint's frame (the arm hangs down in the bind pose)
 GRIP_OFFSET = LVecBase3f(0.0, 0.02, -0.075)
+# a shield on the left arm (hold_shield; fitted by numbers): the upper arm, the forearm and the hand ready to
+# fight (the fist before the left side of the chest, the shield before the body), carried at rest (lower, by
+# the hip), and raised against a blow (before the face); and how the shield sits in the fist (its face to +Y,
+# its grip at its origin: see items.build_shield) so that in the guard it faces forward and stands upright
+SHIELD_GUARD = ([-14.5, -4.3, -5.7], [-5.6, 84.0, 0.0], [0.0, 0.0, 0.0])
+SHIELD_REST = ([5.6, -15.4, 0.3], [-11.1, 66.5, 0.0], [0.5, 27.2, -14.6])
+SHIELD_BLOCK = ([-15.0, 12.1, -5.4], [-8.9, 101.6, 0.0], [4.1, -33.0, 6.8])
+SHIELD_GRIP_HPR = (59.87, -67.18, 64.24)
+SHIELD_GRIP_POS = (0.0, 0.0, 0.0)
 # the spear in both hands (see fit_spear.py): left upper arm, forearm, hand, right upper arm, forearm, hand.
 # The guard (its point to the foe), drawn back for a thrust, the thrust, and held across to ward off a blow
 SPEAR_GUARD = ([-9.2, 17.0, -5.0], [4.3, 56.3, 0.0], [52.9, -41.2, 7.3], [50.0, -5.9, 32.0], [-33.4, 88.7, 0.0], [46.7, -58.2, 26.3])
@@ -240,6 +249,17 @@ LOOKS = {
                          belt=(0.10, 0.09, 0.08), beard=(0.11, 0.10, 0.09), mask=None, bracers=(0.12, 0.11, 0.10),
                          helmet=True,
                          build=1.12, eye_size=1.25, file="models/bandit_brute.glb"),
+    # Bjorn, the barbarian (the user's wish, 2026-12-06): big and muscular, bald, a short black beard, a tattoo
+    # over the left side of his face up on to his scalp and on both arms; a grey tunic with short sleeves to show
+    # his arms, a fur round his waist, a fur vest open over the tunic, leather guards on the forearms, brown
+    # trousers, big brown boots, a knife on his belt (his battle axe and his round shield are added by the game)
+    "barbarian": dict(skin=(0.80, 0.60, 0.47), hair=(0.08, 0.07, 0.07), tunic=(0.40, 0.40, 0.39),
+                      sleeves=(0.40, 0.40, 0.39), trousers=(0.34, 0.23, 0.13), boots=(0.33, 0.20, 0.10),
+                      belt=(0.17, 0.11, 0.07), beard=(0.07, 0.06, 0.06), bracers=(0.24, 0.16, 0.10),
+                      vest=(0.30, 0.22, 0.15), hem=(0.24, 0.18, 0.12), fur_skirt=(0.44, 0.38, 0.30), tattoo=(0.10, 0.14, 0.22),
+                      short_sleeves=True, short_tunic=True, big_boots=True, knife=True, bald=True, edgy=True,
+                      fierce=True, brows=1.6,
+                      build=1.16, eyes=(0.36, 0.46, 0.54), eye_size=1.25, file="models/bjorn.glb"),
 }
 
 
@@ -871,6 +891,7 @@ class Humanoid:
         self.bones = SKEL.new_bones()
         self.root_shift = LVecBase3f(0, 0, 0)
         self.held = {}                    # "r"/"l"/a place -> (NodePath, LMatrix4f grip, joint)
+        self.shield = False               # a shield on the left arm (hold_shield): the arm is posed for it
 
         # ---- animation inputs
         self.speed = 0.0                  # horizontal speed in m/s
@@ -913,6 +934,8 @@ class Humanoid:
         old = self.held.pop(side, None)
         if old is not None:
             old[0].detachNode()
+        if side == "l":
+            self.shield = False
         if node is None:
             return
         node.reparentTo(self.root)
@@ -925,6 +948,12 @@ class Humanoid:
         if joint is None:
             joint = HAND_R if side == "r" else HAND_L
         self.held[side] = (node, grip, joint)
+
+    def hold_shield(self, node):
+        """A shield on the left arm, gripped behind its middle, its face forward; the arm is then held for it
+        (SHIELD_GUARD with a weapon ready, SHIELD_REST without, SHIELD_BLOCK against a blow)."""
+        self.hold("l", node, hpr=SHIELD_GRIP_HPR, pos=SHIELD_GRIP_POS)
+        self.shield = node is not None
 
     def hand_world(self, side):
         return self.world[HAND_R if side == "r" else HAND_L]
@@ -1044,8 +1073,16 @@ class Humanoid:
             sw = 0.35 * a_amp * s
             uar = _mix3(uar, [-6.0, 24.0 + sw, -10.0], w)
             far = _mix3(far, [-12.0, 78.0, 0.0], w)
-            ual = _mix3(ual, [0.0, 10.0 - sw, 8.0], w * 0.6)
-            fal = _mix3(fal, [10.0, 48.0, 0.0], w * 0.6)
+            if not self.shield:
+                ual = _mix3(ual, [0.0, 10.0 - sw, 8.0], w * 0.6)
+                fal = _mix3(fal, [10.0, 48.0, 0.0], w * 0.6)
+        if self.shield:
+            # the shield before him: raised ready with a weapon in the other hand, else carried by the hip
+            g, r = SHIELD_GUARD, SHIELD_REST
+            sw = 0.15 * a_amp * s
+            ual = [lerp(r[0][i], g[0][i], w) - (sw if i == 1 else 0.0) for i in range(3)]
+            fal = [lerp(r[1][i], g[1][i], w) for i in range(3)]
+            hl = [lerp(r[2][i], g[2][i], w) for i in range(3)]
         if self.stance == "bow":
             # bow carried low in the left hand
             ual = _mix3(ual, [0.0, 18.0, 10.0], 0.9)
@@ -1213,8 +1250,11 @@ class Humanoid:
             k = ease_out(self.block)
             uar = _mix3(uar, [26.0, 62.0, 20.0], k)
             far = _mix3(far, [-52.0, 96.0, 0.0], k)
-            ual = _mix3(ual, [-16.0, 48.0, -12.0], k)
-            fal = _mix3(fal, [44.0, 98.0, 0.0], k)
+            if self.shield:                                # (the shield up before the face)
+                ual, fal, hl = _mix3(ual, SHIELD_BLOCK[0], k), _mix3(fal, SHIELD_BLOCK[1], k), _mix3(hl, SHIELD_BLOCK[2], k)
+            else:
+                ual = _mix3(ual, [-16.0, 48.0, -12.0], k)
+                fal = _mix3(fal, [44.0, 98.0, 0.0], k)
             chest_p -= 6.0 * k
         if self.draw > 0.005 or act == "bow_loose":
             d = ease_in_out(self.draw)
