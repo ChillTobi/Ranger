@@ -187,6 +187,13 @@ LOOKS = {
     "orc": dict(skin=(0.42, 0.50, 0.34), hair=(0.08, 0.08, 0.07), tunic=(0.31, 0.32, 0.35),
                 sleeves=(0.42, 0.50, 0.34), trousers=(0.22, 0.19, 0.16), boots=(0.12, 0.10, 0.09),
                 belt=(0.36, 0.24, 0.12), mask=None, bracers=(0.33, 0.34, 0.37), helmet=True, tusks=True, build=1.24),
+    # the orc brute (the user's wish, 2026-12-06): the biggest of them, in heavy iron: a cuirass with a ridge,
+    # great spiked pauldrons, a gorget, a mail skirt and mail sleeves, greaves with knee cops, iron bracers,
+    # and a heavy helmet with cheek guards and a spiked comb (his jagged sword and his shield: see npc.py)
+    "orc_brute": dict(skin=(0.36, 0.44, 0.29), hair=(0.07, 0.07, 0.06), tunic=(0.20, 0.19, 0.20),
+                      sleeves=(0.33, 0.34, 0.36), skirt=(0.31, 0.32, 0.34), trousers=(0.17, 0.15, 0.13),
+                      boots=(0.11, 0.09, 0.08), belt=(0.24, 0.16, 0.09), mask=None, bracers=(0.30, 0.31, 0.33),
+                      armor=(0.29, 0.30, 0.33), plate=(0.29, 0.30, 0.33), helmet=True, tusks=True, build=1.34),
     "orc_archer": dict(skin=(0.46, 0.52, 0.36), hair=(0.08, 0.08, 0.07), tunic=(0.27, 0.24, 0.19),
                        sleeves=(0.30, 0.31, 0.34), trousers=(0.21, 0.19, 0.16), boots=(0.12, 0.10, 0.09),
                        belt=(0.14, 0.11, 0.09), mask=None, bracers=(0.33, 0.34, 0.37), helmet=True, tusks=True,
@@ -555,6 +562,36 @@ def build_humanoid(look):
         _weight_split(br, PELVIS, CHEST, 1.13, 0.10)
         body.add_mesh(br)
 
+    plate = look.get("plate")
+    if plate:
+        iron, hi = _c(plate), _c(plate, 1.35)
+        for s, thigh, shin in ((-1.0, THIGH_L, SHIN_L), (1.0, THIGH_R, SHIN_R)):
+            x = s * 0.103
+            gr = _limb([(0.475, 0.068, 0.076, -0.002), (0.37, 0.068, 0.080, -0.010), (0.22, 0.060, 0.068, -0.004),
+                        (0.125, 0.056, 0.060, 0.0)], lambda z, x=x: x, [hi, iron, iron, _c(plate, 0.8)], segs=segs(9),
+                       cap_top=False)
+            gr.set_skin(shin)
+            body.add_mesh(gr)
+            cop = ellipsoid(0.052, 0.034, 0.058, 9, 6, hi, (x, 0.050, 0.515))       # the knee cop
+            cop.add_mesh(ellipsoid(0.014, 0.012, 0.014, 6, 4, _c(plate, 0.7), (x, 0.084, 0.515)))
+            cop.skin[:, 0] = shin
+            cop.skin[:, 1] = thigh
+            cop.skin[:, 2] = 0.5
+            body.add_mesh(cop)
+        ridge = tube([(0.0, 0.124, 1.04), (0.0, 0.132, 1.20), (0.0, 0.150, 1.36), (0.0, 0.140, 1.44)],
+                     [0.012, 0.013, 0.013, 0.010], segs=6, color=hi)
+        _weight_split(ridge, PELVIS, CHEST, 1.13, 0.10)
+        body.add_mesh(ridge)
+        for z, rx, ry in ((1.03, 0.178, 0.130), (1.465, 0.180, 0.118)):    # a rolled rim at its hem and its neck
+            rim = tube([(0.0, 0.0, z - 0.012), (0.0, 0.0, z + 0.012)], [(rx + 0.008, ry + 0.008)] * 2, segs=segs(14),
+                       color=_c(plate, 0.75), frame_x=(1.0, 0.0, 0.0))
+            _weight_split(rim, PELVIS, CHEST, 1.13, 0.10)
+            body.add_mesh(rim)
+        gorget = tube([(0.0, 0.004, 1.45), (0.0, 0.006, 1.535)], [(0.112, 0.094), (0.074, 0.070)], segs=segs(12),
+                      color=iron, frame_x=(1.0, 0.0, 0.0))
+        gorget.set_skin(CHEST)
+        body.add_mesh(gorget)
+
     # ---------------- neck
     neck = mat(tube([(0, 0.004, 1.49), (0, 0.006, 1.60)], [0.056, 0.052], segs=segs(8), color=_c(skin, 0.94)), "skin")
     _weight_split(neck, CHEST, HEAD, 1.545, 0.03)
@@ -680,6 +717,16 @@ def build_humanoid(look):
         cap.transform(mat_translate(0.0, 0.0, cz + 0.035))
         head.add_mesh(cap)
         head.add_mesh(box(0.022, 0.012, 0.10, (0.0, 0.116, cz + 0.0), (0.38, 0.39, 0.42, 1.0)))
+        if look.get("plate"):                           # heavy: cheek guards, and a comb with spikes along it
+            for s in (-1.0, 1.0):
+                ch = box(0.012, 0.085, 0.105, (0.0, 0.0, 0.0), (0.40, 0.41, 0.44, 1.0))
+                ch.transform(mat_chain(mat_translate(s * 0.118, 0.040, cz - 0.030), mat_rot_y(s * -10.0)))
+                head.add_mesh(ch)
+            head.add_mesh(box(0.020, 0.26, 0.030, (0.0, 0.0, cz + 0.190), (0.36, 0.37, 0.40, 1.0)))
+            for k, y in enumerate((-0.08, -0.025, 0.03, 0.085)):
+                sp = lathe([(0.013, 0.0), (0.0, 0.045 + 0.012 * (k in (1, 2)))], 6, (0.40, 0.41, 0.44, 1.0))
+                sp.transform(mat_translate(0.0, y, cz + 0.200))
+                head.add_mesh(sp)
     hat = look.get("hat")
     if hat and look.get("hat_style") in ("brim", "straw"):
         # a farmer's hat: a wide brim and a round crown with a band (felt), or wider still and flat (straw)
@@ -788,13 +835,20 @@ def build_humanoid(look):
         arm.skin[sh, 2] = 0.6
         arms.add_mesh(arm)
         if armor:
-            # a guard of hardened leather over the shoulder, in two overlapping plates
-            for k, (z, r) in enumerate(((1.462, 0.094), (1.395, 0.084))):
+            # a guard of hardened leather over the shoulder, in two overlapping plates (of iron, bigger, in
+            # three plates and with a spike on top: plate)
+            plates = ((1.462, 0.094), (1.395, 0.084))
+            if look.get("plate"):
+                plates = ((1.468, 0.124), (1.392, 0.112), (1.318, 0.098))
+            for k, (z, r) in enumerate(plates):
                 pl = lathe([(r, 0.0), (r * 0.97, r * 0.18), (r * 0.80, r * 0.40), (r * 0.45, r * 0.56), (0.0, r * 0.60)],
                            segs(12), _c(armor, 1.0 - 0.14 * k))
                 pl.add_mesh(lathe([(r * 1.01, -0.004), (r * 1.01, 0.006)], segs(12), _c(armor, 0.62)))  # the edge
+                if look.get("plate") and k == 0:
+                    pl.add_mesh(lathe([(r * 0.16, r * 0.52), (0.0, r * 0.52 + 0.085)], 7, _c(armor, 1.3)))
                 mat(pl, "leather")
-                pl.transform(mat_chain(mat_translate(s * (0.212 + 0.016 * k), 0.0, z), mat_rot_y(s * 28.0)))
+                pl.transform(mat_chain(mat_translate(s * (0.212 + 0.016 * k + (0.014 if look.get("plate") else 0.0)), 0.0, z),
+                                       mat_rot_y(s * 28.0)))
                 inner = pl.copy().flip()
                 inner.tint((0.5, 0.5, 0.5))
                 pl.add_mesh(inner)
@@ -949,11 +1003,15 @@ class Humanoid:
             joint = HAND_R if side == "r" else HAND_L
         self.held[side] = (node, grip, joint)
 
-    def hold_shield(self, node):
+    def hold_shield(self, node, ahead=0.0):
         """A shield on the left arm, gripped behind its middle, its face forward; the arm is then held for it
-        (SHIELD_GUARD with a weapon ready, SHIELD_REST without, SHIELD_BLOCK against a blow)."""
+        (SHIELD_GUARD with a weapon ready, SHIELD_REST without, SHIELD_BLOCK against a blow). `ahead`: so
+        much further out before the fist (a big hand that would come through the board)."""
         self.hold("l", node, hpr=SHIELD_GRIP_HPR, pos=SHIELD_GRIP_POS)
         self.shield = node is not None
+        if node is not None and ahead:
+            n, grip, joint = self.held["l"]
+            self.held["l"] = (n, LMatrix4f.translateMat(0.0, ahead, 0.0) * grip, joint)
 
     def hand_world(self, side):
         return self.world[HAND_R if side == "r" else HAND_L]

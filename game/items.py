@@ -95,6 +95,14 @@ def build_battleaxe():
     return m if m is not None else build_axe()
 
 
+def build_orc_sword():
+    """The orc brute's jagged sword (models/orc_sword.glb, made in Blender by tools/models/orc_sword.py), in
+    the frame of Rayna's sword; without the file, her sword stands in for it."""
+    from .personfile import read_static
+    m = read_static("models/orc_sword.glb")
+    return m if m is not None else build_sword()
+
+
 def build_shield(kind):
     """A shield (from models/shield_<kind>.glb, made in Blender by tools/models/shield.py): its face to +Y,
     the grip behind its middle at the origin. Without the file: a plain round board with an iron rim."""
@@ -1852,7 +1860,7 @@ BUILDERS = {
     "thistle": build_thistle, "wild_garlic": build_wild_garlic, "berries": build_berries,
     "flare": lambda: _build_stick(False), "burnt_stick": lambda: _build_stick(True),
     "firestriker": build_firestriker, "steel": build_steel, "flint": build_flint, "bottle": build_bottle,
-    "knife": build_knife, "axe": build_axe, "axe_shafting": build_axe_shafting, "battleaxe": build_battleaxe, "bow": build_bow, "arrow": build_arrow,
+    "knife": build_knife, "axe": build_axe, "axe_shafting": build_axe_shafting, "battleaxe": build_battleaxe, "orc_sword": build_orc_sword, "bow": build_bow, "arrow": build_arrow,
     "apple": build_apple, "bread": build_bread, "herb": build_herb, "mushroom": build_mushroom,
     "porcini": build_porcini, "chanterelle": build_chanterelle, "fly_amanita": build_fly_amanita, "hemp": build_hemp,
     "duckweed": build_duckweed, "moonshine": build_moonshine,

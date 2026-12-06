@@ -222,7 +222,8 @@ class InventoryScreen:
             else:
                 self.marks[i].hide()
         self.coins.setText("Silver: %d" % inv.count("coin"))
-        self.quiver_title.setText("Quiver  (%d of %d)" % (inv.quiver_total(), QUIVER["holds"]))
+        t, h = inv.quiver_total(), QUIVER["holds"]
+        self.quiver_title.setText("Quiver  (%d of %d)" % (t, h) if t <= h else "Quiver  (%d, full)" % t)
         self._show_details()
 
     def _current(self):
@@ -255,8 +256,9 @@ class InventoryScreen:
             self.d_kind.setText("")
             if i >= QUIVER0:
                 self.d_text.setText("This place of the quiver is empty. Only arrows in the quiver can be shot: choose "
-                                    "arrows in your pack and put them in. It holds %d arrows in all, of %d kinds. It "
-                                    "cannot be filled while somebody is after you." % (QUIVER["holds"], QUIVER_PLACES))
+                                    "arrows in your pack and put them in. It holds %d arrows in all, but always %d of "
+                                    "each kind, however full it is. It cannot be filled while somebody is after you."
+                                    % (QUIVER["holds"], QUIVER["each"]))
             elif i >= QUICK0:
                 self.d_text.setText("This place of the belt pouch is empty. Choose something to eat or a remedy in "
                                     "your pack and put it in the pouch: the key %s then uses it without opening "
@@ -431,8 +433,8 @@ class InventoryScreen:
             return
         n = inv.fill_quiver(i)
         if n <= 0:
-            g.message("The quiver is full." if inv.quiver_total() >= QUIVER["holds"]
-                      else "Both places of the quiver hold other arrows.")
+            g.message("The quiver is full." if any(q is None or q[0] == s[0] for q in inv.quiver)
+                      else "All places of the quiver hold other arrows.")
             return
         g.message("%d %s into the quiver." % (n, item_name(s[0], n).lower()))
         g.sound.play("pickup", 0.8, pitch=1.2)

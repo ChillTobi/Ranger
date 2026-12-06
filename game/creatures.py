@@ -12,7 +12,7 @@ from .beasts import Bear, Fox, Wolf
 LION_HOME = (226.0, -121.0)     # where the mountain lion lives: on the heights by the high trail, among the goats
 from .ducks import Duck, Flock
 from .mathutil import heading_to
-from .npc import Orc, OrcArcher, Elder, Archer, Bandit, Bjorn, Brute, Cutpurse, Herbalist, Hunter, Nareen, Scout, Stranger
+from .npc import Orc, OrcArcher, OrcBrute, Elder, Archer, Bandit, Bjorn, Brute, Cutpurse, Herbalist, Hunter, Nareen, Scout, Stranger
 from .stats import ORC
 
 
@@ -221,6 +221,9 @@ class Creatures:
             lead = lead or orc
         x, y = ox + 6.5, oy + 4.5
         self.add(OrcArcher(game, "orc_archer", x, y, heading_to(-1.0, -0.4), post=True))
+        # the orc brute keeps their fire (the user's wish, 2026-12-06), facing down the trail
+        x, y = self._land(fx_ + 0.6, fy_ - 3.3)
+        self.add(OrcBrute(game, "orc_brute", x, y, heading_to(-1.0, -0.3)))
         # ---- goats on the mountains
         # (the third one's old place lies under the ice south of the trail now)
         for k, (x, y) in enumerate(((213.0, -124.0), (228.0, -106.0), (256.0, -122.0), (272.0, -100.0), (322.0, -52.0),

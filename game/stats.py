@@ -572,7 +572,7 @@ BLEED = dict(axe=dict(per_second=3.0, seconds=6.0), spear=dict(per_second=2.0, s
 # an arrow to the head kills, unless the head wears a helmet: then it counts like any other hit. A
 # helmet also always keeps its wearer from being knocked senseless (a rabbit stick or a blunt arrow
 # from behind only holds him up for a moment). These kinds of people wear one:
-HELMETS = ("bandit_brute", "orc", "orc_archer")
+HELMETS = ("bandit_brute", "orc", "orc_archer", "orc_brute")
 # The bodkin arrow: `damage` times what a plain arrow does; of what armour (ORC["armor"]) takes away from
 # an arrow it takes only `armor`; a shot that strikes a helmeted head pierces it `pierce` of the time (a
 # headshot: it kills, as an arrow to a bare head does)
@@ -729,9 +729,11 @@ STAMINA = dict(stand=22.0, walk=7.0, swim=4.0, recover=22.0)
 # ====================================================================== the belt
 # These small things hang on the belt and take no place in the pack (one of each).
 BELT = ("knife", "firestriker", "pipe", "bottle")
-# the quiver: so many kinds of arrow side by side, and so many arrows in all. Only what is in the
-# quiver can be shot. It is filled from the pack, but not while somebody is after the ranger
-QUIVER = dict(places=3, holds=20,
+# the quiver: so many kinds of arrow side by side (a place for every kind), and so many arrows in all; but
+# of each kind it always takes so many (`each`), however full it is (the user's rule, 2026-12-06: twenty
+# plain arrows in it, and still room for five fire arrows). Only what is in the quiver can be shot. It is
+# filled from the pack, but not while somebody is after the ranger
+QUIVER = dict(places=4, holds=20, each=5,
               pack=20)          # and the pack takes no more than so many arrows (both kinds together)
 # Besides these the purse hangs there (silver takes no place in the pack either), and so many
 # things to eat or to tend a wound with can be kept at hand on it (a stack each; keys: see the Keys page).
@@ -914,7 +916,8 @@ CHASE = dict(leash=220.0, lost=18.0)
 # blows, against 0.25 .. 0.75 for the others); a round shield on his left arm stops an arrow or a thrown
 # thing from in front of him (within `shield_arc` degrees) once in so many (`shield_arrow`)
 BRUTE = dict(pause=(0.05, 0.25), shield_arc=70.0, shield_arrow=0.45)
-FIGHT = dict(bandit=(0.25, 0.10), cutthroat=(0.22, 0.20), brute=(0.15, 0.05), orc=(0.30, 0.08), scout=(0.52, 0.20))
+FIGHT = dict(bandit=(0.25, 0.10), cutthroat=(0.22, 0.20), brute=(0.15, 0.05), orc=(0.30, 0.08), scout=(0.52, 0.20),
+             orc_brute=(0.35, 0.0))         # (he takes a blow on his shield; too heavy to spring away)
 # a blunt blow from behind (a thrown rabbit stick, a blunt arrow): how long a man lies senseless, and how
 # long one who is after the ranger, or who wears a helmet (see HELMETS), is held up instead
 KNOCK = dict(out=30.0, slow=0.8)
@@ -935,6 +938,7 @@ FOES = dict(
     lion=dict(crit=(0.18, 1.7), bleed=(0.55, 2.0, 8.0)),            # claws and teeth
     orc=dict(crit=(0.12, 1.6), bleed=(0.45, 2.0, 8.0)),             # a spear
     orc_archer=dict(crit=(0.14, 1.6), bleed=(0.30, 1.5, 6.0)),
+    orc_brute=dict(crit=(0.12, 1.7), bleed=(0.65, 2.5, 9.0)),       # the jagged sword tears: wounds that bleed
     scout=dict(crit=(0.16, 1.7), bleed=(0.40, 2.0, 8.0)),          # Rayna's sword
     snake=dict(poison=(0.50, 1.2, 25.0)),                            # an adder's bite: half of them venomous
 )
@@ -976,6 +980,13 @@ ORC = dict(
     # hours of the night they spend at the fire
     west=13.0, east=56.0, patrol_speed=1.2, rest=(45.0, 80.0), file=3.4, night=(21.5, 5.5),
 )
+# The orc brute (the user's wish, 2026-12-06): the biggest of the orcs, by their fire, in heavy iron armour
+# (`armor`: what it takes off every blow and arrow, against the others' 0.35), with a kite shield and a heavy
+# jagged sword. Like the tower's brute he does no footwork: straight at the ranger, `pause` seconds between
+# his blows; his shield stops an arrow or a thrown thing from in front of him (within `shield_arc` degrees)
+# once in so many (`shield_arrow`). Bodkins (BODKIN) are the answer to his iron.
+ORC_BRUTE = dict(health=260.0, damage=34.0, reach=2.45, windup=0.78, recover=0.55, run=4.5, armor=0.55, sight=30.0,
+                 size=1.24, pause=(0.10, 0.35), shield_arc=75.0, shield_arrow=0.60)
 POISON = dict(stamina=0.5,      # while poisoned, stamina comes back at this part of the usual pace
               floor=5.0)        # poison alone does not kill: it stops at this much health
 
