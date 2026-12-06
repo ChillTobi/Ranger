@@ -9,7 +9,7 @@ from .collision import MAX_SLOPE, segment_capsule
 from .humanoid import Humanoid
 from .inventory import Inventory
 from .items import BOW_DRAW_BODY, BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
-from .stats import (SHIELDS, SHIELD_HANDS, BLUNT, BOMB, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
+from .stats import (SHIELDS, SHIELD_HANDS, BLUNT, BOMB, CROSSBOW, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
                     START_PACK, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
@@ -54,7 +54,10 @@ class Player:
         self.body = None
         self.set_sex("man")
         hide = BitMask32(cfg.MASK_MAIN)
+        self.xbow_spanned = False       # the crossbow's string is in the nut, ready to shoot
+        self.xbow_aim = 0.0             # 0 .. 1: how far the crossbow is raised to the eye (the right button)
         self.body_items = {"knife": make_item(gfx, "knife"), "axe": make_item(gfx, "axe"),
+                           "crossbow": make_item(gfx, "crossbow"),
                            "stick": make_item(gfx, "rabbit_stick"), "spear": make_item(gfx, "javelin"),
                            "bomb": make_item(gfx, "bomb"), "firebomb": make_item(gfx, "firebomb")}
         self.body_bow = BowModel(gfx, length=BOW_DRAW_BODY)
@@ -529,7 +532,7 @@ class Player:
         b.hold("r", None)
         b.hold("l", None)
         if w in self.body_items:
-            b.hold("r", self.body_items[w])
+            b.hold("r", self.body_items[w], hpr=(0, -90, 0) if w == "crossbow" else (0, 0, 0))
             b.stance = "armed"
         elif w == "bow":
             b.hold("l", self.body_bow.node, hpr=(0, -90, 0))
@@ -1112,6 +1115,9 @@ class Player:
             self.draw = 0.0
         if w == "bow":
             self._bow(dt, inp, ready)
+            return
+        if w == "crossbow":
+            self._crossbow(dt, inp, ready)
             return
         if w == "rod":
             self._rod(dt, inp, ready)
@@ -1697,6 +1703,102 @@ class Player:
                 self.wstate = "quick"
                 self.wt = 0.0
 
+    # ------------------------------------------------------------------ the crossbow
+    def _crossbow(self, dt, inp, ready):
+        """The crossbow: while there are bolts in the quiver it is spanned by itself (CROSSBOW["span"] seconds,
+        the foot in the stirrup); then the left button shoots, the right one raises it to the eye."""
+        game = self.game
+        have = self.inventory.quiver_count("bolt") > 0
+        st = self.wstate
+        up = 1.0 if (inp.rmb_held and st != "span" and ready) else 0.0
+        self.xbow_aim = approach(self.xbow_aim, up, dt / 0.22)
+        if st == "span":
+            self.wt += dt
+            if self.wt >= CROSSBOW["span"]:
+                self.wstate = "idle"
+                self.xbow_spanned = True
+                game.sound.play("pickup", 0.9, pitch=0.7)           # the click of the string in the nut
+                game.hud.weapon_changed()
+            return
+        if not ready or self.loose_t > 0.0:
+            return
+        if not self.xbow_spanned:
+            if not have:
+                if inp.lmb:
+                    self.no_bolts()
+                return
+            if self.exhausted or self.stamina < CROSSBOW["stamina"] * 0.5:
+                if inp.lmb:
+                    self.spent()
+                return
+            self.wstate = "span"
+            self.wt = 0.0
+            self.xbow_aim = 0.0
+            self.use_stamina(CROSSBOW["stamina"])
+            game.sound.play("bow_draw", 0.9, pitch=0.62)
+            game.hud.weapon_changed()
+            return
+        if inp.lmb:
+            if not have:
+                self.no_bolts()
+                return
+            self._shoot_bolt()
+
+    def xbow_spread(self):
+        """Half angle (degrees) the next bolt may stray: little when aimed, more from the hip, more on the move."""
+        lo, hi = CROSSBOW["spread"]
+        s = hi + (lo - hi) * self.xbow_aim + min(self.speed, 7.0) * 0.18
+        if not self.on_ground:
+            s += 2.0
+        if self.ducked:
+            s *= 0.75
+        return s
+
+    def no_bolts(self):
+        game = self.game
+        if self.inventory.count("bolt") > 0:
+            game.message("There are no bolts in your quiver. There are bolts in your pack: fill it %s." % (
+                "when nobody is after you" if game.hunted() else "from there (%s)" % game.key_label("pack")))
+        else:
+            game.message("No crossbow bolts left.")
+
+    def _shoot_bolt(self):
+        game = self.game
+        if self.inventory.take_arrow("bolt", 1) < 1:
+            return
+        spread = math.radians(self.xbow_spread())
+        ex, ey, ez = self.eye_pos()
+        fx, fy, fz = self.forward()
+        hx, hy = heading_vec(self.yaw)
+        rx, ry = hy, -hx
+        speed = CROSSBOW["speed"]
+        reach = BOW["sight"]
+        far = self.sight_range(reach)
+        drop = 0.07 * (1.0 - self.xbow_aim) + 0.05
+        ox, oy, oz = ex + fx * 0.55 + rx * 0.06 * (1.0 - self.xbow_aim), ey + fy * 0.55 + ry * 0.06 * (1.0 - self.xbow_aim), ez + fz * 0.55 - drop
+        dx, dy, dz = fx, fy, fz
+        if far < reach - 0.01:
+            far = max(2.0, far)
+            tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
+            lx, ly, lz = lob(tx - ox, ty - oy, tz - oz, speed, CROSSBOW["fall"])
+            if lx * fx + ly * fy + lz * fz > math.cos(math.radians(15.0)):
+                dx, dy, dz = lx, ly, lz
+        a = self.rng.uniform(0.0, math.tau)
+        r = spread * math.sqrt(self.rng.random())
+        dx += (rx * math.cos(a)) * r
+        dy += (ry * math.cos(a)) * r
+        dz += math.sin(a) * r
+        damage = CROSSBOW["damage"] * self.attack_factor()
+        game.projectiles.shoot((ox, oy, oz), (dx, dy, dz), speed, damage, self, kind="bolt")
+        game.sound.play("bow_shot", 1.0, pitch=0.72)
+        game.sound.play("clang", 0.25, pitch=1.6)
+        self.view.punch(1.3)
+        self.shake = max(self.shake, 0.22)
+        self.xbow_spanned = False
+        self.loose_t = 0.45
+        self.stamina_delay = max(self.stamina_delay, 0.4)
+        game.hud.weapon_changed()
+
     # ------------------------------------------------------------------ fishing
     def bait(self):
         """What goes on the hook next: worms before crumbs. None if there is nothing."""
@@ -1935,6 +2037,8 @@ class Player:
             fov_off = 5.0
         if self.weapon == "bow" and self.draw > 0.0:
             fov_off = -11.0 * smoothstep(0.1, 1.0, self.draw)
+        if self.weapon == "crossbow" and self.xbow_aim > 0.0:
+            fov_off = CROSSBOW["aim_fov"] * smoothstep(0.0, 1.0, self.xbow_aim)
         game.gfx.set_fov(offset=damp(game.gfx.fov_offset, fov_off, 9.0, dt))
         # the arms
         st = self.wstate
@@ -2022,7 +2126,16 @@ class Player:
             self._flare_light = False
             game.gfx.set_input("u_plight3_color", LVecBase3f(0.0, 0.0, 0.0))
         self.view.set_visible(not self.swimming and self.game.state != "dialogue")
-        self.view.update(dt, self.weapon, vstate, t, self.draw if self.weapon == "bow" else 0.0,
+        if self.weapon == "crossbow":
+            if st == "span":
+                vstate = "span"
+                t = clamp(self.wt / CROSSBOW["span"], 0.0, 1.0)
+                self.view.xbow_span = smoothstep(0.30, 0.78, t)
+            else:
+                self.view.xbow_span = 1.0 if self.xbow_spanned else 0.0
+            self.view.xbow_bolt = self.xbow_spanned and self.inventory.quiver_count("bolt") > 0 and self.loose_t <= 0.0
+        self.view.update(dt, self.weapon, vstate, t, self.draw if self.weapon == "bow" else
+                         (self.xbow_aim if self.weapon == "crossbow" else 0.0),
                          self.arrows() > 0 and self.nock_t < 0.25, move, ph, self.sprinting and self.speed > 4.5,
                          self.look_dx, self.look_dy, air, self.loose_t / 0.32 if self.loose_t > 0.0 else 0.0)
 

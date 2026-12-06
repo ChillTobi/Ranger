@@ -46,7 +46,8 @@ class Inventory:
         return sum(s[1] for s in self.quiver if s is not None and s[0] == item)
 
     def quiver_kinds(self):
-        return [s[0] for s in self.quiver if s is not None]
+        """The kinds of arrow in the quiver (for the bow: not the crossbow's bolts)."""
+        return [s[0] for s in self.quiver if s is not None and s[0] != "bolt"]
 
     def pack_arrows(self):
         """How many arrows lie in the pack (both kinds together; those in the quiver not counted)."""

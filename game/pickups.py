@@ -466,6 +466,7 @@ class Pickup:
             return self.verb
         if self.stuck:
             return "Pull out the arrow" if self.item in ("arrow", "blunt_arrow", "bodkin") else \
+                "Pull out the bolt" if self.item == "bolt" else \
                 "Pull out the %s" % item_name(self.item).lower()
         if self.count > 1:
             return "Pick up %s (%d)" % (item_name(self.item, self.count), self.count)
@@ -1403,7 +1404,7 @@ class Pickups:
         for d in data.get("loose", ()):
             pos = d["pos"]
             if d.get("stuck"):
-                item = d.get("item") if d.get("item") in ("blunt_arrow", "bodkin", "javelin", "javelin_worn", "javelin_dull") \
+                item = d.get("item") if d.get("item") in ("blunt_arrow", "bodkin", "bolt", "javelin", "javelin_worn", "javelin_dull") \
                     else "arrow"
                 node = make_item(self.gfx, item, self.root)
                 node.setPos(*pos)
