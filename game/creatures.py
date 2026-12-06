@@ -12,7 +12,7 @@ from .beasts import Bear, Fox, Wolf
 LION_HOME = (226.0, -121.0)     # where the mountain lion lives: on the heights by the high trail, among the goats
 from .ducks import Duck, Flock
 from .mathutil import heading_to
-from .npc import Orc, OrcArcher, Elder, Archer, Bandit, Brute, Cutpurse, Herbalist, Hunter, Nareen, Scout, Stranger
+from .npc import Orc, OrcArcher, Elder, Archer, Bandit, Bjorn, Brute, Cutpurse, Herbalist, Hunter, Nareen, Scout, Stranger
 from .stats import ORC
 
 
@@ -147,6 +147,11 @@ class Creatures:
         ln = math.hypot(bx - ax, by - ay)
         nx, ny = self._land(x - (by - ay) / ln * 1.7, y + (bx - ax) / ln * 1.7)
         self.add(Nareen(game, "nareen", nx, ny, heading_to(bx - ax, by - ay)))
+        # Bjorn the barbarian: beside the pass trail, on the open ground beyond the meadow, facing back down it
+        (ax, ay), (bx, by) = cfg.PASS_TRAIL[1], cfg.PASS_TRAIL[2]
+        ln = math.hypot(bx - ax, by - ay)
+        x, y = self._land(ax + (bx - ax) * 0.75 + (by - ay) / ln * 2.2, ay + (by - ay) * 0.75 - (bx - ax) / ln * 2.2)
+        self.add(Bjorn(game, "bjorn", x, y, heading_to(ax - bx, ay - by)))
 
         # ---- the bandits at the tower
         d_out, d_in = tower.door_points()

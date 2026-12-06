@@ -805,7 +805,7 @@ class Brute(Bandit):
     def __init__(self, game, cid, x, y, yaw=0.0, **kw):
         super().__init__(game, cid, x, y, yaw, look="bandit_brute", weapon="axe", **kw)
         self.shield = make_item(game.gfx, "shield_round")
-        self.body.hold("l", self.shield, hpr=BRUTE_SHIELD_HPR, pos=BRUTE_SHIELD_POS)
+        self.body.hold_shield(self.shield)
         self.loot = [("coin", self.rng.randint(14, 22)), ("roast_meat", 1), ("cloth", 2)]
 
     def catches(self, a, d):
@@ -821,10 +821,6 @@ class Brute(Bandit):
     def on_death(self, attacker):
         super().on_death(attacker)
         self.loot.append(("shield_round", 1))
-
-
-BRUTE_SHIELD_HPR = (0.0, 0.0, 0.0)
-BRUTE_SHIELD_POS = (0.0, 0.0, 0.0)
 
 
 class Cutpurse(Bandit):
@@ -944,10 +940,7 @@ class Archer(Bandit):
 
 
 # ====================================================================== Rayna and Nareen, the scouts
-# her buckler in her left hand, and her second throwing spear on her back beside the first (fitted by
-# screenshots)
-SHIELD_HPR = (0.0, 0.0, 0.0)
-SHIELD_POS = (0.0, 0.0, 0.0)
+# her second throwing spear on her back beside the first (fitted by screenshots)
 SPEAR2_HPR = (-4.0, 64.0, -50.0)
 SPEAR2_POS = (0.02, -0.25, 0.09)
 
@@ -991,7 +984,7 @@ class Scout(Bandit):
         self.spear = make_item(gfx, "javelin")
         self.spear2 = make_item(gfx, "javelin")
         self.shield = make_item(gfx, "shield_buckler")
-        self.body.hold("l", self.shield, hpr=SHIELD_HPR, pos=SHIELD_POS)
+        self.body.hold_shield(self.shield)
         self._sheathe()
         self._spear_on_back()
         self.loot = [("coin", 22), ("roast_meat", 1), ("bandage", 1)]
@@ -2348,6 +2341,163 @@ class Elder(Friend):
             opts.append(("Can a bow be made better?", bow))
         return text, opts + [("Tell me something I should know.", tale), ("What are you carving?", carving),
                              ("Farewell.", None)]
+
+
+# ====================================================================== Bjorn, the barbarian
+# (fitted by screenshots) his round shield on his back, its face outward, and his battle axe across his back
+# behind it, its head over his right shoulder; in a fight the axe in his right hand, the shield on his left arm
+BJORN_SHIELD_HPR = (180.0, 0.0, 0.0)
+BJORN_SHIELD_POS = (0.0, -0.21, 0.02)
+BJORN_AXE_BACK_HPR = (-90.0, 55.0, 90.0)
+BJORN_AXE_BACK_POS = (-0.14, -0.29, -0.20)
+BJORN_FIGHT = dict(look=18.0, leash=30.0, reach=2.0, damage=32.0, swing=1.15, hit=0.62, pause=(0.3, 0.8),
+                   run=4.6)
+
+
+class Bjorn(Friend):
+    """Bjorn, Halvar's son, a barbarian from the north (the user's wish, 2026-12-06): a big, strong, bald
+    man with a short black beard, a tattoo over the left side of his face and his scalp and on his arms. He
+    stands by the pass trail where it starts to climb, his big battle axe in his hand and his round shield on
+    his back, and talks with the ranger in a deep voice (voices.py, "bjorn")."""
+    size = 1.07                     # (big: a head over most men)
+    free = True                     # (out on the trail, beyond the valley's ring)
+
+    def __init__(self, game, cid, x, y, yaw=0.0):
+        super().__init__(game, cid, x, y, yaw, look="barbarian", name="Bjorn", roam=0.0)
+        self.post_yaw = yaw
+        self.axe = make_item(game.gfx, "battleaxe")
+        self.shield = make_item(game.gfx, "shield_round")
+        self.armed = None
+        self.foe = None                     # whom he is fighting
+        self.swing_t = -1.0                 # seconds into his blow (-1: none under way)
+        self.struck = False
+        self.cool = 0.0
+        self.scan_t = 0.0
+        self._arm(False)
+
+    def _arm(self, flag):
+        """The axe and the shield in his hands for a fight, or on his back again."""
+        if flag == self.armed:
+            return
+        self.armed = flag
+        b = self.body
+        if flag:
+            b.hold("back", None)
+            b.hold("back2", None)
+            b.hold("r", self.axe, hpr=(0.0, 0.0, 0.0))
+            b.hold_shield(self.shield)
+            b.stance = "armed"
+            self.game.sound.play("swing_heavy", 0.5, (self.x, self.y, self.z + 1.3), 0.7)
+        else:
+            b.hold("r", None)
+            b.hold("l", None)
+            b.hold("back", self.shield, hpr=BJORN_SHIELD_HPR, pos=BJORN_SHIELD_POS, joint=CHEST)
+            b.hold("back2", self.axe, hpr=BJORN_AXE_BACK_HPR, pos=BJORN_AXE_BACK_POS, joint=CHEST)
+            b.stance = "idle"
+        b.action = None
+
+    def _find_foe(self):
+        """The nearest enemy who is after somebody (or close by), not far from his place."""
+        best, best_d = None, BJORN_FIGHT["look"]
+        hx, hy = self.home
+        for c in self.game.creatures.all:
+            if c is self or c.removed or not c.alive or not getattr(c, "hostile", False) or c.spared:
+                continue
+            d = math.hypot(c.x - self.x, c.y - self.y)
+            hunting = getattr(c, "hunting", None)
+            busy = hunting() if callable(hunting) else d < 8.0
+            if busy and d < best_d and math.hypot(c.x - hx, c.y - hy) < BJORN_FIGHT["leash"]:
+                best, best_d = c, d
+        return best
+
+    def think(self, dt):
+        self.scan_t -= dt
+        if self.scan_t <= 0.0 and not self.talking:
+            self.scan_t = 0.3
+            if self.foe is None or not self.foe.alive or self.foe.removed:
+                self.foe = self._find_foe()
+        if self.foe is not None and not self.talking:
+            self._fight(dt)
+            return
+        if self.swing_t >= 0.0 or self.armed:
+            self.swing_t = -1.0
+            self._arm(False)
+        hx, hy = self.home
+        if not self.talking and math.hypot(hx - self.x, hy - self.y) > 0.6:
+            self.yaw = turn_towards(self.yaw, heading_to(hx - self.x, hy - self.y), 200.0 * dt)
+            self.walk(dt, self.yaw, self.walk_speed)                            # back to his place
+            return
+        super().think(dt)
+        if not self.talking and math.hypot(self.game.player.x - self.x, self.game.player.y - self.y) > 6.0:
+            self.yaw = turn_towards(self.yaw, self.post_yaw, 40.0 * dt)     # he watches the trail
+
+    def _fight(self, dt):
+        fb = BJORN_FIGHT
+        c = self.foe
+        hx, hy = self.home
+        if not c.alive or c.removed or math.hypot(c.x - hx, c.y - hy) > fb["leash"] + 5.0:
+            self.foe = None
+            return
+        self._arm(True)
+        b = self.body
+        self.cool = max(0.0, self.cool - dt)
+        d = math.hypot(c.x - self.x, c.y - self.y)
+        to = heading_to(c.x - self.x, c.y - self.y)
+        if self.swing_t >= 0.0:                             # a blow under way
+            self.swing_t += dt
+            t = self.swing_t / fb["swing"]
+            b.action, b.action_t = "slash", min(1.0, t)
+            self.yaw = turn_towards(self.yaw, to, 200.0 * dt)
+            self.settle(dt)
+            if not self.struck and t >= fb["hit"]:
+                self.struck = True
+                if d < fb["reach"] + 0.4 and abs(angle_diff(to, self.yaw)) < 60.0:
+                    c.take_damage(fb["damage"], self, (self.x, self.y, self.z + 1.3), "melee", "body")
+                    self.game.sound.play("hit_flesh", 1.0, (c.x, c.y, c.z + 1.1), 0.9)
+            if t >= 1.0:
+                self.swing_t = -1.0
+                b.action = None
+                self.cool = self.rng.uniform(*fb["pause"])
+            return
+        self.yaw = turn_towards(self.yaw, to, 360.0 * dt)
+        if d > fb["reach"]:
+            self.walk(dt, self.yaw, fb["run"] if d > 3.0 else 2.0)
+            return
+        self.settle(dt)
+        if self.cool <= 0.0 and abs(angle_diff(to, self.yaw)) < 30.0:
+            self.swing_t = 0.0
+            self.struck = False
+            self.game.sound.play("swing_heavy", 1.0, (self.x, self.y, self.z + 1.3), 0.85)
+
+    def _say(self, game, key, before="", after=""):
+        return '%s"%s"%s' % (before, voices.line("bjorn", key), after)
+
+    def prompt(self, game):
+        return None if self.foe is not None else super().prompt(game)
+
+    def dialogue(self, game):
+        f = game.flags
+        if not f.get("bjorn_met"):
+            f["bjorn_met"] = True
+            text = self._say(game, "met", "A huge bald man looks you over from under a heavy brow, the haft of a "
+                                          "battle axe standing over his shoulder. Dark marks run over half his face "
+                                          "and up over his scalp. He grins through a short black beard. ")
+        else:
+            self.greet_k = voices.pick("bjorn", "back", getattr(self, "greet_k", None))
+            text = self._say(game, self.greet_k, "Bjorn looks down at you. ")
+        return self.menu(game, text)
+
+    def menu(self, game, text):
+
+        def say(key, before=""):
+            return lambda: self.menu(game, self._say(game, key, before))
+
+        tower = "tower_done" if game.creatures.hostiles_left() == 0 else "tower"
+        return text, [("Who are you?", say("who")),
+                      ("What are the marks on your face?", say("marks", "He touches the dark lines on his cheek. ")),
+                      ("What do you know of the tower?", say(tower)),
+                      ("What lies beyond the pass?", say("pass")),
+                      ("Farewell.", lambda: (self._say(game, "bye"), [("Leave.", None)]))]
 
 
 class Stranger(Friend):
