@@ -209,6 +209,7 @@ ACTIONS = (
     ("stick", "Rabbit stick", "g"),
     ("spear", "Throwing spear", "h"),
     ("bomb", "Bomb", "b"),
+    ("firebomb", "Incendiary bomb", "n"),
     ("arrows", "Other arrows from the quiver", "f"),
     ("quick1", "Belt pouch: first thing", "9"),
     ("quick2", "Belt pouch: second thing", "0"),

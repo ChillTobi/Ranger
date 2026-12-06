@@ -182,7 +182,7 @@ class Rocket:
                 continue
             if math.hypot(c.x - x, c.y - y) < c.radius + 0.12 and c.z - 0.1 < z < c.z + 1.9 * getattr(c, "size", 1.0):
                 killed = c.take_damage(ROCKET["strike"], self.owner, self.pos, "blast", "body")
-                if self.owner is game.player:
+                if self.owner is game.player and not c.spared:
                     game.on_player_hit(c, killed, None)
                 return True
         p = game.player
@@ -340,7 +340,7 @@ class Rockets:
             return ROCKET["damage"] * f
 
         for c in list(game.creatures.all):
-            if c.removed or not c.alive or abs(c.x - x) > R + 2.0 or abs(c.y - y) > R + 2.0:
+            if c.removed or not c.alive or c.spared or abs(c.x - x) > R + 2.0 or abs(c.y - y) > R + 2.0:
                 continue
             cz = c.z + 0.6
             d = max(0.0, math.sqrt((c.x - x) ** 2 + (c.y - y) ** 2 + (cz - z) ** 2) - c.radius)

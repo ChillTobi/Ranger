@@ -586,6 +586,10 @@ class Animal(Creature):
             return
         self.flee_from(x, y, 1.0)
 
+    def panic(self, seconds, origin):
+        """Burning, it bolts (and keeps running while it burns)."""
+        self.flee_from(origin[0], origin[1], max(1.0, seconds / 4.5))
+
     def flee_from(self, x, y, strength=1.0):
         away = heading_to(self.x - x, self.y - y)
         self.heading = wrap_angle(away + self.rng.uniform(-28.0, 28.0))

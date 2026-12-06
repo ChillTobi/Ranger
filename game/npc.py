@@ -11,7 +11,7 @@ from panda3d.core import LPoint3f, LVector3f
 
 from .mathutil import angle_diff, clamp, damp, heading_to, heading_vec, turn_towards, wrap_angle
 from . import voices
-from .stats import FIGHT, FOOTWORK, GARRICK, HELMETS, MIRA, ORC, OSWIN, SCOUT, SNAKE_QUEST, SNEAK, SNORE, STRANGER, WEAPONS
+from .stats import FIGHT, FIREBOMB, FOOTWORK, GARRICK, HELMETS, MIRA, ORC, OSWIN, SCOUT, SNAKE_QUEST, SNEAK, SNORE, STRANGER, WEAPONS
 
 
 class Person(Creature):
@@ -121,10 +121,54 @@ class Person(Creature):
         self.bleed(dt)
         if not self.alive:
             return
-        self.think(dt)
+        if getattr(self, "panic_t", 0.0) > 0.0 and self.burn_t > 0.0:
+            self._panic(dt)
+        else:
+            if getattr(self, "panic_t", 0.0) > 0.0:
+                self._panic_over()
+            self.think(dt)
         self.place(dt)
         self.update_body(dt)
         self.carry_arrows()
+
+    # ------------------------------------------------------------------ on fire (an incendiary bomb)
+    def panic(self, seconds, origin):
+        """Burning, he screams and runs about wildly, this way and that, until the fire is out."""
+        if getattr(self, "panic_t", 0.0) <= 0.0:
+            self.panic_h = self.yaw + self.game.rng.uniform(-150.0, 150.0)
+            self.panic_turn = 0.0
+            self.scream_t = 0.0
+        self.panic_t = seconds
+        self.body.action = None
+        self.body.block = 0.0
+
+    def _panic(self, dt):
+        rng = self.game.rng
+        self.panic_t -= dt
+        self.panic_turn -= dt
+        if self.panic_turn <= 0.0:
+            self.panic_turn = rng.uniform(0.45, 1.2)
+            self.panic_h = self.yaw + rng.uniform(-140.0, 140.0)
+        self.yaw = turn_towards(self.yaw, self.panic_h, 320.0 * dt)
+        if self.walk(dt, self.yaw, getattr(self, "run_speed", 4.5) * 0.9) < 0.3 * dt:
+            self.panic_turn = 0.0                       # (run into something: another way)
+        b = self.body
+        b.action = None
+        b.block = 0.0
+        b.crouch = 0.0
+        self.scream_t -= dt
+        if self.scream_t <= 0.0:
+            self.scream_t = rng.uniform(*FIREBOMB["scream"])
+            pitch = 1.32 if getattr(self, "look", "") in ("scout", "scout2", "farm_woman", "lilly", "selene", "herbalist") else 1.0
+            self.game.sound.play("scream", 1.0, (self.x, self.y, self.z + 1.6), pitch * rng.uniform(0.92, 1.08))
+
+    def _panic_over(self):
+        self.panic_t = 0.0
+        if self.hostile and self.state not in ("dead", "out"):
+            self.state = "alert"                        # the fire is out: back to the fight
+            self.timer = 0.3
+            self.aware = 1.0
+
 
     def think(self, dt):
         pass
@@ -1433,6 +1477,7 @@ class OrcArcher(Archer):
 
 class Friend(Person):
     friendly = True
+    spared = True
     walk_speed = 1.15
 
     def __init__(self, game, cid, x, y, yaw=0.0, look="hunter", name="Stranger", roam=3.5):

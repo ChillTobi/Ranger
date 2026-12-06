@@ -1104,8 +1104,8 @@ class Pickups:
             out.append((fid, "resin", 1 + (len(got) % 4 == 0), (px + math.cos(a) * rr, py + math.sin(a) * rr, z)))
             self._extra[fid] = dict(model="resin_bark", verb="Scrape off the resin", hpr=(math.degrees(a) - 90.0, 0.0, 0.0))
         # a blanket somebody sleeps on, under the tower's stair (it can be rolled up and taken)
-        a = tw.STAIR_A0 + 0.52 * (tw.STAIR_A1 - tw.STAIR_A0)
-        x, y, z = tower.point(a, (tw.RS + tw.RI) * 0.5 - 0.05, 0.0)
+        a = tw.STAIR_A0 + 117.0                        # (where it lay before the stair had its second turn)
+        x, y, z = tower.point(a, (tw.RS + tw.RAIL_W + tw.RI) * 0.5 - 0.05, 0.0)
         out.append(("tower_blanket", "blanket", 1, (x, y, phys.ground(x, y, z + 0.6) + 0.012)))
         self._extra["tower_blanket"] = dict(model="blanket_flat", verb="Roll up the blanket", hpr=(a + tw.ANG0, 0.0, 0.0))
         # ---- on the glacier: what the dead man had with him, and the pack he left beyond the bridge of ice

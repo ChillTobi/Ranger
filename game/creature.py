@@ -19,6 +19,8 @@ class Creature:
     height = 1.8
     hostile = False
     friendly = False
+    spared = False                  # (the ranger's friends, and the farm's horses: nothing he does can harm them,
+                                    # not a bomb, a rocket or fire either)
     max_health = 50.0
     reach = 2.6                    # how close the player must be to search the body
     corpse_time = 360.0            # seconds a body stays if nobody touches it
@@ -97,11 +99,13 @@ class Creature:
 
     # ------------------------------------------------------------------ bleeding
     def add_bleed(self, per_second, seconds, attacker=None):
-        if self.alive:
+        if self.alive and not self.spared:
             self.bleeding.append([per_second, seconds, attacker])
 
     def set_alight(self, per_second, seconds, attacker=None):
         """A fire arrow has struck: it burns (which costs health like a wound, and is seen)."""
+        if self.spared:
+            return
         self.add_bleed(per_second, seconds, attacker)
         self.burn_t = max(self.burn_t, seconds)
         self.scorched += 1
@@ -208,7 +212,11 @@ class Creature:
 
     # ------------------------------------------------------------------ movement
     def walk(self, dt, heading, speed, bound=None):
-        """Step forward along a heading, sliding around obstacles and following the ground."""
+        """Step forward along a heading, sliding around obstacles and following the ground (and round
+        burning oil, unless it is itself on fire and has lost its head)."""
+        oil = getattr(self.game, "fires_oil", None)
+        if oil is not None and oil.pools and getattr(self, "panic_t", 0.0) <= 0.0:
+            heading = oil.steer(self, heading)
         self.move_h = heading
         phys = self.game.world.physics
         fx, fy = heading_vec(heading)
@@ -244,7 +252,7 @@ class Creature:
     # ------------------------------------------------------------------ damage
     def take_damage(self, amount, attacker=None, origin=None, kind="melee", zone="body"):
         """Returns True if this killed the creature."""
-        if not self.alive:
+        if not self.alive or self.spared:
             return False
         self.health -= amount
         self.on_hurt(amount, attacker, origin, kind)
@@ -261,6 +269,10 @@ class Creature:
         return False
 
     def on_hurt(self, amount, attacker, origin, kind):
+        pass
+
+    def panic(self, seconds, origin):
+        """Set alight, it loses its head (people and beasts say how)."""
         pass
 
     def on_death(self, attacker):

@@ -25,15 +25,22 @@ ROW = 0.4                   # height of one course of stones
 FLOOR_H = 10.0              # the upper floor (the user's wish: five metres higher, so that the archer on it
                             # sees well over the curtain wall)
 SLAB = 0.28                 # thickness of stair treads and of the floor
-STAIR_W = 1.15
+STAIR_W = 1.45              # (wider since it has a wall on its inner side: there is still room to walk)
 RS = RI - STAIR_W           # inner edge of the stair
 STAIR_COL0 = 5
 STAIR_COLS = 30
 STAIR_A0 = STAIR_COL0 * COL_DEG                 # relative to ANG0
-STAIR_A1 = (STAIR_COL0 + STAIR_COLS) * COL_DEG
-STEPS = 50                  # (as many as before per metre: each still 0.2 m high)
+# the user's wish (2026-12-06): one turn more round the tower, so that it climbs more gently to the upper
+# floor, ten metres up. Its angles run on past 360 ("unwrapped"): at one place of the wall there are now two
+# treads, one turn (some six metres) apart; stair_u() says which of them a body is on.
+STAIR_TURNS = 1
+STAIR_A1 = (STAIR_COL0 + STAIR_COLS) * COL_DEG + 360.0 * STAIR_TURNS
+STEPS = 50                  # (as many as before per metre: each still 0.2 m high, but deeper)
+# a low wall along the stair's inner edge (the user's wish), so that nobody falls into the middle
+RAIL_W = 0.24
+RAIL_H = 1.0
 LEDGE_COLS = 11
-LEDGE_A0 = STAIR_A1
+LEDGE_A0 = STAIR_A1 - 360.0 * STAIR_TURNS      # (the floor starts where the stair ends: as an angle of the wall)
 LEDGE_A1 = LEDGE_A0 + LEDGE_COLS * COL_DEG
 LEDGE_RIN = 1.0
 
@@ -101,13 +108,35 @@ class Tower:
         return self.point(mid, RO + 1.4), self.point(mid, RI - 1.0)
 
     def stair_height(self, rel_deg):
-        """Height above the base of the stair tread at an angle (None outside the stair). This is
-        the top of the tread as it is drawn, step by step, so that feet stand on the stone and
-        neither sink into it nor hover over it."""
+        """Height above the base of the stair tread at an (unwrapped) angle (None outside the stair). This
+        is the top of the tread as it is drawn, step by step, so that feet stand on the stone and neither
+        sink into it nor hover over it."""
         if rel_deg < STAIR_A0 or rel_deg > STAIR_A1:
             return None
         k = min(int((rel_deg - STAIR_A0) / (STAIR_A1 - STAIR_A0) * STEPS), STEPS - 1)
         return (k + 1) * FLOOR_H / STEPS
+
+    def stair_heights(self, rel_deg):
+        """The tops of all treads at an angle of the wall (0 .. 360): one on each turn of the stair there."""
+        out = []
+        for t in range(STAIR_TURNS + 1):
+            h = self.stair_height(rel_deg + 360.0 * t)
+            if h is not None:
+                out.append(h)
+        return out
+
+    def stair_u(self, rel_deg, z):
+        """The unwrapped stair angle of a body at an angle of the wall (0 .. 360) and height z (absolute):
+        the turn whose tread is nearest its feet."""
+        best, best_d = rel_deg, 1e9
+        for t in range(STAIR_TURNS + 1):
+            u = rel_deg + 360.0 * t
+            if STAIR_A0 - 6.0 <= u <= STAIR_A1 + 6.0:
+                h = (u - STAIR_A0) / (STAIR_A1 - STAIR_A0) * FLOOR_H
+                d = abs(h - (z - self.base))
+                if d < best_d:
+                    best, best_d = u, d
+        return best
 
     def _wall(self, rel_deg):
         """Solid interval (bottom, top) of the wall at an angle, above the base."""
@@ -129,9 +158,11 @@ class Tower:
             return ((b + lo, b + hi),)
         out = [(b - 2.0, b + 0.04)]
         if r >= RS:
-            hs = self.stair_height(a)
-            if hs is not None:
-                out.append((b + hs - SLAB, b + hs))
+            for hs in self.stair_heights(a):
+                if r < RS + RAIL_W:
+                    out.append((b + hs - SLAB, b + hs + RAIL_H))        # the low wall along its inner edge
+                else:
+                    out.append((b + hs - SLAB, b + hs))
         if r >= LEDGE_RIN and LEDGE_A0 <= a <= LEDGE_A1:
             out.append((b + FLOOR_H - SLAB, b + FLOOR_H))
         return out
@@ -195,16 +226,17 @@ class Tower:
                 elif a > a_max:
                     a = a_max
                     changed = True
-        # ---- the stair along the inner wall
+        # ---- the stair along the inner wall, and the low wall along its inner edge
         if RS - radius < r <= RI - radius + 1e-6 or (RS - radius < r < RI):
-            hs = self.stair_height(a % 360.0)
-            if hs is not None and hits(hs - SLAB, hs):
-                if r_old <= RS - radius + 0.03:
-                    r = RS - radius
-                else:
+            for hs in self.stair_heights(a % 360.0):
+                if RS - radius < r < RS + RAIL_W + radius and hits(hs - SLAB, hs + RAIL_H):
+                    # the low wall: who is on the stair stays on it, who is below or in the middle stays there
+                    r = RS + RAIL_W + radius if r_old >= RS + RAIL_W + radius - 0.05 else RS - radius
+                    changed = True
+                elif r >= RS + RAIL_W + radius and hits(hs - SLAB, hs):
                     a = a_old
-                    r = min(r, max(r_old, RS - radius))
-                changed = True
+                    r = min(r, max(r_old, RS + RAIL_W + radius))
+                    changed = True
         # ---- the remaining upper floor
         if LEDGE_RIN - radius < r < RI and LEDGE_A0 - 3.0 <= (a % 360.0) <= LEDGE_A1 + 3.0:
             if hits(FLOOR_H - SLAB, FLOOR_H):
@@ -240,7 +272,7 @@ class Tower:
         mid = DOOR_COLS * COL_DEG * 0.5
         door_ang = ang if ang < 180.0 else ang - 360.0
         in_door = abs(door_ang - mid) < mid and RI - 1.3 < r < RO + 1.7
-        rm = (RS + RI) * 0.5
+        rm = (RS + RAIL_W + RI) * 0.5
         if a == "out":
             if math.hypot(tx - self.cx, ty - self.cy) > RO + 0.2 and b == "out":
                 return tx, ty
@@ -259,30 +291,38 @@ class Tower:
                 if in_door:
                     return d_out[0], d_out[1]
                 return d_in[0], d_in[1]
-            # up the stair
-            if r > RS - 0.1 and STAIR_A0 - 4.0 <= ang <= STAIR_A1:
-                px, py, _ = self.point(min(ang + 14.0, STAIR_A1 + 6.0), rm)
+            # up the stair (on its first steps), or to its foot
+            if r > RS + RAIL_W - 0.1 and STAIR_A0 - 4.0 <= ang <= STAIR_A0 + 60.0:
+                px, py, _ = self.point(ang + 14.0, rm)
                 return px, py
             px, py, _ = self.point(STAIR_A0 + 3.0, rm)
             return px, py
-        # a == "up"
+        # a == "up": where on the stair (unwrapped: past STAIR_A1 is the upper floor)
+        u = self._way_u(ang, z)
         if b == "up":
             ta = self.angle_of(tx, ty)
-            if LEDGE_A0 - 2.0 <= ang and LEDGE_A0 - 2.0 <= ta:
+            tu = self._way_u(ta, tz)
+            if u >= STAIR_A1 - 2.0 and tu >= STAIR_A1 - 2.0:
                 return tx, ty                               # both on the floor / parapet
-            if STAIR_A0 <= ang <= LEDGE_A1 and STAIR_A0 <= ta <= LEDGE_A1 and abs(ta - ang) > 10.0:
-                step = 14.0 if ta > ang else -14.0
-                px, py, _ = self.point(ang + step, rm)
+            if abs(tu - u) > 10.0:
+                step = 14.0 if tu > u else -14.0
+                px, py, _ = self.point(min(u + step, STAIR_A1 + 4.0), rm)
                 return px, py
             return tx, ty
         # going down
-        if ang > STAIR_A1:
+        if u > STAIR_A1:
             px, py, _ = self.point(STAIR_A1 - 4.0, rm)
             return px, py
-        if ang > STAIR_A0 + 6.0:
-            px, py, _ = self.point(ang - 14.0, rm)
+        if u > STAIR_A0 + 6.0:
+            px, py, _ = self.point(u - 14.0, rm)
             return px, py
         return d_in[0], d_in[1]
+
+    def _way_u(self, ang, z):
+        """For finding the way: the unwrapped stair angle, the upper floor counted on past the stair's end."""
+        if z - self.base > FLOOR_H - 0.6 and LEDGE_A0 - 2.0 <= ang <= LEDGE_A1 + 3.0:
+            return STAIR_A1 + (ang - LEDGE_A0)
+        return self.stair_u(ang, z)
 
     # ================================================================== mesh
     def _block(self, mesh, a0, a1, z0, z1, r0=RI, r1=RO, shade=1.0, faces="oitbse", sub=1):
@@ -416,6 +456,8 @@ class Tower:
             top = (k + 1) * rise
             self._block(stone, a0, a0 + da + 0.4, top - SLAB, top, r0=RS, r1=RI + 0.05,
                         shade=rng.uniform(0.86, 1.0), faces="itbse", sub=2)
+            self._block(stone, a0, a0 + da + 0.4, top, top + RAIL_H, r0=RS, r1=RS + RAIL_W,
+                        shade=rng.uniform(0.82, 0.95), faces="oitse", sub=2)
         # ---- the remaining floor, with a ragged inner edge
         for k in range(LEDGE_COLS):
             a0 = LEDGE_A0 + k * COL_DEG
@@ -438,8 +480,9 @@ class Tower:
             wood.add_mesh(b)
         colliders = []
         stores = Mesh()                             # the barrels and crates from their model files
-        for am, r, kind in ((262.0, 2.55, "barrel"), (277.0, 2.6, "crate"), (289.0, 2.45, "barrel"),
-                            (300.0, 2.55, "crate")):
+        # (spread out so that none stands in another; the crate at 277 has the bread on it, see pickups.py)
+        for am, r, kind in ((250.0, 2.55, "barrel"), (277.0, 2.6, "crate"), (303.0, 2.5, "barrel"),
+                            (329.0, 2.55, "crate")):
             x, y, z = self.point(am, r, 0.04)
             f = store_model(kind)
             if kind == "barrel":
