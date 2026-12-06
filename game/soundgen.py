@@ -583,6 +583,46 @@ def sizzle(rng, i):
     return out
 
 
+def firework(rng, i):
+    """A fireworks rocket bursting high up: a hard, round bang, its echo rolling off the hills, and after it
+    the crackle of the stars."""
+    n = secs(3.4)
+    t = times(n)
+    out = hiss(rng, n, 40.0, 300.0) * strike(n, 0.22, 0.002) * 2.0
+    out += np.sin(TAU * np.cumsum(np.full(n, 58.0) * (0.8 + 0.2 * np.exp(-t / 0.2))) / SR) * np.exp(-t / 0.18) * 1.2
+    out += hiss(rng, n, 400.0, 4000.0) * strike(n, 0.05, 0.0006) * 1.4
+    out += hiss(rng, n, 30.0, 160.0) * swell(n, 0.10, 1.5) * np.exp(-t / 0.7) * 0.7          # the echo
+    crackle = hiss(rng, n, 1500.0, 9000.0, -1.0) * grains(rng, n, 70 + 10 * i, 1.15, 2.6, 0.0015, 0.006)
+    crackle += hiss(rng, n, 300.0, 2500.0) * grains(rng, n, 25, 1.2, 2.4, 0.004, 0.012) * 0.6
+    out += crackle * 0.45
+    return out
+
+
+def rocket_launch(rng, i):
+    """A rocket going up: a rushing hiss that rises in pitch, and a thin whistle in it, fading as it climbs
+    away."""
+    n = secs(2.8)
+    t = times(n)
+    u = np.arange(n) / n
+    env = (1.0 - np.exp(-t / 0.03)) * np.exp(-t / 0.9)
+    low = hiss(rng, n, 300.0, 2500.0, -1.0)
+    high = hiss(rng, n, 1800.0, 9000.0, -1.0)
+    rush = low * (1.0 - u) + high * u
+    rush *= 0.75 + 0.25 * hiss(rng, n, 4.0, 30.0)                   # it sputters
+    whistle = glide(1500.0 + 150.0 * i, 2600.0 + 200.0 * i, n, 0.7) * 0.18 * swell(n, 0.25)
+    return (rush + whistle) * env
+
+
+def rocket_fuse(rng, i):
+    """A fuse burning down: spitting, crackling, hissing."""
+    n = secs(2.6)
+    u = np.arange(n) / n
+    flick = np.clip(0.6 + 0.35 * hiss(rng, n, 3.0, 25.0), 0.0, 1.4)
+    out = hiss(rng, n, 2500.0, 10000.0, -1.0) * flick * _edge(u / 0.03) * _edge((1.0 - u) / 0.05) * 0.7
+    out += hiss(rng, n, 1500.0, 7000.0) * grains(rng, n, 60, 0.0, 2.55, 0.001, 0.004)
+    return out
+
+
 def blast(rng, i):
     """A powder bomb going off: a hard crack, a deep boom that rolls on, and earth and stones pattering
     down after it."""
@@ -1549,6 +1589,7 @@ SOUNDS = (
     ("splash", 2, splash, False), ("pickup", 3, pickup, False), ("coins", 2, coins, False), ("eat", 2, eat, False),
     ("drink", 1, drink, False), ("chest", 1, chest, False), ("sizzle", 1, sizzle, False),
     ("blast", 2, blast, False),
+    ("firework", 3, firework, False), ("rocket_launch", 2, rocket_launch, False), ("rocket_fuse", 2, rocket_fuse, False),
     ("whet", 1, whet, False),
     ("ui_click", 1, ui_click, False), ("ui_open", 2, ui_open, False), ("drum", 1, drum, False),
     ("lute_intro", 1, lute_intro, False), ("lute_win", 1, lute_win, False), ("flute", 3, flute, False),

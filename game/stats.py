@@ -273,6 +273,14 @@ ITEMS = {
     "potassium": dict(name="Potassium salt", plural="Potassium salt", kind="stuff", stack=20, value=5,
                       desc="Saltpetre: white, bitter crystals scraped off the walls of stables and from dung pits. "
                            "With charcoal and sulfur it makes black powder. Garrick sells it too."),
+    # ---- fireworks (the user's wish, 2026-12-06)
+    "black_powder": dict(name="Black powder", plural="Black powder", kind="stuff", stack=20, value=5,
+                         desc="Charcoal, sulfur and saltpetre, ground fine and mixed: a grey-black powder that "
+                              "smells of rotten eggs. Keep it dry and away from the fire."),
+    "rocket": dict(name="Fireworks rocket", plural="Fireworks rockets", kind="rocket", stack=10, value=12,
+                   desc="A tube of red paper packed with black powder, a cone of stars on top, bound to a long "
+                        "guide stick. Set it into the ground, light the fuse and stand back: it goes up high and "
+                        "bursts in red, green, blue, yellow or violet. Too near the burst, it hurts."),
     "bomb": dict(name="Bomb", plural="Bombs", kind="weapon", stack=5, value=18,
                  desc="A clay pot full of black powder, sealed with resin, with a fuse of waxed cord. Hold the "
                       "right mouse button to light the fuse, let go to throw it: it bursts three seconds after "
@@ -373,6 +381,20 @@ BOMB = dict(fuse=3.0, aim_time=0.7, speed=(8.0, 11.6), spread=(6.0, 1.5), stam=6
                                            # ground, a little more from the height of the hand)
             bounce=(0.45, 0.30), roll=2.2,
             radius=6.0, damage=95.0, edge=0.15, fear=60.0, noise=90.0)
+
+
+# The fireworks rocket (rockets.py): set into the ground `sink` metres deep, leaning up to `tilt` degrees; the
+# fuse burns `fuse` seconds; then it is driven up for `burn` seconds (`thrust` m/s2 along its way, shaken
+# sideways by `wobble`, `drag` the part of its pace the air takes each second) and bursts `burst` seconds after
+# it left the ground, some 60 m up: `stars` stars fly out at `star_speed`, slowed by `star_drag`, sinking by
+# `star_grav`, living `star_life` seconds, crackling at `crackle`. Within `radius` metres of the burst it does up
+# to `damage` (`edge` of it at the rim; less behind cover); what it runs into on its way up takes `strike`, and
+# it bursts there. Its light: `light` strong, reaching `light_radius` metres, fading over `light_fade` seconds.
+# Beasts within `fear` metres run, people within `noise` hear it.
+ROCKET = dict(sink=0.12, tilt=5.0, fuse=2.5, burn=1.1, thrust=42.0, wobble=2.0, drag=0.05, burst=(2.5, 3.0),
+              stars=150, star_speed=18.0, star_drag=1.3, star_grav=2.5, star_life=(1.8, 2.6), crackle=1.25,
+              radius=6.0, damage=40.0, edge=0.25, strike=25.0,
+              light=4.0, light_radius=200.0, light_fade=0.7, fear=90.0, noise=140.0)
 
 
 # The throwing spear, thrown: the right button held draws the arm back (`aim_time` to the steadiest aim);
@@ -779,6 +801,10 @@ RECIPES = dict(
                     where="craft", known=True),
     bomb=dict(name="Bomb", needs=dict(charcoal=1, sulfur=1, potassium=2, cloth=1, resin=1), gives=("bomb", 1),
               where="craft", known=True),
+    black_powder=dict(name="Black powder", needs=dict(charcoal=1, sulfur=1, potassium=1), gives=("black_powder", 1),
+                      where="craft", known=True),
+    rocket=dict(name="Fireworks rocket", needs=dict(wood=1, black_powder=3), gives=("rocket", 1), where="craft",
+                known=True),
     bodkin=dict(name="Bodkin arrow", needs=dict(iron_tip=1, wood=1, feather=1, resin=1), gives=("bodkin", 1),
                 where="craft", known=True),
     # (Mira teaches these two when she is shown a blue moonshine)
@@ -1104,7 +1130,7 @@ SELENE = dict(heal_price=12, hex_price=18, hex=(1.4, 300.0), cast=2.2, brew_hour
 # what lies in the tower's chest
 CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1), ("wire", 2))
 # what lies in the ranger's own chest at the camp at the start
-CAMP_CHEST = (("bomb", 3), ("bodkin", 5))
+CAMP_CHEST = (("bomb", 3), ("bodkin", 5), ("rocket", 5))
 
 # ====================================================================== Mira's day
 # (hours of the day; the sun rises at 6 and sets at 20)

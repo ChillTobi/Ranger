@@ -70,6 +70,27 @@ class _Layer:
         self.grav[i] = grav
         self.drag[i] = drag
 
+    def spawn_many(self, pos, vel, size, color, life, grav=0.0, drag=0.0, grow=0.0):
+        """Many at once (numpy arrays, or one value for all): the stars of a firework."""
+        k = min(len(pos), self.n)
+        if k <= 0:
+            return
+        idx = (self.cursor + np.arange(k)) % self.n
+        self.cursor = (self.cursor + k) % self.n
+
+        def first(v):
+            return v[:k] if np.ndim(v) and len(v) == len(pos) else v
+        self.pos[idx] = pos[:k]
+        self.vel[idx] = first(vel)
+        self.col[idx] = color[:k] if np.ndim(color) == 2 else color
+        self.size[idx] = first(size)
+        self.grow[idx] = first(grow)
+        lf = first(life)
+        self.life[idx] = lf
+        self.span[idx] = np.maximum(lf, 1e-3)
+        self.grav[idx] = first(grav)
+        self.drag[idx] = first(drag)
+
     def update(self, dt, right, up):
         alive = self.life > 0.0
         if not alive.any():
@@ -195,6 +216,7 @@ class Effects:
         self.gfx = gfx
         self.soft = _Layer(gfx, "sprite", False)
         self.glow = _Layer(gfx, "sprite_glow", True, 256)
+        self.sky = _Layer(gfx, "sprite_glow", True, 3200)     # fireworks: their own, so they take no sparks away
         self.stains = _Stains(gfx, BLOOD["stains"])
         self.rng = np.random.default_rng(99)
         self.daylight = 1.0             # 0 night .. 1 day (pale smoke would shine in the dark otherwise)
@@ -207,11 +229,13 @@ class Effects:
         up = np.array([u[0], u[1], u[2]], dtype=np.float32)
         self.soft.update(dt, right, up)
         self.glow.update(dt, right, up)
+        self.sky.update(dt, right, up)
         self.stains.update(dt)
 
     def clear(self):
         self.soft.life[:] = 0.0
         self.glow.life[:] = 0.0
+        self.sky.life[:] = 0.0
         self.stains.clear()
 
     def stain(self, pos, normal=(0.0, 0.0, 1.0), size=0.08):

@@ -581,6 +581,8 @@ class Player:
             return self.sharpen()
         if kind == "trap":
             return game.set_trap(item)
+        if kind == "rocket":
+            return game.set_rocket(item)
         if kind not in ("food", "remedy"):
             return False
         heal = d.get("heal", 0)

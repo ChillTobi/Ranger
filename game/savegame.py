@@ -82,6 +82,7 @@ def save(game, slot):
         "pots": [f.pot == "own" for f in game.world.fires if not f.own],
         "recipes": sorted(game.recipes),
         "traps": game.traps.to_save(),
+        "rockets": game.rockets.to_save(),
         "holders": game.holders.to_save(),
         "bushes": [round(b.wait, 1) for b in game.bushes],
         "chest_items": [list(s) for s in game.chest.items],
@@ -180,6 +181,7 @@ def apply(game, data):
     from .stats import RECIPES
     game.recipes = set(k for k in data.get("recipes", []) if k in RECIPES)
     game.traps.from_save(data.get("traps"))
+    game.rockets.from_save(data.get("rockets"))
     game.holders.from_save(data.get("holders"))
     for item, count in game.player.inventory.spill:     # (what an older game's herb bag held, with the pack full)
         game.pickups.drop(item, count, game.player.feet())
