@@ -243,8 +243,39 @@ def sculpted_head(e, male=False, old=False, edgy=False, fierce=False):
     nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
     below = np.clip(-u[:, 2], 0.0, 1.0)
     narrow = (0.14 if edgy else 0.20) if male else (0.26 if edgy else 0.30)
+    if fierce:
+        narrow = 0.06                                       # (Bjorn: a broad jaw)
     p[:, 0] = c[0] + (p[:, 0] - c[0]) * (1.0 - narrow * below ** 1.5)   # the jaw narrows
     p[:, 1] += 0.012 * below                                                   # ... and comes a little forward
+    if fierce:
+        # (Bjorn, the user: "still too round") a blocky skull and a broad square jaw: the head's section
+        # pushed from an ellipse towards a rounded square, at the sides and the back of the skull and all
+        # round the jaw, but not round the eyes (they stay where they sit)
+        q = (p - c) / np.array([rx, ry, rz])
+        a, b, z_ = np.abs(q[:, 0]), np.abs(q[:, 1]), q[:, 2]
+        n2 = np.sqrt(a * a + b * b) + 1e-9
+        n4 = (a ** 4 + b ** 4) ** 0.25 + 1e-9
+        w = np.maximum(np.clip((0.55 - q[:, 1]) / 0.30, 0.0, 1.0), np.clip((-z_ - 0.30) / 0.25, 0.0, 1.0))
+        k = 1.0 + 0.75 * (n2 / n4 - 1.0) * w
+        p[:, 0] = c[0] + (p[:, 0] - c[0]) * k
+        p[:, 1] = c[1] + (p[:, 1] - c[1]) * k
+        # ... and the jaw seen from the front: square at its angles, not tapering to the chin
+        jaw = np.clip((-z_ - 0.25) / 0.35, 0.0, 1.0)
+        a2, c2 = np.abs(q[:, 0]), np.abs(z_)
+        m2 = np.sqrt(a2 * a2 + c2 * c2) + 1e-9
+        m4 = (a2 ** 4 + c2 ** 4) ** 0.25 + 1e-9
+        kj = 1.0 + 0.6 * (m2 / m4 - 1.0) * jaw
+        p[:, 0] = c[0] + (p[:, 0] - c[0]) * kj
+        p[:, 2] = c[2] + (p[:, 2] - c[2]) * (1.0 + 0.35 * (m2 / m4 - 1.0) * jaw)
+        # ... and the crown: lower and flatter, square at its corners seen from the front and from the side
+        top = np.clip((z_ - 0.20) / 0.40, 0.0, 1.0) * np.clip((0.62 - q[:, 1]) / 0.25, 0.0, 1.0)   # (not the brow)
+        for i in (0, 1):
+            h = np.abs(q[:, i])
+            r2 = np.sqrt(h * h + z_ * z_) + 1e-9
+            r4 = (h ** 4 + z_ ** 4) ** 0.25 + 1e-9
+            kt = 1.0 + 0.55 * (r2 / r4 - 1.0) * top
+            p[:, i] = c[i] + (p[:, i] - c[i]) * kt
+        p[:, 2] = c[2] + (p[:, 2] - c[2]) * (1.0 - 0.10 * top)
 
     def bump(centre, sigma, amount):
         d2 = ((p - np.array(centre)) ** 2).sum(axis=1)
@@ -269,11 +300,18 @@ def sculpted_head(e, male=False, old=False, edgy=False, fierce=False):
             out += bump((s * 0.013, 0.100, CZ - 0.106), 0.010, 0.0030 if male else 0.0015)   # a square chin
     if fierce:                                                                 # a scowl (Bjorn)
         for s in (-1.0, 1.0):
-            out += bump((s * 0.026, 0.106, CZ + 0.036), 0.013, 0.0060)          # the brow, heavy and drawn down
-            out += bump((s * 0.044, 0.104, CZ + 0.040), 0.014, 0.0035)
+            out += bump((s * 0.026, 0.106, CZ + 0.043), 0.010, 0.0060)          # the brow, heavy and drawn down
+            out += bump((s * 0.044, 0.104, CZ + 0.046), 0.011, 0.0035)
             out += bump((s * 0.040, 0.100, CZ + 0.008), 0.010, -0.0020)         # the eyes deep under it
             out += bump((s * 0.022, 0.112, CZ - 0.058), 0.007, -0.0018)         # the corners of the mouth, down
-        out += bump((0.0, 0.110, CZ + 0.030), 0.008, 0.0030)                   # the frown bunched between the brows
+        out += bump((0.0, 0.110, CZ + 0.036), 0.007, 0.0030)                   # the frown bunched between the brows
+        for s in (-1.0, 1.0):                                                  # hard planes: brow ridge, cheekbones,
+            out += bump((s * 0.042, 0.100, CZ + 0.060), 0.016, 0.0030)          # the angles of the jaw, a square chin
+            out += bump((s * 0.060, 0.080, CZ - 0.004), 0.011, 0.0085)
+            out += bump((s * 0.072, 0.046, CZ - 0.074), 0.013, 0.0095)
+            out += bump((s * 0.018, 0.100, CZ - 0.106), 0.010, 0.0060)
+            out += bump((s * 0.068, 0.074, CZ - 0.038), 0.010, -0.0045)         # flat under the cheekbones
+            out += bump((s * 0.074, 0.050, CZ + 0.042), 0.014, -0.0045)         # the temples drawn in
     if old:
         for s in (-1.0, 1.0):
             out += bump((s * 0.068, 0.068, CZ - 0.045), 0.016, -0.0035)        # the cheeks fallen in
@@ -352,15 +390,18 @@ def build(name):
     for s, eid, lid, lash, brow in ((-1.0, EYE_L, LID_L, LASH_L, BROW_L), (1.0, EYE_R, LID_R, LASH_R, BROW_R)):
         ex, ey, ez = s * 0.036, 0.0975, CZ + 0.021
         # (its pole looks forward: the rings of the mesh round the pupil make the iris round)
-        eye = blob((ex, ey, ez), (0.0128 * e, 0.0098 * e, 0.0090 * e), (-90.0, 0.0, 0.0), segs=20, rings=16)
+        # (a deep-set eye, look "eye_turn": turned a little outward, so that its iris sits in the middle of the
+        # opening seen from before; the pole turns with it, and the iris stays round on its rings)
+        eye = blob((ex, ey, ez), (0.0128 * e, 0.0098 * e, 0.0090 * e), (-90.0, 0.0, -s * look.get("eye_turn", 0.0)),
+                   segs=28 if look.get("eye_turn") else 20, rings=22 if look.get("eye_turn") else 16)
         parts.append(part([eye], eid))
         lidob = blob((0.0, 0.0, 0.0), (0.0142 * e, 0.0106 * e, 0.0114 * e), segs=20, rings=14)
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
         cut(lidob, lambda c, e=e: c.z < 0.0034 * e or c.y < -0.004 * e)
-        lidob.location = (ex, ey + 0.0004 * e, ez + (0.0004 - (0.0034 if fierce else 0.0)) * e)
+        lidob.location = (ex, ey + 0.0004 * e, ez + (0.0004 - (0.0018 if fierce else 0.0)) * e)
         parts.append(part([lidob], lid))
         arc = [(ex + s * 0.0125 * e * math.cos(a), ey + (0.0074 + 0.0028 * math.sin(a)) * e,
-                ez + (0.0040 + 0.0042 * math.sin(a) - (0.0034 if fierce else 0.0)) * e)
+                ez + (0.0040 + 0.0042 * math.sin(a) - (0.0018 if fierce else 0.0)) * e)
                for a in [0.15 + i * (math.pi - 0.3) / 8 for i in range(9)]]
         parts.append(part([curve(arc, [0.0009 if not male else 0.0007] * 9, 2)], lash))
         low = [(ex + s * 0.0118 * e * math.cos(a), ey + (0.0068 + 0.0020 * math.sin(a)) * e,
@@ -1219,13 +1260,17 @@ def paint(mesh, look, name):
             s = -1.0 if r == EYE_L else 1.0
             e_ = look.get("eye_size", 1.0)
             q = p - Vector((s * 0.036, 0.0975, CZ + 0.021))
+            if look.get("eye_turn"):                            # (turned back with the eye: see the eyes above)
+                a_ = math.radians(s * look["eye_turn"])
+                q = Vector((q.x * math.cos(a_) - q.y * math.sin(a_), q.x * math.sin(a_) + q.y * math.cos(a_), q.z))
             fwd = Vector((q.x / 0.0128, q.y / 0.0090, q.z / 0.0098)).normalized().y if q.length > 0 else 0.0
             c = (0.93, 0.91, 0.88)
-            if fwd > 0.80:
-                c = shade(eyes, 0.55)
-            if fwd > 0.83:
+            iris = look.get("iris", 0.80)                       # (where the iris begins: higher, a smaller iris)
+            if fwd > iris:
+                c = shade(eyes, 0.40 if look.get("iris") else 0.55)     # (its rim)
+            if fwd > iris + 0.03:
                 c = eyes
-            if fwd > 0.955:
+            if fwd > iris + (0.10 if look.get("iris") else 0.155):
                 c = (0.03, 0.03, 0.04)
         elif r in (LID_L, LID_R):
             c, m = shade(skin, 0.95), "skin"

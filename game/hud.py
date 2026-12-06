@@ -26,7 +26,7 @@ HOT = 0.112                 # from one place of the row to the next
 HOT_SIZE = 0.098
 HOT_Y = 0.078
 HOT_GAP = 0.035             # between the three groups
-HOT_ITEM = {"knife": "knife", "axe": "axe", "bow": "bow", "flare": "flare", "striker": "firestriker", "rod": "rod",
+HOT_ITEM = {"knife": "knife", "axe": "axe", "bow": "bow", "crossbow": "crossbow", "flare": "flare", "striker": "firestriker", "rod": "rod",
             "pipe": "pipe", "spear": "javelin", "bomb": "bomb",
             "firebomb": "firebomb"}
 
@@ -336,6 +336,14 @@ class Hud:
         self.set_prompt(text or "")
         self.weapon_changed()
 
+    def _crossbow_note(self, p):
+        n = p.inventory.quiver_count("bolt")
+        txt = "%d bolt%s%s" % (n, "" if n == 1 else "s", "" if p.xbow_spanned else ("   (spanning)" if p.wstate == "span" else
+                                                                                   "   (not spanned)"))
+        if txt != self.weapon_note.getText():
+            self.weapon_note.setText(txt)
+            self.weapon_note["fg"] = RED if n == 0 and not p.xbow_spanned else PARCH_DIM
+
     def weapon_changed(self):
         p = getattr(self.game, "player", None)
         if p is None:
@@ -348,6 +356,8 @@ class Hud:
             more = "   (other kinds: %d)" % other if other else ""
             self.weapon_note.setText("%d %s%s" % (n, item_name(kind, n).lower(), more))
             self.weapon_note["fg"] = RED if n == 0 else PARCH_DIM
+        elif p.weapon == "crossbow":
+            self._crossbow_note(p)
         elif p.weapon == "pipe":
             self.weapon_note.setText("left button: a draw")
             self.weapon_note["fg"] = PARCH_DIM
@@ -411,11 +421,11 @@ class Hud:
                        name="Fists" if w == "fist" else "")
         # the arrows that go on the string (the key changes them for the other kind in the quiver)
         k = len(WEAPON_ORDER)
-        kind = p.nocked()
+        kind = "bolt" if p.weapon == "crossbow" else p.nocked()
         n = inv.quiver_count(kind)
         other = inv.quiver_total() - n
         self._slot(k, game.key_label("arrows"), kind if n else None, count=str(n) if n else "",
-                   more="+%d" % other if other else "", chosen=p.weapon == "bow" and n > 0)
+                   more="+%d" % other if other else "", chosen=p.weapon in ("bow", "crossbow") and n > 0)
         for q in range(QUICK):
             s = inv.quick[q]
             self._slot(k + 1 + q, game.key_label("quick%d" % (q + 1)), s[0] if s else None,
@@ -520,6 +530,8 @@ class Hud:
             self.dial.setR(yaw)
             for holder in self.letters:
                 holder.setR(-yaw)                       # the letters stay upright
+        if p.weapon == "crossbow":
+            self._crossbow_note(p)
         if p.weapon == "bow":
             n = p.arrows()
             txt = "%d arrow%s" % (n, "" if n == 1 else "s")
@@ -533,12 +545,14 @@ class Hud:
         if p.weapon == "bow":
             spread = p.aim_spread(max(p.draw, 0.45 if p.wstate != "draw" else p.draw))
             gap = 0.012 + spread * 0.012
+        elif p.weapon == "crossbow":
+            gap = 0.012 + p.xbow_spread() * 0.012
         elif throwing:
             gap = 0.012 + p.throw_spread() * 0.012
         else:
             gap = 0.0
         self.gap = damp(self.gap, gap, 14.0, dt)
-        show_ticks = p.weapon == "bow" or throwing
+        show_ticks = p.weapon in ("bow", "crossbow") or throwing
         for f, dx, dz in self.ticks:
             if show_ticks:
                 f.show()

@@ -24,6 +24,13 @@ ITEMS = {
                   desc="A keen single-edged blade. Quick to slash, deadly when it finds a gap."),
     "axe": dict(name="Woodsman's axe", kind="weapon", stack=1, value=18,
                 desc="Heavy and slow, but few things stay standing after it lands."),
+    "crossbow": dict(name="Crossbow", kind="weapon", stack=1, value=120,
+                     desc="A heavy crossbow with a steel prod, spanned with the foot in its stirrup. Slow to "
+                          "load, but it hits hard, flies flat and goes through armour. It shoots crossbow "
+                          "bolts from the quiver. Right button: take aim."),
+    "bolt": dict(name="Crossbow bolt", plural="Crossbow bolts", kind="ammo", stack=99, value=3,
+                 desc="A short, heavy bolt with a square steel head and leather vanes, for the crossbow. It "
+                      "goes through mail and plate. Only bolts in the quiver can be shot."),
     "bow": dict(name="Yew longbow", kind="weapon", stack=1, value=30,
                 desc="Hold the draw for a hard, true shot. A snap shot is fast but weak."),
     "arrow": dict(name="Arrow", plural="Arrows", kind="ammo", stack=99, value=1,
@@ -539,6 +546,7 @@ WEAPONS = {
                   slash=dict(dur=0.56, hit=0.54, dmg=14.0, stam=9.0, arc=36.0),
                   stab=dict(dur=0.48, hit=0.50, dmg=10.0, stam=7.0, arc=14.0)),
     "bow": dict(reach=0.0, block=1.0),
+    "crossbow": dict(reach=0.0, block=1.0),
     # the rabbit stick: the left button is a blow with it (the right one throws it, see STICK)
     "stick": dict(reach=1.90, block=0.40,
                   slash=dict(dur=0.50, hit=0.52, dmg=11.0, stam=7.0, arc=34.0)),
@@ -591,6 +599,15 @@ BOW = dict(
     sight=80.0,                 # metres: what is under the crosshair nearer than this, the arc passes through; with
                                 # nothing there (the sky) the arrow leaves along the crosshair and drops under it
 )
+# The crossbow (the user's wish, 2026-12-06): it shoots bolts from the quiver. After a shot it is spanned
+# again by itself (`span` seconds, the foot in the stirrup; it costs `stamina`), while there are bolts.
+# A bolt leaves at `speed` m/s, strikes for `damage`; it drops less than an arrow (`fall`, of gravity).
+# Of what armour takes off it takes only `armor` (a bodkin: BODKIN["armor"]), and a shot at a helmeted
+# head goes through `pierce` of the time. The right button takes aim: the view closes in (`aim_fov`
+# degrees) and the bolt strays less (`spread`: half angles in degrees, aimed and from the hip).
+CROSSBOW = dict(span=2.3, stamina=9.0, speed=64.0, damage=70.0, fall=0.55, armor=0.15, pierce=0.55,
+                aim_fov=-18.0, spread=(0.20, 1.6))
+
 # What can be done to the bow, once each (see the recipes "bow_backing" and "bow_string"): a hide
 # glued on its back makes it stronger (arrows strike harder and fly faster), a reinforced string
 # makes it quicker (the draw, the snap shot and the next arrow on the string take less time).
@@ -733,7 +750,7 @@ BELT = ("knife", "firestriker", "pipe", "bottle")
 # of each kind it always takes so many (`each`), however full it is (the user's rule, 2026-12-06: twenty
 # plain arrows in it, and still room for five fire arrows). Only what is in the quiver can be shot. It is
 # filled from the pack, but not while somebody is after the ranger
-QUIVER = dict(places=4, holds=20, each=5,
+QUIVER = dict(places=5, holds=20, each=5,
               pack=20)          # and the pack takes no more than so many arrows (both kinds together)
 # Besides these the purse hangs there (silver takes no place in the pack either), and so many
 # things to eat or to tend a wound with can be kept at hand on it (a stack each; keys: see the Keys page).
@@ -1188,7 +1205,8 @@ SELENE = dict(heal_price=12, hex_price=18, hex=(1.4, 300.0), cast=2.2, brew_hour
 CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1), ("wire", 2), ("wine", 1),
          ("ale_bottle", 2), ("oil", 2))
 # what lies in the ranger's own chest at the camp at the start
-CAMP_CHEST = (("bomb", 3), ("bodkin", 10), ("fire_arrow", 5), ("rocket", 5), ("firebomb", 5), ("shield_round", 1))
+CAMP_CHEST = (("bomb", 3), ("bodkin", 10), ("fire_arrow", 5), ("rocket", 5), ("firebomb", 5), ("shield_round", 1),
+              ("crossbow", 1), ("bolt", 20))
 
 # ====================================================================== Mira's day
 # (hours of the day; the sun rises at 6 and sets at 20)

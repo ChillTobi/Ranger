@@ -6,7 +6,7 @@ string towards -Y and shoots along +Y."""
 import math
 
 import numpy as np
-from panda3d.core import LMatrix4f, LVecBase3f, NodePath
+from panda3d.core import LMatrix4f, LPoint3f, LVecBase3f, NodePath
 
 from .mathutil import mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_scale, mat_translate
 from .fileitems import file_tool
@@ -16,9 +16,10 @@ from .skeleton import Skeleton
 # ---------------------------------------------------------------------------- definitions
 from .stats import ITEMS, STICKS, stick_left
 
-WEAPON_ORDER = ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick", "spear", "bomb",
+WEAPON_ORDER = ("fist", "knife", "axe", "bow", "crossbow", "flare", "striker", "rod", "pipe", "stick", "spear", "bomb",
                 "firebomb")
 WEAPON_NAMES = {"fist": "Fists", "knife": "Hunting knife", "axe": "Woodsman's axe", "bow": "Yew longbow",
+                "crossbow": "Crossbow",
                 "flare": "Flare", "striker": "Flint and steel", "rod": "Fishing rod", "pipe": "Pipe",
                 "stick": "Rabbit stick", "spear": "Throwing spear", "bomb": "Bomb",
                 "firebomb": "Incendiary bomb"}
@@ -34,6 +35,7 @@ WOOD_DARK = (0.30, 0.20, 0.12, 1.0)
 LEATHER = (0.26, 0.17, 0.11, 1.0)
 
 ARROW_LENGTH = 0.78
+BOLT_LENGTH = 0.36              # a crossbow bolt, from its nock to its point
 
 
 def item_name(item_id, count=1):
@@ -1792,6 +1794,31 @@ def build_black_powder():
     return blob(0.03, 0.03, 0.012, seed=3, subdiv=1, rough=0.15, color=(0.14, 0.14, 0.15, 1.0))
 
 
+def build_crossbow():
+    """The crossbow (models/crossbow.glb, made in Blender by tools/models/crossbow.py): the right hand's grip
+    on the stock at the origin, shooting along +Y, up +Z; unstrung (the string is drawn by CrossbowModel).
+    Without the file: a plain stand-in."""
+    from .personfile import read_static
+    m = read_static("models/crossbow.glb")
+    if m is not None:
+        return m
+    m = Mesh()
+    m.add_mesh(box(0.045, 0.70, 0.05, (0.0, 0.07, 0.0), WOOD))
+    m.add_mesh(tube([(-0.33, 0.40, 0.01), (0.0, 0.42, 0.01), (0.33, 0.40, 0.01)], [0.012] * 3, segs=6, color=STEEL_DARK))
+    return m
+
+
+def build_bolt():
+    """A crossbow bolt, in the frame of the arrows (its head at ARROW_LENGTH along +Y, so that its flight and
+    where it sticks go as an arrow's); its nock BOLT_LENGTH behind the head (tools/models/arrows.py)."""
+    def code():
+        L = ARROW_LENGTH
+        m = tube([(0, L - BOLT_LENGTH, 0), (0, L - 0.05, 0)], [0.0055, 0.0060], segs=6, color=WOOD)
+        m.add_mesh(tube([(0, L - 0.05, 0), (0, L, 0)], [0.0070, 0.0008], segs=4, color=STEEL))
+        return m
+    return _from_file("bolt", code)
+
+
 def build_bodkin():
     """A bodkin arrow: origin at the nock, flying towards +Y (tools/models/arrows.py)."""
     return _from_file("arrow_bodkin", build_arrow)
@@ -1860,7 +1887,7 @@ BUILDERS = {
     "thistle": build_thistle, "wild_garlic": build_wild_garlic, "berries": build_berries,
     "flare": lambda: _build_stick(False), "burnt_stick": lambda: _build_stick(True),
     "firestriker": build_firestriker, "steel": build_steel, "flint": build_flint, "bottle": build_bottle,
-    "knife": build_knife, "axe": build_axe, "axe_shafting": build_axe_shafting, "battleaxe": build_battleaxe, "orc_sword": build_orc_sword, "bow": build_bow, "arrow": build_arrow,
+    "knife": build_knife, "axe": build_axe, "axe_shafting": build_axe_shafting, "battleaxe": build_battleaxe, "orc_sword": build_orc_sword, "crossbow": build_crossbow, "bolt": build_bolt, "bow": build_bow, "arrow": build_arrow,
     "apple": build_apple, "bread": build_bread, "herb": build_herb, "mushroom": build_mushroom,
     "porcini": build_porcini, "chanterelle": build_chanterelle, "fly_amanita": build_fly_amanita, "hemp": build_hemp,
     "duckweed": build_duckweed, "moonshine": build_moonshine,
@@ -1883,6 +1910,7 @@ for _i in STICKS:
 
 # how an item lies on the ground: (heading, pitch, roll), lift above the ground
 GROUND_POSE = {
+    "crossbow": ((20, 0, 0), 0.03), "bolt": ((15, 0, 0), 0.008),
     "bodkin": ((15, 0, 0), 0.012), "iron_tip": ((30, 0, 0), 0.006),
     "shield_buckler": ((0, 90, 0), 0.040), "shield_round": ((0, 90, 0), 0.042), "shield_kite": ((0, 90, 0), 0.050),
     "rocket": ((0, 90, 0), 0.023), "black_powder": ((0, 0, 0), 0.0),
@@ -1932,6 +1960,7 @@ for _i in STICKS:
 # how an item is shown in an inventory slot: model (heading, pitch, roll), turn in the screen plane,
 # and how much of the slot it fills. The viewer looks along +Y.
 ICON_POSE = {
+    "crossbow": ((-90, 0, 0), -35, 0.96), "bolt": ((-90, 0, 0), -42, 0.70),
     "bodkin": ((-90, 0, 0), -42, 0.92), "iron_tip": ((-90, 0, 0), -42, 0.80),
     "shield_buckler": ((160, 0, 0), 0, 0.84), "shield_round": ((160, 0, 0), 0, 0.88),
     "shield_kite": ((160, 0, 0), 0, 0.90),
@@ -2014,6 +2043,48 @@ def make_item(gfx, key, parent=None):
     np_.setShader(gfx.shaders.get("object"))
     np_.setTexture(gfx.tex.white)
     return np_
+
+
+# the crossbow's string (tools/models/crossbow.py): where it is tied on the prod's tips, slack and spanned, and
+# the nut that holds it spanned; where the bolt lies (its nock against the nut)
+XBOW_TIP = ((0.343, 0.434, 0.024), (0.330, 0.400, 0.024))
+XBOW_NUT = (0.0, 0.112, 0.027)
+XBOW_TOP = 0.020
+
+
+class CrossbowModel:
+    """The crossbow with its string, slack or spanned (set_span), and a bolt on it (show_bolt)."""
+
+    def __init__(self, gfx, parent=None):
+        self.node = make_item(gfx, "crossbow", parent)
+        seg = tube([(0, 0, 0), (0, 1, 0)], [0.0018, 0.0018], segs=4, color=(0.78, 0.74, 0.62, 1.0)).to_node("xbow_string")
+        self.strings = [self.node.attachNewNode("string_%d" % k) for k in range(2)]
+        for s in self.strings:
+            s.attachNewNode(seg)
+        self.bolt = make_item(gfx, "bolt", self.node)
+        self.bolt.setPos(0.0, XBOW_NUT[1] + 0.004 - (ARROW_LENGTH - BOLT_LENGTH), XBOW_TOP + 0.0068)
+        self.span = -1.0
+        self.set_span(0.0)
+
+    def set_span(self, t):
+        """0: the string slack between the prod's tips; 1: drawn back into the nut (the prod bent)."""
+        if abs(t - self.span) < 1e-4:
+            return
+        self.span = t
+        (x0, y0, z0), (x1, y1, z1) = XBOW_TIP
+        tx, ty, tz = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t
+        mid = LPoint3f(0.0, y0 + (XBOW_NUT[1] - y0) * t, z0 + (XBOW_NUT[2] - z0) * t)
+        for s, side in zip(self.strings, (-1.0, 1.0)):
+            tip = LPoint3f(side * tx, ty, tz)
+            s.setPos(tip)
+            s.lookAt(mid)
+            s.setScale(1.0, max((mid - tip).length(), 0.001), 1.0)
+
+    def show_bolt(self, flag):
+        if flag:
+            self.bolt.show()
+        else:
+            self.bolt.hide()
 
 
 class BowModel:

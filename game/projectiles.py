@@ -6,7 +6,7 @@ from panda3d.core import LPoint3f, LQuaternionf, LVector3f
 from . import config as cfg
 from .items import ARROW_LENGTH, BOMB_FUSE, FIREBOMB_RAG, make_item
 from .mathutil import heading_vec
-from .stats import ARROW_KEEP, BLOOD, BLUNT, BODKIN, BOMB, CRIT, FIRE_ARROW, KNOCK, NOISE, SNEAK_HIT, STICK, spear_after
+from .stats import ARROW_KEEP, BLOOD, BLUNT, BODKIN, BOMB, CRIT, CROSSBOW, FIRE_ARROW, KNOCK, NOISE, SNEAK_HIT, STICK, spear_after
 
 GRAVITY = 9.81
 
@@ -321,7 +321,7 @@ class Projectiles:
         a.kind = "fire_arrow" if fire else (kind or "arrow")
         a.item = None
         a.spin = 0.0
-        a.grav = BLUNT["fall"] if a.kind == "blunt_arrow" else 1.0
+        a.grav = BLUNT["fall"] if a.kind == "blunt_arrow" else (CROSSBOW["fall"] if a.kind == "bolt" else 1.0)
         a.node = make_item(self.game.gfx, a.kind, self.root)
         if fire:
             a.damage += FIRE_ARROW["damage"]
@@ -757,13 +757,14 @@ class Projectiles:
                 if by_player and c.kind == "person" and game.unaware(c):
                     dmg *= SNEAK_HIT["arrow"]
                     note = "sneak" if note is None else note
-                bodkin = a.kind == "bodkin"
-                if bodkin and note == "helmet" and game.rng.random() < BODKIN["pierce"]:
-                    note = "pierced"                            # the bodkin goes through the helmet
+                bodkin = a.kind in ("bodkin", "bolt")
+                pierce = CROSSBOW if a.kind == "bolt" else BODKIN
+                if bodkin and note == "helmet" and game.rng.random() < pierce["pierce"]:
+                    note = "pierced"                            # the bodkin (or the bolt) goes through the helmet
                 if bodkin and getattr(c, "armor", 0.0) > 0.0:
                     # the narrow point goes through the mail: armour takes only part of what it would
                     ar = c.armor
-                    dmg *= (1.0 - ar * BODKIN["armor"]) / (1.0 - ar)
+                    dmg *= (1.0 - ar * pierce["armor"]) / (1.0 - ar)
                 if by_player:
                     if note in ("head", "pierced"):
                         dmg = max(dmg, c.health + 1.0 if note == "head" else (c.health + 1.0) / (1.0 - getattr(c, "armor", 0.0)))
@@ -796,6 +797,8 @@ class Projectiles:
             c.attach_arrow(a.node)
             if a.kind == "bodkin":
                 c.stuck_bodkins += 1
+            elif a.kind == "bolt":
+                c.stuck_bolts += 1
             return
         # the world
         surface = target
@@ -834,4 +837,4 @@ class Projectiles:
         if keep is not None:
             keep(a.node)                        # (Lilly fetches her own)
             return
-        game.pickups.add_stuck_arrow(a.node, grab, "bodkin" if a.kind == "bodkin" else "arrow")
+        game.pickups.add_stuck_arrow(a.node, grab, a.kind if a.kind in ("bodkin", "bolt") else "arrow")

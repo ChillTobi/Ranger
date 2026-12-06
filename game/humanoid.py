@@ -266,7 +266,7 @@ LOOKS = {
                       vest=(0.30, 0.22, 0.15), hem=(0.24, 0.18, 0.12), fur_skirt=(0.44, 0.38, 0.30), tattoo=(0.10, 0.14, 0.22),
                       short_sleeves=True, short_tunic=True, big_boots=True, knife=True, bald=True, edgy=True,
                       fierce=True, brows=1.6,
-                      build=1.16, eyes=(0.36, 0.46, 0.54), eye_size=1.25, file="models/bjorn.glb"),
+                      build=1.16, eyes=(0.30, 0.48, 0.62), eye_size=1.35, iris=0.87, eye_turn=14.0, file="models/bjorn.glb"),
 }
 
 

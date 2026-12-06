@@ -11,7 +11,7 @@ from panda3d.core import (BitMask32, ColorBlendAttrib, NodePath, TransparencyAtt
                           LMatrix3f, LMatrix4f, LPoint3f, LQuaternionf, LVecBase3f, LVector3f,
                           OmniBoundingVolume, composeMatrix)
 
-from .items import ARROW_LENGTH, BOMB_FUSE, FIREBOMB_RAG, BOW_NOCK_Z, BowModel, ROD_LENGTH, bow_nock_y, make_item
+from .items import ARROW_LENGTH, BOMB_FUSE, FIREBOMB_RAG, BOW_NOCK_Z, BowModel, CrossbowModel, ROD_LENGTH, bow_nock_y, make_item
 from . import config as cfg
 from .mathutil import clamp, damp, ease_in, ease_in_out, ease_out, mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_translate, smoothstep
 from .meshgen import Mesh, card, ellipsoid, flame_cards, tube
@@ -522,6 +522,39 @@ POSES["spear"] = {
     "slash_c": _p(hand(R, (0.05, 0.58, -0.22), (-0.10, 0.80, -0.59), (0.30, 0.50, 0.81)), REST_L),
 }
 
+# the crossbow: where it is in the arms' space (position; heading, pitch, roll) carried ready, aimed (the
+# eye looks along the top of its stock), tipped nose down to span it (the foot in the stirrup), and lowered for
+# a sprint. The hands go where it is: the right on its grip (GRIP_R), the left under the fore-stock at
+# XBOW_LEFT (crossbow frame)
+XBOW_VIEW = dict(
+    idle=((0.15, 0.44, -0.235), (4.0, 4.0, -8.0)),
+    aim=((0.0, 0.30, -0.150), (0.0, 3.5, 0.0)),
+    span=((0.12, 0.52, -0.300), (14.0, -24.0, -16.0)),
+    sprint=((0.20, 0.28, -0.30), (16.0, -16.0, -22.0)),
+)
+XBOW_LEFT = (0.0, 0.265, -0.010)
+POSES["crossbow"] = {"idle": _p(REST_R, REST_L), "sprint": _p(REST_R, REST_L), "block": _p(REST_R, REST_L)}
+
+
+def _xbow_hands(m):
+    """The hands on the crossbow placed by matrix m: the right in its grip, the left under the fore-stock."""
+    inv = LMatrix4f(GRIP_R)
+    inv.invertInPlace()
+    h = inv * m
+    q = LQuaternionf()
+    q.setFromMatrix(h.getUpper3())
+    right = HandPose(LVector3f(h.getRow3(3)), q, 1.0, 1.0)
+    fwd, up, side = m.xformVec(LVector3f(0, 1, 0)), m.xformVec(LVector3f(0, 0, 1)), m.xformVec(LVector3f(1, 0, 0))
+    t = fwd * 0.9 + up * 0.15
+    t.normalize()
+    k = up * -0.96 - side * 0.25
+    k = k - t * k.dot(t)
+    k.normalize()
+    p = LVector3f(m.xformPoint(LPoint3f(*XBOW_LEFT)))
+    pos = p - k * 0.064 - t.cross(k) * 0.031
+    return right, hand(L, pos, t, k, 0.85, 0.7)
+
+
 # attack animations: (time 0..1, pose name, easing into this key)
 ANIMS = {
     "slash": [(0.0, "idle", None), (0.36, "slash_a", ease_out), (0.56, "slash_b", ease_in), (0.72, "slash_c", ease_out),
@@ -575,6 +608,11 @@ class ViewModel:
                        "javelin": make_item(gfx, "javelin", self.root), "bomb": make_item(gfx, "bomb", self.root),
                        "firebomb": make_item(gfx, "firebomb", self.root)}
         self.shields = {k: make_item(gfx, k, self.root) for k in SHIELDS_SEEN}
+        self.xbow = CrossbowModel(gfx, self.root)
+        self.xbow.node.hide()
+        self.xbow_span = 0.0                # 0 slack .. 1 spanned (set by the player)
+        self.xbow_bolt = False              # a bolt lies on it
+        self.xbow_at = None                 # where it is now: [position, hpr]
         self.shield = None                  # the shield on the left arm (None: none, or not with this weapon)
         self.guard = 0.0                    # 0 carried low .. 1 held up
         self.stick_key = "rabbit_stick"     # which rabbit stick is in the hand: bound with hide or not
@@ -726,6 +764,10 @@ class ViewModel:
             self.bow.node.show()
         else:
             self.bow.node.hide()
+        if weapon == "crossbow":
+            self.xbow.node.show()
+        else:
+            self.xbow.node.hide()
 
     def _eval(self, weapon, state, t, draw):
         """Target hand poses for a weapon state."""
@@ -836,6 +878,30 @@ class ViewModel:
         pl = self.cur_l.copy()
         pr.pos += off
         pl.pos += off
+
+        # ---- the crossbow: placed by itself, the hands on it
+        if wpn == "crossbow":
+            v = XBOW_VIEW
+            if state == "span":
+                w = smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.84, 1.0, t))
+                tgt = [_lerp3(v["idle"][i], v["span"][i], w) for i in range(2)]
+            else:
+                a = ease_in_out(clamp(draw, 0.0, 1.0))
+                tgt = [_lerp3(v["idle"][i], v["aim"][i], a) for i in range(2)]
+            if self.sprint_w > 0.01:
+                tgt = [_lerp3(tgt[i], v["sprint"][i], self.sprint_w) for i in range(2)]
+            if self.xbow_at is None:
+                self.xbow_at = [list(tgt[0]), list(tgt[1])]
+            kx = 1.0 - math.exp(-dt * 16.0)
+            self.xbow_at = [_lerp3(self.xbow_at[i], tgt[i], kx) for i in range(2)]
+            m = LMatrix4f()
+            p_ = self.xbow_at[0]
+            composeMatrix(m, LVecBase3f(1, 1, 1), LVecBase3f(0, 0, 0), LVecBase3f(*self.xbow_at[1]),
+                          LVecBase3f(p_[0] + off[0], p_[1] + off[1], p_[2] + off[2]))
+            self.xbow.node.setMat(m)
+            self.xbow.set_span(self.xbow_span)
+            self.xbow.show_bolt(self.xbow_bolt)
+            pr, pl = _xbow_hands(m)
 
         # ---- the shield: the left hand goes where the arm carries it or holds it up
         self.guard = damp(self.guard, 1.0 if (shield and state == "block") else 0.0, 16.0, dt)
@@ -1002,3 +1068,7 @@ class ViewModel:
     def punch(self, amount=1.0):
         """A short recoil of the arms (bow release, parry impact)."""
         self.kick = max(self.kick, amount)
+
+
+def _lerp3(a, b, t):
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
