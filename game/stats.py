@@ -903,9 +903,17 @@ FIRE_ARROW = dict(
 # (`attack_wait` seconds between two blows). His blows they ward off (`parry_time` seconds of guard) or
 # spring away from (`dodge_time` seconds at `dodge_speed`), as often as FIGHT says. While he aims his
 # bow at them they do not come straight on (`weave` degrees off, to and fro).
-FOOTWORK = dict(engage=1.9, keep=0.55, side_speed=1.15, in_speed=1.5, circle=(0.9, 2.4), attack_wait=(0.5, 1.6),
+# (the user, 2026-12-06: they still hesitated too long in front of him: they step in sooner now)
+FOOTWORK = dict(engage=1.9, keep=0.45, side_speed=1.15, in_speed=1.7, circle=(0.9, 2.4), attack_wait=(0.25, 0.85),
                 parry_time=0.55, dodge_time=0.32, dodge_speed=4.2, weave=30.0, weave_time=0.7)
 # how often they ward off a blow, and how often they spring away from one: (parry, dodge), by who they are
+# How far the tower's bandits (and the orcs) follow the ranger from their post before they give up, and how
+# long they go on after they have lost sight of him (the user, 2026-12-06: they gave up too soon)
+CHASE = dict(leash=220.0, lost=18.0)
+# The brute: no footwork, he comes straight on and strikes as soon as he can (`pause` seconds between his
+# blows, against 0.25 .. 0.75 for the others); a round shield on his left arm stops an arrow or a thrown
+# thing from in front of him (within `shield_arc` degrees) once in so many (`shield_arrow`)
+BRUTE = dict(pause=(0.05, 0.25), shield_arc=70.0, shield_arrow=0.45)
 FIGHT = dict(bandit=(0.25, 0.10), cutthroat=(0.22, 0.20), brute=(0.15, 0.05), orc=(0.30, 0.08), scout=(0.52, 0.20))
 # a blunt blow from behind (a thrown rabbit stick, a blunt arrow): how long a man lies senseless, and how
 # long one who is after the ranger, or who wears a helmet (see HELMETS), is held up instead
