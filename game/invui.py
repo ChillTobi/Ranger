@@ -327,7 +327,7 @@ class InventoryScreen:
         can_use = (kind in ("weapon", "food", "tool", "bottle", "blanket", "wood", "remedy", "trap", "rocket") and item != "pot") \
             or kind in WEARABLE or (kind == "ammo" and not (in_quiver and item == p.nocked()))
         text = {"weapon": "Wield" if held != g.player.weapon else "Put away",
-                "food": "Eat" if item not in ("potion", "rose_tea", "moon_ward") else "Drink",
+                "food": "Eat" if item not in ("potion", "rose_tea", "moon_ward", "wine", "ale_bottle", "ale_mug") else "Drink",
                 "tool": "Take in hand" if held != g.player.weapon else "Put away",
                 "bottle": "Drink", "blanket": "Sleep", "wood": "Lay a fire", "trap": "Set it up", "rocket": "Set it in the ground",
                 "remedy": "Drink" if item in ("antidote", "acorn_brew") else "Use"}.get(kind, "Use")

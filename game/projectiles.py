@@ -4,7 +4,7 @@ import math
 from panda3d.core import LPoint3f, LQuaternionf, LVector3f
 
 from . import config as cfg
-from .items import ARROW_LENGTH, BOMB_FUSE, make_item
+from .items import ARROW_LENGTH, BOMB_FUSE, FIREBOMB_RAG, make_item
 from .mathutil import heading_vec
 from .stats import ARROW_KEEP, BLOOD, BLUNT, BODKIN, BOMB, CRIT, FIRE_ARROW, KNOCK, NOISE, SNEAK_HIT, STICK, spear_after
 
@@ -18,7 +18,8 @@ class Arrow:
 
 class Bomb:
     """A thrown bomb: it flies, bounces, rolls, and bursts when its fuse has burnt down."""
-    __slots__ = ("x", "y", "z", "vx", "vy", "vz", "node", "owner", "origin", "fuse", "rolling", "turn", "spark")
+    __slots__ = ("x", "y", "z", "vx", "vy", "vz", "node", "owner", "origin", "fuse", "rolling", "turn", "spark",
+                 "kind")
 
 
 BOMB_R = 0.055          # (the pot's radius: it rests on the ground this high)
@@ -40,8 +41,9 @@ class Projectiles:
         self.bombs = []
 
     # ------------------------------------------------------------------ the bomb
-    def throw_bomb(self, origin, direction, speed, owner):
-        """A bomb leaves the hand, its fuse burning: it bursts BOMB["fuse"] seconds from now."""
+    def throw_bomb(self, origin, direction, speed, owner, kind="bomb"):
+        """A bomb leaves the hand, its fuse burning: it bursts BOMB["fuse"] seconds from now. An incendiary
+        bomb (kind "firebomb") has no fuse: it shatters where it strikes (see _shatter)."""
         dx, dy, dz = direction
         ln = math.sqrt(dx * dx + dy * dy + dz * dz) or 1.0
         b = Bomb()
@@ -49,11 +51,12 @@ class Projectiles:
         b.vx, b.vy, b.vz = dx / ln * speed, dy / ln * speed, dz / ln * speed
         b.owner = owner
         b.origin = tuple(origin)
-        b.fuse = BOMB["fuse"]
+        b.fuse = BOMB["fuse"] if kind == "bomb" else 20.0
+        b.kind = kind
         b.rolling = False
         b.turn = LQuaternionf()
         b.spark = 0.0
-        b.node = make_item(self.game.gfx, "bomb", self.root)
+        b.node = make_item(self.game.gfx, kind, self.root)
         b.node.setPos(b.x, b.y, b.z)
         self.bombs.append(b)
         return b
@@ -99,6 +102,20 @@ class Projectiles:
                     if hit is not None and hit[1] == "water" or (z1 < water and game.world.terrain.height(x1, y1) < water - 0.05):
                         self._bomb_drowns(b, (x1, y1, water))
                         break
+                    if b.kind == "firebomb":
+                        # it shatters on whatever it strikes first: someone, a wall, the ground
+                        c = self._pot_strikes(b, (x1, y1, z1))
+                        if c is not None:
+                            self._shatter(b, (c.x, c.y, min(max(z1, c.z + 0.3), c.z + 1.6)), "creature", c)
+                            break
+                        if hit is not None and hit[1] != "ground":
+                            t = hit[0]
+                            at = (b.x + (x1 - b.x) * t, b.y + (y1 - b.y) * t, b.z + (z1 - b.z) * t)
+                            self._shatter(b, at, "wall", None)
+                            break
+                        if z1 - BOMB_R <= gz or hit is not None:
+                            self._shatter(b, (x1, y1, gz), "ground", None)
+                            break
                     if z1 - BOMB_R <= gz:
                         # the ground: it bounces, less each time, and then rolls
                         vn = b.vx * n[0] + b.vy * n[1] + b.vz * n[2]
@@ -130,8 +147,13 @@ class Projectiles:
                 continue
             b.node.setPos(b.x, b.y, b.z)
             b.node.setQuat(b.turn)
-            # the burning fuse spits sparks
-            tip = b.node.getMat(game.render).xformPoint(LPoint3f(*BOMB_FUSE))
+            # the burning fuse spits sparks (the rag of an incendiary bomb burns with a flame)
+            tip = b.node.getMat(game.render).xformPoint(LPoint3f(*(BOMB_FUSE if b.kind == "bomb" else FIREBOMB_RAG)))
+            if b.kind == "firebomb":
+                for _ in range(2):
+                    fx_ = game.effects
+                    fx_.glow.spawn((tip[0], tip[1], tip[2]), (game.rng.gauss(0.0, 0.3), game.rng.gauss(0.0, 0.3), 0.8),
+                                   game.rng.uniform(0.05, 0.09), (1.0, 0.55, 0.15, 0.9), 0.18, -0.5, 0.5, -0.1)
             fx = game.effects
             fx.glow.spawn((tip[0], tip[1], tip[2]), (0.0, 0.0, 0.0), 0.06, (1.0, 0.6, 0.2, 0.8), max(dt, 0.001) * 1.5)
             b.spark -= dt
@@ -175,6 +197,50 @@ class Projectiles:
         b.z = phys.ground(x1, y1, b.z + 0.4) + BOMB_R
         b.vz = 0.0
 
+    def _pot_strikes(self, b, to):
+        """Does the incendiary bomb on its way from where it is to `to` strike a creature? (Not its thrower.)"""
+        game = self.game
+        dx, dy, dz = to[0] - b.x, to[1] - b.y, to[2] - b.z
+        ln = math.sqrt(dx * dx + dy * dy + dz * dz)
+        if ln < 1e-6:
+            return None
+        d = (dx / ln, dy / ln, dz / ln)
+        best, best_t = None, 1e9
+        for c in game.creatures.all:
+            if c.removed or not c.alive or c is b.owner:
+                continue
+            if abs(c.x - b.x) > ln + 3.0 or abs(c.y - b.y) > ln + 3.0:
+                continue
+            h = c.ray_hit((b.x, b.y, b.z), d, ln + BOMB_R, BOMB_R)
+            if h is not None and h[0] < best_t:
+                best, best_t = c, h[0]
+        return best
+
+    def _shatter(self, b, pos, where, target):
+        """The incendiary bomb shatters: glass, a whoosh, and the oil burns (firepools.py)."""
+        game = self.game
+        if b in self.bombs:
+            self.bombs.remove(b)
+        b.node.removeNode()
+        game.sound.play("glass_break", 1.0, pos)
+        game.sound.play("ignite", 1.0, pos)
+        fx = game.effects
+        fx.burst("spark", pos, (0.0, 0.0, 1.0), 1.4)
+        for _ in range(8):
+            fx.glow.spawn(pos, (game.rng.gauss(0.0, 2.0), game.rng.gauss(0.0, 2.0), game.rng.uniform(0.5, 2.5)),
+                          game.rng.uniform(0.15, 0.3), (1.0, 0.6, 0.2, 0.9), game.rng.uniform(0.2, 0.4), -0.5, 2.0, 0.4)
+        oil = game.fires_oil
+        if where == "creature":
+            oil.ignite(target, b.owner, b.origin, direct=True)
+            if b.owner is game.player and not target.spared:
+                game.on_player_hit(target, not target.alive, None)
+            oil.ground((target.x, target.y, target.z), b.owner, r=1.0)        # (what runs off it burns at its feet)
+        elif where == "wall":
+            oil.wall(pos, (b.vx, b.vy, b.vz), b.owner)
+        else:
+            oil.ground(pos, b.owner)
+        game.creatures.hear_noise(pos[0], pos[1], pos[2], 30.0)
+
     def _bomb_drowns(self, b, pos):
         """Into the water: the fuse goes out with a hiss, and it sinks."""
         game = self.game
@@ -185,7 +251,8 @@ class Projectiles:
         game.sound.play("splash", 0.6, pos, 1.2)
         game.sound.play("sizzle", 0.6, pos, 1.4)
         if b.owner is game.player:
-            game.message("The bomb falls into the water and the fuse goes out.")
+            game.message("The bomb falls into the water and the fuse goes out." if b.kind == "bomb" else
+                         "The bottle falls into the water and the rag goes out.")
 
     def explode(self, b, pos):
         """The bomb bursts: it wounds all within BOMB["radius"] (less the further off, and less behind a
@@ -210,7 +277,7 @@ class Projectiles:
             return BOMB["damage"] * f
 
         for c in list(game.creatures.all):
-            if c.removed or not c.alive:
+            if c.removed or not c.alive or c.spared:
                 continue
             cz = c.z + 0.6
             d = max(0.0, math.sqrt((c.x - x) ** 2 + (c.y - y) ** 2 + (cz - z) ** 2) - c.radius)

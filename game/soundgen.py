@@ -583,6 +583,52 @@ def sizzle(rng, i):
     return out
 
 
+def glass_break(rng, i):
+    """A bottle shattering: a sharp crack, then the bright tinkle of shards falling."""
+    n = secs(0.9)
+    t = times(n)
+    out = hiss(rng, n, 2000.0, 11000.0, -1.0) * strike(n, 0.02, 0.0004) * 1.6
+    out += ring(rng, n, (2900.0 + 100.0 * i, 4300.0, 6100.0, 7900.0), (0.05, 0.035, 0.025, 0.02), (0.5, 0.4, 0.3, 0.25))
+    for k in range(14):
+        at = rng.uniform(0.04, 0.6)
+        m = secs(0.06)
+        f = rng.uniform(3500.0, 9000.0)
+        put(out, ring(rng, m, (f, f * 1.47), (0.012, 0.008), (1.0, 0.5)), at, rng.uniform(0.15, 0.45) * (1.0 - at))
+    out += hiss(rng, n, 200.0, 1500.0) * strike(n, 0.04) * 0.5
+    return out
+
+
+def ignite(rng, i):
+    """Oil catching fire: a soft, deep whoomp, and the roar of the flames rising out of it."""
+    n = secs(1.3)
+    t = times(n)
+    u = np.arange(n) / n
+    whoomp = hiss(rng, n, 50.0, 400.0) * (1.0 - np.exp(-t / 0.03)) * np.exp(-t / 0.25) * 1.4
+    roar = hiss(rng, n, 300.0, 3500.0, -2.0) * swell(n, 0.25, 1.2) * 0.6
+    roar *= 0.7 + 0.3 * hiss(rng, n, 5.0, 25.0)
+    return (whoomp + roar) * _edge((1.0 - u) / 0.4)
+
+
+def scream(rng, i):
+    """Someone burning: a long, raw cry of pain, breaking at its height, then another, shorter."""
+    out = np.zeros(secs(1.9))
+    at = 0.0
+    for k, (dur, top) in enumerate(((rng.uniform(0.75, 1.0), 1.0), (rng.uniform(0.4, 0.6), 0.85))):
+        n = secs(dur)
+        u = np.arange(n) / n
+        f0 = rng.uniform(300.0, 360.0) * top
+        f = f0 * (0.8 + 0.45 * np.sin(np.pi * np.minimum(1.0, u * 1.4)) ** 0.7)
+        f *= 1.0 + 0.04 * np.sin(TAU * 7.0 * times(n)) + 0.03 * _wander(rng, n, 30.0, 1.0)
+        src = _folds(f, 0.45)
+        src = src * (1.0 - 0.35 * (np.floor(np.cumsum(f) / SR) % 2.0))          # the voice breaks, rough
+        src += hiss(rng, n, 800.0, 6000.0, -2.0) * rms(src) * 0.45
+        v = _tract(src, [(850.0, 110.0), (1250.0, 140.0), (2900.0, 220.0), (3800.0, 300.0)])
+        env = _edge(u / 0.08) * _edge((1.0 - u) / 0.35)
+        put(out, v * env, at, 1.0 - 0.2 * k)
+        at += dur + rng.uniform(0.08, 0.18)
+    return far(rng, out[:secs(at)], 0.18, 0.5)
+
+
 def firework(rng, i):
     """A fireworks rocket bursting high up: a hard, round bang, its echo rolling off the hills, and after it
     the crackle of the stars."""
@@ -1589,6 +1635,7 @@ SOUNDS = (
     ("splash", 2, splash, False), ("pickup", 3, pickup, False), ("coins", 2, coins, False), ("eat", 2, eat, False),
     ("drink", 1, drink, False), ("chest", 1, chest, False), ("sizzle", 1, sizzle, False),
     ("blast", 2, blast, False),
+    ("glass_break", 3, glass_break, False), ("ignite", 2, ignite, False), ("scream", 4, scream, False),
     ("firework", 3, firework, False), ("rocket_launch", 2, rocket_launch, False), ("rocket_fuse", 2, rocket_fuse, False),
     ("whet", 1, whet, False),
     ("ui_click", 1, ui_click, False), ("ui_open", 2, ui_open, False), ("drum", 1, drum, False),

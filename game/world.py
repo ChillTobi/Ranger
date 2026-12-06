@@ -115,6 +115,7 @@ class World:
         blanket = make_item(gfx, "blanket_flat", self.root)
         blanket.setPos(bx, by, bz + 0.035)
         blanket.setH(byaw + 180.0)
+        self.stranger_blanket = blanket             # (the ranger may take it: then the fur lies bare)
         veg.colliders.extend(f.collider for f in self.fires)
         (ax, ay, az), (bx, by, bz) = lm.cave_dark
         gfx.set_input("u_cave_a", LVecBase4f(ax, ay, az, 6.6))

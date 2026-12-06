@@ -273,6 +273,29 @@ ITEMS = {
     "potassium": dict(name="Potassium salt", plural="Potassium salt", kind="stuff", stack=20, value=5,
                       desc="Saltpetre: white, bitter crystals scraped off the walls of stables and from dung pits. "
                            "With charcoal and sulfur it makes black powder. Garrick sells it too."),
+    # ---- oil, bottles, ale and wine, and the incendiary bomb (the user's wish, 2026-12-06)
+    "oil": dict(name="Lamp oil", plural="Lamp oil", kind="stuff", stack=20, value=4,
+                desc="Thick, yellow oil pressed from seed, in a little clay flask. It burns long and hot, and "
+                     "it does not wash off. Garrick sells it."),
+    "bottle_empty": dict(name="Empty bottle", plural="Empty bottles", kind="stuff", stack=10, value=2,
+                         desc="A bottle of green glass, thick and a little crooked. Empty; but something can be "
+                              "put in it."),
+    "wine": dict(name="Bottle of wine", plural="Bottles of wine", kind="food", stack=6, value=9, heal=8, time=10,
+                 stamina=25, water=15, buff=("tough", 0.9, 90.0), leaves="bottle_empty",
+                 desc="Dark red wine from the south, its cork sealed with wax. It warms, and for a while blows "
+                      "hurt a little less. The bottle is kept."),
+    "ale_bottle": dict(name="Bottle of ale", plural="Bottles of ale", kind="food", stack=6, value=5, heal=5, time=8,
+                       stamina=35, water=30, leaves="bottle_empty",
+                       desc="Brown ale in a stoneware bottle: bitter, strong, and it quenches thirst. Gives "
+                            "stamina back. The bottle is kept."),
+    "ale_mug": dict(name="Mug of ale", plural="Mugs of ale", kind="food", stack=4, value=4, heal=4, time=6,
+                    stamina=30, water=35,
+                    desc="A wooden tankard of ale with the foam standing over the rim. Drink it before it goes "
+                         "flat."),
+    "firebomb": dict(name="Incendiary bomb", plural="Incendiary bombs", kind="weapon", stack=5, value=16,
+                     desc="A bottle of oil with a linen rag stuffed in its neck. Hold the right mouse button to "
+                          "light the rag, let go to throw: it shatters where it strikes and the oil burns there "
+                          "for eight seconds; on a wall it runs down burning. Whoever it strikes is set alight."),
     # ---- fireworks (the user's wish, 2026-12-06)
     "black_powder": dict(name="Black powder", plural="Black powder", kind="stuff", stack=20, value=5,
                          desc="Charcoal, sulfur and saltpetre, ground fine and mixed: a grey-black powder that "
@@ -381,6 +404,16 @@ BOMB = dict(fuse=3.0, aim_time=0.7, speed=(8.0, 11.6), spread=(6.0, 1.5), stam=6
                                            # ground, a little more from the height of the hand)
             bounce=(0.45, 0.30), roll=2.2,
             radius=6.0, damage=95.0, edge=0.15, fear=60.0, noise=90.0)
+
+
+# The incendiary bomb (firepools.py): thrown as the bomb is (BOMB: aim, speed, spread), but it has no fuse:
+# it shatters where it strikes. Its oil burns `burn` seconds, in a pool `radius` metres across the middle; on
+# a wall it runs down to the foot in `run` seconds. Who is in the fire catches it: burns `catch` (health a
+# second, seconds); a direct hit does `impact` and burns `direct`. Of those set alight, `panic` of them
+# lose their heads (people scream and run about wildly, beasts bolt). The ranger in it loses `player`
+# health a second. Its light: `light`, reaching `light_radius` metres; beasts within `fear` metres run.
+FIREBOMB = dict(burn=8.0, radius=1.6, run=0.8, catch=(6.0, 6.0), impact=10.0, direct=(8.0, 8.0), panic=0.8,
+                player=10.0, light=2.2, light_radius=14.0, fear=40.0, scream=(1.2, 2.2))
 
 
 # The fireworks rocket (rockets.py): set into the ground `sink` metres deep, leaning up to `tilt` degrees; the
@@ -554,7 +587,9 @@ BOW = dict(
     quick_time=0.20,            # seconds a snap shot takes
     speed=(22.0, 30.0, 43.0),   # arrow speed in m/s = a + b * draw + c * draw^3  (full draw: a + b + c)
     damage=(14.0, 44.0),        # damage = a + b * draw
-    zero=20.0,                  # metres: the arrow's arc passes through the point under the crosshair this far off
+    zero=20.0,                  # (no longer used for the bow's aim: see sight)
+    sight=80.0,                 # metres: what is under the crosshair nearer than this, the arc passes through; with
+                                # nothing there (the sky) the arrow leaves along the crosshair and drops under it
 )
 # What can be done to the bow, once each (see the recipes "bow_backing" and "bow_string"): a hide
 # glued on its back makes it stronger (arrows strike harder and fly faster), a reinforced string
@@ -801,6 +836,8 @@ RECIPES = dict(
                     where="craft", known=True),
     bomb=dict(name="Bomb", needs=dict(charcoal=1, sulfur=1, potassium=2, cloth=1, resin=1), gives=("bomb", 1),
               where="craft", known=True),
+    firebomb=dict(name="Incendiary bomb", needs=dict(bottle_empty=1, oil=2, cloth=1), gives=("firebomb", 1),
+                  where="craft", known=True),
     black_powder=dict(name="Black powder", needs=dict(charcoal=1, sulfur=1, potassium=1), gives=("black_powder", 1),
                       where="craft", known=True),
     rocket=dict(name="Fireworks rocket", needs=dict(wood=1, black_powder=3), gives=("rocket", 1), where="craft",
@@ -1115,7 +1152,8 @@ TRADERS = dict(
                         ("pot", 1, 25), ("rod", 1, 15), ("potato", 10, 2), ("oat", 8, 2), ("carrot", 8, 2),
                         ("whetstone", 1, 12), ("shield_buckler", 1, 35), ("shield_round", 1, 55),
                         ("shield_kite", 1, 85), ("boots", 1, 30), ("cloak", 1, 28), ("feather", 12, 1), ("wire", 6, 3),
-                        ("sulfur", 6, 9), ("potassium", 8, 8), ("iron_tip", 12, 4))),
+                        ("sulfur", 6, 9), ("potassium", 8, 8), ("iron_tip", 12, 4), ("oil", 8, 4),
+                        ("bottle_empty", 4, 2), ("wine", 3, 9), ("ale_bottle", 4, 5), ("ale_mug", 3, 4))),
     mira=dict(title="Mira's basket",
               stock=(("potion", 3, 12), ("herb", 6, 4), ("yarrow", 4, 3), ("cloth", 8, 3), ("bandage", 1, 10),
                      ("antidote", 1, 14), ("herb_bag", 1, 30), ("honey", 3, 6))),
@@ -1128,9 +1166,10 @@ TRADERS = dict(
 # she brews again, one potion every so many hours of the game's day
 SELENE = dict(heal_price=12, hex_price=18, hex=(1.4, 300.0), cast=2.2, brew_hours=3.0)
 # what lies in the tower's chest
-CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1), ("wire", 2))
+CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1), ("wire", 2), ("wine", 1),
+         ("ale_bottle", 2), ("oil", 2))
 # what lies in the ranger's own chest at the camp at the start
-CAMP_CHEST = (("bomb", 3), ("bodkin", 5), ("rocket", 5))
+CAMP_CHEST = (("bomb", 3), ("bodkin", 5), ("rocket", 5), ("firebomb", 5))
 
 # ====================================================================== Mira's day
 # (hours of the day; the sun rises at 6 and sets at 20)

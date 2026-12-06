@@ -16,13 +16,15 @@ from .skeleton import Skeleton
 # ---------------------------------------------------------------------------- definitions
 from .stats import ITEMS, STICKS, stick_left
 
-WEAPON_ORDER = ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick", "spear", "bomb")
+WEAPON_ORDER = ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick", "spear", "bomb",
+                "firebomb")
 WEAPON_NAMES = {"fist": "Fists", "knife": "Hunting knife", "axe": "Woodsman's axe", "bow": "Yew longbow",
                 "flare": "Flare", "striker": "Flint and steel", "rod": "Fishing rod", "pipe": "Pipe",
-                "stick": "Rabbit stick", "spear": "Throwing spear", "bomb": "Bomb"}
+                "stick": "Rabbit stick", "spear": "Throwing spear", "bomb": "Bomb",
+                "firebomb": "Incendiary bomb"}
 # what lies in the pack for each thing that can be taken in the hands (where the names differ)
 HELD_AS = {"flare": "flare", "burnt_stick": "flare", "firestriker": "striker", "rod": "rod", "pipe": "pipe",
-           "javelin": "spear", "javelin_worn": "spear", "javelin_dull": "spear", "bomb": "bomb"}
+           "javelin": "spear", "javelin_worn": "spear", "javelin_dull": "spear", "bomb": "bomb", "firebomb": "firebomb"}
 ROD_LENGTH = 1.75
 
 STEEL = (0.74, 0.76, 0.80, 1.0)
@@ -1761,6 +1763,12 @@ def build_rocket():
 
 
 ROCKET_FUSE = (0.006, 0.0, 0.455)
+FIREBOMB_RAG = (0.014, 0.0, 0.172)          # (the top of the rag in the incendiary bomb's neck: there it burns)
+
+
+def _bottle(name, r, h, colour):
+    """A bottle, a flask, a mug: from its model file (tools/models/bottles.py), else a plain stand-in."""
+    return _from_file(name, lambda: ellipsoid(r, r, h * 0.5, 12, 8, colour, (0.0, 0.0, h * 0.5)))
 ROCKET_NOZZLE = (0.0, 0.0, 0.50)
 
 
@@ -1800,6 +1808,13 @@ def build_vent():
 
 BUILDERS = {
     "rocket": build_rocket, "black_powder": build_black_powder,
+    "oil": lambda: _bottle("oil", 0.04, 0.15, (0.66, 0.44, 0.28, 1.0)),
+    "bottle_empty": lambda: _bottle("bottle_empty", 0.04, 0.26, (0.20, 0.42, 0.22, 1.0)),
+    "wine": lambda: _bottle("wine", 0.04, 0.27, (0.10, 0.12, 0.08, 1.0)),
+    "ale_bottle": lambda: _bottle("ale_bottle", 0.047, 0.2, (0.42, 0.26, 0.13, 1.0)),
+    "ale_mug": lambda: _bottle("ale_mug", 0.05, 0.14, (0.50, 0.34, 0.18, 1.0)),
+    "firebomb": lambda: _from_file("firebomb", lambda: ellipsoid(0.04, 0.04, 0.13, 12, 8, (0.2, 0.4, 0.2, 1.0),
+                                                                 (0.0, 0.0, 0.0))),
     "bomb": build_bomb, "charcoal": build_charcoal, "sulfur": build_sulfur, "potassium": build_potassium,
     "vent": build_vent, "bodkin": build_bodkin, "iron_tip": build_iron_tip,
     "spear": build_spear, "horn": build_horn, "goat_hide": lambda: build_pelt(kind="goat"),
@@ -1855,6 +1870,8 @@ GROUND_POSE = {
     "bodkin": ((15, 0, 0), 0.012), "iron_tip": ((30, 0, 0), 0.006),
     "shield_buckler": ((0, 90, 0), 0.040), "shield_round": ((0, 90, 0), 0.042), "shield_kite": ((0, 90, 0), 0.050),
     "rocket": ((0, 90, 0), 0.023), "black_powder": ((0, 0, 0), 0.0),
+    "oil": ((0, 0, 0), 0.0), "ale_mug": ((0, 0, 0), 0.0), "bottle_empty": ((20, 90, 0), 0.040),
+    "wine": ((20, 90, 0), 0.041), "ale_bottle": ((20, 90, 0), 0.047), "firebomb": ((20, 90, 0), 0.040),
     "bomb": ((0, 0, 0), 0.052), "charcoal": ((0, 0, 0), 0.0), "sulfur": ((0, 0, 0), 0.0), "potassium": ((0, 0, 0), 0.0),
     "rope": ((0, 0, 0), 0.0), "trap": ((0, 0, 0), 0.0), "trap3": ((0, 0, 0), 0.0), "trap2": ((0, 0, 0), 0.0),
     "trap1": ((0, 0, 0), 0.0), "trap_fallen": ((0, 0, 0), 0.0), "meat_bait": ((0, 0, 0), 0.0),
@@ -1903,6 +1920,8 @@ ICON_POSE = {
     "shield_buckler": ((160, 0, 0), 0, 0.84), "shield_round": ((160, 0, 0), 0, 0.88),
     "shield_kite": ((160, 0, 0), 0, 0.90),
     "rocket": ((0, 0, 0), -40, 0.96), "black_powder": ((0, 40, 0), 0, 0.70),
+    "oil": ((0, 12, 0), 0, 0.80), "bottle_empty": ((0, 10, 0), 0, 0.92), "wine": ((0, 10, 0), 0, 0.92),
+    "ale_bottle": ((0, 10, 0), 0, 0.84), "ale_mug": ((30, 12, 0), 0, 0.84), "firebomb": ((0, 10, 0), -18, 0.94),
     "bomb": ((0, 16, 0), 0, 0.82), "charcoal": ((0, 40, 0), 0, 0.72), "sulfur": ((0, 40, 0), 0, 0.70),
     "potassium": ((0, 20, 0), 0, 0.74),
     "horn": ((0, 70, 0), -30, 0.84), "goat_hide": ((0, 74, 0), 0, 0.84), "silver_ore": ((0, 46, 0), 0, 0.60),

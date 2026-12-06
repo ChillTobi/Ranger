@@ -156,6 +156,7 @@ def newest():
 def apply(game, data):
     """Put a freshly reset world into the saved state."""
     game.flags = dict(data.get("flags", {}))
+    game.stranger_bed.sync()
     game.marks = [[float(m[0]), float(m[1])] for m in data.get("marks", []) if len(m) == 2]
     game.clock = float(data.get("clock", 0.0))
     fixed = [f for f in game.world.fires if not f.own]
