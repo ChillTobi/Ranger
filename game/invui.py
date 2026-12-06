@@ -284,7 +284,7 @@ class InventoryScreen:
         kinds = {"weapon": "Weapon", "ammo": "Ammunition", "food": "Food and remedies", "loot": "Goods",
                  "coin": "Coin", "tool": "Tool", "bottle": "Drink", "armor": "Armour", "amulet": "Amulet",
                  "boots": "Boots", "cloak": "Cloak", "shield": "Shield", "blanket": "Gear", "wood": "Firewood", "stuff": "Supplies",
-                 "bait": "Bait", "remedy": "Remedy", "trap": "Trap"}
+                 "bait": "Bait", "remedy": "Remedy", "trap": "Trap", "rocket": "Fireworks"}
         worn = WORN0 <= i < BELT0
         on_belt = i >= BELT0
         in_quiver = i >= QUIVER0
@@ -324,12 +324,12 @@ class InventoryScreen:
         if on_belt and i < QUICK0:
             stats.append("What is on the belt cannot be dropped")
         self.d_stats.setText("     ".join(stats))
-        can_use = (kind in ("weapon", "food", "tool", "bottle", "blanket", "wood", "remedy", "trap") and item != "pot") \
+        can_use = (kind in ("weapon", "food", "tool", "bottle", "blanket", "wood", "remedy", "trap", "rocket") and item != "pot") \
             or kind in WEARABLE or (kind == "ammo" and not (in_quiver and item == p.nocked()))
         text = {"weapon": "Wield" if held != g.player.weapon else "Put away",
                 "food": "Eat" if item not in ("potion", "rose_tea", "moon_ward") else "Drink",
                 "tool": "Take in hand" if held != g.player.weapon else "Put away",
-                "bottle": "Drink", "blanket": "Sleep", "wood": "Lay a fire", "trap": "Set it up",
+                "bottle": "Drink", "blanket": "Sleep", "wood": "Lay a fire", "trap": "Set it up", "rocket": "Set it in the ground",
                 "remedy": "Drink" if item in ("antidote", "acorn_brew") else "Use"}.get(kind, "Use")
         if kind in WEARABLE:
             text = "Take off" if worn else "Put on"
@@ -414,7 +414,7 @@ class InventoryScreen:
         elif kind == "weapon" or item in ("firestriker", "rod", "pipe"):
             w = HELD_AS.get(item, item)
             p.select("fist" if p.weapon == w else w)
-        elif kind in ("food", "tool", "bottle", "blanket", "wood", "remedy", "trap"):
+        elif kind in ("food", "tool", "bottle", "blanket", "wood", "remedy", "trap", "rocket"):
             p.use_item(item)
             if g.state != "inventory":
                 return                          # the blanket, a fire, a trap: the pack was closed for it

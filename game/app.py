@@ -391,6 +391,8 @@ class Game(ShowBase):
         from .traps import Traps, TrapTalk
         self.traps = Traps(self)
         self.trap_talk = TrapTalk(self)
+        from .rockets import Rockets
+        self.rockets = Rockets(self)
         self.eagle = WoundedEagle(self)
         self.shore = Shore(self)
         from .target import Target
@@ -835,8 +837,13 @@ class Game(ShowBase):
         """Set a trap from the pack on the ground before the ranger."""
         return self.traps.set_up(item)
 
+    def set_rocket(self, item):
+        """Set a fireworks rocket from the pack into the ground before the ranger."""
+        return self.rockets.set_up(item)
+
     def _reset_world(self):
         self.traps.clear()
+        self.rockets.clear()
         self.holders.reset()
         self.contest.reset()
         for fire in list(self.own_fires):
@@ -1712,6 +1719,7 @@ class Game(ShowBase):
                     self.message("The fire has burnt down." if fire.own else "The fire at the old fire place has burnt down.")
         self._cold_fires(dt)
         self.traps.update(dt)
+        self.rockets.update(dt)
         self.holders.update(dt)
         self.smoke_t -= dt
         if self.smoke_t <= 0.0:
@@ -1899,6 +1907,9 @@ class Game(ShowBase):
         for t in self.traps.all:
             if abs(t.pos[0] - ex) < 4.0 and abs(t.pos[1] - ey) < 4.0:
                 consider(t)
+        for r in self.rockets.all:
+            if r.state == "set" and abs(r.pos[0] - ex) < 4.0 and abs(r.pos[1] - ey) < 4.0:
+                consider(r)
         for h in self.holders.all:
             if abs(h.pos[0] - ex) < 4.0 and abs(h.pos[1] - ey) < 4.0:
                 consider(h)

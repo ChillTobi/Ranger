@@ -1749,6 +1749,25 @@ def build_bomb():
 BOMB_FUSE = (0.030, 0.0, 0.118)
 
 
+def build_rocket():
+    """The fireworks rocket (models/rocket.glb, made in Blender by tools/models/rocket.py): upright, the foot of
+    its guide stick at the origin; the end of its fuse at ROCKET_FUSE, the foot of its tube at ROCKET_NOZZLE."""
+    def stand_in():
+        m = Mesh()
+        m.add_mesh(ellipsoid(0.02, 0.02, 0.13, 10, 6, (0.70, 0.10, 0.08, 1.0), (0.0, 0.0, 0.63)))
+        m.add_mesh(ellipsoid(0.006, 0.005, 0.33, 6, 4, (0.62, 0.48, 0.30, 1.0), (0.028, 0.0, 0.33)))
+        return m
+    return _from_file("rocket", stand_in)
+
+
+ROCKET_FUSE = (0.006, 0.0, 0.455)
+ROCKET_NOZZLE = (0.0, 0.0, 0.50)
+
+
+def build_black_powder():
+    return blob(0.03, 0.03, 0.012, seed=3, subdiv=1, rough=0.15, color=(0.14, 0.14, 0.15, 1.0))
+
+
 def build_bodkin():
     """A bodkin arrow: origin at the nock, flying towards +Y (tools/models/arrows.py)."""
     return _from_file("arrow_bodkin", build_arrow)
@@ -1780,6 +1799,7 @@ def build_vent():
 
 
 BUILDERS = {
+    "rocket": build_rocket, "black_powder": build_black_powder,
     "bomb": build_bomb, "charcoal": build_charcoal, "sulfur": build_sulfur, "potassium": build_potassium,
     "vent": build_vent, "bodkin": build_bodkin, "iron_tip": build_iron_tip,
     "spear": build_spear, "horn": build_horn, "goat_hide": lambda: build_pelt(kind="goat"),
@@ -1834,6 +1854,7 @@ for _i in STICKS:
 GROUND_POSE = {
     "bodkin": ((15, 0, 0), 0.012), "iron_tip": ((30, 0, 0), 0.006),
     "shield_buckler": ((0, 90, 0), 0.040), "shield_round": ((0, 90, 0), 0.042), "shield_kite": ((0, 90, 0), 0.050),
+    "rocket": ((0, 90, 0), 0.023), "black_powder": ((0, 0, 0), 0.0),
     "bomb": ((0, 0, 0), 0.052), "charcoal": ((0, 0, 0), 0.0), "sulfur": ((0, 0, 0), 0.0), "potassium": ((0, 0, 0), 0.0),
     "rope": ((0, 0, 0), 0.0), "trap": ((0, 0, 0), 0.0), "trap3": ((0, 0, 0), 0.0), "trap2": ((0, 0, 0), 0.0),
     "trap1": ((0, 0, 0), 0.0), "trap_fallen": ((0, 0, 0), 0.0), "meat_bait": ((0, 0, 0), 0.0),
@@ -1881,6 +1902,7 @@ ICON_POSE = {
     "bodkin": ((-90, 0, 0), -42, 0.92), "iron_tip": ((-90, 0, 0), -42, 0.80),
     "shield_buckler": ((160, 0, 0), 0, 0.84), "shield_round": ((160, 0, 0), 0, 0.88),
     "shield_kite": ((160, 0, 0), 0, 0.90),
+    "rocket": ((0, 0, 0), -40, 0.96), "black_powder": ((0, 40, 0), 0, 0.70),
     "bomb": ((0, 16, 0), 0, 0.82), "charcoal": ((0, 40, 0), 0, 0.72), "sulfur": ((0, 40, 0), 0, 0.70),
     "potassium": ((0, 20, 0), 0, 0.74),
     "horn": ((0, 70, 0), -30, 0.84), "goat_hide": ((0, 74, 0), 0, 0.84), "silver_ore": ((0, 46, 0), 0, 0.60),
