@@ -47,12 +47,13 @@ CZ = 1.668                  # the middle of the head (humanoid.py)
 WHO = dict(rayna="scout", nareen="scout2", garrick="hunter", mira="herbalist", lilly="lilly", oswin="elder",
            amara="farmwife", bram="farmer", tiko="farmboy",
            bandit="bandit", bandit_archer="bandit_archer", bandit_brute="bandit_brute", selene="witch",
-           ranger="ranger", ranger_f="ranger_f")
+           ranger="ranger", ranger_f="ranger_f", bjorn="barbarian")
 # what the looks do not say: a man's face and shoulders, an old one's, a grown woman's figure
 PEOPLE = dict(garrick=dict(male=True), oswin=dict(male=True, old=True), mira=dict(bust=True), amara=dict(bust=True),
               bram=dict(male=True, rolled=True), tiko=dict(rolled=True),
               bandit=dict(male=True), bandit_archer=dict(male=True), bandit_brute=dict(male=True),
-              selene=dict(bust=True), ranger=dict(male=True), ranger_f=dict(bust=True))
+              selene=dict(bust=True), ranger=dict(male=True), ranger_f=dict(bust=True),
+              bjorn=dict(male=True, muscle=True))
 
 # the parts, each with its own number (a vertex attribute, so the colours and weights know what a vertex is)
 TORSO, HEAD, LEG_L, LEG_R, ARM_L, ARM_R, HAIR, CUIRASS, SKIRT, EYE_L, EYE_R, LID_L, LID_R, BROW_L, BROW_R, \
@@ -210,7 +211,7 @@ def nose(p, male=False):
     return np.where(front, smax(y, shape, 0.0060), y)
 
 
-def sculpted_head(e, male=False, old=False, edgy=False):
+def sculpted_head(e, male=False, old=False, edgy=False, fierce=False):
     """The skull and the face, sculpted from one dense sphere by moving its points: the jaw narrowed and
     brought forward, cheekbones, brows and chin pushed out, the sockets of the eyes, the hollows under the
     cheekbones and under the lower lip pressed in, a groove along the line between the lips."""
@@ -242,8 +243,39 @@ def sculpted_head(e, male=False, old=False, edgy=False):
     nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
     below = np.clip(-u[:, 2], 0.0, 1.0)
     narrow = (0.14 if edgy else 0.20) if male else (0.26 if edgy else 0.30)
+    if fierce:
+        narrow = 0.06                                       # (Bjorn: a broad jaw)
     p[:, 0] = c[0] + (p[:, 0] - c[0]) * (1.0 - narrow * below ** 1.5)   # the jaw narrows
     p[:, 1] += 0.012 * below                                                   # ... and comes a little forward
+    if fierce:
+        # (Bjorn, the user: "still too round") a blocky skull and a broad square jaw: the head's section
+        # pushed from an ellipse towards a rounded square, at the sides and the back of the skull and all
+        # round the jaw, but not round the eyes (they stay where they sit)
+        q = (p - c) / np.array([rx, ry, rz])
+        a, b, z_ = np.abs(q[:, 0]), np.abs(q[:, 1]), q[:, 2]
+        n2 = np.sqrt(a * a + b * b) + 1e-9
+        n4 = (a ** 4 + b ** 4) ** 0.25 + 1e-9
+        w = np.maximum(np.clip((0.55 - q[:, 1]) / 0.30, 0.0, 1.0), np.clip((-z_ - 0.30) / 0.25, 0.0, 1.0))
+        k = 1.0 + 0.75 * (n2 / n4 - 1.0) * w
+        p[:, 0] = c[0] + (p[:, 0] - c[0]) * k
+        p[:, 1] = c[1] + (p[:, 1] - c[1]) * k
+        # ... and the jaw seen from the front: square at its angles, not tapering to the chin
+        jaw = np.clip((-z_ - 0.25) / 0.35, 0.0, 1.0)
+        a2, c2 = np.abs(q[:, 0]), np.abs(z_)
+        m2 = np.sqrt(a2 * a2 + c2 * c2) + 1e-9
+        m4 = (a2 ** 4 + c2 ** 4) ** 0.25 + 1e-9
+        kj = 1.0 + 0.6 * (m2 / m4 - 1.0) * jaw
+        p[:, 0] = c[0] + (p[:, 0] - c[0]) * kj
+        p[:, 2] = c[2] + (p[:, 2] - c[2]) * (1.0 + 0.35 * (m2 / m4 - 1.0) * jaw)
+        # ... and the crown: lower and flatter, square at its corners seen from the front and from the side
+        top = np.clip((z_ - 0.20) / 0.40, 0.0, 1.0) * np.clip((0.62 - q[:, 1]) / 0.25, 0.0, 1.0)   # (not the brow)
+        for i in (0, 1):
+            h = np.abs(q[:, i])
+            r2 = np.sqrt(h * h + z_ * z_) + 1e-9
+            r4 = (h ** 4 + z_ ** 4) ** 0.25 + 1e-9
+            kt = 1.0 + 0.55 * (r2 / r4 - 1.0) * top
+            p[:, i] = c[i] + (p[:, i] - c[i]) * kt
+        p[:, 2] = c[2] + (p[:, 2] - c[2]) * (1.0 - 0.10 * top)
 
     def bump(centre, sigma, amount):
         d2 = ((p - np.array(centre)) ** 2).sum(axis=1)
@@ -266,6 +298,20 @@ def sculpted_head(e, male=False, old=False, edgy=False):
             out += bump((s * 0.034, 0.104, CZ + 0.042), 0.013, 0.0030 if male else 0.0015)   # the brow ridge
             out += bump((s * 0.064, 0.040, CZ - 0.088), 0.016, 0.0050 if male else 0.0022)   # the angle of the jaw
             out += bump((s * 0.013, 0.100, CZ - 0.106), 0.010, 0.0030 if male else 0.0015)   # a square chin
+    if fierce:                                                                 # a scowl (Bjorn)
+        for s in (-1.0, 1.0):
+            out += bump((s * 0.026, 0.106, CZ + 0.043), 0.010, 0.0060)          # the brow, heavy and drawn down
+            out += bump((s * 0.044, 0.104, CZ + 0.046), 0.011, 0.0035)
+            out += bump((s * 0.040, 0.100, CZ + 0.008), 0.010, -0.0020)         # the eyes deep under it
+            out += bump((s * 0.022, 0.112, CZ - 0.058), 0.007, -0.0018)         # the corners of the mouth, down
+        out += bump((0.0, 0.110, CZ + 0.036), 0.007, 0.0030)                   # the frown bunched between the brows
+        for s in (-1.0, 1.0):                                                  # hard planes: brow ridge, cheekbones,
+            out += bump((s * 0.042, 0.100, CZ + 0.060), 0.016, 0.0030)          # the angles of the jaw, a square chin
+            out += bump((s * 0.060, 0.080, CZ - 0.004), 0.011, 0.0085)
+            out += bump((s * 0.072, 0.046, CZ - 0.074), 0.013, 0.0095)
+            out += bump((s * 0.018, 0.100, CZ - 0.106), 0.010, 0.0060)
+            out += bump((s * 0.068, 0.074, CZ - 0.038), 0.010, -0.0045)         # flat under the cheekbones
+            out += bump((s * 0.074, 0.050, CZ + 0.042), 0.014, -0.0045)         # the temples drawn in
     if old:
         for s in (-1.0, 1.0):
             out += bump((s * 0.068, 0.068, CZ - 0.045), 0.016, -0.0035)        # the cheeks fallen in
@@ -318,6 +364,9 @@ def build(name):
 
     # ---- the torso, with the neck (the tunic, the skin of the neck); a man's shoulders a little broader
     sh = 1.06 if male else 1.0
+    muscle = who.get("muscle", False)
+    if muscle:
+        sh = 1.13                                       # (a strong man: broad in the shoulders)
     torso = [(0.90, 0.150, 0.105), (0.96, 0.168, 0.118), (1.04, 0.160, 0.112), (1.12, 0.150, 0.106), (1.24, 0.170 * sh, 0.118),
              (1.36, 0.186 * sh, 0.124), (1.44, 0.188 * sh, 0.114), (1.495, 0.120, 0.090), (1.53, 0.064, 0.062), (1.60, 0.050, 0.050)]
     obs = rings([(z, rx * k, ry * k, 0.004 if z > 1.2 else 0.0) for z, rx, ry in torso])
@@ -325,27 +374,35 @@ def build(name):
         obs += [blob((s * 0.165 * k * sh, 0.0, 1.455), (0.070 * k, 0.064 * k, 0.052)) for s in (-1.0, 1.0)]
     if who.get("bust"):
         obs += [blob((s * 0.068 * k, 0.098 * k, 1.325), (0.058 * k, 0.040 * k, 0.050)) for s in (-1.0, 1.0)]
+    if muscle:                                          # the chest under the tunic, and the neck thick to the shoulders
+        obs += [blob((s * 0.078 * k, 0.092 * k, 1.34), (0.078 * k, 0.040 * k, 0.060)) for s in (-1.0, 1.0)]
+        obs += [blob((s * 0.085, -0.010, 1.495), (0.080, 0.060, 0.040)) for s in (-1.0, 1.0)]
     parts.append(part(obs, TORSO, 0.004, 3000))
 
     # ---- the head: one dense sphere sculpted into a skull and a face (no remesh: clean, even skin), with the
     # nose, the lips and the ears as smooth shapes of their own on it
     shapes, lips = face_shapes(male)
-    parts.append(part([sculpted_head(e, male, old, look.get("edgy", False))] + shapes, HEAD))
+    fierce = look.get("fierce", False)
+    parts.append(part([sculpted_head(e, male, old, look.get("edgy", False), fierce)] + shapes, HEAD))
     parts += lips
 
     # ---- the eyes, the upper lids (which close), the lashes, the brows
     for s, eid, lid, lash, brow in ((-1.0, EYE_L, LID_L, LASH_L, BROW_L), (1.0, EYE_R, LID_R, LASH_R, BROW_R)):
         ex, ey, ez = s * 0.036, 0.0975, CZ + 0.021
         # (its pole looks forward: the rings of the mesh round the pupil make the iris round)
-        eye = blob((ex, ey, ez), (0.0128 * e, 0.0098 * e, 0.0090 * e), (-90.0, 0.0, 0.0), segs=20, rings=16)
+        # (a deep-set eye, look "eye_turn": turned a little outward, so that its iris sits in the middle of the
+        # opening seen from before; the pole turns with it, and the iris stays round on its rings)
+        eye = blob((ex, ey, ez), (0.0128 * e, 0.0098 * e, 0.0090 * e), (-90.0, 0.0, -s * look.get("eye_turn", 0.0)),
+                   segs=28 if look.get("eye_turn") else 20, rings=22 if look.get("eye_turn") else 16)
         parts.append(part([eye], eid))
         lidob = blob((0.0, 0.0, 0.0), (0.0142 * e, 0.0106 * e, 0.0114 * e), segs=20, rings=14)
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
         cut(lidob, lambda c, e=e: c.z < 0.0034 * e or c.y < -0.004 * e)
-        lidob.location = (ex, ey + 0.0004 * e, ez + 0.0004 * e)
+        lidob.location = (ex, ey + 0.0004 * e, ez + (0.0004 - (0.0018 if fierce else 0.0)) * e)
         parts.append(part([lidob], lid))
         arc = [(ex + s * 0.0125 * e * math.cos(a), ey + (0.0074 + 0.0028 * math.sin(a)) * e,
-                ez + (0.0040 + 0.0042 * math.sin(a)) * e) for a in [0.15 + i * (math.pi - 0.3) / 8 for i in range(9)]]
+                ez + (0.0040 + 0.0042 * math.sin(a) - (0.0018 if fierce else 0.0)) * e)
+               for a in [0.15 + i * (math.pi - 0.3) / 8 for i in range(9)]]
         parts.append(part([curve(arc, [0.0009 if not male else 0.0007] * 9, 2)], lash))
         low = [(ex + s * 0.0118 * e * math.cos(a), ey + (0.0068 + 0.0020 * math.sin(a)) * e,
                 ez - (0.0060 + 0.0016 * math.sin(a)) * e) for a in [0.3 + i * (math.pi - 0.6) / 6 for i in range(7)]]
@@ -353,8 +410,10 @@ def build(name):
         bw = look.get("brows", 1.35 if male else 1.0)                   # (a man's brows heavier, and lower)
         arch = (0.006 if male else 0.010) * (0.6 if look.get("edgy") else 1.0)     # (an edgy face: straighter brows)
         low_ = (0.004 if male else 0.0) + (0.002 if look.get("edgy") else 0.0)
-        bpts = [(s * (0.016 + 0.034 * t), 0.108 + 0.0016 * (bw - 1.0) + ((0.0055 if male else 0.0030) if look.get("edgy") else 0.0) - 0.012 * t * t,
-                 CZ + 0.040 - low_ + 0.010 * (e - 1.0) + arch * math.sin(t * math.pi * 0.85))
+        bpts = [(s * (0.016 + 0.034 * t), 0.108 + 0.0016 * (bw - 1.0) + ((0.0055 if male else 0.0030) if look.get("edgy") else 0.0) - 0.012 * t * t
+                 + ((0.0070 - 0.0025 * t) if fierce else 0.0),                 # (out on the heavier brow)
+                 CZ + 0.040 - low_ + 0.010 * (e - 1.0) + arch * math.sin(t * math.pi * 0.85)
+                 - ((0.012 * (1.0 - t) ** 1.4 - 0.002 * t) if fierce else 0.0))
                 for t in [i / 5.0 for i in range(6)]]
         parts.append(part([curve(bpts, [r * bw for r in (0.0034, 0.0036, 0.0032, 0.0028, 0.0022, 0.0010)], 3)], brow))
     if look.get("scar"):
@@ -384,6 +443,9 @@ def build(name):
         lr = [(0.99, 0.086, 0.094), (0.87, 0.087, 0.093), (0.70, 0.074, 0.080), (0.56, 0.060, 0.064, 0.005),
               (0.51, 0.058, 0.062, 0.008), (0.44, 0.058, 0.065), (0.375, 0.068, 0.076, -0.010), (0.33, 0.066, 0.074, -0.010),
               (0.20, 0.054, 0.059, -0.004), (0.11, 0.048, 0.052), (0.05, 0.048, 0.053)]
+        if look.get("big_boots"):                       # (big boots: wider, and higher up the calf)
+            lr = [(z, rx * (1.16 if z < 0.47 else 1.0), ry * (1.16 if z < 0.47 else 1.0)) + tuple(rest)
+                  for z, rx, ry, *rest in lr]
         obs = rings(lr, xf, step=0.008)
         x = s * 0.105
         obs += chain([(x, -0.060, 0.050), (x, 0.000, 0.052), (x, 0.085, 0.046), (x + s * 0.004, 0.165, 0.036),
@@ -398,12 +460,22 @@ def build(name):
     if robe:
         sr = [(1.05, 0.166, 0.118), (0.92, 0.200, 0.150), (0.70, 0.235, 0.185), (0.45, 0.262, 0.215), (0.16, 0.285, 0.240),
               (0.13, 0.283, 0.238)]
+    elif look.get("fur_skirt"):                     # (a fur wrapped all round, down to the knees)
+        sr = [(1.06, 0.166, 0.120), (0.94, 0.198, 0.146), (0.80, 0.222, 0.168), (0.66, 0.232, 0.178),
+              (0.55, 0.236, 0.182)]
     elif short:
         sr = [(1.05, 0.166, 0.118), (0.92, 0.196, 0.142), (0.79, 0.214, 0.158)]
     else:
         sr = [(1.05, 0.166, 0.118), (0.92, 0.198, 0.144), (0.76, 0.222, 0.166), (0.62, 0.234, 0.178)]
-    obs = rings([(z, rx * k, ry * k) for z, rx, ry in sr], step=0.010)
+    fk = 1.07 if look.get("fur_skirt") else 1.0         # (a fur wrapped round the waist, over the trousers)
+    obs = rings([(z, rx * k * fk, ry * k * fk) for z, rx, ry in sr], step=0.010)
     sk = part(obs, SKIRT, 0.005, 2400 if robe else 1600)
+    if look.get("fur_skirt"):
+        for v in sk.data.vertices:                      # (tufted, its lower edge ragged)
+            n = v.normal
+            v.co += n * 0.004 * math.sin(v.co.x * 260.0 + math.sin(v.co.z * 150.0) * 2.0) * math.sin(v.co.y * 230.0 + v.co.z * 80.0)
+            if v.co.z < 0.58:
+                v.co.z -= 0.014 * (0.5 + 0.5 * math.sin(math.atan2(v.co.y, v.co.x) * 11.0))
     if robe:                                        # (folds down the long skirt)
         for v in sk.data.vertices:
             a = math.atan2(v.co.y, v.co.x)
@@ -421,7 +493,14 @@ def build(name):
         ar = top + [(1.33, 0.057, 0.060), (1.21, 0.049, 0.052)] + ([(1.20, 0.058, 0.061), (1.175, 0.057, 0.060)] if rolled else []) + [(1.17, 0.047, 0.050),
               (1.10, 0.052 if look.get("bracers") or look.get("gloves") else 0.048, 0.055),
               (1.02, 0.049 if look.get("bracers") else 0.045, 0.052), (0.94, 0.041, 0.044), (0.90, 0.032, 0.035)]
+        if muscle:                                      # thick arms: the upper arm most, the forearm too
+            ar = [(z, rx * (1.24 if z > 1.17 else 1.14 if z > 0.95 else 1.06), ry * (1.24 if z > 1.17 else 1.14 if z > 0.95 else 1.06))
+                  for z, rx, ry in ar]
         obs = rings(ar, xf, step=0.007)
+        if muscle:                                      # the biceps in front, the triceps behind, the forearm's swell
+            obs.append(blob((xf(1.27), 0.026, 1.27), (0.052, 0.046, 0.075)))
+            obs.append(blob((xf(1.31), -0.024, 1.31), (0.050, 0.044, 0.080)))
+            obs.append(blob((xf(1.08), 0.010, 1.08), (0.052, 0.054, 0.060)))
         hx = s * 0.236 * k
         bare = not look.get("gloves")
         obs.append(blob((hx, 0.006, 0.842), (0.026 if bare else 0.028, 0.043 if bare else 0.045, 0.060)))
@@ -439,7 +518,7 @@ def build(name):
                    for i, (z, r) in enumerate(((1.462, 0.094), (1.395, 0.084)))]
             parts.append(part(obs, rid, 0.003, 700, smooth=0))
     if look.get("vest"):
-        parts += vest(k)
+        parts += vest(k * (1.06 if muscle else 1.0), open_front=muscle)
     if look.get("cloak"):
         cl = cloak(robe, k)
         if look.get("gold"):                    # (Selene's cloak has no clasp over her necklace)
@@ -974,16 +1053,21 @@ def braces(k):
     return [part(out, BRACES, 0.0025, 900)]
 
 
-def vest(k):
+def vest(k, open_front=False):
     """Lilly's vest of fox fur over her tunic, open a little at the throat, pale fur at its hems and round the
-    arm holes."""
+    arm holes. (Bjorn's, open_front: open all down the front, over his tunic.)"""
     vr = [(1.00, 0.176, 0.128), (1.10, 0.166, 0.122), (1.24, 0.186, 0.132), (1.36, 0.204, 0.140), (1.45, 0.202, 0.128),
           (1.48, 0.160, 0.106)]
     v = part(rings([(z, rx * k, ry * k, 0.004 if z > 1.2 else 0.0) for z, rx, ry in vr], step=0.008), VEST, 0.0035, 3000)
-    cut(v, lambda c: c.y > 0.10 * k and c.z > 1.36 and abs(c.x) < 0.035)              # open at the throat
+    if open_front:
+        cut(v, lambda c: c.y > 0.06 * k and abs(c.x) < 0.060 + 0.03 * max(0.0, c.z - 1.30) / 0.18)
+    else:
+        cut(v, lambda c: c.y > 0.10 * k and c.z > 1.36 and abs(c.x) < 0.035)              # open at the throat
     for vv in v.data.vertices:                          # (the fur: tufted)
         n = vv.normal
         vv.co += n * 0.0025 * math.sin(vv.co.x * 310.0 + math.sin(vv.co.z * 170.0) * 2.0) * math.sin(vv.co.y * 270.0 + vv.co.z * 90.0)
+    if open_front:
+        return [v]                                      # (no trim: the fur round his waist is below it)
     hem = []
     for i in range(32):
         a = i / 32 * math.tau
@@ -1089,6 +1173,37 @@ def paint(mesh, look, name):
             x_, z_ = fr.gauss(cx_, sx_), fr.gauss(cz_, sz_)
             if abs(x_) < 0.075 and CZ - 0.040 < z_ < CZ + 0.008 and all((x_ - q[0]) ** 2 + (z_ - q[1]) ** 2 > 0.0085 ** 2 for q in dots):
                 dots.append((x_, z_, fr.uniform(0.0048, 0.0062), fr.uniform(0.12, 0.19)))
+    def mix3(a, b, t):
+        return tuple(a[i] * (1.0 - t) + b[i] * t for i in range(3))
+
+    def tattoo_face(p):
+        """Bjorn's tattoo: on the left side of his face, from the jaw over the temple and up on to his bald
+        scalp, a pattern of bold curving bands (not over the eye, the lips or the nose)."""
+        q = p - Vector((0.0, 0.0, CZ))
+        if q.x > -0.022 + 0.015 * max(0.0, q.z - 0.06) / 0.06 or q.z < -0.075 or q.y < -0.075 + 0.05 * max(0.0, q.z) / 0.12:
+            return False
+        if (p - Vector((-0.036, 0.0975, CZ + 0.021))).length < 0.024:       # (round the eye)
+            return False
+        if q.y > 0.09 and q.z < -0.035:                                    # (the mouth's corner)
+            return False
+        # bold sweeping bands, curving up from the jaw over the temple and the scalp (like flames, or
+        # the knotwork of the north), and a line along their inner edge
+        a = math.atan2(q.z + 0.03, -q.x)
+        rr = (q - Vector((-0.02, 0.02, -0.03))).length
+        band = math.sin(a * 4.0 + rr * 52.0 + math.sin(q.y * 32.0) * 1.5)
+        edge = abs(q.x + 0.022) < 0.0045 and q.z > -0.06
+        return band > 0.30 or edge
+
+    def tattoo_arm(p):
+        """On both upper arms: two bands round the arm, and a row of interlocking hooks between them."""
+        z = p.z
+        if abs(z - 1.30) < 0.007 or abs(z - 1.135) < 0.007:
+            return True
+        if 1.145 < z < 1.29:
+            a = math.atan2(p.y, abs(p.x) - 0.24)
+            return math.sin(a * 4.0 + z * 85.0) * math.sin(z * 110.0 + a) > 0.42
+        return False
+
     for v in me.vertices:
         p = v.co
         r = int(round(reg[v.index].value))
@@ -1132,6 +1247,10 @@ def paint(mesh, look, name):
                         break
             if p.y < 0.07:
                 c = shade(c, 0.96)
+            if look.get("fierce") and p.y > 0.09 and CZ + 0.020 < p.z < CZ + 0.048 and 0.004 < abs(p.x) < 0.0085:
+                c = shade(c, 0.78)                                      # the frown's lines
+            if look.get("tattoo") and tattoo_face(p):
+                c, m = mix3(c, look["tattoo"], 0.82), "skin"
             if old and p.y > 0.06 and CZ + 0.050 < p.z < CZ + 0.095 and abs(p.x) < 0.05:
                 if math.sin(p.z * 520.0) > 0.75:                        # lines across the brow
                     c = shade(c, 0.86)
@@ -1141,13 +1260,17 @@ def paint(mesh, look, name):
             s = -1.0 if r == EYE_L else 1.0
             e_ = look.get("eye_size", 1.0)
             q = p - Vector((s * 0.036, 0.0975, CZ + 0.021))
+            if look.get("eye_turn"):                            # (turned back with the eye: see the eyes above)
+                a_ = math.radians(s * look["eye_turn"])
+                q = Vector((q.x * math.cos(a_) - q.y * math.sin(a_), q.x * math.sin(a_) + q.y * math.cos(a_), q.z))
             fwd = Vector((q.x / 0.0128, q.y / 0.0090, q.z / 0.0098)).normalized().y if q.length > 0 else 0.0
             c = (0.93, 0.91, 0.88)
-            if fwd > 0.80:
-                c = shade(eyes, 0.55)
-            if fwd > 0.83:
+            iris = look.get("iris", 0.80)                       # (where the iris begins: higher, a smaller iris)
+            if fwd > iris:
+                c = shade(eyes, 0.40 if look.get("iris") else 0.55)     # (its rim)
+            if fwd > iris + 0.03:
                 c = eyes
-            if fwd > 0.955:
+            if fwd > iris + (0.10 if look.get("iris") else 0.155):
                 c = (0.03, 0.03, 0.04)
         elif r in (LID_L, LID_R):
             c, m = shade(skin, 0.95), "skin"
@@ -1159,6 +1282,15 @@ def paint(mesh, look, name):
             c, m = (min(1.0, skin[0] * 1.03), min(1.0, skin[1] * 1.00), min(1.0, skin[2] * 1.04)), "skin"
         elif r == HAIR:
             c, m = shade(hair, 0.82 + 0.30 * noise(p, 180.0)), "hair"
+        elif r in (LEG_L, LEG_R) and look.get("big_boots"):
+            if p.z > 0.47:
+                c, m = look["trousers"], "cloth"
+            elif p.z > 0.42:
+                c, m = shade(look["boots"], 1.35), "leather"                # the cuff, turned down
+            elif p.z < 0.026:
+                c, m = (0.06, 0.05, 0.04), "leather"
+            else:
+                c, m = shade(look["boots"], 0.92 + 0.12 * noise(p, 90.0)), "leather"
         elif r in (LEG_L, LEG_R):
             if p.z > 0.375:
                 c, m = look["trousers"], "cloth"
@@ -1168,11 +1300,26 @@ def paint(mesh, look, name):
                 c, m = (0.05, 0.05, 0.05), "leather"
             else:
                 c, m = look["boots"], "leather"
+        elif r == SKIRT and look.get("fur_skirt"):
+            c, m = shade(look["fur_skirt"], 0.78 + 0.34 * noise(p, 300.0)), "hair"
         elif r == SKIRT:
             c, m = shade(look.get("skirt", tunic), 0.95 - 0.08 * clamp((1.05 - p.z) / 0.43, 0.0, 1.0)), "cloth"
         elif r in (ARM_L, ARM_R) and PEOPLE.get(name, {}).get("rolled"):
             if p.z > 1.165:                                             # rolled up above the elbow
                 c, m = shade(look["sleeves"], 0.88 if p.z < 1.21 else 1.0), "cloth"
+            else:
+                c, m = skin, "skin"
+        elif r in (ARM_L, ARM_R) and look.get("short_sleeves"):
+            if p.z > 1.335:
+                c, m = shade(look["sleeves"], 0.85 if p.z < 1.35 else 1.0), "cloth"     # short sleeves, hemmed
+            elif p.z > 1.10:
+                c, m = skin, "skin"
+                if look.get("tattoo") and tattoo_arm(p):
+                    c = mix3(c, look["tattoo"], 0.80)
+            elif p.z > 0.93:
+                c, m = look["bracers"], "leather"
+                if abs(p.z - 1.0) < 0.006 or abs(p.z - 1.075) < 0.006:
+                    c = shade(look["bracers"], 0.6)                     # its laces
             else:
                 c, m = skin, "skin"
         elif r in (ARM_L, ARM_R):
@@ -1241,7 +1388,7 @@ def paint(mesh, look, name):
         elif r == VEST:
             c, m = shade(look["vest"], 0.80 + 0.30 * noise(p, 300.0)), "hair"
         elif r == HEM:
-            c, m = shade((0.92, 0.86, 0.76), 0.90 + 0.12 * noise(p, 300.0)), "hair"
+            c, m = shade(look.get("hem", (0.92, 0.86, 0.76)), 0.90 + 0.12 * noise(p, 300.0)), "hair"
         elif r == CLOAK:
             c, m = shade(look["cloak"], 1.0 - 0.12 * clamp((1.4 - p.z) / 0.9, 0.0, 1.0)), "wool"
         elif r == CLASP:
@@ -1473,7 +1620,8 @@ def face(folder, name, mesh):
     sun.data.energy = 3.0
     sun.rotation_euler = Euler((math.radians(50), 0.0, math.radians(150)), "XYZ")
     sc.collection.objects.link(sun)
-    for label, pos in (("face", (0.12, 0.62, CZ + 0.02)), ("face_side", (0.55, 0.12, CZ + 0.02))):
+    for label, pos in (("face", (0.12, 0.62, CZ + 0.02)), ("face_side", (0.55, 0.12, CZ + 0.02)),
+                       ("face_left", (-0.50, 0.30, CZ + 0.08))):
         cam.location = pos
         cam.rotation_euler = (Vector((0.0, 0.05, CZ - 0.01)) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
         sc.render.filepath = os.path.join(folder, "%s_%s.png" % (name, label))

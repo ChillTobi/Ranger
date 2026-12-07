@@ -466,6 +466,7 @@ class Pickup:
             return self.verb
         if self.stuck:
             return "Pull out the arrow" if self.item in ("arrow", "blunt_arrow", "bodkin") else \
+                "Pull out the bolt" if self.item == "bolt" else \
                 "Pull out the %s" % item_name(self.item).lower()
         if self.count > 1:
             return "Pick up %s (%d)" % (item_name(self.item, self.count), self.count)
@@ -1103,11 +1104,7 @@ class Pickups:
             fid = "r%d" % (len(got) - 1)
             out.append((fid, "resin", 1 + (len(got) % 4 == 0), (px + math.cos(a) * rr, py + math.sin(a) * rr, z)))
             self._extra[fid] = dict(model="resin_bark", verb="Scrape off the resin", hpr=(math.degrees(a) - 90.0, 0.0, 0.0))
-        # a blanket somebody sleeps on, under the tower's stair (it can be rolled up and taken)
-        a = tw.STAIR_A0 + 0.52 * (tw.STAIR_A1 - tw.STAIR_A0)
-        x, y, z = tower.point(a, (tw.RS + tw.RI) * 0.5 - 0.05, 0.0)
-        out.append(("tower_blanket", "blanket", 1, (x, y, phys.ground(x, y, z + 0.6) + 0.012)))
-        self._extra["tower_blanket"] = dict(model="blanket_flat", verb="Roll up the blanket", hpr=(a + tw.ANG0, 0.0, 0.0))
+        # (the blanket on the tower's stair is a bed now, only to sleep on: app.TowerBed)
         # ---- on the glacier: what the dead man had with him, and the pack he left beyond the bridge of ice
         finds = world.landmarks.ice_finds
         for fid, item, count, where in (("ice_letter", "letter", 1, "letter"), ("ice_purse", "coin", 46, "purse"),
@@ -1407,7 +1404,7 @@ class Pickups:
         for d in data.get("loose", ()):
             pos = d["pos"]
             if d.get("stuck"):
-                item = d.get("item") if d.get("item") in ("blunt_arrow", "bodkin", "javelin", "javelin_worn", "javelin_dull") \
+                item = d.get("item") if d.get("item") in ("blunt_arrow", "bodkin", "bolt", "javelin", "javelin_worn", "javelin_dull") \
                     else "arrow"
                 node = make_item(self.gfx, item, self.root)
                 node.setPos(*pos)

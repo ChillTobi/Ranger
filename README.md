@@ -52,7 +52,7 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Bow: fast, weak, less accurate shot | left mouse button (the *Slash* key) |
 | Bow: let the string down without shooting | left mouse button while drawing |
 | Bow: the next kind of arrow from the quiver | `F` |
-| Musket: take it in hand | `N` |
+| Musket: take it in hand | `J` |
 | Musket: bring it to the shoulder and aim | hold the right mouse button |
 | Musket: fire (loaded) or load it (empty) | left mouse button |
 | Musket: load it | `R` |
@@ -194,8 +194,8 @@ number, and the two things in the belt pouch.
   does up to 95 (15 % of that at the rim, less behind a trunk or a rock); you too, if you stand
   too close. The beasts flee far round, and every enemy within 90 m comes to look. A left click
   while aiming lowers it again, as with the throwing spear (the fuse is pinched out). In the water the fuse goes out.
-- **The musket** (key `N`) is a flintlock: a long iron barrel in a walnut stock. Your chest at the
-  camp holds one at the start, with 20 measures of black powder (in a powder horn) and 20 lead
+- **The musket** (key `J`) is a flintlock: a long iron barrel in a walnut stock. Your chest at the
+  camp holds one at the start, with 20 measures of black powder (the same powder the fireworks are made of: it can be crafted too) and 20 lead
   bullets; Garrick sells powder (5 silver) and bullets (3 silver) too. Every shot takes one black
   powder and one bullet, put in when it is loaded: the left button (or `R`) loads an empty musket,
   and that takes 9 seconds (you walk slowly meanwhile; sprinting or swimming stops it, and the
@@ -780,7 +780,13 @@ number, and the two things in the belt pouch.
   front of her words, not spoken). Where Oswin names one of your keys, that sentence is only
   written. Rayna and Nareen, the scouts on the meadow road, speak too, in tough voices: where
   the text tells what they do and quotes what they say, only the words in quotes are spoken (Nareen's
-  silent nod stays silent). Leaving the talk cuts them short. The stranger does not speak yet.
+  silent nod stays silent). The stranger on the lookout speaks too, and the farm folk. Leaving
+  the talk cuts them short.
+- **Bandits shout.** When one spots you ("There! Get him!"), hears a noise, loses you, gives up
+  looking, strikes, is hurt or comes round after a knock on the head. One man shouts at most every
+  five seconds, and two do not shout the same thing at once. Two ordinary bandit voices, a deep one
+  for the brute, a quick one for the cut-throat; nothing is written on the screen. Orcs and the
+  scouts do not shout.
 - **Steps.** Footfalls are made of the heel, the sole rolling over and the toe pushing off, with
   grass and twigs giving way or grit on the stone. Sneaking has footfalls of its own: the foot is
   set down slowly, a soft rustle instead of a step.
@@ -1011,7 +1017,9 @@ with `en_GB-cori-high`, a little slower, Oswin with `en_GB-alan-medium`, slower 
 `en_GB-jenny_dioco-medium`, a little higher, Rayna with `en_GB-alba-medium` and Nareen with
 `en_US-hfc_female-medium`, both lower, clipped and steady (`SPEAKERS` in `voices.py`). The farm
 folk's lines (Amara: `en_US-kristin-medium`, Bram: `en_US-ryan-medium`, lower, Tiko:
-`en_US-joe-medium`, higher) are written but not yet spoken: run the script once to make them. Selene speaks with
+`en_US-joe-medium`, higher), the stranger (`en_US-norman-medium`, slow and deep) and the bandits'
+shouts (`BARKS`, the same words in four voices: `en_US-john-medium`, `en_US-bryce-medium`, the brute
+`en_US-ryan-high` much lower, the cut-throat `en_US-kusal-medium` quick). Selene speaks with
 `en_GB-southern_english_female-low`, lower and slower than the model's own voice. Lines that contain numbers
 from `stats.py` (Lilly's tanning and prize) are written with those numbers, so changing one there
 makes the line silent until the script has been run again. The game plays a file only while its words still match the line in
@@ -1019,7 +1027,7 @@ makes the line silent until the script has been run again. The game plays a file
 
 ## Not in the game yet
 - Music, apart from a few notes of a lute at the start and when the tower is free.
-- A voice for the stranger (he sings, without words), and none for the ranger's own answers. Of the animals, only the bear, the eagles, the wolves and the ducks have a voice.
+- No voice for the ranger's own answers, and no words for the orcs. Of the animals, only the bear, the eagles, the wolves and the ducks have a voice.
 - Setting things other than fire places, flares and arrows on fire.
 - Enemies do not bleed from each other, tend their wounds or cook; traders do not restock.
 - Spoken voices for the farm folk (their lines are written; see *Voices*).

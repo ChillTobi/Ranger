@@ -6,7 +6,7 @@ string towards -Y and shoots along +Y."""
 import math
 
 import numpy as np
-from panda3d.core import LMatrix4f, LVecBase3f, NodePath
+from panda3d.core import LMatrix4f, LPoint3f, LVecBase3f, NodePath
 
 from .mathutil import mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_scale, mat_translate
 from .fileitems import file_tool
@@ -16,15 +16,16 @@ from .skeleton import Skeleton
 # ---------------------------------------------------------------------------- definitions
 from .stats import ITEMS, STICKS, stick_left
 
-WEAPON_ORDER = ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick", "spear", "bomb", "musket",
-                "monocular")
+WEAPON_ORDER = ("fist", "knife", "axe", "bow", "crossbow", "flare", "striker", "rod", "pipe", "stick", "spear", "bomb",
+                "firebomb", "musket", "monocular")
 WEAPON_NAMES = {"fist": "Fists", "knife": "Hunting knife", "axe": "Woodsman's axe", "bow": "Yew longbow",
+                "crossbow": "Crossbow",
                 "flare": "Flare", "striker": "Flint and steel", "rod": "Fishing rod", "pipe": "Pipe",
-                "stick": "Rabbit stick", "spear": "Throwing spear", "bomb": "Bomb", "musket": "Musket",
-                "monocular": "Monocular"}
+                "stick": "Rabbit stick", "spear": "Throwing spear", "bomb": "Bomb",
+                "firebomb": "Incendiary bomb", "musket": "Musket", "monocular": "Monocular"}
 # what lies in the pack for each thing that can be taken in the hands (where the names differ)
 HELD_AS = {"flare": "flare", "burnt_stick": "flare", "firestriker": "striker", "rod": "rod", "pipe": "pipe",
-           "javelin": "spear", "javelin_worn": "spear", "javelin_dull": "spear", "bomb": "bomb",
+           "javelin": "spear", "javelin_worn": "spear", "javelin_dull": "spear", "bomb": "bomb", "firebomb": "firebomb",
            "monocular": "monocular"}
 ROD_LENGTH = 1.75
 
@@ -35,6 +36,7 @@ WOOD_DARK = (0.30, 0.20, 0.12, 1.0)
 LEATHER = (0.26, 0.17, 0.11, 1.0)
 
 ARROW_LENGTH = 0.78
+BOLT_LENGTH = 0.36              # a crossbow bolt, from its nock to its point
 
 
 def item_name(item_id, count=1):
@@ -86,6 +88,22 @@ def build_knife():
     edge = [(0.068, -0.019), (0.16, -0.020), (0.24, -0.018), (0.29, -0.013), (0.318, -0.008)]
     m.add_mesh(_blade(spine, edge, 0.0052))
     return m
+
+
+def build_battleaxe():
+    """Bjorn's battle axe (models/battleaxe.glb, made in Blender by tools/models/battleaxe.py), in the frame
+    of the axe; without the file, the woodsman's axe stands in for it."""
+    from .personfile import read_static
+    m = read_static("models/battleaxe.glb")
+    return m if m is not None else build_axe()
+
+
+def build_orc_sword():
+    """The orc brute's jagged sword (models/orc_sword.glb, made in Blender by tools/models/orc_sword.py), in
+    the frame of Rayna's sword; without the file, her sword stands in for it."""
+    from .personfile import read_static
+    m = read_static("models/orc_sword.glb")
+    return m if m is not None else build_sword()
 
 
 def build_shield(kind):
@@ -699,7 +717,7 @@ def build_flute():
 
 
 def build_pelt(big=False, kind=None):
-    rng = np.random.default_rng({"bear": 9, "wolf": 10, "fox": 11}.get(kind, 7 if big else 8))
+    rng = np.random.default_rng({"bear": 9, "wolf": 10, "fox": 11, "warg": 13, "lion": 14}.get(kind, 7 if big else 8))
     n = 20
     pts = []
     for i in range(n):
@@ -715,6 +733,10 @@ def build_pelt(big=False, kind=None):
         s, c0, c1 = 0.28, (0.80, 0.78, 0.72, 1.0), (0.94, 0.93, 0.89, 1.0)
     elif kind == "wolf":
         s, c0, c1 = 0.26, (0.40, 0.40, 0.41, 1.0), (0.72, 0.71, 0.68, 1.0)
+    elif kind == "warg":
+        s, c0, c1 = 0.36, (0.13, 0.12, 0.12, 1.0), (0.30, 0.28, 0.26, 1.0)
+    elif kind == "lion":
+        s, c0, c1 = 0.30, (0.62, 0.46, 0.28, 1.0), (0.84, 0.74, 0.58, 1.0)
     elif kind == "fox":
         s, c0, c1 = 0.19, (0.74, 0.36, 0.13, 1.0), (0.92, 0.66, 0.40, 1.0)
     elif kind == "squirrel":
@@ -1760,6 +1782,56 @@ def build_bomb():
 BOMB_FUSE = (0.030, 0.0, 0.118)
 
 
+def build_rocket():
+    """The fireworks rocket (models/rocket.glb, made in Blender by tools/models/rocket.py): upright, the foot of
+    its guide stick at the origin; the end of its fuse at ROCKET_FUSE, the foot of its tube at ROCKET_NOZZLE."""
+    def stand_in():
+        m = Mesh()
+        m.add_mesh(ellipsoid(0.02, 0.02, 0.13, 10, 6, (0.70, 0.10, 0.08, 1.0), (0.0, 0.0, 0.63)))
+        m.add_mesh(ellipsoid(0.006, 0.005, 0.33, 6, 4, (0.62, 0.48, 0.30, 1.0), (0.028, 0.0, 0.33)))
+        return m
+    return _from_file("rocket", stand_in)
+
+
+ROCKET_FUSE = (0.006, 0.0, 0.455)
+FIREBOMB_RAG = (0.014, 0.0, 0.172)          # (the top of the rag in the incendiary bomb's neck: there it burns)
+
+
+def _bottle(name, r, h, colour):
+    """A bottle, a flask, a mug: from its model file (tools/models/bottles.py), else a plain stand-in."""
+    return _from_file(name, lambda: ellipsoid(r, r, h * 0.5, 12, 8, colour, (0.0, 0.0, h * 0.5)))
+ROCKET_NOZZLE = (0.0, 0.0, 0.50)
+
+
+def build_black_powder():
+    return blob(0.03, 0.03, 0.012, seed=3, subdiv=1, rough=0.15, color=(0.14, 0.14, 0.15, 1.0))
+
+
+def build_crossbow():
+    """The crossbow (models/crossbow.glb, made in Blender by tools/models/crossbow.py): the right hand's grip
+    on the stock at the origin, shooting along +Y, up +Z; unstrung (the string is drawn by CrossbowModel).
+    Without the file: a plain stand-in."""
+    from .personfile import read_static
+    m = read_static("models/crossbow.glb")
+    if m is not None:
+        return m
+    m = Mesh()
+    m.add_mesh(box(0.045, 0.70, 0.05, (0.0, 0.07, 0.0), WOOD))
+    m.add_mesh(tube([(-0.33, 0.40, 0.01), (0.0, 0.42, 0.01), (0.33, 0.40, 0.01)], [0.012] * 3, segs=6, color=STEEL_DARK))
+    return m
+
+
+def build_bolt():
+    """A crossbow bolt, in the frame of the arrows (its head at ARROW_LENGTH along +Y, so that its flight and
+    where it sticks go as an arrow's); its nock BOLT_LENGTH behind the head (tools/models/arrows.py)."""
+    def code():
+        L = ARROW_LENGTH
+        m = tube([(0, L - BOLT_LENGTH, 0), (0, L - 0.05, 0)], [0.0055, 0.0060], segs=6, color=WOOD)
+        m.add_mesh(tube([(0, L - 0.05, 0), (0, L, 0)], [0.0070, 0.0008], segs=4, color=STEEL))
+        return m
+    return _from_file("bolt", code)
+
+
 def build_bodkin():
     """A bodkin arrow: origin at the nock, flying towards +Y (tools/models/arrows.py)."""
     return _from_file("arrow_bodkin", build_arrow)
@@ -1791,6 +1863,14 @@ def build_vent():
 
 
 BUILDERS = {
+    "rocket": build_rocket, "black_powder": build_black_powder,
+    "oil": lambda: _bottle("oil", 0.04, 0.15, (0.66, 0.44, 0.28, 1.0)),
+    "bottle_empty": lambda: _bottle("bottle_empty", 0.04, 0.26, (0.20, 0.42, 0.22, 1.0)),
+    "wine": lambda: _bottle("wine", 0.04, 0.27, (0.10, 0.12, 0.08, 1.0)),
+    "ale_bottle": lambda: _bottle("ale_bottle", 0.047, 0.2, (0.42, 0.26, 0.13, 1.0)),
+    "ale_mug": lambda: _bottle("ale_mug", 0.05, 0.14, (0.50, 0.34, 0.18, 1.0)),
+    "firebomb": lambda: _from_file("firebomb", lambda: ellipsoid(0.04, 0.04, 0.13, 12, 8, (0.2, 0.4, 0.2, 1.0),
+                                                                 (0.0, 0.0, 0.0))),
     "bomb": build_bomb, "charcoal": build_charcoal, "sulfur": build_sulfur, "potassium": build_potassium,
     "vent": build_vent, "bodkin": build_bodkin, "iron_tip": build_iron_tip,
     "spear": build_spear, "horn": build_horn, "goat_hide": lambda: build_pelt(kind="goat"),
@@ -1814,12 +1894,13 @@ BUILDERS = {
     "rod": build_rod, "worm": build_worm, "crumbs": build_crumbs, "fish": build_fish,
     "roast_fish": lambda: build_fish(True), "bear_hide": lambda: build_pelt(kind="bear"),
     "wolf_pelt": lambda: build_pelt(kind="wolf"), "blanket_flat": build_blanket_flat,
+    "warg_pelt": lambda: build_pelt(kind="warg"), "lion_pelt": lambda: build_pelt(kind="lion"),
     "pot_plain": lambda: build_pot(False), "fish_swim": lambda: build_fish(skinned=True), "float": build_float,
     "armor": build_armor, "blanket": build_blanket, "yarrow": build_yarrow, "dandelion": build_dandelion,
     "thistle": build_thistle, "wild_garlic": build_wild_garlic, "berries": build_berries,
     "flare": lambda: _build_stick(False), "burnt_stick": lambda: _build_stick(True),
     "firestriker": build_firestriker, "steel": build_steel, "flint": build_flint, "bottle": build_bottle,
-    "knife": build_knife, "axe": build_axe, "axe_shafting": build_axe_shafting, "bow": build_bow, "arrow": build_arrow,
+    "knife": build_knife, "axe": build_axe, "axe_shafting": build_axe_shafting, "battleaxe": build_battleaxe, "orc_sword": build_orc_sword, "crossbow": build_crossbow, "bolt": build_bolt, "bow": build_bow, "arrow": build_arrow,
     "apple": build_apple, "bread": build_bread, "herb": build_herb, "mushroom": build_mushroom,
     "porcini": build_porcini, "chanterelle": build_chanterelle, "fly_amanita": build_fly_amanita, "hemp": build_hemp,
     "duckweed": build_duckweed, "moonshine": build_moonshine,
@@ -1834,7 +1915,7 @@ BUILDERS = {
     "squirrel_pelt": lambda: build_pelt(kind="squirrel"),
     "shield_buckler": lambda: build_shield("buckler"), "shield_round": lambda: build_shield("round"),
     "shield_kite": lambda: build_shield("kite"),
-    "musket": lambda: build_from_file("musket", 0.03, WOOD), "blackpowder": lambda: build_from_file("powder_horn", 0.04),
+    "musket": lambda: build_from_file("musket", 0.03, WOOD),
     "bullet": lambda: build_from_file("bullets", 0.02), "monocular": lambda: build_from_file("monocular", 0.015), "musket_ball": lambda: build_from_file("musket_ball", 0.0085, (0.42, 0.43, 0.45, 1.0)),
 }
 
@@ -1844,9 +1925,13 @@ for _i in STICKS:
 
 # how an item lies on the ground: (heading, pitch, roll), lift above the ground
 GROUND_POSE = {
+    "crossbow": ((20, 0, 0), 0.03), "bolt": ((15, 0, 0), 0.008),
     "bodkin": ((15, 0, 0), 0.012), "iron_tip": ((30, 0, 0), 0.006),
     "shield_buckler": ((0, 90, 0), 0.040), "shield_round": ((0, 90, 0), 0.042), "shield_kite": ((0, 90, 0), 0.050),
-    "monocular": ((30, 0, 0), 0.020), "musket": ((20, 0, 90), 0.025), "blackpowder": ((30, 0, 0), 0.0), "bullet": ((0, 0, 0), 0.0),
+    "monocular": ((30, 0, 0), 0.020), "musket": ((20, 0, 90), 0.025), "bullet": ((0, 0, 0), 0.0),
+    "rocket": ((0, 90, 0), 0.023), "black_powder": ((0, 0, 0), 0.0),
+    "oil": ((0, 0, 0), 0.0), "ale_mug": ((0, 0, 0), 0.0), "bottle_empty": ((20, 90, 0), 0.040),
+    "wine": ((20, 90, 0), 0.041), "ale_bottle": ((20, 90, 0), 0.047), "firebomb": ((20, 90, 0), 0.040),
     "bomb": ((0, 0, 0), 0.052), "charcoal": ((0, 0, 0), 0.0), "sulfur": ((0, 0, 0), 0.0), "potassium": ((0, 0, 0), 0.0),
     "rope": ((0, 0, 0), 0.0), "trap": ((0, 0, 0), 0.0), "trap3": ((0, 0, 0), 0.0), "trap2": ((0, 0, 0), 0.0),
     "trap1": ((0, 0, 0), 0.0), "trap_fallen": ((0, 0, 0), 0.0), "meat_bait": ((0, 0, 0), 0.0),
@@ -1869,6 +1954,7 @@ GROUND_POSE = {
     "antidote": ((0, 0, 0), 0.0), "rod": ((25, 0, 0), 0.016), "worm": ((0, 0, 0), 0.0), "crumbs": ((0, 0, 0), 0.0),
     "fish": ((40, 0, 0), 0.0), "roast_fish": ((40, 0, 0), 0.0), "bear_hide": ((25, 0, 0), 0.014),
     "wolf_pelt": ((25, 0, 0), 0.012), "blanket_flat": ((0, 0, 0), 0.0),
+    "warg_pelt": ((25, 0, 0), 0.014), "lion_pelt": ((25, 0, 0), 0.013),
     "armor": ((0, 0, 0), 0.0), "blanket": ((30, 0, 0), 0.0), "yarrow": ((0, 0, 0), 0.0), "dandelion": ((0, 0, 0), 0.0),
     "porcini": ((0, 0, 0), 0.0), "chanterelle": ((0, 0, 0), 0.0), "fly_amanita": ((0, 0, 0), 0.0),
     "hemp": ((0, 0, 0), 0.0), "duckweed": ((0, 0, 0), 0.0), "moonshine": ((0, 0, 0), 0.0),
@@ -1890,10 +1976,14 @@ for _i in STICKS:
 # how an item is shown in an inventory slot: model (heading, pitch, roll), turn in the screen plane,
 # and how much of the slot it fills. The viewer looks along +Y.
 ICON_POSE = {
+    "crossbow": ((-90, 0, 0), -35, 0.96), "bolt": ((-90, 0, 0), -42, 0.70),
     "bodkin": ((-90, 0, 0), -42, 0.92), "iron_tip": ((-90, 0, 0), -42, 0.80),
     "shield_buckler": ((160, 0, 0), 0, 0.84), "shield_round": ((160, 0, 0), 0, 0.88),
     "shield_kite": ((160, 0, 0), 0, 0.90),
-    "monocular": ((90, 0, 0), -30, 0.92), "musket": ((90, 0, 0), -38, 0.96), "blackpowder": ((0, 20, 0), -14, 0.84), "bullet": ((0, 50, 0), 0, 0.66),
+    "monocular": ((90, 0, 0), -30, 0.92), "musket": ((90, 0, 0), -38, 0.96), "bullet": ((0, 50, 0), 0, 0.66),
+    "rocket": ((0, 0, 0), -40, 0.96), "black_powder": ((0, 40, 0), 0, 0.70),
+    "oil": ((0, 12, 0), 0, 0.80), "bottle_empty": ((0, 10, 0), 0, 0.92), "wine": ((0, 10, 0), 0, 0.92),
+    "ale_bottle": ((0, 10, 0), 0, 0.84), "ale_mug": ((30, 12, 0), 0, 0.84), "firebomb": ((0, 10, 0), -18, 0.94),
     "bomb": ((0, 16, 0), 0, 0.82), "charcoal": ((0, 40, 0), 0, 0.72), "sulfur": ((0, 40, 0), 0, 0.70),
     "potassium": ((0, 20, 0), 0, 0.74),
     "horn": ((0, 70, 0), -30, 0.84), "goat_hide": ((0, 74, 0), 0, 0.84), "silver_ore": ((0, 46, 0), 0, 0.60),
@@ -1917,7 +2007,7 @@ ICON_POSE = {
     "porridge": ((0, 36, 0), 0, 0.80), "bandage": ((30, 36, 0), 0, 0.78), "antidote": ((0, 10, 0), 0, 0.74),
     "rod": ((-90, 0, 0), -42, 0.96), "worm": ((0, 46, 0), 0, 0.70), "crumbs": ((0, 50, 0), 0, 0.60),
     "fish": ((0, 78, 0), -20, 0.90), "roast_fish": ((0, 78, 0), -20, 0.92), "bear_hide": ((0, 74, 0), 0, 0.90),
-    "wolf_pelt": ((0, 74, 0), 0, 0.84),
+    "wolf_pelt": ((0, 74, 0), 0, 0.84), "warg_pelt": ((0, 74, 0), 0, 0.90), "lion_pelt": ((0, 74, 0), 0, 0.88),
     "armor": ((180, 4, 0), 0, 0.84), "blanket": ((0, 10, 0), -14, 0.86), "yarrow": ((0, 8, 0), 0, 0.84),
     "dandelion": ((0, 12, 0), 0, 0.80),
     "porcini": ((30, 14, 0), 0, 0.72), "chanterelle": ((30, 18, 0), 0, 0.70), "fly_amanita": ((30, 12, 0), 0, 0.78),
@@ -1970,6 +2060,48 @@ def make_item(gfx, key, parent=None):
     np_.setShader(gfx.shaders.get("object"))
     np_.setTexture(gfx.tex.white)
     return np_
+
+
+# the crossbow's string (tools/models/crossbow.py): where it is tied on the prod's tips, slack and spanned, and
+# the nut that holds it spanned; where the bolt lies (its nock against the nut)
+XBOW_TIP = ((0.343, 0.434, 0.024), (0.330, 0.400, 0.024))
+XBOW_NUT = (0.0, 0.112, 0.027)
+XBOW_TOP = 0.020
+
+
+class CrossbowModel:
+    """The crossbow with its string, slack or spanned (set_span), and a bolt on it (show_bolt)."""
+
+    def __init__(self, gfx, parent=None):
+        self.node = make_item(gfx, "crossbow", parent)
+        seg = tube([(0, 0, 0), (0, 1, 0)], [0.0018, 0.0018], segs=4, color=(0.78, 0.74, 0.62, 1.0)).to_node("xbow_string")
+        self.strings = [self.node.attachNewNode("string_%d" % k) for k in range(2)]
+        for s in self.strings:
+            s.attachNewNode(seg)
+        self.bolt = make_item(gfx, "bolt", self.node)
+        self.bolt.setPos(0.0, XBOW_NUT[1] + 0.004 - (ARROW_LENGTH - BOLT_LENGTH), XBOW_TOP + 0.0068)
+        self.span = -1.0
+        self.set_span(0.0)
+
+    def set_span(self, t):
+        """0: the string slack between the prod's tips; 1: drawn back into the nut (the prod bent)."""
+        if abs(t - self.span) < 1e-4:
+            return
+        self.span = t
+        (x0, y0, z0), (x1, y1, z1) = XBOW_TIP
+        tx, ty, tz = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t
+        mid = LPoint3f(0.0, y0 + (XBOW_NUT[1] - y0) * t, z0 + (XBOW_NUT[2] - z0) * t)
+        for s, side in zip(self.strings, (-1.0, 1.0)):
+            tip = LPoint3f(side * tx, ty, tz)
+            s.setPos(tip)
+            s.lookAt(mid)
+            s.setScale(1.0, max((mid - tip).length(), 0.001), 1.0)
+
+    def show_bolt(self, flag):
+        if flag:
+            self.bolt.show()
+        else:
+            self.bolt.hide()
 
 
 class BowModel:

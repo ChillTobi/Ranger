@@ -3556,5 +3556,147 @@
    "db": -9.56,
    "seconds": 3.09
   }
+ },
+ "bjorn": {
+  "met": {
+   "file": "bjorn_met.wav",
+   "text": "Ha! A ranger, alone on the road to the pass. I am Bjorn, Halvar's son, from the cold coasts north of the mountains. Do not fear the axe, little hunter. It only bites those who ask for it.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -9.96,
+   "seconds": 12.0
+  },
+  "back_1": {
+   "file": "bjorn_back_1.wav",
+   "text": "Ranger! Still alive? Good. Speak.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -9.84,
+   "seconds": 3.95
+  },
+  "back_2": {
+   "file": "bjorn_back_2.wav",
+   "text": "Ha, the little hunter again. What is it?",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -10.93,
+   "seconds": 2.74
+  },
+  "back_3": {
+   "file": "bjorn_back_3.wav",
+   "text": "Bjorn is listening. Say what you want.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -12.4,
+   "seconds": 2.63
+  },
+  "who": {
+   "file": "bjorn_who.wav",
+   "text": "I sailed south with my brothers to trade, and stayed to fight. My brothers went home. I did not. Now I walk where I please, and my axe works for silver and ale.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -8.09,
+   "seconds": 10.85
+  },
+  "marks": {
+   "file": "bjorn_marks.wav",
+   "text": "Every line is a fight I walked away from. The left side is full. The right side waits for the next one.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -11.52,
+   "seconds": 6.55
+  },
+  "tower": {
+   "file": "bjorn_tower.wav",
+   "text": "The men in the old tower? Cut-throats and cowards. Only the big one is worth the trouble. Mind his shield: he hides behind it like a turtle, and then the axe comes.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -11.31,
+   "seconds": 10.26
+  },
+  "tower_done": {
+   "file": "bjorn_tower_done.wav",
+   "text": "You cleared the tower, alone? Ha! Then you are no little hunter. I will drink to you, when I find ale worth the name.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -9.8,
+   "seconds": 7.15
+  },
+  "pass": {
+   "file": "bjorn_pass.wav",
+   "text": "Beyond the pass the land is hard and the people harder. Orcs hold the trail by the glacier. If you go, go with arrows enough, and do not stop to talk.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -12.23,
+   "seconds": 9.16
+  },
+  "bye": {
+   "file": "bjorn_bye.wav",
+   "text": "Go well, ranger. If you find good ale, you know where I stand.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -12.73,
+   "seconds": 3.91
+  }
  }
 }

@@ -54,7 +54,7 @@ def barrel():
     b = Build()
     rnd = random.Random(4)
     n = 16
-    gap = 0.004
+    gap = 0.0008                    # (tight joints: the user saw through them, 2026-12-06)
     zs = [H * k / 24 for k in range(25)]
     for i in range(n):
         a0, a1 = i / n * math.tau, (i + 1) / n * math.tau
@@ -78,19 +78,25 @@ def barrel():
                 cring.append(scale(c, 1.0 - wet))
             cols.append(cring)
         b.rings(rows, cols, caps=(True, True))
-    # the heads, set in a little from each end: three boards with dark joints, a bung in the top
+    # the heads (the lids), set in a little from each end: three solid boards, 2.5 cm thick, reaching into the
+    # staves all round (the user saw into the barrel: they were thin strips seen from one side only)
     for zh, top in ((0.05, False), (H - 0.05, True)):
-        r = radius(zh) - 0.012
-        for j, (y0, y1) in enumerate(((-1.0, -0.34), (-0.33, 0.33), (0.34, 1.0))):
+        r = radius(zh) - 0.020
+        for j, (y0, y1) in enumerate(((-r, -0.34 * r), (-0.34 * r + 0.0015, 0.34 * r - 0.0015), (0.34 * r, r))):
             base = scale(OAK, (0.92, 1.02, 0.96)[j])
-            rows, cols = [], []
+            outline = []
+            for k in range(9):                  # along the circle on one side, back along the other
+                y = y0 + (y1 - y0) * k / 8
+                outline.append((math.sqrt(max(r * r - y * y, 0.0)), y))
             for k in range(9):
-                x = -r + 2 * r * k / 8
-                half = math.sqrt(max(r * r - x * x, 0.0))
-                ring = [(x, y0 * half + (0.002 if y0 > -1 else 0.0), zh), (x, y1 * half - (0.002 if y1 < 1 else 0.0), zh)]
-                rows.append(ring)
-                cols.append([grain(base, x, y * 3.0, 11.0 + j) for _x, y, _z in ring])
-            b.rings(rows, cols, closed=False)
+                y = y1 - (y1 - y0) * k / 8
+                outline.append((-math.sqrt(max(r * r - y * y, 0.0)), y))
+            rows = [[(x, y, zh + dz) for x, y in outline] for dz in (-0.025, 0.0)]
+            cols = [[scale(grain(base, x, y * 3.0, 11.0 + j), 0.8 if dz < 0 else 1.0) for x, y in outline]
+                    for dz in (-0.025, 0.0)]
+            if not top:
+                rows = [[(x, y, z + 0.025) for x, y, z in ring] for ring in rows]
+            b.rings(rows, cols, caps=(True, True))
         if top:
             # the bung: a round wooden plug, a little proud of the head
             rows = []
@@ -152,8 +158,8 @@ def crate():
     X = Y = 0.40
     Z = 0.70
     th = 0.018
-    bw = 0.205                                  # three boards a side, small gaps between
-    gaps = (0.70 - 3 * bw) / 2
+    gaps = 0.002                                # three boards a side, butted tight (the user saw through them)
+    bw = (0.70 - 2 * gaps) / 3
     sides = [((0.0, -1.0, 0.0), (1.0, 0.0, 0.0)), ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
              ((0.0, 1.0, 0.0), (-1.0, 0.0, 0.0)), ((-1.0, 0.0, 0.0), (0.0, -1.0, 0.0))]
     for si, (out, along) in enumerate(sides):
@@ -180,14 +186,17 @@ def crate():
                    tuple(c + along * 0.11 - out * 0.02)]
             cord(b, pts, r=0.009, segs=6, colour=(0.62, 0.53, 0.38))
     # the lid: four boards across, two battens over them
-    lw = 0.19
+    lw = (2 * X - 0.01 - 3 * 0.0017) / 4
     for j in range(4):
-        y0 = -X + 0.005 + j * (lw + 0.0067)
-        board(b, (-X, y0, Z - 0.02), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 2 * X, lw, 0.02,
+        y0 = -X + 0.005 + j * (lw + 0.0017)
+        board(b, (-X + 0.003, y0, Z - 0.02), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 2 * X - 0.006, lw, 0.02,
               scale(PINE, rnd.uniform(0.9, 1.06)), 20.0 + j, nails=((0.05, lw / 2), (2 * X - 0.05, lw / 2)))
     for xb in (-0.26, 0.20):
         board(b, (xb, -X + 0.01, Z), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 2 * X - 0.02, 0.07, 0.02,
               scale(PINE, 0.82), 30.0 + xb, nails=tuple((0.09 + k * 0.2, 0.035) for k in range(4)))
+    # a board under the lid, so that nothing shows through its joints
+    board(b, (-X + th, -X + th, Z - 0.035), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 2 * (X - th), 2 * (X - th),
+          0.015, scale(PINE, 0.6), 45.0)
     # the bottom
     board(b, (-X + th, -X + th, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 2 * (X - th), 2 * (X - th), 0.02,
           scale(PINE, 0.7), 40.0)

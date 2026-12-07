@@ -24,6 +24,13 @@ ITEMS = {
                   desc="A keen single-edged blade. Quick to slash, deadly when it finds a gap."),
     "axe": dict(name="Woodsman's axe", kind="weapon", stack=1, value=18,
                 desc="Heavy and slow, but few things stay standing after it lands."),
+    "crossbow": dict(name="Crossbow", kind="weapon", stack=1, value=120,
+                     desc="A heavy crossbow with a steel prod, spanned with the foot in its stirrup. Slow to "
+                          "load, but it hits hard, flies flat and goes through armour. It shoots crossbow "
+                          "bolts from the quiver. Right button: take aim."),
+    "bolt": dict(name="Crossbow bolt", plural="Crossbow bolts", kind="ammo", stack=99, value=3,
+                 desc="A short, heavy bolt with a square steel head and leather vanes, for the crossbow. It "
+                      "goes through mail and plate. Only bolts in the quiver can be shot."),
     "bow": dict(name="Yew longbow", kind="weapon", stack=1, value=30,
                 desc="Hold the draw for a hard, true shot. A snap shot is fast but weak."),
     "arrow": dict(name="Arrow", plural="Arrows", kind="ammo", stack=99, value=1,
@@ -181,6 +188,10 @@ ITEMS = {
                       desc="Heavy, dark and thick. The hunter will hardly believe his eyes."),
     "wolf_pelt": dict(name="Wolf pelt", plural="Wolf pelts", kind="loot", stack=10, value=16,
                       desc="Grey and dense. Worth good silver."),
+    "warg_pelt": dict(name="Warg pelt", plural="Warg pelts", kind="loot", stack=5, value=40,
+                      desc="Near black, coarse and as big as a blanket. Few have one to sell."),
+    "lion_pelt": dict(name="Mountain lion pelt", plural="Mountain lion pelts", kind="loot", stack=5, value=34,
+                      desc="Tawny, short and soft, with a long tail tipped in black."),
     # ---- round five: things to wear
     "boots": dict(name="Ranger's boots", plural="Ranger's boots", kind="boots", stack=1, value=20,
                   wear=dict(quiet=0.8, sprint=0.8, fall=0.7),
@@ -276,12 +287,41 @@ ITEMS = {
                         "shot carries up to 150 metres and goes through the heaviest armour and any helmet. Hold "
                         "the right mouse button to bring it to the shoulder; the left one fires. It is loud: "
                         "everything near hears it."),
-    "blackpowder": dict(name="Black powder", plural="Black powder", kind="stuff", stack=40, value=4,
-                        desc="Measures of black powder in a cow's horn: one for every shot of the musket. Keep it "
-                             "dry."),
     "bullet": dict(name="Lead bullet", plural="Lead bullets", kind="bullet", stack=40, value=2,
                    desc="Round balls of lead, cast in a mould, for the musket. The quiver has a pouch for "
                         "twenty of them, besides its arrows."),
+    # ---- oil, bottles, ale and wine, and the incendiary bomb (the user's wish, 2026-12-06)
+    "oil": dict(name="Lamp oil", plural="Lamp oil", kind="stuff", stack=20, value=4,
+                desc="Thick, yellow oil pressed from seed, in a little clay flask. It burns long and hot, and "
+                     "it does not wash off. Garrick sells it."),
+    "bottle_empty": dict(name="Empty bottle", plural="Empty bottles", kind="stuff", stack=10, value=2,
+                         desc="A bottle of green glass, thick and a little crooked. Empty; but something can be "
+                              "put in it."),
+    "wine": dict(name="Bottle of wine", plural="Bottles of wine", kind="food", stack=6, value=9, heal=8, time=10,
+                 stamina=25, water=15, buff=("tough", 0.9, 90.0), leaves="bottle_empty",
+                 desc="Dark red wine from the south, its cork sealed with wax. It warms, and for a while blows "
+                      "hurt a little less. The bottle is kept."),
+    "ale_bottle": dict(name="Bottle of ale", plural="Bottles of ale", kind="food", stack=6, value=5, heal=5, time=8,
+                       stamina=35, water=30, leaves="bottle_empty",
+                       desc="Brown ale in a stoneware bottle: bitter, strong, and it quenches thirst. Gives "
+                            "stamina back. The bottle is kept."),
+    "ale_mug": dict(name="Mug of ale", plural="Mugs of ale", kind="food", stack=4, value=4, heal=4, time=6,
+                    stamina=30, water=35,
+                    desc="A wooden tankard of ale with the foam standing over the rim. Drink it before it goes "
+                         "flat."),
+    "firebomb": dict(name="Incendiary bomb", plural="Incendiary bombs", kind="weapon", stack=5, value=16,
+                     desc="A bottle of oil with a linen rag stuffed in its neck. Hold the right mouse button to "
+                          "light the rag, let go to throw: it shatters where it strikes and the oil burns there "
+                          "for eight seconds; on a wall it runs down burning. Whoever it strikes is set alight."),
+    # ---- fireworks (the user's wish, 2026-12-06)
+    "black_powder": dict(name="Black powder", plural="Black powder", kind="stuff", stack=20, value=5,
+                         desc="Charcoal, sulfur and saltpetre, ground fine and mixed: a grey-black powder that "
+                              "smells of rotten eggs. A measure of it loads the musket; three make a "
+                              "fireworks rocket. Keep it dry and away from the fire."),
+    "rocket": dict(name="Fireworks rocket", plural="Fireworks rockets", kind="rocket", stack=10, value=12,
+                   desc="A tube of red paper packed with black powder, a cone of stars on top, bound to a long "
+                        "guide stick. Set it into the ground, light the fuse and stand back: it goes up high and "
+                        "bursts in red, green, blue, yellow or violet. Too near the burst, it hurts."),
     "bomb": dict(name="Bomb", plural="Bombs", kind="weapon", stack=5, value=18,
                  desc="A clay pot full of black powder, sealed with resin, with a fuse of waxed cord. Hold the "
                       "right mouse button to light the fuse, let go to throw it: it bursts three seconds after "
@@ -388,6 +428,30 @@ BOMB = dict(fuse=3.0, aim_time=0.7, speed=(8.0, 11.6), spread=(6.0, 1.5), stam=6
             radius=6.0, damage=95.0, edge=0.15, fear=60.0, noise=90.0)
 
 
+# The incendiary bomb (firepools.py): thrown as the bomb is (BOMB: aim, speed, spread), but it has no fuse:
+# it shatters where it strikes. Its oil burns `burn` seconds, in a pool `radius` metres across the middle; on
+# a wall it runs down to the foot in `run` seconds. Who is in the fire catches it: burns `catch` (health a
+# second, seconds); a direct hit does `impact` and burns `direct`. Of those set alight, `panic` of them
+# lose their heads (people scream and run about wildly, beasts bolt). The ranger in it loses `player`
+# health a second. Its light: `light`, reaching `light_radius` metres; beasts within `fear` metres run.
+FIREBOMB = dict(burn=8.0, radius=1.6, run=0.8, catch=(6.0, 6.0), impact=10.0, direct=(8.0, 8.0), panic=0.8,
+                player=10.0, light=2.2, light_radius=14.0, fear=40.0, scream=(1.2, 2.2))
+
+
+# The fireworks rocket (rockets.py): set into the ground `sink` metres deep, leaning up to `tilt` degrees; the
+# fuse burns `fuse` seconds; then it is driven up for `burn` seconds (`thrust` m/s2 along its way, shaken
+# sideways by `wobble`, `drag` the part of its pace the air takes each second) and bursts `burst` seconds after
+# it left the ground, some 60 m up: `stars` stars fly out at `star_speed`, slowed by `star_drag`, sinking by
+# `star_grav`, living `star_life` seconds, crackling at `crackle`. Within `radius` metres of the burst it does up
+# to `damage` (`edge` of it at the rim; less behind cover); what it runs into on its way up takes `strike`, and
+# it bursts there. Its light: `light` strong, reaching `light_radius` metres, fading over `light_fade` seconds.
+# Beasts within `fear` metres run, people within `noise` hear it.
+ROCKET = dict(sink=0.12, tilt=5.0, fuse=2.5, burn=1.1, thrust=42.0, wobble=2.0, drag=0.05, burst=(2.5, 3.0),
+              stars=150, star_speed=18.0, star_drag=1.3, star_grav=2.5, star_life=(1.8, 2.6), crackle=1.25,
+              radius=6.0, damage=40.0, edge=0.25, strike=25.0,
+              light=4.0, light_radius=200.0, light_fade=0.7, fear=90.0, noise=140.0)
+
+
 # The throwing spear, thrown: the right button held draws the arm back (`aim_time` to the steadiest aim);
 # let go, it flies at `speed` (from a quick throw to a full one) and strikes for `damage`; `spread` in
 # degrees, from a quick throw to a full one. It sticks where it lands, or falls by what it struck, and
@@ -456,7 +520,7 @@ HERB_BAG = dict(places=6, holds=("herb", "yarrow", "dandelion", "thistle", "wild
 ANY = dict(
     any_hide=dict(name="Hide", plural="Hides", items=("goat_hide", "hide")),
     leather=dict(name="Leather (a hide)", plural="Leather (hides)", items=("goat_hide", "hide")),
-    any_fur=dict(name="Fur", plural="Furs", items=("pelt", "fox_pelt", "wolf_pelt")),
+    any_fur=dict(name="Fur", plural="Furs", items=("pelt", "fox_pelt", "wolf_pelt", "warg_pelt", "lion_pelt")),
     # (a worn stick is bound first: the binding makes it whole again)
     any_stick=dict(name="Rabbit stick", plural="Rabbit sticks", items=tuple(i for i in STICKS if not stick_left(i)[0])),
 )
@@ -497,6 +561,7 @@ WEAPONS = {
                   slash=dict(dur=0.56, hit=0.54, dmg=14.0, stam=9.0, arc=36.0),
                   stab=dict(dur=0.48, hit=0.50, dmg=10.0, stam=7.0, arc=14.0)),
     "bow": dict(reach=0.0, block=1.0),
+    "crossbow": dict(reach=0.0, block=1.0),
     # the rabbit stick: the left button is a blow with it (the right one throws it, see STICK)
     "stick": dict(reach=1.90, block=0.40,
                   slash=dict(dur=0.50, hit=0.52, dmg=11.0, stam=7.0, arc=34.0)),
@@ -546,7 +611,7 @@ BLEED = dict(axe=dict(per_second=3.0, seconds=6.0), spear=dict(per_second=2.0, s
 # an arrow to the head kills, unless the head wears a helmet: then it counts like any other hit. A
 # helmet also always keeps its wearer from being knocked senseless (a rabbit stick or a blunt arrow
 # from behind only holds him up for a moment). These kinds of people wear one:
-HELMETS = ("bandit_brute", "orc", "orc_archer")
+HELMETS = ("bandit_brute", "orc", "orc_archer", "orc_brute")
 # The bodkin arrow: `damage` times what a plain arrow does; of what armour (ORC["armor"]) takes away from
 # an arrow it takes only `armor`; a shot that strikes a helmeted head pierces it `pierce` of the time (a
 # headshot: it kills, as an arrow to a bare head does)
@@ -561,8 +626,19 @@ BOW = dict(
     quick_time=0.20,            # seconds a snap shot takes
     speed=(22.0, 30.0, 43.0),   # arrow speed in m/s = a + b * draw + c * draw^3  (full draw: a + b + c)
     damage=(14.0, 44.0),        # damage = a + b * draw
-    zero=20.0,                  # metres: the arrow's arc passes through the point under the crosshair this far off
+    zero=20.0,                  # (no longer used for the bow's aim: see sight)
+    sight=80.0,                 # metres: what is under the crosshair nearer than this, the arc passes through; with
+                                # nothing there (the sky) the arrow leaves along the crosshair and drops under it
 )
+# The crossbow (the user's wish, 2026-12-06): it shoots bolts from the quiver. After a shot it is spanned
+# again by itself (`span` seconds, the foot in the stirrup; it costs `stamina`), while there are bolts.
+# A bolt leaves at `speed` m/s, strikes for `damage`; it drops less than an arrow (`fall`, of gravity).
+# Of what armour takes off it takes only `armor` (a bodkin: BODKIN["armor"]), and a shot at a helmeted
+# head goes through `pierce` of the time. The right button takes aim: the view closes in (`aim_fov`
+# degrees) and the bolt strays less (`spread`: half angles in degrees, aimed and from the hip).
+CROSSBOW = dict(span=2.3, stamina=9.0, speed=64.0, damage=70.0, fall=0.55, armor=0.15, pierce=0.55,
+                aim_fov=-18.0, spread=(0.20, 1.6))
+
 # What can be done to the bow, once each (see the recipes "bow_backing" and "bow_string"): a hide
 # glued on its back makes it stronger (arrows strike harder and fly faster), a reinforced string
 # makes it quicker (the draw, the snap shot and the next arrow on the string take less time).
@@ -599,13 +675,16 @@ ANIMALS = dict(
     doe=dict(health=90.0, loot=(("raw_meat", 4), ("hide", 1)), tallow=(0.5, (1, 2))),
     stag=dict(health=115.0, loot=(("raw_meat", 6), ("hide", 1), ("antlers", 1)), tallow=(0.5, (1, 2))),
     wolf=dict(health=60.0, loot=(("raw_meat", 2), ("wolf_pelt", 1))),
+    warg=dict(health=150.0, loot=(("raw_meat", 4), ("warg_pelt", 1)), tallow=(0.5, (1, 2))),
+    lion=dict(health=105.0, loot=(("raw_meat", 4), ("lion_pelt", 1))),
     bear=dict(health=520.0, loot=(("raw_meat", 16), ("bear_hide", 1)), tallow=(1.0, (4, 4))),
     goat=dict(health=48.0, loot=(("raw_meat", 3), ("goat_hide", 1), ("horn", 2))),
     fox=dict(health=22.0, loot=(("fox_pelt", 1),)),            # (no meat on a fox worth the name; the pelt is the thing)
     # wild pigs: a boar is tough, a sow a little less; a piglet is soon dealt with
-    boar=dict(health=130.0, loot=(("raw_meat", 7), ("hide", 1)), tallow=(0.8, (1, 3))),
-    sow=dict(health=95.0, loot=(("raw_meat", 5), ("hide", 1)), tallow=(0.6, (1, 2))),
-    piglet=dict(health=26.0, loot=(("raw_meat", 2),)),
+    # (the user's wish: a pig gives 3 meat and 3 tallow, always; and it is tough, see PIG_HIT; a piglet, a third)
+    boar=dict(health=175.0, loot=(("raw_meat", 3), ("hide", 1)), tallow=(1.0, (3, 3))),
+    sow=dict(health=140.0, loot=(("raw_meat", 3), ("hide", 1)), tallow=(1.0, (3, 3))),
+    piglet=dict(health=40.0, loot=(("raw_meat", 1),), tallow=(1.0, (1, 1))),
     duck=dict(health=6.0, loot=(("raw_meat", 1), ("feather", 3))),
 )
 # foxes: shy and quick. By day they lie up near their den a good deal, from dusk to dawn they are about
@@ -635,6 +714,19 @@ STALK = dict(look=1.6, first=(0.3, 1.2), every=(1.5, 4.0), stare=(2.5, 5.0), gra
 GOAT = dict(sight=1.6, flee_speed=9.2)
 # a hit on a deer counts  base + the larger of  head * closeness to the head,  heart * closeness to the heart
 DEER_HIT = dict(base=0.7, head=2.3, heart=1.7, head_width=0.17, heart_width=0.28)
+# a wild pig is tough (the user's wish): a thick skull and a shield of gristle over its chest. A full-drawn arrow
+# through the heart no longer kills it outright (it takes two), in the belly it takes five or so
+PIG_HIT = dict(base=0.6, head=1.1, heart=1.3, head_width=0.13, heart_width=0.22)
+# The boar charges (the user's wish): when it is hit, and now and then when the ranger comes too near (`near`
+# metres: once in so many, `near_chance`). It does not chase: it lowers its head for `windup` seconds, then
+# runs in a straight line at where he stood and `overrun` metres on past it, at `speed`. If it catches him
+# (within `reach`), its tusks do `damage`, he is dazed (slow: `slow` = his speed is so much of itself, for so many
+# seconds) and he may bleed (FOES["boar"]). Then it turns (`turn` seconds) and comes again, `passes` times in
+# all, then it runs. Parried, it is stunned for `stun` seconds. A boar further off than `charge_range` when hit
+# runs instead.
+BOAR = dict(near=8.0, near_chance=0.4, charge_range=35.0, windup=0.6, speed=8.5, overrun=6.0, damage=18.0,
+            reach=1.25, slow=(0.45, 1.5), turn=1.0, passes=(2, 3), stun=1.2,
+            mother=40.0)            # (a sow this near a piglet that the ranger hurts charges him the same way)
 
 # ====================================================================== the flare
 FLARE = dict(
@@ -685,9 +777,11 @@ STAMINA = dict(stand=22.0, walk=7.0, swim=4.0, recover=22.0)
 # ====================================================================== the belt
 # These small things hang on the belt and take no place in the pack (one of each).
 BELT = ("knife", "firestriker", "pipe", "bottle")
-# the quiver: so many kinds of arrow side by side, and so many arrows in all. Only what is in the
-# quiver can be shot. It is filled from the pack, but not while somebody is after the ranger
-QUIVER = dict(places=3, holds=20,
+# the quiver: so many kinds of arrow side by side (a place for every kind), and so many arrows in all; but
+# of each kind it always takes so many (`each`), however full it is (the user's rule, 2026-12-06: twenty
+# plain arrows in it, and still room for five fire arrows). Only what is in the quiver can be shot. It is
+# filled from the pack, but not while somebody is after the ranger
+QUIVER = dict(places=5, holds=20, each=5,
               bullets=20,       # and in a pouch of its own it holds so many musket bullets, whatever else is in it
               pack=20)          # and the pack takes no more than so many arrows (both kinds together)
 # Besides these the purse hangs there (silver takes no place in the pack either), and so many
@@ -793,6 +887,12 @@ RECIPES = dict(
                     where="craft", known=True),
     bomb=dict(name="Bomb", needs=dict(charcoal=1, sulfur=1, potassium=2, cloth=1, resin=1), gives=("bomb", 1),
               where="craft", known=True),
+    firebomb=dict(name="Incendiary bomb", needs=dict(bottle_empty=1, oil=2, cloth=1), gives=("firebomb", 1),
+                  where="craft", known=True),
+    black_powder=dict(name="Black powder", needs=dict(charcoal=1, sulfur=1, potassium=1), gives=("black_powder", 1),
+                      where="craft", known=True),
+    rocket=dict(name="Fireworks rocket", needs=dict(wood=1, black_powder=3), gives=("rocket", 1), where="craft",
+                known=True),
     bodkin=dict(name="Bodkin arrow", needs=dict(iron_tip=1, wood=1, feather=1, resin=1), gives=("bodkin", 1),
                 where="craft", known=True),
     # (Mira teaches these two when she is shown a blue moonshine)
@@ -854,10 +954,19 @@ FIRE_ARROW = dict(
 # (`attack_wait` seconds between two blows). His blows they ward off (`parry_time` seconds of guard) or
 # spring away from (`dodge_time` seconds at `dodge_speed`), as often as FIGHT says. While he aims his
 # bow at them they do not come straight on (`weave` degrees off, to and fro).
-FOOTWORK = dict(engage=1.9, keep=0.55, side_speed=1.15, in_speed=1.5, circle=(0.9, 2.4), attack_wait=(0.5, 1.6),
+# (the user, 2026-12-06: they still hesitated too long in front of him: they step in sooner now)
+FOOTWORK = dict(engage=1.9, keep=0.45, side_speed=1.15, in_speed=1.7, circle=(0.9, 2.4), attack_wait=(0.25, 0.85),
                 parry_time=0.55, dodge_time=0.32, dodge_speed=4.2, weave=30.0, weave_time=0.7)
 # how often they ward off a blow, and how often they spring away from one: (parry, dodge), by who they are
-FIGHT = dict(bandit=(0.25, 0.10), cutthroat=(0.22, 0.20), brute=(0.15, 0.05), orc=(0.30, 0.08), scout=(0.42, 0.24))
+# How far the tower's bandits (and the orcs) follow the ranger from their post before they give up, and how
+# long they go on after they have lost sight of him (the user, 2026-12-06: they gave up too soon)
+CHASE = dict(leash=220.0, lost=18.0)
+# The brute: no footwork, he comes straight on and strikes as soon as he can (`pause` seconds between his
+# blows, against 0.25 .. 0.75 for the others); a round shield on his left arm stops an arrow or a thrown
+# thing from in front of him (within `shield_arc` degrees) once in so many (`shield_arrow`)
+BRUTE = dict(pause=(0.05, 0.25), shield_arc=70.0, shield_arrow=0.45)
+FIGHT = dict(bandit=(0.25, 0.10), cutthroat=(0.22, 0.20), brute=(0.15, 0.05), orc=(0.30, 0.08), scout=(0.52, 0.20),
+             orc_brute=(0.35, 0.0))         # (he takes a blow on his shield; too heavy to spring away)
 # a blunt blow from behind (a thrown rabbit stick, a blunt arrow): how long a man lies senseless, and how
 # long one who is after the ranger, or who wears a helmet (see HELMETS), is held up instead
 KNOCK = dict(out=30.0, slow=0.8)
@@ -873,8 +982,12 @@ FOES = dict(
     archer=dict(crit=(0.12, 1.6), bleed=(0.25, 1.5, 6.0)),
     bear=dict(crit=(0.15, 1.5), bleed=(0.60, 2.5, 8.0)),
     wolf=dict(crit=(0.10, 1.5), bleed=(0.35, 1.5, 6.0)),            # a bite
+    boar=dict(crit=(0.10, 1.5), bleed=(0.40, 2.0, 8.0)),            # its tusks
+    warg=dict(crit=(0.14, 1.6), bleed=(0.45, 2.0, 8.0)),            # a big bite
+    lion=dict(crit=(0.18, 1.7), bleed=(0.55, 2.0, 8.0)),            # claws and teeth
     orc=dict(crit=(0.12, 1.6), bleed=(0.45, 2.0, 8.0)),             # a spear
     orc_archer=dict(crit=(0.14, 1.6), bleed=(0.30, 1.5, 6.0)),
+    orc_brute=dict(crit=(0.12, 1.7), bleed=(0.65, 2.5, 9.0)),       # the jagged sword tears: wounds that bleed
     scout=dict(crit=(0.16, 1.7), bleed=(0.40, 2.0, 8.0)),          # Rayna's sword
     snake=dict(poison=(0.50, 1.2, 25.0)),                            # an adder's bite: half of them venomous
 )
@@ -890,10 +1003,16 @@ SNAKE_QUEST = dict(hides=2, antidotes=2, coins=20)
 # ====================================================================== Rayna, the scout on the meadow road
 # She is friendly until the ranger strikes her, or insults her a second time after she warned him; then
 # she fights, and well: a sword she knows how to use (quick, and she wards off or springs away from many
-# blows), and a short spear she throws once from `throw` metres away. If the ranger gets away she goes
-# back to her place on the road and calms down, but does not forget.
-SCOUT = dict(health=125.0, damage=19.0, windup=0.40, recover=0.42, run_speed=5.4, attack_range=1.85,
-             strike_range=2.45, throw=(7.0, 19.0), spear_damage=30.0, spear_speed=21.0)
+# blows), and `spears` short spears she throws from `throw` metres away, one after the other (`rethrow`
+# seconds between). If the ranger gets away she goes back to her place on the road and calms down, but does
+# not forget.
+# Stronger since 2026-12-05 (the user's wish): `armor` is the part of every blow and arrow her leather and
+# mail take away (as the orcs'), and she carries a buckler in her left hand: while she fights, an arrow (or a
+# thrown thing) from in front of her (within `shield_arc` degrees) stops in it, once in so many
+# (`shield_arrow`); and it helps her ward off his blows (FIGHT["scout"]).
+SCOUT = dict(health=140.0, damage=19.0, windup=0.40, recover=0.42, run_speed=5.4, attack_range=1.85,
+             strike_range=2.45, throw=(7.0, 19.0), spear_damage=30.0, spear_speed=21.0, spears=2, rethrow=1.4,
+             armor=0.30, shield_arc=75.0, shield_arrow=0.40)
 
 # ====================================================================== the orcs on the pass
 # Three of them hold the trail beyond the glacier: two with spears, one with a bow. They are bigger
@@ -910,6 +1029,13 @@ ORC = dict(
     # hours of the night they spend at the fire
     west=13.0, east=56.0, patrol_speed=1.2, rest=(45.0, 80.0), file=3.4, night=(21.5, 5.5),
 )
+# The orc brute (the user's wish, 2026-12-06): the biggest of the orcs, by their fire, in heavy iron armour
+# (`armor`: what it takes off every blow and arrow, against the others' 0.35), with a kite shield and a heavy
+# jagged sword. Like the tower's brute he does no footwork: straight at the ranger, `pause` seconds between
+# his blows; his shield stops an arrow or a thrown thing from in front of him (within `shield_arc` degrees)
+# once in so many (`shield_arrow`). Bodkins (BODKIN) are the answer to his iron.
+ORC_BRUTE = dict(health=260.0, damage=34.0, reach=2.45, windup=0.78, recover=0.55, run=4.5, armor=0.55, sight=30.0,
+                 size=1.24, pause=(0.10, 0.35), shield_arc=75.0, shield_arrow=0.60)
 POISON = dict(stamina=0.5,      # while poisoned, stamina comes back at this part of the usual pace
               floor=5.0)        # poison alone does not kill: it stops at this much health
 
@@ -955,6 +1081,37 @@ WOLF = dict(
     give_up=7.0,                # prowling, a wolf that comes no nearer to where it wants to go for this long goes elsewhere
 )
 
+# ====================================================================== the wargs (the user's wish)
+# A pack of three up the north path beyond the far meadow: wolves half as big again, near black. They
+# warn only for a moment, come from further off, bite harder, chase longer, and stand nearer a fire.
+WARG = dict(WOLF, size=1.45,
+            walk=1.6, trot=4.0, run=9.4,
+            keep_away=34.0, warn=24.0, warn_seconds=2.5, attack_at=11.0,
+            damage=16.0, reach=2.2, windup=0.36, recover=0.50,
+            back_speed=3.6, back_time=0.5, out_speed=5.0, circle_at=6.5, circle_speed=4.6, circle=(1.8, 3.4),
+            chase_seconds=32.0, lose=60.0, flee_health=0.20, fire_fear=5.5, flee=9.0)
+
+# ====================================================================== the mountain lion (the user's wish)
+# It lives in the mountains along the high trail, where the goats are. It does not warn: it stalks the
+# ranger, crouched, and leaps on him from behind. Looked at, it freezes; stared at long enough, it slinks
+# off and leaves him alone for a while. Once it has leapt it fights like a wolf (a bite and back out,
+# round him, in again), and gives up sooner.
+LION = dict(WOLF,
+            walk=1.3, trot=3.0, run=10.5,
+            roam=60.0,                  # how far from its home it goes
+            notice=42.0,                # it starts to stalk him this near (less if he goes ducked)
+            stalk=1.5, stalk_far=2.8,   # crouched it creeps at this speed (this one while more than 20 m away)
+            eyes=28.0,                  # he looks at it: it is within so many degrees of where he faces ...
+            stare_dist=30.0,            # ... and this near: it freezes
+            stare=4.0,                  # stared at for this long it gives up
+            calm=120.0,                 # and then it leaves him alone this long (unless he hurts it)
+            pounce_at=7.0,              # this near, and not looked at, it leaps
+            pounce_speed=11.0, pounce_windup=0.55, pounce_recover=0.7, pounce_damage=28.0,
+            damage=15.0, reach=1.9, windup=0.26, recover=0.45,
+            back_time=0.5, circle_at=5.0, circle=(1.6, 3.0),
+            chase_seconds=14.0, lose=34.0, flee_health=0.5,
+            keep_away=12.0, warn=-1.0, flee=14.0, shun=30.0)   # (warn: it never growls a warning)
+
 # Animals drawn from model files (game/filebody.py). The models are made for the game in Blender
 # (tools/models/animals.py) on the game's own joints: each joint of the file has the name of the game's joint
 # and lies where it lies, so the game moves the model as it moved the body it built from code (mode
@@ -971,6 +1128,8 @@ def own_model(name, joints=QUAD_JOINTS, pins=("body", "neck", "head", "fl_u", "f
 
 
 WOLF_MODEL = own_model("wolf")
+WARG_MODEL = own_model("warg")
+LION_MODEL = own_model("lion")
 FOX_MODEL = own_model("fox")
 BEAR_MODEL = own_model("bear")
 DOE_MODEL = own_model("doe")
@@ -1059,9 +1218,10 @@ TRADERS = dict(
     garrick=dict(title="Garrick's wares",
                  stock=(("arrow", 40, 1), ("flare", 3, 6), ("roast_meat", 5, 5), ("armor", 1, 60), ("blanket", 1, 20),
                         ("pot", 1, 25), ("rod", 1, 15), ("potato", 10, 2), ("oat", 8, 2), ("carrot", 8, 2),
-                        ("blackpowder", 10, 5), ("bullet", 10, 3), ("whetstone", 1, 12), ("shield_buckler", 1, 35), ("shield_round", 1, 55),
+                        ("black_powder", 10, 5), ("bullet", 10, 3), ("whetstone", 1, 12), ("shield_buckler", 1, 35), ("shield_round", 1, 55),
                         ("shield_kite", 1, 85), ("boots", 1, 30), ("cloak", 1, 28), ("feather", 12, 1), ("wire", 6, 3),
-                        ("sulfur", 6, 9), ("potassium", 8, 8), ("iron_tip", 12, 4))),
+                        ("sulfur", 6, 9), ("potassium", 8, 8), ("iron_tip", 12, 4), ("oil", 8, 4),
+                        ("bottle_empty", 4, 2), ("wine", 3, 9), ("ale_bottle", 4, 5), ("ale_mug", 3, 4))),
     mira=dict(title="Mira's basket",
               stock=(("potion", 3, 12), ("herb", 6, 4), ("yarrow", 4, 3), ("cloth", 8, 3), ("bandage", 1, 10),
                      ("antidote", 1, 14), ("herb_bag", 1, 30), ("honey", 3, 6))),
@@ -1074,9 +1234,11 @@ TRADERS = dict(
 # she brews again, one potion every so many hours of the game's day
 SELENE = dict(heal_price=12, hex_price=18, hex=(1.4, 300.0), cast=2.2, brew_hours=3.0)
 # what lies in the tower's chest
-CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1), ("wire", 2))
+CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1), ("wire", 2), ("wine", 1),
+         ("ale_bottle", 2), ("oil", 2))
 # what lies in the ranger's own chest at the camp at the start
-CAMP_CHEST = (("bomb", 3), ("bodkin", 5), ("musket", 1), ("blackpowder", 20), ("bullet", 20))
+CAMP_CHEST = (("bomb", 3), ("bodkin", 10), ("fire_arrow", 5), ("rocket", 5), ("firebomb", 5), ("shield_round", 1),
+              ("crossbow", 1), ("bolt", 20), ("musket", 1), ("black_powder", 20), ("bullet", 20))
 
 # ====================================================================== Mira's day
 # (hours of the day; the sun rises at 6 and sets at 20)
@@ -1108,7 +1270,7 @@ CONTEST = dict(arrows=3, distance=18.0, spread=0.10, prize=10, range=2.0)
 # water and `acorns` acorns; after `hours` (of the game's day) the leather can be taken out: so many
 # pieces from each kind of hide.
 TANNING = dict(hides=3, water=5, acorns=5, hours=48.0,
-               leather=dict(pelt=1, fox_pelt=2, goat_hide=3, wolf_pelt=3, hide=5, bear_hide=10))
+               leather=dict(pelt=1, fox_pelt=2, goat_hide=3, wolf_pelt=3, lion_pelt=4, warg_pelt=5, hide=5, bear_hide=10))
 # the stranger on the lookout: from `fire` on he sits by his fire with his pipe and sings now and then
 # (every so many seconds), at `sleep` he lies down on his bed, at `wake` he is up again
 STRANGER = dict(fire=19.5, sleep=23.0, wake=6.0, song=(15.0, 24.0))

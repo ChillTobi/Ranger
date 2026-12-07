@@ -8,9 +8,11 @@ from . import config as cfg
 from . import tower as tw
 from .animals import Goat, Animal, Deer, Rabbit, Snake, Squirrel
 from .beasts import Bear, Fox, Wolf
+
+LION_HOME = (226.0, -121.0)     # where the mountain lion lives: on the heights by the high trail, among the goats
 from .ducks import Duck, Flock
 from .mathutil import heading_to
-from .npc import Orc, OrcArcher, Elder, Archer, Bandit, Brute, Cutpurse, Herbalist, Hunter, Nareen, Scout, Stranger
+from .npc import Orc, OrcArcher, OrcBrute, Elder, Archer, Bandit, Bjorn, Brute, Cutpurse, Herbalist, Hunter, Nareen, Scout, Stranger
 from .stats import ORC
 
 
@@ -61,6 +63,10 @@ class Creatures:
     def add(self, c):
         self.all.append(c)
         self.by_id[c.id] = c
+        # (put it where it stands at once: until its first update its node stood at the world's middle, in the
+        # lake, and the start screen showed the far animals, never updated, lying there)
+        if hasattr(c, "place"):
+            c.place()
         return c
 
     def _adder_places(self):
@@ -141,6 +147,11 @@ class Creatures:
         ln = math.hypot(bx - ax, by - ay)
         nx, ny = self._land(x - (by - ay) / ln * 1.7, y + (bx - ax) / ln * 1.7)
         self.add(Nareen(game, "nareen", nx, ny, heading_to(bx - ax, by - ay)))
+        # Bjorn the barbarian: beside the pass trail, on the open ground beyond the meadow, facing back down it
+        (ax, ay), (bx, by) = cfg.PASS_TRAIL[1], cfg.PASS_TRAIL[2]
+        ln = math.hypot(bx - ax, by - ay)
+        x, y = self._land(ax + (bx - ax) * 0.75 + (by - ay) / ln * 2.2, ay + (by - ay) * 0.75 - (bx - ax) / ln * 2.2)
+        self.add(Bjorn(game, "bjorn", x, y, heading_to(ax - bx, ay - by)))
 
         # ---- the bandits at the tower
         d_out, d_in = tower.door_points()
@@ -210,6 +221,9 @@ class Creatures:
             lead = lead or orc
         x, y = ox + 6.5, oy + 4.5
         self.add(OrcArcher(game, "orc_archer", x, y, heading_to(-1.0, -0.4), post=True))
+        # the orc brute keeps their fire (the user's wish, 2026-12-06), facing down the trail
+        x, y = self._land(fx_ + 0.6, fy_ - 3.3)
+        self.add(OrcBrute(game, "orc_brute", x, y, heading_to(-1.0, -0.3)))
         # ---- goats on the mountains
         # (the third one's old place lies under the ice south of the trail now)
         for k, (x, y) in enumerate(((213.0, -124.0), (228.0, -106.0), (256.0, -122.0), (272.0, -100.0), (322.0, -52.0),
@@ -253,6 +267,12 @@ class Creatures:
             self.add(WildPig(game, "pig_%d" % i, x, y, 60.0 * i, kind=kind))
         from .beyond import spawn_pigs
         spawn_pigs(self)
+        # ---- a mountain lion in the heights along the high trail, and wargs up the north path (the user's wish;
+        # last: the older ones keep their ids)
+        from .beasts import Lion
+        self.add(Lion(game, "lion_0", *LION_HOME, 200.0))
+        from .beyond import spawn_wargs
+        spawn_wargs(self)
 
     def clear(self):
         for c in self.all:
@@ -359,7 +379,7 @@ class Creatures:
             if c.state != "flee" and math.hypot(c.x - x, c.y - y) < radius:
                 if getattr(c, "shy", True):
                     c.flee_from(from_x, from_y)
-                elif fire and c.kind == "wolf":
+                elif fire and isinstance(c, Wolf):         # (wargs and the mountain lion too)
                     c._break_off()
 
     def hear_noise(self, x, y, z, radius):

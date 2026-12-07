@@ -411,6 +411,7 @@ class Horse(Deer):
     is the farmer's: no arrow is shot at it (it is not hit), and the ranger may stroke its neck."""
     kind = "horse"
     friendly = True
+    spared = True
     free = True
     scale = 1.5
     radius = 0.6

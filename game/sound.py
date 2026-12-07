@@ -32,6 +32,8 @@ SHOTS = {
     "splash": (-19.0, 50.0, FX), "pickup": (-28.0, 15.0, FX), "coins": (-26.0, 18.0, FX),
     "eat": (-27.0, 12.0, FX), "drink": (-27.0, 12.0, FX), "chest": (-23.0, 25.0, FX), "sizzle": (-27.0, 18.0, FX),
     "blast": (-12.0, 320.0, FX),
+    "glass_break": (-17.0, 60.0, FX), "ignite": (-17.0, 70.0, FX), "scream": (-14.0, 110.0, FX),
+    "firework": (-12.0, 700.0, FX), "rocket_launch": (-17.0, 160.0, FX), "rocket_fuse": (-26.0, 18.0, FX),
     "whet": (-25.0, 14.0, FX),
     "ui_click": (-31.0, 0.0, FX), "ui_open": (-29.0, 0.0, FX), "drum": (-19.0, 0.0, FX),
     "lute_intro": (-23.0, 0.0, FX), "lute_win": (-22.0, 0.0, FX), "flute": (-23.0, 70.0, FX),
@@ -44,6 +46,8 @@ SHOTS = {
     "wolf_growl": (-18.0, 60.0, FX), "wolf_snarl": (-16.0, 80.0, FX),
     "quack": (-22.0, 110.0, AIR), "flutter": (-22.0, 70.0, FX), "song": (-24.0, 60.0, FX),
     "snore": (-27.0, 16.0, FX),
+    "hoof": (-24.0, 26.0, FX), "paw": (-26.0, 18.0, FX),
+    "grunt": (-24.0, 28.0, FX), "snort": (-21.0, 40.0, FX), "pig_snore": (-26.0, 20.0, FX),     # (the wild pigs)       # (a deer in flight; the bear walking)
 }
 # the loops lie well under the single sounds: a bed for them, not a rival
 LOOPS = {"wind": -33.0, "crickets": -34.0, "lake": -30.0, "fire": -22.0, "underwater": -25.0, "waterfall": -21.0,
@@ -462,7 +466,7 @@ class Sound:
                           vary=0.04)
         self.owl_t -= dt
         if self.owl_t <= 0.0:
-            self.owl_t = rng.uniform(16.0, 40.0)
+            self.owl_t = rng.uniform(12.0, 30.0)
             if day < 0.1 and not under:
                 self.play("owl", rng.uniform(0.7, 1.0) * shelter, self._around(rng.uniform(28.0, 70.0), 9.0),
                           vary=0.03)

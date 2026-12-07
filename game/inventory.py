@@ -48,8 +48,8 @@ class Inventory:
         return sum(s[1] for s in self.quiver if s is not None and s[0] == item)
 
     def quiver_kinds(self):
-        """The kinds of arrow in the quiver."""
-        return [s[0] for s in self.quiver[:BULLETS] if s is not None]
+        """The kinds of arrow in the quiver (for the bow: not the crossbow's bolts, nor the bullets)."""
+        return [s[0] for s in self.quiver[:BULLETS] if s is not None and s[0] != "bolt"]
 
     def bullets(self):
         """The bullets in the quiver's pouch."""
@@ -68,8 +68,9 @@ class Inventory:
         return room
 
     def quiver_room(self, item):
-        """How many more arrows of a kind the quiver takes (none, if it has no place for the kind); for
-        bullets, how many more its pouch takes (the quiver has a pouch for them besides its arrows)."""
+        """How many more arrows of a kind the quiver takes (none, if it has no place for the kind): up to so
+        many in all, but of each kind always up to QUIVER["each"], however full it is. For bullets, how
+        many more its pouch takes (the quiver has a pouch for them besides its arrows)."""
         kind = ITEMS.get(item, {}).get("kind")
         if kind == "bullet":
             return max(0, QUIVER["bullets"] - self.bullets())
@@ -77,7 +78,7 @@ class Inventory:
             return 0
         if not any(s is None or s[0] == item for s in self.quiver[:BULLETS]):
             return 0
-        return max(0, QUIVER["holds"] - self.quiver_total())
+        return max(0, QUIVER["holds"] - self.quiver_total(), QUIVER["each"] - self.quiver_count(item))
 
     def to_quiver(self, item, count):
         """Put arrows (or bullets) into the quiver. Returns how many found room in it."""
@@ -465,7 +466,7 @@ class Inventory:
             if i >= BULLETS:
                 continue
             if s and ITEMS.get(s[0], {}).get("kind") == "ammo" and int(s[1]) > 0:
-                n = min(int(s[1]), QUIVER["holds"] - self.quiver_total())
+                n = min(int(s[1]), self.quiver_room(s[0])) if self.quiver[i] is None else 0
                 if n > 0:
                     self.quiver[i] = [s[0], n]
                 if int(s[1]) > n:               # (a game saved when the quiver held more: into the pack with the rest)
