@@ -234,16 +234,29 @@ ITEMS = {
     "iron_helm": dict(name="Iron helmet", plural="Iron helmets", kind="hat", stack=1, value=70,
                       wear=dict(protect=0.10),
                       desc="A pointed helmet of four iron plates riveted to a brow band and four ribs, with a "
-                           "nasal guard down over the nose. Worn, it takes a tenth off every blow and arrow."),
+                           "nasal guard down over the nose."),
     "plate_jerkin": dict(name="Leather armour", plural="Leather armours", kind="armor", stack=1, value=140,
                          wear=dict(protect=0.42, bleed=0.4),
-                         desc="Dark boiled leather, laced in front and belted, and over each shoulder a pauldron "
-                              "of three overlapping iron lames. Worn, it takes much off every blow and arrow, "
-                              "and fewer wounds bleed."),
+                         desc="Dark boiled leather, laced in front and belted, and over each shoulder a pauldron of "
+                              "three overlapping iron lames."),
     "greave_boots": dict(name="Greaved boots", plural="Greaved boots", kind="boots", stack=1, value=60,
                          wear=dict(protect=0.08, fall=0.7),
-                         desc="High leather boots with iron shin guards strapped over their fronts. Worn, they "
-                              "take a little off every blow, and a hard landing hurts less."),
+                         desc="High leather boots with iron shin guards strapped over their fronts."),
+    "plate_armour": dict(name="Plate armour", plural="Plate armours", kind="armor", stack=1, value=260,
+                         wear=dict(protect=0.55, bleed=0.3, sprint=1.25, quiet=1.2),
+                         desc="Heavy armour of iron over a padded coat: a ridged breastplate and backplate, a gorget, "
+                              "lames at the hips, great pauldrons. Heavy, and it clanks."),
+    "chain_jerkin": dict(name="Mail and leather", plural="Mail and leather", kind="armor", stack=1, value=190,
+                         wear=dict(protect=0.48, bleed=0.35, quiet=1.1),
+                         desc="A leather jerkin under a shirt of iron rings, belted, with iron pauldrons on the "
+                              "shoulders. The rings chink a little."),
+    "heavy_trousers": dict(name="Heavy leather trousers", plural="Heavy leather trousers", kind="legs", stack=1,
+                           value=40, wear=dict(protect=0.06, warm=5.0),
+                           desc="Thick dark leather, the seams stitched twice, the knees and the seat doubled."),
+    "plated_trousers": dict(name="Plated leather trousers", plural="Plated leather trousers", kind="legs", stack=1,
+                            value=95, wear=dict(protect=0.14),
+                            desc="Leather trousers with three iron lames over each thigh and a cap on each knee, "
+                                 "strapped round the leg."),
     "bycocket": dict(name="Bycocket", plural="Bycockets", kind="hat", stack=1, value=18, wear=dict(warm=6.0),
                      desc="A hat of green felted wool: a high crown with a ridge, the brim drawn out to a point "
                           "in front and turned up at the back, where it is split. A long pheasant feather, buff "
@@ -401,8 +414,8 @@ ITEMS = {
 #   warm     points of health a sleep without a fire gives on top (up to what a fire gives)
 #   hide     how far enemies see the ranger, as a part of the usual distance
 #   keen     how much more often an arrow is a critical hit
-WEAR_SLOTS = (("hat", "Head"), ("amulet", "Amulet"), ("cloak", "Cloak"), ("armor", "Armour"), ("boots", "Boots"),
-              ("shield", "Shield"))
+WEAR_SLOTS = (("hat", "Head"), ("amulet", "Amulet"), ("cloak", "Cloak"), ("armor", "Armour"), ("legs", "Legs"),
+              ("boots", "Boots"), ("shield", "Shield"))
 
 # ====================================================================== shields
 # A shield worn on the left arm is held up with the guard (the middle button) while the right hand holds a
@@ -1236,7 +1249,9 @@ TRADE = dict(sell=1.5, buy_goods=1.0, buy_other=0.5)
 TRADERS = dict(
     garrick=dict(title="Garrick's wares",
                  stock=(("arrow", 40, 1), ("flare", 3, 6), ("roast_meat", 5, 5), ("armor", 1, 60), ("plate_jerkin", 1, 140),
-                        ("iron_helm", 1, 70), ("greave_boots", 1, 60), ("blanket", 1, 20),
+                        ("iron_helm", 1, 70), ("greave_boots", 1, 60),
+                        ("plate_armour", 1, 260), ("chain_jerkin", 1, 190), ("heavy_trousers", 1, 40),
+                        ("plated_trousers", 1, 95), ("blanket", 1, 20),
                         ("pot", 1, 25), ("rod", 1, 15), ("potato", 10, 2), ("oat", 8, 2), ("carrot", 8, 2),
                         ("black_powder", 10, 5), ("bullet", 10, 3), ("whetstone", 1, 12), ("shield_buckler", 1, 35), ("shield_round", 1, 55),
                         ("shield_kite", 1, 85), ("boots", 1, 30), ("cloak", 1, 28), ("feather", 12, 1), ("wire", 6, 3),

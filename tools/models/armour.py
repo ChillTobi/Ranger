@@ -8,6 +8,13 @@
 - models/plate_jerkin.glb: armour of dark boiled leather, laced in front, with a belt of straps; over each
   shoulder a pauldron of three overlapping iron lames on a leather cap. Standing as if worn, the bottom
   edge at z = 0, the front to +Y.
+- models/plate_armour.glb: heavy armour of iron: a ridged breastplate and a backplate, a gorget, a fauld of
+  three lames at the hips, pauldrons of four lames, straps and buckles at the sides.
+- models/chain_jerkin.glb: a leather jerkin under a shirt of mail (real rings, row by row, hanging from the
+  collar over the shoulders down to the jerkin's bottom edge), the belt over it, iron pauldrons.
+- models/heavy_trousers.glb and models/plated_trousers.glb: trousers standing as if worn (the ankles at
+  z = 0, the waist at about 1 m): heavy dark leather with stitched seams and knee patches; and leather with
+  cuisses of three iron lames over the thighs and a poleyn on each knee, strapped round the leg.
 - models/greave_boots.glb: a pair of high leather boots, each with an iron shin guard (a ridge down its
   middle, rivets, two straps round the leg). Standing side by side, the soles at z = 0, the toes to +Y.
 
@@ -167,6 +174,51 @@ def build_helm():
     return kit._join(obs, "IronHelm")
 
 
+def pauldrons(obs, grow0=1.0, lames=3, drop=0.0, rivets=BRASS):
+    """A pauldron over each shoulder: a dome in `lames` iron lames that overlap from the top down; on the
+    outside (over the arm) they reach far down, towards the neck only a little way. grow0: bigger; drop:
+    reaching so much further down the arm."""
+    for s in (-1.0, 1.0):
+        centre = Vector((s * 0.172, -0.006, 0.392))
+        R = Vector((0.080, 0.098, 0.082)) * grow0
+    
+        def reach(psi):
+            out = math.cos(psi)                         # 1 towards the arm, -1 towards the neck
+            return math.radians(38.0 + (74.0 + drop) * (0.5 + 0.5 * out))
+    
+        def point(psi, phi, grow):
+            d = Vector((s * math.cos(psi) * math.sin(phi), math.sin(psi) * math.sin(phi), math.cos(phi)))
+            return centre + Vector((d.x * R.x, d.y * R.y, d.z * R.z)) * grow
+    
+        M, U = 40, 5
+        for k in range(lames):
+            u0, u1 = max(0.0, k / lames - 0.06), (k + 1) / lames + 0.02
+            grow = 1.0 + 0.045 * k                      # each lower lame lies over the edge of the one above
+            verts, faces = [], []
+            for j in range(U + 1):
+                u = u0 + (u1 - u0) * j / U
+                for i in range(M):
+                    psi = 2.0 * math.pi * i / M
+                    verts.append(point(psi, reach(psi) * u, grow))
+            for j in range(U):
+                for i in range(M):
+                    i2 = (i + 1) % M
+                    faces.append((j * M + i, j * M + i2, (j + 1) * M + i2, (j + 1) * M + i))
+            obs.append(make("lame", verts, faces, "iron", IRON if k != 1 else IRON_DARK, 0.004))
+            for psi in (-0.9, -0.45, 0.0, 0.45, 0.9):     # rivets along its lower edge, on the outer side
+                obs.append(rivet(point(psi, reach(psi) * (u1 - 0.05), grow * 1.03), 0.0040, rivets))
+        # the leather lining showing under the lowest lame
+        verts, faces = [], []
+        for j in range(2):
+            for i in range(M):
+                psi = 2.0 * math.pi * i / M
+                verts.append(point(psi, reach(psi) * (1.0 + 0.10 * j), 0.98))
+        for i in range(M):
+            i2 = (i + 1) % M
+            faces.append((i, i2, M + i2, M + i))
+        obs.append(make("lining", verts, faces, "leather", LEATHER_DARK, 0.004))
+
+
 # ====================================================================== the armour
 def torso_ring(z):
     """The jerkin's cross-section at a height: wider over the chest, drawn in at the waist."""
@@ -203,48 +255,281 @@ def build_jerkin():
             obs.append(rivet((s * 0.016, ry + 0.006, z), 0.0035, BRASS))
         path = [Vector((-0.016, ry + 0.008, z)), Vector((0.0, ry + 0.009, z + 0.019)), Vector((0.016, ry + 0.008, z + 0.038))]
         obs.append(band(path, [Vector((0, 1, 0))] * 3, 0.004, "lace", "leather", LEATHER_DARK, 0.002))
-    # the pauldrons: a dome over each shoulder, in three iron lames that overlap from the top down; on the
-    # outside (over the arm) they reach far down, towards the neck only a little way
-    for s in (-1.0, 1.0):
-        centre = Vector((s * 0.172, -0.006, 0.392))
-        R = Vector((0.080, 0.098, 0.082))
-
-        def reach(psi):
-            out = math.cos(psi)                         # 1 towards the arm, -1 towards the neck
-            return math.radians(38.0 + 74.0 * (0.5 + 0.5 * out))
-
-        def point(psi, phi, grow):
-            d = Vector((s * math.cos(psi) * math.sin(phi), math.sin(psi) * math.sin(phi), math.cos(phi)))
-            return centre + Vector((d.x * R.x, d.y * R.y, d.z * R.z)) * grow
-
-        M, U = 40, 5
-        for k in range(3):
-            u0, u1 = max(0.0, k / 3.0 - 0.06), (k + 1) / 3.0 + 0.02
-            grow = 1.0 + 0.045 * k                      # each lower lame lies over the edge of the one above
-            verts, faces = [], []
-            for j in range(U + 1):
-                u = u0 + (u1 - u0) * j / U
-                for i in range(M):
-                    psi = 2.0 * math.pi * i / M
-                    verts.append(point(psi, reach(psi) * u, grow))
-            for j in range(U):
-                for i in range(M):
-                    i2 = (i + 1) % M
-                    faces.append((j * M + i, j * M + i2, (j + 1) * M + i2, (j + 1) * M + i))
-            obs.append(make("lame", verts, faces, "iron", IRON if k != 1 else IRON_DARK, 0.004))
-            for psi in (-0.9, -0.45, 0.0, 0.45, 0.9):     # rivets along its lower edge, on the outer side
-                obs.append(rivet(point(psi, reach(psi) * (u1 - 0.05), grow * 1.03), 0.0040, BRASS))
-        # the leather lining showing under the lowest lame
-        verts, faces = [], []
-        for j in range(2):
-            for i in range(M):
-                psi = 2.0 * math.pi * i / M
-                verts.append(point(psi, reach(psi) * (1.0 + 0.10 * j), 0.98))
-        for i in range(M):
-            i2 = (i + 1) % M
-            faces.append((i, i2, M + i2, M + i))
-        obs.append(make("lining", verts, faces, "leather", LEATHER_DARK, 0.004))
+    pauldrons(obs)
     return kit._join(obs, "PlateJerkin")
+
+
+def build_plate_armour():
+    """Heavy armour of iron: a breastplate with a ridge down its middle and a backplate over a padded
+    coat, a gorget round the neck, three lames hanging from the waist (the fauld), big pauldrons of four
+    lames, and leather straps with buckles at the sides."""
+    obs = []
+    rings = []
+    for z in (0.0, 0.05, 0.10, 0.16, 0.22, 0.28, 0.34, 0.38):
+        rx, ry = torso_ring(z)
+        rings.append((z, rx * 1.03, ry * 1.08, 0.004))
+    rings += [(0.415, 0.184, 0.124, -0.002), (0.445, 0.152, 0.108, -0.006), (0.468, 0.112, 0.093, -0.008),
+              (0.482, 0.084, 0.076, -0.010)]
+    v, f = shell(rings, n=64)
+    for p in v:                                         # the ridge down the front, the plate bellied out
+        a = math.atan2(p.x, p.y)
+        if 0.10 < p.z < 0.44:
+            p.y += 0.010 * max(0.0, 1.0 - abs(a) / 0.30) + 0.012 * max(0.0, math.cos(a)) * math.sin(
+                (p.z - 0.10) / 0.34 * math.pi)
+    obs.append(make("plates", v, f, "iron", IRON, 0.005))
+    # the padded coat showing at the bottom edge
+    v, f = shell([(-0.030, 0.185, 0.130, 0.0), (0.010, 0.186, 0.131, 0.0)], n=56)
+    obs.append(make("padding", v, f, "leather", (0.42, 0.36, 0.26), 0.006))
+    # the fauld: three lames round the hips, each a little wider and lower
+    for k in range(3):
+        z = 0.030 - 0.034 * k
+        v, f = shell([(z + 0.040, 0.190 + 0.008 * k, 0.134 + 0.008 * k, 0.004),
+                      (z, 0.198 + 0.010 * k, 0.142 + 0.010 * k, 0.006)], a0=-2.3, a1=2.3, n=40)
+        obs.append(make("fauld", v, f, "iron", IRON if k != 1 else IRON_DARK, 0.004))
+        for a in (-1.6, -0.8, 0.0, 0.8, 1.6):
+            obs.append(rivet(((0.198 + 0.010 * k) * math.sin(a), 0.006 + (0.142 + 0.010 * k) * math.cos(a) + 0.002,
+                              z + 0.020), 0.0045, IRON_DARK))
+    # the gorget
+    v, f = shell([(0.468, 0.124, 0.104, -0.008), (0.492, 0.100, 0.088, -0.010), (0.522, 0.092, 0.082, -0.012)], n=48)
+    obs.append(make("gorget", v, f, "iron", IRON_DARK, 0.004))
+    # the side straps and buckles
+    for s_ in (-1.0, 1.0):
+        for z in (0.16, 0.28):
+            rx, ry = torso_ring(z)
+            path = [Vector((s_ * rx * 1.04, 0.035, z)), Vector((s_ * rx * 1.07, 0.0, z)), Vector((s_ * rx * 1.04, -0.035, z))]
+            obs.append(band(path, [Vector((s_, 0, 0))] * 3, 0.020, "strap", "leather", STRAP, 0.003))
+            obs.append(rivet((s_ * rx * 1.09, 0.0, z), 0.008, BRASS))
+    pauldrons(obs, grow0=1.12, lames=4, drop=10.0, rivets=IRON_DARK)
+    return kit._join(obs, "PlateArmour")
+
+
+def mail_shirt(spacing=0.0165, ring_r=0.0105, hole=0.0062):
+    """A shirt of mail as rings: row by row from the collar over the shoulders and down to below the hips,
+    each row leaning the other way than the one above, the rings of a row overlapping their neighbours;
+    the hem a little ragged. Over a dark backing, so that what shows between the rings is dark."""
+    # the shirt's profile from the hem up over the shoulder to the collar: (z, rx, ry, y offset)
+    prof = [(-0.004, 0.196, 0.134, 0.0)]                   # (down to the leather's bottom edge)
+    for z in (0.04, 0.10, 0.16, 0.22, 0.28, 0.34, 0.38):
+        rx, ry = torso_ring(z)
+        prof.append((z, rx + 0.010, ry + 0.010, 0.0))
+    prof += [(0.418, 0.190, 0.128, -0.004), (0.448, 0.160, 0.114, -0.008), (0.470, 0.120, 0.099, -0.010),
+             (0.484, 0.092, 0.084, -0.010)]
+    # arc length along the profile (at the side, where it is longest)
+    arcs = [0.0]
+    for a, b in zip(prof[:-1], prof[1:]):
+        arcs.append(arcs[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+
+    def at(s_):
+        for k in range(len(prof) - 1):
+            if arcs[k + 1] >= s_:
+                t = (s_ - arcs[k]) / max(arcs[k + 1] - arcs[k], 1e-6)
+                a, b = prof[k], prof[k + 1]
+                return [x + (y - x) * t for x, y in zip(a, b)], (b[0] - a[0], b[1] - a[1])
+        return list(prof[-1]), (0.0, -1.0)
+
+    verts, faces, cols, want = [], [], [], []
+    rows = int(arcs[-1] / (spacing * 0.62))
+    for r in range(rows + 1):
+        s_ = arcs[-1] * r / rows
+        (z, rx, ry, yo), (dz, dr) = at(s_)
+        slope = math.atan2(dz, -dr) if (dz or dr) else 0.0      # how the surface leans: 0 upright
+        per = math.pi * (3.0 * (rx + ry) - math.sqrt((3.0 * rx + ry) * (rx + 3.0 * ry)))
+        n = max(8, int(per / spacing))
+        lean = math.radians(28.0) * (1.0 if r % 2 else -1.0)
+        for i in range(n):
+            if r == 0 and (i * 7) % 5 == 0:
+                continue                                   # the ragged hem: a ring missing here and there
+            a = 2.0 * math.pi * (i + 0.5 * (r % 2)) / n
+            c = Vector((rx * math.sin(a), yo + ry * math.cos(a), z))
+            out = Vector((math.sin(a) * ry, math.cos(a) * rx, 0.0)).normalized()
+            tan = Vector((math.cos(a) * rx, -math.sin(a) * ry, 0.0)).normalized()
+            # the surface's normal, tilted up where it goes over the shoulder
+            nrm = (out * math.cos(slope) + Vector((0, 0, 1)) * math.sin(slope)).normalized()
+            up = nrm.cross(tan).normalized()
+            # the ring leans about the row's direction
+            nr = (nrm * math.cos(lean) + up * math.sin(lean)).normalized()
+            ur = nr.cross(tan).normalized()
+            base = len(verts)
+            k = 0.82 + 0.30 * noise(c, 150.0, 4.4)
+            col = (0.50 * k, 0.51 * k, 0.54 * k)
+            for j in range(8):
+                b = 2.0 * math.pi * j / 8
+                d = tan * math.cos(b) + ur * math.sin(b)
+                verts.append(c + nr * 0.0015 + d * ring_r)
+                verts.append(c + nr * 0.0030 + d * hole)
+                cols += [col, (col[0] * 0.8, col[1] * 0.8, col[2] * 0.8)]
+            for j in range(8):
+                j2 = (j + 1) % 8
+                faces.append((base + 2 * j, base + 2 * j2, base + 2 * j2 + 1, base + 2 * j + 1))
+                want.append(nr)
+    me = bpy.data.meshes.new("mail")
+    me.from_pydata([tuple(v) for v in verts], [], faces)
+    me.update()
+    ob = bpy.data.objects.new("mail", me)
+    bpy.context.scene.collection.objects.link(ob)
+    col = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+    me.color_attributes.active_color = col
+    for i, c in enumerate(cols):
+        col.data[i].color = (c[0], c[1], c[2], 1.0)
+    # (the rings' faces turned outwards)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    for f_, w in zip(bm.faces, want):
+        f_.normal_update()
+        if f_.normal.dot(w) < 0.0:
+            f_.normal_flip()
+    bm.to_mesh(me)
+    bm.free()
+    # the dark backing under the rings (the gaps)
+    v, f = shell([p for p in prof[:-1]], n=64)
+    back = make("mail_back", v, f, "iron", (0.10, 0.10, 0.11), 0.0)
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.shade_flat()
+    return kit._join([ob, back], "mail")
+
+
+def build_chain_jerkin():
+    """A leather jerkin under a shirt of mail that hangs from the collar over the shoulders to below the hips
+    (rings, row by row: see mail_shirt), a leather belt over it, and iron pauldrons on the shoulders."""
+    obs = []
+    rings = []
+    for z in (0.0, 0.04, 0.10, 0.16, 0.22, 0.28, 0.34, 0.38):
+        rx, ry = torso_ring(z)
+        rings.append((z, rx, ry, 0.0))
+    rings += [(0.415, 0.180, 0.118, -0.004), (0.445, 0.150, 0.104, -0.008), (0.468, 0.110, 0.090, -0.010),
+              (0.480, 0.082, 0.074, -0.010)]
+    v, f = shell(rings, n=56)
+    obs.append(make("body", v, f, "leather", LEATHER, 0.008))
+    v, f = shell([(0.478, 0.084, 0.076, -0.010), (0.505, 0.080, 0.072, -0.012)], n=40)
+    obs.append(make("collar", v, f, "leather", LEATHER_DARK, 0.006))
+    obs.append(mail_shirt())
+    # the belt over the mail
+    for z in (0.095,):
+        rx, ry = torso_ring(z)
+        v, f = shell([(z - 0.016, rx + 0.019, ry + 0.019, 0.0), (z + 0.016, rx + 0.019, ry + 0.019, 0.0)], n=56)
+        obs.append(make("belt", v, f, "leather", STRAP, 0.004))
+        obs.append(rivet((0.0, ry + 0.027, z), 0.011, BRASS))
+    pauldrons(obs, grow0=1.10, lames=3, drop=4.0)
+    return kit._join(obs, "ChainJerkin")
+
+
+# ====================================================================== the trousers
+def leg_ring(z):
+    """A leg's cross-section (half widths) and its middle (x) at a height, from the ankle (0) up."""
+    rx = 0.058 + 0.010 * min(1.0, z / 0.40) + 0.024 * max(0.0, (z - 0.40) / 0.32)
+    ry = 0.062 + 0.006 * min(1.0, z / 0.40) + 0.022 * max(0.0, (z - 0.40) / 0.32)
+    x = 0.108 - 0.010 * min(1.0, z / 0.72)
+    if 0.33 < z < 0.43:                                 # the knee shows forward a little
+        ry += 0.006 * math.sin((z - 0.33) / 0.10 * math.pi)
+    return rx, ry, x
+
+
+def trousers(obs, cloth, dark, seams=True):
+    """Two legs from the ankles to the crotch, and the seat up to the waist; a belt with a buckle."""
+    for s_ in (-1.0, 1.0):
+        rings = []
+        for k in range(16):
+            z = 0.80 * k / 15
+            rx, ry, x = leg_ring(min(z, 0.72))
+            if z > 0.72:
+                x *= 1.0 - (z - 0.72) / 0.08 * 0.35
+            rings.append((z, rx, ry, 0.0, s_ * x))
+        v, f = shell(rings, n=32)
+        obs.append(make("leg", v, f, "leather", cloth, 0.006))
+        if seams:                                       # a stitched seam down the outside of the leg
+            path, nrm = [], []
+            for k in range(14):
+                z = 0.03 + 0.68 * k / 13
+                rx, ry, x = leg_ring(z)
+                path.append(Vector((s_ * (x + rx + 0.002), 0.0, z)))
+                nrm.append(Vector((s_, 0.0, 0.0)))
+            obs.append(band(path, nrm, 0.007, "seam", "leather", dark, 0.002))
+    seat = [(0.66, 0.190, 0.122, 0.0), (0.76, 0.192, 0.124, 0.0), (0.88, 0.180, 0.118, 0.0), (0.98, 0.172, 0.114, 0.0)]
+    v, f = shell(seat, n=56)
+    obs.append(make("seat", v, f, "leather", cloth, 0.006))
+    v, f = shell([(0.950, 0.176, 0.118, 0.0), (0.988, 0.176, 0.118, 0.0)], n=56)
+    obs.append(make("belt", v, f, "leather", STRAP, 0.004))
+    obs.append(rivet((0.0, 0.124, 0.969), 0.012, BRASS))
+    # the laced fly
+    for k in range(4):
+        z = 0.78 + 0.038 * k
+        obs.append(band([Vector((-0.012, 0.126, z)), Vector((0.0, 0.127, z + 0.019)), Vector((0.012, 0.126, z + 0.038))],
+                        [Vector((0, 1, 0))] * 3, 0.004, "lace", "leather", dark, 0.002))
+
+
+def build_heavy_trousers():
+    """Heavy trousers of thick dark leather, the seams stitched, the knees and the seat doubled with patches."""
+    obs = []
+    trousers(obs, LEATHER_DARK, (0.10, 0.06, 0.04))
+    for s_ in (-1.0, 1.0):                              # the knee patches
+        rings = []
+        for k in range(5):
+            z = 0.32 + 0.13 * k / 4
+            rx, ry, x = leg_ring(z)
+            rings.append((z, rx + 0.004, ry + 0.004, 0.0, s_ * x))
+        v, f = shell(rings, a0=-1.1, a1=1.1, n=14)
+        obs.append(make("patch", v, f, "leather", (0.25, 0.16, 0.10), 0.004))
+    return kit._join(obs, "HeavyTrousers")
+
+
+def build_plated_trousers():
+    """Leather trousers with iron on them: cuisses of three lames over the front of the thighs, and a
+    poleyn (a domed cap with a wing at the side) on each knee, strapped round the leg."""
+    obs = []
+    trousers(obs, LEATHER, LEATHER_DARK, seams=False)
+    for s_ in (-1.0, 1.0):
+        for k in range(3):                              # the cuisse, from above the knee up, each lame over the next
+            z0 = 0.445 + 0.060 * k
+            rings = []
+            for j in range(4):
+                z = z0 + 0.074 * j / 3
+                rx, ry, x = leg_ring(z)
+                rings.append((z, rx + 0.010 + 0.002 * k, ry + 0.012 + 0.002 * k, 0.0, s_ * x))
+            v, f = shell(rings, a0=-1.35, a1=1.35, n=20)
+            obs.append(make("cuisse", v, f, "iron", IRON if k != 1 else IRON_DARK, 0.004))
+            rx, ry, x = leg_ring(z0 + 0.05)
+            for a in (-0.9, 0.0, 0.9):
+                obs.append(rivet((s_ * x + (rx + 0.016) * math.sin(a), (ry + 0.018) * math.cos(a), z0 + 0.05), 0.0040,
+                                 BRASS))
+        # the poleyn: a cap over the front of the knee
+        rx, ry, x = leg_ring(0.39)
+        centre = Vector((s_ * x, ry * 0.62, 0.392))
+        verts, faces = [], []
+        U, M = 6, 24
+        for j in range(U + 1):
+            phi = math.radians(75.0) * j / U
+            for i in range(M + 1):
+                psi = -math.pi * 0.5 + math.pi * i / M
+                d = Vector((math.sin(phi) * math.sin(psi), math.cos(phi), math.sin(phi) * math.cos(psi)))
+                verts.append(centre + Vector((d.x * 0.072, d.y * 0.060, d.z * 0.070)))
+        for j in range(U):
+            for i in range(M):
+                a0 = j * (M + 1) + i
+                faces.append((a0, a0 + 1, a0 + M + 2, a0 + M + 1))
+        obs.append(make("poleyn", verts, faces, "iron", IRON, 0.004))
+        # its wing at the outer side: a small round plate
+        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.032, depth=0.004,
+                                            location=(s_ * (x + rx + 0.008), 0.010, 0.392),
+                                            rotation=(0.0, math.radians(90.0), 0.0))
+        wing = bpy.context.active_object
+        me = wing.data
+        col = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+        me.color_attributes.active_color = col
+        for vv in me.vertices:
+            c = colour("iron", IRON_DARK, vv.co)
+            col.data[vv.index].color = c + (1.0,)
+        obs.append(wing)
+        obs.append(rivet((s_ * (x + rx + 0.012), 0.010, 0.392), 0.006, BRASS))
+        # the straps round the leg, above and below the knee and round the thigh
+        for z in (0.33, 0.46, 0.62):
+            rx, ry, x = leg_ring(z)
+            v, f = shell([(z - 0.009, rx + 0.016, ry + 0.017, 0.0, s_ * x), (z + 0.009, rx + 0.016, ry + 0.017, 0.0, s_ * x)],
+                         n=28)
+            obs.append(make("strap", v, f, "leather", STRAP, 0.003))
+    return kit._join(obs, "PlatedTrousers")
 
 
 # ====================================================================== the boots
@@ -351,7 +636,11 @@ def main():
     kit.clear()
     parts = (("iron_helm", build_helm(), (0.0, 0.0, 0.08), 0.75),
              ("plate_jerkin", build_jerkin(), (0.0, 0.0, 0.25), 1.6),
-             ("greave_boots", build_greave_boots(), (0.0, 0.03, 0.15), 1.1))
+             ("greave_boots", build_greave_boots(), (0.0, 0.03, 0.15), 1.1),
+             ("plate_armour", build_plate_armour(), (0.0, 0.0, 0.25), 1.7),
+             ("chain_jerkin", build_chain_jerkin(), (0.0, 0.0, 0.25), 1.6),
+             ("heavy_trousers", build_heavy_trousers(), (0.0, 0.0, 0.50), 2.4),
+             ("plated_trousers", build_plated_trousers(), (0.0, 0.0, 0.50), 2.4))
     for name, ob, aim, dist in parts:
         export(ob, name)
     if "--preview" in args:

@@ -19,7 +19,8 @@ SIZE = 0.150
 GRID_X = -1.24
 GRID_Y = 0.40
 WORN_X = -0.12              # the middle of the column of worn things
-WORN_PITCH = 0.146
+WORN_SIZE = 0.118            # (smaller than the pack's places: seven of them stand above the belt)
+WORN_PITCH = 0.127
 BAG_CELL = 0.096
 BAG_SIZE = 0.090
 BAG_Y = -0.505
@@ -66,9 +67,9 @@ class InventoryScreen:
                 cx = GRID_X + (i - BAG0) * BAG_CELL + BAG_SIZE * 0.5
                 cy = BAG_Y
             elif i < BELT0:
-                size = SIZE
+                size = WORN_SIZE
                 cx = WORN_X
-                cy = GRID_Y - SIZE * 0.5 - (i - WORN0) * WORN_PITCH
+                cy = GRID_Y - WORN_SIZE * 0.5 - (i - WORN0) * WORN_PITCH
             elif i < QUICK0:
                 size = BELT_SIZE
                 cx = BELT_X + (i - BELT0) * BELT_CELL
@@ -100,7 +101,7 @@ class InventoryScreen:
         # what is worn where
         self.worn_names = []
         for k, (_place, label) in enumerate(WEAR_SLOTS):
-            cy = GRID_Y - SIZE * 0.5 - k * WORN_PITCH
+            cy = GRID_Y - WORN_SIZE * 0.5 - k * WORN_PITCH
             self.worn_names.append(th.label(self.root, label, (WORN_X, cy - 0.012), 0.030, (0.50, 0.46, 0.38, 1.0),
                                             "center", shadow=False))
         th.label(self.root, "Worn", (WORN_X, 0.495), 0.046, PARCH_DIM, "center")
@@ -290,7 +291,7 @@ class InventoryScreen:
         self.d_name.setText(d["name"])
         kinds = {"weapon": "Weapon", "ammo": "Ammunition", "bullet": "Ammunition", "food": "Food and remedies", "loot": "Goods",
                  "coin": "Coin", "tool": "Tool", "bottle": "Drink", "armor": "Armour", "amulet": "Amulet",
-                 "boots": "Boots", "cloak": "Cloak", "shield": "Shield", "blanket": "Gear", "wood": "Firewood", "stuff": "Supplies",
+                 "boots": "Boots", "cloak": "Cloak", "shield": "Shield", "hat": "Headgear", "legs": "Legs", "blanket": "Gear", "wood": "Firewood", "stuff": "Supplies",
                  "bait": "Bait", "remedy": "Remedy", "trap": "Trap", "rocket": "Fireworks"}
         worn = WORN0 <= i < BELT0
         on_belt = i >= BELT0
