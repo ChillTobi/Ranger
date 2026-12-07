@@ -230,6 +230,11 @@ ITEMS = {
                  desc="A length of thin iron wire. It binds what must not burn through."),
     "blunt_arrow": dict(name="Blunt arrow", plural="Blunt arrows", kind="ammo", stack=99, value=2,
                         desc="An arrow with a blunt antler tip. For small game, or to knock a man senseless."),
+    "bycocket": dict(name="Bycocket", plural="Bycockets", kind="hat", stack=1, value=18, wear=dict(warm=6.0),
+                     desc="A hat of green felted wool: a high crown with a ridge, the brim drawn out to a point "
+                          "in front and turned up at the back, where it is split. A long pheasant feather, buff "
+                          "with dark bars, is tucked under its cord. It keeps off rain and sun, and a little of "
+                          "the night's cold."),
     "fur_hat": dict(name="Fox fur hat", plural="Fox fur hats", kind="hat", stack=1, value=30, wear=dict(warm=20.0),
                     desc="Soft red fox fur, with flaps to pull down over the ears: clothing for the winter. Worn, a "
                          "night without a fire is less cold."),
@@ -1297,6 +1302,7 @@ WATER = dict(
 )
 
 # ====================================================================== what the ranger sets out with
+START_WORN = ("bycocket",)          # and what he wears from the start (it comes with him, out of the pack)
 START_PACK = (("knife", 1), ("axe", 1), ("bow", 1), ("monocular", 1), ("arrow", 14), ("apple", 2), ("bread", 1), ("bottle", 1),
               ("firestriker", 1), ("flare", 1), ("pipe", 1))
 

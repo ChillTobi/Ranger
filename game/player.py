@@ -6,11 +6,11 @@ from panda3d.core import BitMask32, LVecBase3f, LVecBase4f
 
 from . import config as cfg
 from .collision import MAX_SLOPE, segment_capsule
-from .humanoid import Humanoid
+from .humanoid import HEAD as HEAD_JOINT, Humanoid
 from .inventory import Inventory
 from .items import BOW_DRAW_BODY, BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
 from .stats import (MONOCULAR, MUSKET, SHIELDS, SHIELD_HANDS, BLUNT, BOMB, CROSSBOW, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
-                    START_PACK, STRIKER, WATER, WEAPONS)
+                    START_PACK, START_WORN, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
 
@@ -42,6 +42,9 @@ def lob(dx, dy, dz, speed, fall=1.0):
         return dx / flat * math.cos(ang), dy / flat * math.cos(ang), math.sin(ang)
     ln = math.sqrt(dx * dx + dy * dy + dz * dz) or 1.0
     return dx / ln, dy / ln, dz / ln
+
+
+HAT_ON_HEAD = (0.0, 0.004, 0.205)      # where a hat sits, from the head's joint (the neck)
 
 
 class Player:
@@ -181,6 +184,9 @@ class Player:
         self.inventory.clear()
         for item, count in START_PACK:
             self.inventory.add(item, count)
+        for item in START_WORN:
+            self.inventory.add(item, 1)
+            self.inventory.wear_item(item)
         self._had_flare = self.inventory.has("flare")
         self.look_dx = 0.0
         self.look_dy = 0.0
@@ -781,6 +787,19 @@ class Player:
         self._weapons(dt, inp)
         self._camera(dt, inp)
         self._body(dt)
+        self._sync_body_hat()
+
+    def _sync_body_hat(self):
+        """The body seen in shadows and reflections wears the same hat."""
+        hat = self.inventory.worn.get("hat")
+        if hat == getattr(self, "_body_hat", None):
+            return
+        self._body_hat = hat
+        node = None
+        if hat:
+            node = make_item(self.game.gfx, hat)
+            node.hide(BitMask32(cfg.MASK_MAIN))         # (like the head: not before his own eyes, but in the shadow)
+        self.body.hold("hat", node, hpr=(0.0, -6.0, 0.0), pos=HAT_ON_HEAD, joint=HEAD_JOINT)
 
     def _look(self, dt, inp):
         sens = 0.085 * self.game.settings["mouse_sensitivity"]
