@@ -10,7 +10,8 @@
   edge at z = 0, the front to +Y.
 - models/plate_armour.glb: heavy armour of iron: a ridged breastplate and a backplate, a gorget, a fauld of
   three lames at the hips, pauldrons of four lames, straps and buckles at the sides.
-- models/chain_jerkin.glb: a leather jerkin under a shirt of mail, belted, with iron pauldrons.
+- models/chain_jerkin.glb: a leather jerkin under a shirt of mail (real rings, row by row, hanging from the
+  collar over the shoulders), belted, with iron pauldrons; the leather shows below the mail.
 - models/heavy_trousers.glb and models/plated_trousers.glb: trousers standing as if worn (the ankles at
   z = 0, the waist at about 1 m): heavy dark leather with stitched seams and knee patches; and leather with
   cuisses of three iron lames over the thighs and a poleyn on each knee, strapped round the leg.
@@ -302,48 +303,117 @@ def build_plate_armour():
     return kit._join(obs, "PlateArmour")
 
 
+def mail_shirt(spacing=0.0165, ring_r=0.0105, hole=0.0062):
+    """A shirt of mail as rings: row by row from the collar over the shoulders and down to below the hips,
+    each row leaning the other way than the one above, the rings of a row overlapping their neighbours;
+    the hem a little ragged. Over a dark backing, so that what shows between the rings is dark."""
+    # the shirt's profile from the hem up over the shoulder to the collar: (z, rx, ry, y offset)
+    prof = [(0.030, 0.196, 0.134, 0.0)]
+    for z in (0.07, 0.10, 0.16, 0.22, 0.28, 0.34, 0.38):
+        rx, ry = torso_ring(z)
+        prof.append((z, rx + 0.010, ry + 0.010, 0.0))
+    prof += [(0.418, 0.190, 0.128, -0.004), (0.448, 0.160, 0.114, -0.008), (0.470, 0.120, 0.099, -0.010),
+             (0.484, 0.092, 0.084, -0.010)]
+    # arc length along the profile (at the side, where it is longest)
+    arcs = [0.0]
+    for a, b in zip(prof[:-1], prof[1:]):
+        arcs.append(arcs[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+
+    def at(s_):
+        for k in range(len(prof) - 1):
+            if arcs[k + 1] >= s_:
+                t = (s_ - arcs[k]) / max(arcs[k + 1] - arcs[k], 1e-6)
+                a, b = prof[k], prof[k + 1]
+                return [x + (y - x) * t for x, y in zip(a, b)], (b[0] - a[0], b[1] - a[1])
+        return list(prof[-1]), (0.0, -1.0)
+
+    verts, faces, cols, want = [], [], [], []
+    rows = int(arcs[-1] / (spacing * 0.62))
+    for r in range(rows + 1):
+        s_ = arcs[-1] * r / rows
+        (z, rx, ry, yo), (dz, dr) = at(s_)
+        slope = math.atan2(dz, -dr) if (dz or dr) else 0.0      # how the surface leans: 0 upright
+        per = math.pi * (3.0 * (rx + ry) - math.sqrt((3.0 * rx + ry) * (rx + 3.0 * ry)))
+        n = max(8, int(per / spacing))
+        lean = math.radians(28.0) * (1.0 if r % 2 else -1.0)
+        for i in range(n):
+            if r == 0 and (i * 7) % 5 == 0:
+                continue                                   # the ragged hem: a ring missing here and there
+            a = 2.0 * math.pi * (i + 0.5 * (r % 2)) / n
+            c = Vector((rx * math.sin(a), yo + ry * math.cos(a), z))
+            out = Vector((math.sin(a) * ry, math.cos(a) * rx, 0.0)).normalized()
+            tan = Vector((math.cos(a) * rx, -math.sin(a) * ry, 0.0)).normalized()
+            # the surface's normal, tilted up where it goes over the shoulder
+            nrm = (out * math.cos(slope) + Vector((0, 0, 1)) * math.sin(slope)).normalized()
+            up = nrm.cross(tan).normalized()
+            # the ring leans about the row's direction
+            nr = (nrm * math.cos(lean) + up * math.sin(lean)).normalized()
+            ur = nr.cross(tan).normalized()
+            base = len(verts)
+            k = 0.82 + 0.30 * noise(c, 150.0, 4.4)
+            col = (0.50 * k, 0.51 * k, 0.54 * k)
+            for j in range(8):
+                b = 2.0 * math.pi * j / 8
+                d = tan * math.cos(b) + ur * math.sin(b)
+                verts.append(c + nr * 0.0015 + d * ring_r)
+                verts.append(c + nr * 0.0030 + d * hole)
+                cols += [col, (col[0] * 0.8, col[1] * 0.8, col[2] * 0.8)]
+            for j in range(8):
+                j2 = (j + 1) % 8
+                faces.append((base + 2 * j, base + 2 * j2, base + 2 * j2 + 1, base + 2 * j + 1))
+                want.append(nr)
+    me = bpy.data.meshes.new("mail")
+    me.from_pydata([tuple(v) for v in verts], [], faces)
+    me.update()
+    ob = bpy.data.objects.new("mail", me)
+    bpy.context.scene.collection.objects.link(ob)
+    col = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+    me.color_attributes.active_color = col
+    for i, c in enumerate(cols):
+        col.data[i].color = (c[0], c[1], c[2], 1.0)
+    # (the rings' faces turned outwards)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    for f_, w in zip(bm.faces, want):
+        f_.normal_update()
+        if f_.normal.dot(w) < 0.0:
+            f_.normal_flip()
+    bm.to_mesh(me)
+    bm.free()
+    # the dark backing under the rings (the gaps)
+    v, f = shell([p for p in prof[:-1]], n=64)
+    back = make("mail_back", v, f, "iron", (0.10, 0.10, 0.11), 0.0)
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.shade_flat()
+    return kit._join([ob, back], "mail")
+
+
 def build_chain_jerkin():
-    """A leather jerkin under a shirt of mail (the rings painted on, row by row), a leather belt, and iron
-    pauldrons on the shoulders."""
+    """A leather jerkin under a shirt of mail that hangs from the collar over the shoulders to below the hips
+    (rings, row by row: see mail_shirt), a leather belt over it, and iron pauldrons on the shoulders."""
     obs = []
     rings = []
-    for z in (0.0, 0.04, 0.10, 0.16, 0.22, 0.28, 0.34, 0.38):
-        rx, ry = torso_ring(z)
-        rings.append((z, rx, ry, 0.0))
+    rings.append((-0.085, 0.196, 0.134, 0.0))           # the leather hangs below the mail like a short skirt
+    for z in (-0.04, 0.0, 0.04, 0.10, 0.16, 0.22, 0.28, 0.34, 0.38):
+        rx, ry = torso_ring(max(z, 0.0))
+        rings.append((z, rx + 0.004 * (z < 0.0), ry + 0.004 * (z < 0.0), 0.0))
     rings += [(0.415, 0.180, 0.118, -0.004), (0.445, 0.150, 0.104, -0.008), (0.468, 0.110, 0.090, -0.010),
               (0.480, 0.082, 0.074, -0.010)]
     v, f = shell(rings, n=56)
     obs.append(make("body", v, f, "leather", LEATHER, 0.008))
     v, f = shell([(0.478, 0.084, 0.076, -0.010), (0.505, 0.080, 0.072, -0.012)], n=40)
     obs.append(make("collar", v, f, "leather", LEATHER_DARK, 0.006))
-    # the mail: a finely divided shell just outside the leather, from the hips to over the shoulders
-    mail = []
-    for k in range(55):
-        z = 0.035 + 0.425 * k / 54
-        if z <= 0.40:
-            rx, ry = torso_ring(z)
-            mail.append((z, rx + 0.006, ry + 0.006, 0.0))
-        else:
-            u = (z - 0.40) / 0.06
-            mail.append((z, 0.186 - 0.070 * u, 0.124 - 0.034 * u, -0.004 - 0.006 * u))
-    v, f = shell(mail, n=176)
-    ob = make("mail", v, f, "iron", IRON, 0.0)
-    col = ob.data.color_attributes["Col"]
-    for vv in ob.data.vertices:                         # the rings: bright where the light catches them
-        p = vv.co
-        a = math.atan2(p.x, p.y)
-        row = p.z / 0.0079
-        ring = math.sin(a * 58.0 + (math.pi * 0.5 if int(row) % 2 else 0.0)) * math.sin(row * math.pi)
-        k = 0.55 + 0.55 * max(0.0, ring) + 0.10 * noise(p, 200.0, 7.0)
-        col.data[vv.index].color = (0.44 * k, 0.45 * k, 0.48 * k, 1.0)
-    obs.append(ob)
-    # the hem of the mail, a little ragged, and the belt over it
+    obs.append(mail_shirt())
+    # the belt over the mail
     for z in (0.095,):
         rx, ry = torso_ring(z)
-        v, f = shell([(z - 0.014, rx + 0.012, ry + 0.012, 0.0), (z + 0.014, rx + 0.012, ry + 0.012, 0.0)], n=56)
+        v, f = shell([(z - 0.016, rx + 0.019, ry + 0.019, 0.0), (z + 0.016, rx + 0.019, ry + 0.019, 0.0)], n=56)
         obs.append(make("belt", v, f, "leather", STRAP, 0.004))
-        obs.append(rivet((0.0, ry + 0.020, z), 0.011, BRASS))
-    pauldrons(obs, grow0=1.04, lames=3, drop=4.0)
+        obs.append(rivet((0.0, ry + 0.027, z), 0.011, BRASS))
+    pauldrons(obs, grow0=1.10, lames=3, drop=4.0)
     return kit._join(obs, "ChainJerkin")
 
 
