@@ -50,7 +50,8 @@ class Forge:
         self.root.setH(self.heading)
         self.model = make_item(game.gfx, "forge", self.root)
         self.coals = make_item(game.gfx, "forge_coals", self.root)
-        self.coals.setColorScale(0.35, 0.33, 0.33, 1.0)
+        self.hot = make_item(game.gfx, "forge_coals_hot", self.root)
+        self.hot.hide()
         c = Collider(x, y, 0.70, z - 0.2, z + TOP + 0.05, "prop")
         world.physics.add(c)
         self.near_colliders.append(c)
@@ -106,8 +107,17 @@ class Forge:
         self.light_up()
         game.message("The charcoal catches; you work the bellows and the coals glow white-hot.")
 
+    def _show_hot(self, flag):
+        if flag:
+            self.hot.show()
+            self.coals.hide()
+        else:
+            self.hot.hide()
+            self.coals.show()
+
     def light_up(self):
         self.lit = True
+        self._show_hot(True)
         self.fuel = FORGE["burn"]
         self.game.sound.play("ignite", 0.9, self.coal_pos())
 
@@ -119,7 +129,7 @@ class Forge:
         self.fuel -= dt
         if self.fuel <= 0.0:
             self.lit = False
-            self.coals.setColorScale(0.35, 0.33, 0.33, 1.0)
+            self._show_hot(False)
             self.game.sound.play("sizzle", 0.3, self.coal_pos())
             if math.hypot(self.game.player.x - self.pos[0], self.game.player.y - self.pos[1]) < 15.0:
                 self.game.message("The coals in the forge have gone grey.")
@@ -127,7 +137,7 @@ class Forge:
         t = self.time
         fade = min(1.0, self.fuel / 30.0)               # (the last half minute the glow dies down)
         k = (0.85 + 0.15 * math.sin(t * 2.3) * math.sin(t * 3.7 + 1.0)) * fade
-        self.coals.setColorScale(1.0 + 1.6 * k, 0.7 + 0.8 * k, 0.5 + 0.2 * k, 1.0)
+        self._show_hot(fade > 0.15)
         fx = self.game.effects
         rng = self.game.rng
         cx, cy, cz = self.coal_pos()
@@ -157,5 +167,4 @@ class Forge:
     def from_save(self, fuel):
         self.fuel = float(fuel or 0.0)
         self.lit = self.fuel > 0.0
-        if not self.lit:
-            self.coals.setColorScale(0.35, 0.33, 0.33, 1.0)
+        self._show_hot(self.lit)

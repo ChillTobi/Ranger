@@ -405,7 +405,7 @@ class Hud:
             self.weapon_note["fg"] = PARCH_DIM
         elif p.weapon in p.edge:
             word = p.edge_word(p.weapon)
-            self.weapon_note.setText("" if word == "keen" else ("its edge is worn" if word == "worn" else "dull"))
+            self.weapon_note.setText({"keen": "", "razor-sharp": "razor-sharp", "worn": "its edge is worn"}.get(word, "dull"))
             self.weapon_note["fg"] = RED if word == "dull" else PARCH_DIM
         elif p.weapon == "launcher":
             n = p.inventory.count("rocket")

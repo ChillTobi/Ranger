@@ -320,8 +320,9 @@ def build_forge():
     return finish(obs, "Forge")
 
 
-def build_coals():
-    """The bed of charcoal in the hollow of the hearth: lumps, darkest at the edge. (The game makes it glow.)"""
+def build_coals(hot=False):
+    """The bed of charcoal in the hollow of the hearth: lumps, grey and cold, or (hot) glowing, white-yellow
+    in the middle and red at the edge. (The game shows the one or the other.)"""
     import random
     rnd = random.Random(5)
     bm = bmesh.new()
@@ -336,17 +337,109 @@ def build_coals():
             v.co.y += y
             v.co.z = v.co.z * 0.6 + FORGE_TOP + 0.03 + 0.03 * (1 - r)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    ob = _mesh(bm, "Coals")
+    ob = _mesh(bm, "CoalsHot" if hot else "Coals")
 
     def f(p, n):
         r = math.hypot(p.x / 0.30, (p.y + 0.06) / 0.22)
         k = 0.6 + 0.6 * noise(p, 120.0, 4.0)
         heat = max(0.0, 1.0 - r) * k
-        return [0.10 + 0.9 * heat, 0.08 + 0.35 * heat * heat, 0.07 + 0.05 * heat]
+        if hot:
+            return [0.45 + 0.55 * heat, 0.10 + 0.70 * heat * heat, 0.03 + 0.25 * heat ** 3]
+        g = 0.16 + 0.16 * heat                          # charcoal grey; lighter in the middle
+        return [g, g * 0.95, g * 0.92]
     paint(ob, f)
     for poly in ob.data.polygons:
         poly.use_smooth = False
     return ob
+
+
+WHEEL_Z = 0.86                   # the grindstone's axle above the ground
+WHEEL_R = 0.32
+
+
+def build_grindstone():
+    """The frame of the grindstone: two A-shaped trestles of oak joined by rails, bearings for the axle on
+    top, the crank on the right, and a trough of water under the wheel. (The wheel is its own model, so that
+    the game can turn it.) The axle runs along X."""
+    obs = []
+    for sx in (-0.17, 0.17):
+        for sy in (-1, 1):
+            obs.append(loft("leg", [(0.0, sx, sy * 0.30, 0.03, 0.03), (WHEEL_Z, sx, sy * 0.03, 0.03, 0.03)],
+                            wood(OAK, "z")))
+        obs.append(loft("bearing", [(WHEEL_Z - 0.04, sx, 0.0, 0.035, 0.06), (WHEEL_Z + 0.04, sx, 0.0, 0.035, 0.06)],
+                        wood(OAK, "z")))
+        obs.append(loft("brace", [(0.25, sx, 0.0, 0.025, 0.22), (0.29, sx, 0.0, 0.025, 0.20)], wood(OAK, "z")))
+    for sy in (-0.22, 0.22):
+        obs.append(loft("rail", [(-0.20, 0.0, sy, 0.02, 0.025), (0.20, 0.0, sy, 0.02, 0.025)], wood(OAK, "z"), axis="x")
+                   if False else loft("rail", [(-0.20, sy, 0.27, 0.02, 0.025), (0.20, sy, 0.27, 0.02, 0.025)],
+                                      wood(OAK, "z"), axis="x"))
+    # the trough: a box of boards with dark water in it, under the wheel
+    obs.append(loft("trough", [(0.30, 0.0, 0.0, 0.10, 0.30), (0.52, 0.0, 0.0, 0.11, 0.32)], wood(OAK, "z")))
+    obs.append(loft("water", [(0.505, 0.0, 0.0, 0.095, 0.29), (0.51, 0.0, 0.0, 0.095, 0.29)],
+                    lambda p, n: (0.10, 0.14, 0.16)))
+    # the crank: an iron arm off the axle's right end and a wooden handle
+    obs.append(loft("crank", [(0.20, 0.0, WHEEL_Z, 0.008, 0.012), (0.215, 0.0, WHEEL_Z, 0.008, 0.012)],
+                    iron(IRON_DARK), axis="x"))
+    obs.append(loft("arm", [(WHEEL_Z - 0.01, 0.215, -0.01, 0.006, 0.012), (WHEEL_Z - 0.20, 0.215, -0.01, 0.006, 0.012)],
+                    iron(IRON_DARK)))
+    obs.append(tube("handle", [(0.215, 0.014, 0.014), (0.33, 0.014, 0.014)], 8, wood(ASH), axis="y"))
+    hd = obs[-1]
+    hd.rotation_euler = (0.0, 0.0, math.radians(-90.0))
+    hd.location = (0.0, -0.01, WHEEL_Z - 0.20)
+    bpy.context.view_layer.update()
+    bpy.ops.object.select_all(action="DESELECT")
+    hd.select_set(True)
+    bpy.context.view_layer.objects.active = hd
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    return finish(obs, "Grindstone")
+
+
+def build_wheel():
+    """The wheel: a disc of grey-yellow sandstone round an iron axle, worn smooth on its rim; its middle at
+    the origin, the axle along X."""
+    bm = bmesh.new()
+    segs = 36
+    half = 0.045
+    rings = []
+    for x, r in ((-half, WHEEL_R - 0.01), (-half + 0.008, WHEEL_R), (half - 0.008, WHEEL_R), (half, WHEEL_R - 0.01)):
+        rings.append([bm.verts.new((x, r * math.cos(2 * math.pi * i / segs), r * math.sin(2 * math.pi * i / segs)))
+                      for i in range(segs)])
+    for a, b in zip(rings[:-1], rings[1:]):
+        for i in range(segs):
+            j = (i + 1) % segs
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = _mesh(bm, "wheel")
+
+    def f(p, n):
+        k = 0.82 + 0.25 * noise(p, 90.0, 2.0)
+        c = [0.66 * k, 0.60 * k, 0.48 * k]
+        r = math.hypot(p.y, p.z)
+        if abs(n.x) > 0.7 and int(r * 40.0) % 3 == 0:
+            c = [x * 0.9 for x in c]                                    # the rings of the bedding
+        if abs(n.x) < 0.5:
+            c = [x * 0.8 for x in c]                                    # the rim, wet and dark
+        return c
+    paint(ob, f)
+    for poly in ob.data.polygons:
+        poly.use_smooth = False
+    axle = tube("axle", [(-0.21, 0.012, 0.012), (0.21, 0.012, 0.012)], 8, iron(IRON_DARK), axis="y")
+    axle.rotation_euler = (0.0, 0.0, math.radians(90.0))
+    bpy.context.view_layer.update()
+    bpy.ops.object.select_all(action="DESELECT")
+    axle.select_set(True)
+    bpy.context.view_layer.objects.active = axle
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    hub = tube("hub", [(-0.06, 0.035, 0.035), (0.06, 0.035, 0.035)], 10, iron(IRON), axis="y")
+    hub.rotation_euler = (0.0, 0.0, math.radians(90.0))
+    bpy.context.view_layer.update()
+    bpy.ops.object.select_all(action="DESELECT")
+    hub.select_set(True)
+    bpy.context.view_layer.objects.active = hub
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    return finish([ob, axle, hub], "Wheel")
 
 
 def preview(folder, obs):
@@ -373,7 +466,8 @@ def preview(folder, obs):
         preview_material(ob)
     views = {"Hammer": (Vector((0.0, 0.08, 0.0)), (0.55, -0.25, 0.30)),
              "Anvil": (Vector((0.0, 0.0, 0.45)), (1.3, -1.5, 1.2)),
-             "Forge": (Vector((0.2, 0.0, 0.9)), (2.4, -3.0, 2.0)), "Coals": (Vector((0, 0, 0.8)), (0.6, -0.8, 1.4))}
+             "Forge": (Vector((0.2, 0.0, 0.9)), (2.4, -3.0, 2.0)),
+             "Grindstone": (Vector((0.0, 0.0, 0.6)), (1.6, -1.6, 1.3)), "Wheel": (Vector((0, 0, 0)), (0.9, -0.6, 0.4)), "Coals": (Vector((0, 0, 0.8)), (0.6, -0.8, 1.4))}
     for ob in obs:
         for o in obs:
             o.hide_render = o is not ob
@@ -401,12 +495,18 @@ def main():
     anvil = build_anvil()
     forge = build_forge()
     coals = build_coals()
+    hot = build_coals(hot=True)
+    grind = build_grindstone()
+    wheel = build_wheel()
     if "--preview" in args:
-        preview(args[args.index("--preview") + 1], [hammer, anvil, forge, coals])
+        preview(args[args.index("--preview") + 1], [hammer, anvil, forge, coals, grind, wheel])
     export(hammer, "hammer")
     export(anvil, "anvil")
     export(forge, "forge")
     export(coals, "forge_coals")
+    export(hot, "forge_coals_hot")
+    export(grind, "grindstone")
+    export(wheel, "grindstone_wheel")
 
 
 if __name__ == "__main__":
