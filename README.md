@@ -94,7 +94,8 @@ These keys are fixed:
 In the pack: click an item to choose it, the *Use* key or a right click uses, wields or wears it,
 `R` drops it (not what is on the belt). Some things have a button of their own there: the knife
 *Craft*, food and remedies *Belt pouch*, arrows *Into the quiver*. In a conversation: click an
-answer or press its number.
+answer or press its number. Every conversation has a way out (*Farewell*) as its last answer;
+when the words do not fit above the answers they scroll (the mouse wheel, or the bar at the right).
 
 The row at the bottom of the screen shows a small picture of everything that has a key: what you
 can take in your hands (the one you hold is framed), the arrows that go on the string with their

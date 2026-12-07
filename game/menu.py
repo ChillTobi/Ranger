@@ -1,6 +1,6 @@
 """The Esc menu (New, Save, Load, Settings, Exit) and the talk box."""
 from direct.gui import DirectGuiGlobals as DGG
-from direct.gui.DirectGui import DirectButton, DirectFrame, DirectSlider
+from direct.gui.DirectGui import DirectButton, DirectFrame, DirectScrolledFrame, DirectSlider
 from panda3d.core import PGButton, TransparencyAttrib
 
 from . import config as cfg
@@ -448,20 +448,42 @@ class Menu:
         self._refresh_settings()
 
 
+DIALOGUE_ANSWERS = 8          # at most so many answers are shown (the last always the way out)
+DIALOGUE_STEP = 0.068         # from one answer to the next
+DIALOGUE_TEXT = 0.046         # the size of the words
+
+
 class DialogueBox:
-    """Talking to friendly folk: their words and up to five answers."""
+    """Talking to friendly folk: their words and the answers. There is always a way out ("Farewell."); the
+    answers stand at the bottom, the words above them, in a frame that scrolls when they are too long for it
+    (the mouse wheel, or the bar at its right)."""
 
     def __init__(self, game):
         self.game = game
         th = game.theme
         self.root = game.a2dBottomCenter.attachNewNode("dialogue")
-        th.panel(self.root, (-1.05, 1.05, 0.06, 0.74))
+        self.panel = None
         self.name = th.label(self.root, "", (-0.98, 0.655), 0.060, GOLD)
-        self.text = th.label(self.root, "", (-0.98, 0.575), 0.046, PARCH, wrap=42)
+        bar = dict(frameColor=(0.24, 0.19, 0.12, 0.9), relief=DGG.FLAT)
+        thumb = dict(frameColor=((0.40, 0.30, 0.16, 1.0), (0.55, 0.42, 0.22, 1.0), (0.48, 0.36, 0.19, 1.0),
+                                 (0.30, 0.25, 0.20, 1.0)), relief=DGG.FLAT)
+        self.scroll = DirectScrolledFrame(parent=self.root, frameColor=(0, 0, 0, 0), frameSize=(-1.0, 1.02, -0.3, 0.0),
+                                          canvasSize=(-1.0, 0.98, -0.3, 0.0), scrollBarWidth=0.032,
+                                          manageScrollBars=True, autoHideScrollBars=True,
+                                          verticalScroll_frameColor=bar["frameColor"],
+                                          verticalScroll_relief=DGG.FLAT,
+                                          verticalScroll_thumb_frameColor=thumb["frameColor"],
+                                          verticalScroll_thumb_relief=DGG.FLAT,
+                                          verticalScroll_incButton_frameColor=thumb["frameColor"],
+                                          verticalScroll_incButton_relief=DGG.FLAT,
+                                          verticalScroll_decButton_frameColor=thumb["frameColor"],
+                                          verticalScroll_decButton_relief=DGG.FLAT,
+                                          horizontalScroll_frameColor=(0, 0, 0, 0))
+        self.text = th.label(self.scroll.getCanvas(), "", (-0.98, -DIALOGUE_TEXT * 0.95), DIALOGUE_TEXT, PARCH, wrap=41)
         self.buttons = []
-        for i in range(5):
-            b = th.button(self.root, "", (0.0, 0.34 - i * 0.068), self.choose, width=1.96, scale=0.040, extra=[i],
-                          height=0.060)
+        for i in range(DIALOGUE_ANSWERS):
+            b = th.button(self.root, "", (0.0, 0.34 - i * DIALOGUE_STEP), self.choose, width=1.96, scale=0.040,
+                          extra=[i], height=0.060)
             self.buttons.append(b)
         self.options = []
         self.npc = None
@@ -476,20 +498,53 @@ class DialogueBox:
         self.root.show()
         self._show(npc.dialogue(self.game))
 
+    @staticmethod
+    def answers(options):
+        """The answers to show: always with a way out, and never so many that it is cut off."""
+        options = list(options)
+        if not any(act is None for _text, act in options):
+            options.append(("Farewell.", None))
+        if len(options) > DIALOGUE_ANSWERS:
+            out = [o for o in options if o[1] is None][-1]
+            options = [o for o in options if o is not out][:DIALOGUE_ANSWERS - 1] + [out]
+        return options
+
     def _show(self, node):
         text, options = node
         self.name.setText(self.npc.name)
         self.text.setText(text)
         self.speak(text)
-        self.options = options[:5]
+        self.options = self.answers(options)
         n = len(self.options)
         for i, b in enumerate(self.buttons):
             if i < n:
                 b["text"] = "%d.  %s" % (i + 1, self.options[i][0])
-                b.setZ(0.07 + 0.036 + (n - 1 - i) * 0.068)
+                b.setZ(0.07 + 0.036 + (n - 1 - i) * DIALOGUE_STEP)
                 b.show()
             else:
                 b.hide()
+        # the panel: tall enough for the answers and at least a few lines of words above them
+        answers_top = 0.07 + 0.036 + (n - 1) * DIALOGUE_STEP + 0.034
+        top = max(0.74, answers_top + 0.30)
+        if self.panel is not None:
+            self.panel.removeNode()
+        self.panel = self.game.theme.panel(self.root, (-1.05, 1.05, 0.06, top))
+        self.panel.reparentTo(self.root, -1)
+        self.name.setPos(-0.98, top - 0.085)
+        # the words: from under the name down to just above the answers, scrolling when they do not fit
+        t_top, t_bottom = top - 0.120, answers_top + 0.020
+        rows = max(1, self.text.textNode.getNumRows())
+        need = rows * DIALOGUE_TEXT * self.text.textNode.getLineHeight() + DIALOGUE_TEXT * 0.5
+        self.scroll.setPos(0.0, 0.0, t_top)
+        self.scroll["frameSize"] = (-1.0, 1.02, -(t_top - t_bottom), 0.0)
+        self.scroll["canvasSize"] = (-1.0, 0.98, -max(need, t_top - t_bottom), 0.0)
+        self.scroll.verticalScroll.setValue(0.0)
+
+    def scroll_text(self, step):
+        """The mouse wheel: the words up or down."""
+        bar = self.scroll.verticalScroll
+        if not bar.isHidden():
+            bar.setValue(min(1.0, max(0.0, bar.getValue() + step)))
 
     def choose(self, index, by_key=False):
         if not self.is_open or index >= len(self.options):

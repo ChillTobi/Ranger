@@ -598,11 +598,13 @@ class Game(ShowBase):
                 self.player.cycle(-1 if key == "wheel_up" else 1)
             elif st == "work":
                 self.work.scroll(-3 if key == "wheel_up" else 3)
+            elif st == "dialogue":
+                self.dialogue.scroll_text(-0.15 if key == "wheel_up" else 0.15)
         elif st == "inventory" and key in ("arrow_left", "arrow_right", "arrow_up", "arrow_down", "enter", "r"):
             self.inventory_ui.key(key.replace("arrow_", ""))
         elif st == "work" and key in ("arrow_up", "arrow_down", "enter"):
             self.work.key(key.replace("arrow_", ""))
-        elif st == "dialogue" and key in ("1", "2", "3", "4", "5"):
+        elif st == "dialogue" and key in ("1", "2", "3", "4", "5", "6", "7", "8"):
             self.dialogue.choose(int(key) - 1, True)
         elif st == "dialogue" and key in ("enter", "space"):
             self.dialogue.choose(0, True)
