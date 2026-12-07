@@ -545,7 +545,7 @@ SHIELDS_SEEN = tuple(SHIELD_ALONG)
 # the musket in the arms' space: where its wrist (the right hand's grip) is, and its turn (h, p, r): at the
 # hip, at the shoulder with the eye along the sights, and stood up before him to be loaded. Where the
 # hands hold it, in its own frame: the right at the wrist, the left under the fore-end.
-MUSKET_VIEW = dict(hip=((0.15, 0.24, -0.25), (5.0, 3.0, -10.0)), aim=((0.0, 0.10, -0.058), (0.0, 0.0, 0.0)),
+MUSKET_VIEW = dict(hip=((0.19, 0.30, -0.27), (11.0, 7.0, -14.0)), aim=((0.0, 0.27, -0.060), (0.0, 0.0, 0.0)),
                    load=((0.12, 0.40, -0.66), (8.0, 64.0, -14.0)))
 MUSKET_HANDS = dict(right=(0.0, -0.025, -0.020), left=(0.0, 0.40, -0.005), load_left=(0.0, 0.30, -0.005))
 
