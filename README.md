@@ -215,6 +215,13 @@ number, and the two things in the belt pouch.
   again after a while. With 3 ore, 2 charcoal and a fire close by you cast a **cast iron bar**; a bar
   forged at a fire gives 6 **bodkin arrowheads** (iron tips), for bodkin arrows. One pick is in the camp
   chest, and Garrick sells it for 24.
+- **More in the rocks**, all broken out with the pick the same way (each comes again after a while,
+  the rarer ones after longer): *copper ore* (green and blue crusts) on the rocks near the old mine;
+  *tin ore* (black-brown) on rocks of the hills; *rock salt* (pink-white cubes) on the low rocks;
+  *silver* (dark veins in white quartz) high up and in the mine; *gold* (yellow threads in quartz) on
+  a few of the highest rocks and once in the mine; and **gems** as clusters of coloured crystals:
+  rubies (red), sapphires (blue), emeralds (green), topazes (yellow) high in the mountains, amethysts
+  (violet) on the hills. Gems need three to five blows and give a cut stone. All of it sells well.
 - **The rocket tube** (key `K`) is a bored wooden pipe with a leather strip wound round its middle,
   held in one hand; a fireworks rocket from your pack sits in it, stick inside, head out of the muzzle. The right
   button lights the fuse and raises the tube to the shoulder (hold it to aim). After 3 s the rocket
@@ -885,6 +892,7 @@ rate* for what each brings).
 | `tools/models/armour.py` | builds the war gear in Blender: the plate armour (`models/plate_armour.glb`), mail and leather (`models/chain_jerkin.glb`), the heavy leather trousers (`models/heavy_trousers.glb`), the plated leather trousers (`models/plated_trousers.glb`: cuisses of three lames and knee caps), the iron helmet (`models/iron_helm.glb`: four plates on a brow band and ribs, rivets, a nasal guard), the leather armour (`models/plate_jerkin.glb`: boiled leather, laced and belted, a pauldron of three iron lames over each shoulder) and the greaved boots (`models/greave_boots.glb`: high leather boots with strapped iron shin guards): `python tools/models/armour.py` |
 | `tools/models/bycocket.py` | builds the ranger's bycocket (`models/bycocket.glb`: a hat of green felted wool with a ridged crown, the brim pointed in front, turned up and split at the back, a brown wool cord and a barred pheasant tail feather) in Blender: `python tools/models/bycocket.py`. The hat he wears is seen on his body in the shadows and the lake |
 | `tools/models/pick.py` | builds the pick (`models/pick.glb`: an ash haft with a leather grip and an iron head with a long point and a chisel, an iron collar and wedge), a lump of iron ore (`models/iron_ore.glb`) and a cast iron bar (`models/iron_bar.glb`) in Blender: `python tools/models/pick.py` |
+| `tools/models/ores.py` | builds what the pick breaks out of the rocks besides iron in Blender: copper ore, tin ore, rock salt, gold and silver veins in quartz, five cut gems (ruby, sapphire, emerald, amethyst, topaz) and a crystal cluster of each colour on a piece of rock (`models/copper_ore.glb`, `tin_ore`, `rock_salt`, `vein_gold`, `vein_silver`, `gem_*`, `crystals_*`): `python tools/models/ores.py` |
 | `tools/models/launcher.py` | builds the rocket tube (`models/launcher.glb`: a bored wooden pipe with a leather strip wound round its middle and rawhide lashings at the ends) in Blender: `python tools/models/launcher.py` |
 | `tools/models/monocular.py` | builds the monocular (`models/monocular.glb`: a brass spyglass with an objective and an eyepiece lens, raised rings, a flared dew shade and a stitched leather wrap) in Blender: `python tools/models/monocular.py` |
 | `tools/models/musket.py` | builds the musket (`models/musket.glb`: a flintlock with a walnut stock, iron barrel and bands, brass trigger guard, butt plate and ramrod pipes), the powder horn (`models/powder_horn.glb`) and a heap of lead bullets (`models/bullets.glb`) in Blender: `python tools/models/musket.py` |

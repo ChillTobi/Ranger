@@ -303,6 +303,25 @@ ITEMS = {
     "iron_ore": dict(name="Iron ore", plural="Iron ore", kind="stuff", stack=20, value=3,
                      desc="Red-brown, rusty stone, heavy for its size, with dark specks that shine. It shows on the "
                           "rocks round the old mine; a pick breaks it out. Three lumps and charcoal cast an iron bar."),
+    "copper_ore": dict(name="Copper ore", plural="Copper ore", kind="loot", stack=20, value=5,
+                       desc="Brown stone crusted green with malachite and blue with azurite, with specks of red "
+                            "copper. It shows on the rocks not far from the old mine. Garrick buys it."),
+    "tin_ore": dict(name="Tin ore", plural="Tin ore", kind="loot", stack=20, value=7,
+                    desc="Tinstone: black-brown, greasy-looking and very heavy. Rare on the rocks of the hills. "
+                         "With copper it makes bronze; Garrick pays well for it."),
+    "rock_salt": dict(name="Rock salt", plural="Rock salt", kind="loot", stack=30, value=3,
+                      desc="Pale pink-white salt broken into cubes, from the low rocks where the water has "
+                           "left it. Salt is worth having: Garrick buys it."),
+    "ruby": dict(name="Ruby", plural="Rubies", kind="loot", stack=10, value=60,
+                 desc="A cut stone, deep red and clear. Rubies grow high up in the rocks of the mountains."),
+    "sapphire": dict(name="Sapphire", plural="Sapphires", kind="loot", stack=10, value=55,
+                     desc="A cut stone, a deep cornflower blue."),
+    "emerald": dict(name="Emerald", plural="Emeralds", kind="loot", stack=10, value=50,
+                    desc="A cut stone of a clear, fresh green."),
+    "amethyst": dict(name="Amethyst", plural="Amethysts", kind="loot", stack=10, value=30,
+                     desc="A cut stone of violet quartz."),
+    "topaz": dict(name="Topaz", plural="Topazes", kind="loot", stack=10, value=35,
+                  desc="A cut stone, golden yellow."),
     "iron_bar": dict(name="Cast iron bar", plural="Cast iron bars", kind="stuff", stack=10, value=14,
                      desc="A grey ingot of iron, smelted from ore with charcoal in the fire and cast in a sand "
                           "mould. Forged at a fire it gives bodkin arrowheads."),
@@ -407,9 +426,11 @@ ITEMS = {
     "goat_hide": dict(name="Goat hide", plural="Goat hides", kind="loot", stack=20, value=8,
                       desc="White and shaggy. The hunter pays for it."),
     "silver_ore": dict(name="Silver nugget", plural="Silver nuggets", kind="loot", stack=20, value=18,
-                       desc="A dull grey lump, heavy for its size. What the old mine was dug for."),
+                       desc="A dull grey lump, heavy for its size. What the old mine was dug for. Veins of it "
+                            "still show in white quartz, in the mine and high on the rocks: a pick breaks it out."),
     "gold_nugget": dict(name="Gold nugget", plural="Gold nuggets", kind="loot", stack=10, value=70,
-                        desc="A lump of gold the size of a thumb. Somebody died without it."),
+                        desc="A lump of gold the size of a thumb. Somebody died without it. Gold shows as yellow "
+                             "threads in white quartz, very rarely, on the highest rocks and deep in the mine."),
     "leather": dict(name="Leather", plural="Leather", kind="loot", stack=30, value=5,
                     desc="A piece of tanned leather, soft and strong: a hide that has lain in the tanning pit with "
                          "bark and acorns. Garrick pays for it."),
@@ -677,8 +698,35 @@ HELMETS = ("bandit_brute", "orc", "orc_archer", "orc_brute")
 # an arrow it takes only `armor`; a shot that strikes a helmeted head pierces it `pierce` of the time (a
 # headshot: it kills, as an arrow to a bare head does)
 BODKIN = dict(damage=1.15, armor=0.30, pierce=0.30)
-# iron ore on the rocks: how many blows of the pick break a lump out (from .. to), and how many lumps it gives
-ORE = dict(strikes=(2, 4), lumps=(1, 2))
+GEMS = ("ruby", "sapphire", "emerald", "amethyst", "topaz")
+# What the pick breaks out of the rocks. Per kind: the item it gives (count: from .. to), the model seen on
+# the rock (none: the item's own), how many rocks carry it and which (`where`: near_mine = the rocks nearest
+# the old mine; low, mid, high = the lowest, middling or highest rocks of the land; and `mine` more inside the
+# old mine), how many blows of the pick break it out (from .. to), and the seconds before it shows again.
+DEPOSITS = dict(
+    iron=dict(item="iron_ore", count=(1, 2), model=None, rocks=14, where="near_mine", mine=3, strikes=(2, 4),
+              wait=900.0, name="Iron ore"),
+    copper=dict(item="copper_ore", count=(1, 2), model=None, rocks=10, where="near_mine", mine=0, strikes=(2, 4),
+                wait=900.0, name="Copper ore"),
+    tin=dict(item="tin_ore", count=(1, 1), model=None, rocks=7, where="mid", mine=0, strikes=(3, 4),
+             wait=1200.0, name="Tin ore"),
+    salt=dict(item="rock_salt", count=(2, 3), model=None, rocks=8, where="low", mine=0, strikes=(1, 2),
+              wait=600.0, name="Rock salt"),
+    silver=dict(item="silver_ore", count=(1, 2), model="vein_silver", rocks=5, where="high", mine=2, strikes=(3, 5),
+                wait=1800.0, name="A vein of silver"),
+    gold=dict(item="gold_nugget", count=(1, 1), model="vein_gold", rocks=3, where="top", mine=1, strikes=(4, 6),
+              wait=2700.0, name="A vein of gold"),
+    ruby=dict(item="ruby", count=(1, 1), model="crystals_ruby", rocks=2, where="high", mine=0, strikes=(3, 5),
+              wait=3600.0, name="Red crystals"),
+    sapphire=dict(item="sapphire", count=(1, 1), model="crystals_sapphire", rocks=2, where="high", mine=0,
+                  strikes=(3, 5), wait=3600.0, name="Blue crystals"),
+    emerald=dict(item="emerald", count=(1, 1), model="crystals_emerald", rocks=2, where="high", mine=1,
+                 strikes=(3, 5), wait=3600.0, name="Green crystals"),
+    amethyst=dict(item="amethyst", count=(1, 2), model="crystals_amethyst", rocks=3, where="mid", mine=0,
+                  strikes=(3, 4), wait=3000.0, name="Violet crystals"),
+    topaz=dict(item="topaz", count=(1, 1), model="crystals_topaz", rocks=2, where="high", mine=0, strikes=(3, 5),
+               wait=3600.0, name="Yellow crystals"),
+)
 # how far the crack of an arrow that hit nothing alive is heard (metres)
 NOISE = dict(arrow_people=14.0, arrow_animals=9.0)
 
@@ -1249,7 +1297,7 @@ FISHING = dict(
 REGROW = dict(seconds=480.0, far=35.0,
               items=("yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "herb", "wood", "worm", "carrot",
                      "acorn", "walnut", "feather", "honey", "porcini", "chanterelle", "fly_amanita", "hemp", "duckweed",
-                     "moonshine", "charcoal", "sulfur", "potassium", "iron_ore"),
+                     "moonshine", "charcoal", "sulfur", "potassium"),
               apples=True)          # the apples of the apple trees grow again too (not the ones lying elsewhere)
 
 # ====================================================================== blue moonshine
