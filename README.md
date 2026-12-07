@@ -733,7 +733,8 @@ number, and the two things in the belt pouch.
 - **Snoring.** Garrick and Oswin snore now and then while they sleep, heard within about 16 m of
   their tents.
 - **What you wear.** Things only work when they are worn: choose them in the pack and put them
-  on. One thing fits in each place.
+  on. One thing fits in each place: head, amulet, cloak, armour, legs, boots and shield. All that is worn
+  together takes at most 90 % off a blow.
 
   | Place | Thing | What it does, worn |
   |---|---|---|
@@ -746,6 +747,10 @@ number, and the two things in the belt pouch.
   | Cloak | Watcher's cloak (from the stranger) | a sleep without a fire gives 40 health more, they see you at 72 % of the distance |
   | Armour | Leather jerkin (Garrick, 60 silver) | takes 30 % off every blow and arrow, halves the bleeding wounds |
   | Armour | Leather armour (Garrick, 140 silver: boiled leather, laced and belted, iron pauldrons of three lames over the shoulders) | takes 42 % off every blow and arrow, wounds bleed 60 % less often |
+  | Armour | Mail and leather (Garrick, 190 silver: a leather jerkin under a shirt of mail, belted, iron pauldrons) | takes 48 % off every blow and arrow, wounds bleed 65 % less often; the rings chink: you are heard 10 % further |
+  | Armour | Plate armour (Garrick, 260 silver: a ridged iron breastplate and backplate over a padded coat, a gorget, a fauld of three lames, great pauldrons) | takes 55 % off every blow and arrow, wounds bleed 70 % less often; heavy and loud: running costs 25 % more stamina, you are heard 20 % further |
+  | Legs | Heavy leather trousers (Garrick, 40 silver: thick dark leather, the seams stitched twice, the knees and seat doubled) | take 6 % off every blow and arrow, a sleep without a fire gives 5 health more |
+  | Legs | Plated leather trousers (Garrick, 95 silver: three iron lames over each thigh, a cap on each knee) | take 14 % off every blow and arrow |
   | Boots | Ranger's boots (Garrick, 30 silver) | people hear you and animals notice you at 80 % of the distance, running costs 20 % less stamina, a fall hurts 30 % less |
   | Boots | Nailed boots (on the glacier) | your feet find hold on ice, a fall hurts 30 % less |
   | Boots | Greaved boots (Garrick, 60 silver: high leather boots with iron shin guards) | take 8 % off every blow and arrow, a fall hurts 30 % less |
@@ -859,7 +864,7 @@ rate* for what each brings).
 | `tools/models/animals.py`, `tools/models/kit.py` | build the wolf, fox, bear, doe, stag, goat, squirrel, boar, sow and the farm's two horses (`models/*.glb`) in Blender on the game's own joints: `pip install bpy`, then `python tools/models/animals.py [names]` (add `--preview DIR` for pictures) |
 | `tools/models/rabbit.py` | builds the rabbit (`models/rabbit.glb`) in Blender: `python tools/models/rabbit.py` (add `--preview DIR` for pictures of it) |
 | `tools/models/knife.py` | builds the hunting knife (`models/knife.glb`) in Blender: a plain working knife without a guard, one edge, a dark patina on the steel and a bright honed edge, wooden scales with brass pins: `python tools/models/knife.py` |
-| `tools/models/armour.py` | builds the war gear in Blender: the iron helmet (`models/iron_helm.glb`: four plates on a brow band and ribs, rivets, a nasal guard), the leather armour (`models/plate_jerkin.glb`: boiled leather, laced and belted, a pauldron of three iron lames over each shoulder) and the greaved boots (`models/greave_boots.glb`: high leather boots with strapped iron shin guards): `python tools/models/armour.py` |
+| `tools/models/armour.py` | builds the war gear in Blender: the plate armour (`models/plate_armour.glb`), mail and leather (`models/chain_jerkin.glb`), the heavy leather trousers (`models/heavy_trousers.glb`), the plated leather trousers (`models/plated_trousers.glb`: cuisses of three lames and knee caps), the iron helmet (`models/iron_helm.glb`: four plates on a brow band and ribs, rivets, a nasal guard), the leather armour (`models/plate_jerkin.glb`: boiled leather, laced and belted, a pauldron of three iron lames over each shoulder) and the greaved boots (`models/greave_boots.glb`: high leather boots with strapped iron shin guards): `python tools/models/armour.py` |
 | `tools/models/bycocket.py` | builds the ranger's bycocket (`models/bycocket.glb`: a hat of green felted wool with a ridged crown, the brim pointed in front, turned up and split at the back, a brown wool cord and a barred pheasant tail feather) in Blender: `python tools/models/bycocket.py`. The hat he wears is seen on his body in the shadows and the lake |
 | `tools/models/monocular.py` | builds the monocular (`models/monocular.glb`: a brass spyglass with an objective and an eyepiece lens, raised rings, a flared dew shade and a stitched leather wrap) in Blender: `python tools/models/monocular.py` |
 | `tools/models/musket.py` | builds the musket (`models/musket.glb`: a flintlock with a walnut stock, iron barrel and bands, brass trigger guard, butt plate and ramrod pipes), the powder horn (`models/powder_horn.glb`) and a heap of lead bullets (`models/bullets.glb`) in Blender: `python tools/models/musket.py` |

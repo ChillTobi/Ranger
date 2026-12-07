@@ -149,6 +149,8 @@ def effect_text(item):
     for c in d.get("cures", ()):
         parts.append("stops bleeding" if c == "bleeding" else "cures poison")
     w = d.get("wear", {})
+    worse = {"quiet": "you are heard %d %% further", "sprint": "running costs %d %% more stamina",
+             "fall": "a hard landing hurts %d %% more", "hide": "you are seen %d %% further"}
     for what, text in (("protect", "takes %d %% off every blow and arrow"), ("quiet", "you are heard %d %% less far"),
                        ("sprint", "running costs %d %% less stamina"), ("fall", "a hard landing hurts %d %% less"),
                        ("hide", "you are seen %d %% less far"), ("ward", "half of the bleeding and the poison is warded off"),
@@ -157,6 +159,8 @@ def effect_text(item):
         if what in w:
             v = w[what]
             n = {"protect": v * 100.0, "warm": v, "keen": (v - 1.0) * 100.0, "ward": 0.0}.get(what, (1.0 - v) * 100.0)
+            if what in worse and v > 1.0:
+                text, n = worse[what], (v - 1.0) * 100.0
             parts.append(text % round(n) if "%d" in text else text)
     if item == "fire_arrow":
         parts.append("burns what it strikes, lights wood on a fire place, gives light where it lands")
