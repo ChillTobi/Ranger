@@ -56,6 +56,8 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Musket: bring it to the shoulder and aim | hold the right mouse button |
 | Musket: fire (loaded) or load it (empty) | left mouse button |
 | Musket: load it | `R` |
+| Rocket tube: take it in hand | `K` |
+| Rocket tube: light the fuse and aim (hold); left button pinches the fuse out | right mouse button |
 | Monocular: take it in hand | `V` |
 | Monocular: to the eye (8x) and down again | left mouse button |
 | Use, pick up, talk, search, sleep | `E` |
@@ -206,6 +208,13 @@ number, and the two things in the belt pouch.
   less, down to 55 % of that at 150 m; it goes through armour (an orc's iron takes nothing off) and
   through any helmet, so a hit to the head is deadly. The bang is heard by people 70 m away and the
   beasts flee within 60 m. The kick throws the muzzle up.
+- **The rocket tube** (key `K`) is an iron pipe with a wooden grip and a padded butt, held in one
+  hand; a fireworks rocket from your pack sits in it, stick inside, head out of the muzzle. The right
+  button lights the fuse and raises the tube to the shoulder (hold it to aim). After 3 s the rocket
+  goes, whether you still aim or not; only the left button (or water) puts the fuse out. The rocket
+  bursts where it strikes or after 3 to 3.6 s of flight. It is far from true: 5° of spread at the
+  shoulder, 12° from the hip, more on the move, and the rocket wobbles in flight. Garrick sells one
+  for 120, and there is one in the camp chest.
 - **The monocular** (key `V`) is in your pack from the start: a brass spyglass with two lenses
   and a leather wrap round its middle. A left click brings it to your eye (0.3 s): the view goes
   round and dark at the edges, what is far off is seen 8 times nearer, and the mouse turns the view
@@ -866,6 +875,7 @@ rate* for what each brings).
 | `tools/models/knife.py` | builds the hunting knife (`models/knife.glb`) in Blender: a plain working knife without a guard, one edge, a dark patina on the steel and a bright honed edge, wooden scales with brass pins: `python tools/models/knife.py` |
 | `tools/models/armour.py` | builds the war gear in Blender: the plate armour (`models/plate_armour.glb`), mail and leather (`models/chain_jerkin.glb`), the heavy leather trousers (`models/heavy_trousers.glb`), the plated leather trousers (`models/plated_trousers.glb`: cuisses of three lames and knee caps), the iron helmet (`models/iron_helm.glb`: four plates on a brow band and ribs, rivets, a nasal guard), the leather armour (`models/plate_jerkin.glb`: boiled leather, laced and belted, a pauldron of three iron lames over each shoulder) and the greaved boots (`models/greave_boots.glb`: high leather boots with strapped iron shin guards): `python tools/models/armour.py` |
 | `tools/models/bycocket.py` | builds the ranger's bycocket (`models/bycocket.glb`: a hat of green felted wool with a ridged crown, the brim pointed in front, turned up and split at the back, a brown wool cord and a barred pheasant tail feather) in Blender: `python tools/models/bycocket.py`. The hat he wears is seen on his body in the shadows and the lake |
+| `tools/models/launcher.py` | builds the rocket tube (`models/launcher.glb`: an iron tube with a flared muzzle, three bands, a sight, a wooden grip and a wooden butt with a leather pad) in Blender: `python tools/models/launcher.py` |
 | `tools/models/monocular.py` | builds the monocular (`models/monocular.glb`: a brass spyglass with an objective and an eyepiece lens, raised rings, a flared dew shade and a stitched leather wrap) in Blender: `python tools/models/monocular.py` |
 | `tools/models/musket.py` | builds the musket (`models/musket.glb`: a flintlock with a walnut stock, iron barrel and bands, brass trigger guard, butt plate and ramrod pipes), the powder horn (`models/powder_horn.glb`) and a heap of lead bullets (`models/bullets.glb`) in Blender: `python tools/models/musket.py` |
 | `tools/models/shield.py` | builds the three shields (`models/shield_buckler.glb`, `shield_round.glb`, `shield_kite.glb`) in Blender: oak planks with an iron rim; the buckler with an iron boss and four iron plates, the round shield with a boss and two riveted bands, the kite shield with an iron cross and iron corners, leather straps behind: `python tools/models/shield.py` |

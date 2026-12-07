@@ -682,7 +682,7 @@ class Game(ShowBase):
             elif st in ("inventory", "work", "craft", "quests"):
                 self.open_tab("map")
         elif action in ("fist", "knife", "axe", "bow", "crossbow", "flare", "striker", "rod", "pipe", "stick", "spear",
-                        "bomb", "firebomb", "musket", "monocular"):
+                        "bomb", "firebomb", "musket", "monocular", "launcher"):
             if st == "play":
                 self.player.select(action)
         elif action == "reload":

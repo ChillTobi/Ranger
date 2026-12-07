@@ -214,6 +214,7 @@ ACTIONS = (
     ("musket", "Musket", "j"),
     ("reload", "Load the musket", "r"),
     ("monocular", "Monocular", "v"),
+    ("launcher", "Rocket tube", "k"),
     ("arrows", "Other arrows from the quiver", "f"),
     ("quick1", "Belt pouch: first thing", "9"),
     ("quick2", "Belt pouch: second thing", "0"),
