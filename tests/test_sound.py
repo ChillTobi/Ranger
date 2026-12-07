@@ -174,11 +174,11 @@ check("the wolf's voice is rebuilt from measurements: three growls, a snarl and 
 check("a wolf's growl is slow, uneven knocks of the throat, as in recordings of wolves",
       all(45.0 < v < 65.0 for v in med) and all(0.25 < v < 0.50 for v in jit),
       "gaps %s ms, jitter %s" % ([round(v) for v in med], [round(v, 2) for v in jit]))
-lion = sg.lion_voice()
+lion = sg.voice_map(sg.LION_VOICE)
 cry = [mono(data[("lion_snarl", k)]) for k in range(3)]
 ll = [len(x) / sg.SR for x in cry]
 check("the mountain lion has its own cry, measured as a map of strength: two cries, and both in a row",
-      lion["map"].dtype == np.uint8 and lion["map"].shape[1] == int(sg.MAP_TOP * sg.MAP_WINDOW / sg.SR) + 1
+      lion["map"].dtype == np.uint8 and lion["map"].shape[1] == int(6000.0 * lion["window"] / sg.SR) + 1
       and len(lion["cuts"]) == 3 and 0.6 < ll[0] < 1.2 and 0.6 < ll[1] < 1.2 and abs(ll[2] - ll[0] - ll[1]) < 0.1,
       "map %s, %s s" % (lion["map"].shape, [round(v, 2) for v in ll]))
 third = len(cry[0]) // 3
@@ -189,10 +189,24 @@ check("it is a hoarse voice in the middle pitches, that opens high in the mouth 
                                                            centre(data[("wolf_growl", 0)])))
 a, b = lion["cuts"][0]
 want = lion["map"][a:b].astype(float)
-got = sg.strength_map(sg.from_map(np.random.default_rng(5), lion["map"][a:b])).astype(float)
+got = sg.strength_map(sg.from_map(np.random.default_rng(5), lion["map"][a:b], lion["window"], lion["hop"]),
+                      lion["window"], lion["hop"], 6000.0).astype(float)
 loud = want > 128                           # (the upper 30 dB of the map)
 off = float(np.mean(np.abs(got - want)[loud]) * sg.MAP_DB / 255.0)
 check("the sound built from the map has the strength the map says", off < 2.0, "off by %.1f dB where it is loud" % off)
+bear = sg.voice_map(sg.BEAR_VOICE)
+gr = [mono(data[("growl", k)]) for k in range(2)]
+gt = [mono(data[("bear_grunt", k)]) for k in range(3)]
+check("the bear's voice is measured too: two long growls and three short ones for its blows",
+      bear["map"].dtype == np.uint8 and len(bear["growl_cuts"]) == 2 and len(bear["grunt_cuts"]) == 3
+      and all(2.0 < len(x) / sg.SR < 3.2 for x in gr) and all(0.8 < len(x) / sg.SR < 1.3 for x in gt),
+      "map %s, %s and %s s" % (bear["map"].shape, [round(len(x) / sg.SR, 2) for x in gr], [round(len(x) / sg.SR, 2) for x in gt]))
+# measured on growling grizzly bears: a steady voice near 125 Hz, nearly all of it under 800 Hz
+low = [pitch(x, 60.0, 200.0) for x in gr + gt]
+check("a bear growls on a low, steady voice from the chest, deeper than the mountain lion and the wolf's snarl",
+      all(100.0 < f < 150.0 for f in low) and all(share(x, 80.0, 800.0) > 0.9 for x in gr + gt)
+      and centre(gr[0]) < 0.4 * centre(cry[0]) and centre(gr[0]) < centre(data[("wolf_snarl", 0)]),
+      "%s Hz; centre %.0f Hz, the lion %.0f Hz" % ([round(f) for f in low], centre(gr[0]), centre(cry[0])))
 fd, fk, fl, ft = (pitch(data[(n, 0)], 100.0, 4000.0) for n in ("owl_deep", "owl_kewick", "owl_little", "owl_tawny"))
 check("the other owls: a deep one, a whistler, the tawny owl's clear song and the hen's sharp call",
       fd < 300.0 < f < 600.0 < fl < 800.0 < ft < 950.0 < fk < 1200.0, "%.0f, %.0f, %.0f, %.0f Hz" % (fd, fl, ft, fk))
