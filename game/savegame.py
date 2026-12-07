@@ -200,7 +200,7 @@ def apply(game, data):
     from .stats import ITEMS
     game.camp_chest.items = [[str(i), int(c)] for i, c in data.get("camp_chest_items", []) if i in ITEMS and int(c) > 0]
     # what was put into the chest at the start after this save was made (a new weapon) is laid in it now
-    known = set(data.get("camp_chest_known", [i for i, _ in _camp_chest_start() if i != "launcher"]))
+    known = set(data.get("camp_chest_known", [i for i, _ in _camp_chest_start() if i not in ("launcher", "pick")]))
     for i, n in _camp_chest_start():
         if i not in known:
             game.camp_chest.items.append([i, n])

@@ -24,6 +24,9 @@ ITEMS = {
                   desc="A keen single-edged blade. Quick to slash, deadly when it finds a gap."),
     "axe": dict(name="Woodsman's axe", kind="weapon", stack=1, value=18,
                 desc="Heavy and slow, but few things stay standing after it lands."),
+    "pick": dict(name="Pick", kind="weapon", stack=1, value=24,
+                 desc="An ash haft with an iron head: a long point in front, a chisel behind. With it you "
+                      "break iron ore out of the rock (strike the rusty lumps). Swung at a man it hurts too."),
     "crossbow": dict(name="Crossbow", kind="weapon", stack=1, value=120,
                      desc="A heavy crossbow with a steel prod, spanned with the foot in its stirrup. Slow to "
                           "load, but it hits hard, flies flat and goes through armour. It shoots crossbow "
@@ -295,8 +298,14 @@ ITEMS = {
                           "winter clothing, such as a hat. The hunter pays well for it."),
     # ---- the bodkin
     "iron_tip": dict(name="Iron tip", plural="Iron tips", kind="stuff", stack=40, value=3,
-                     desc="A slender, four-sided arrowhead of hardened steel on a socket: a bodkin point. Garrick "
-                          "sells them."),
+                     desc="A slender, four-sided arrowhead of hardened steel on a socket: a bodkin point. Forged "
+                          "from a cast iron bar at a fire, or bought from Garrick."),
+    "iron_ore": dict(name="Iron ore", plural="Iron ore", kind="stuff", stack=20, value=3,
+                     desc="Red-brown, rusty stone, heavy for its size, with dark specks that shine. It shows on the "
+                          "rocks round the old mine; a pick breaks it out. Three lumps and charcoal cast an iron bar."),
+    "iron_bar": dict(name="Cast iron bar", plural="Cast iron bars", kind="stuff", stack=10, value=14,
+                     desc="A grey ingot of iron, smelted from ore with charcoal in the fire and cast in a sand "
+                          "mould. Forged at a fire it gives bodkin arrowheads."),
     "bodkin": dict(name="Bodkin arrow", plural="Bodkin arrows", kind="ammo", stack=99, value=4,
                    desc="An arrow with a narrow steel point that goes through mail and plate where a broadhead "
                         "stops: it strikes harder at men in armour, and a shot at the head pierces a helmet "
@@ -601,6 +610,9 @@ WEAPONS = {
     # the axe cannot stab. Instead the right button draws it back (which costs nothing while it is
     # held) and lets it fly on release:  charge = seconds to the full blow,  dmg .. dmg_full = damage
     # from a short to a full charge. The long `dur` after an early `hit` is the slow recovery.
+    # the pick: one slow downward blow with its point (and with it, ore is broken out of the rock)
+    "pick": dict(reach=2.10, block=0.18,
+                 slash=dict(dur=0.92, hit=0.56, dmg=34.0, stam=16.0, arc=22.0)),
     "axe": dict(reach=2.20, block=0.18,
                 slash=dict(dur=0.86, hit=0.56, dmg=40.0, stam=17.0, arc=36.0),
                 heavy=dict(charge=0.8, dur=1.35, hit=0.30, dmg=40.0, dmg_full=68.0, stam=24.0, arc=40.0)),
@@ -649,6 +661,7 @@ CRIT = dict(
     fist=dict(chance=0.05, factor=1.5),
     knife=dict(chance=0.25, factor=2.0, sneak_kill=0.60),
     axe=dict(chance=0.08, factor=1.6),
+    pick=dict(chance=0.10, factor=1.7),
     flare=dict(chance=0.05, factor=1.5),
     stick=dict(chance=0.06, factor=1.5),
     spear=dict(chance=0.15, factor=1.8),
@@ -664,6 +677,8 @@ HELMETS = ("bandit_brute", "orc", "orc_archer", "orc_brute")
 # an arrow it takes only `armor`; a shot that strikes a helmeted head pierces it `pierce` of the time (a
 # headshot: it kills, as an arrow to a bare head does)
 BODKIN = dict(damage=1.15, armor=0.30, pierce=0.30)
+# iron ore on the rocks: how many blows of the pick break a lump out (from .. to), and how many lumps it gives
+ORE = dict(strikes=(2, 4), lumps=(1, 2))
 # how far the crack of an arrow that hit nothing alive is heard (metres)
 NOISE = dict(arrow_people=14.0, arrow_animals=9.0)
 
@@ -943,6 +958,11 @@ RECIPES = dict(
                 known=True),
     bodkin=dict(name="Bodkin arrow", needs=dict(iron_tip=1, wood=1, feather=1, resin=1), gives=("bodkin", 1),
                 where="craft", known=True),
+    # iron: ore from the rocks smelted with charcoal and cast into a bar, the bar forged into bodkin points
+    iron_bar=dict(name="Cast iron bar", needs=dict(iron_ore=3, charcoal=2, fire=1), gives=("iron_bar", 1),
+                  where="craft", known=True),
+    iron_tip=dict(name="Bodkin arrowheads", needs=dict(iron_bar=1, fire=1), gives=("iron_tip", 6),
+                  where="craft", known=True),
     # (Mira teaches these two when she is shown a blue moonshine)
     moon_draught=dict(name="Moonlight draught", needs=dict(moonshine=1, potion=1, water=1), gives=("moon_draught", 1),
                       where="pot", teacher="mira"),
@@ -1229,7 +1249,7 @@ FISHING = dict(
 REGROW = dict(seconds=480.0, far=35.0,
               items=("yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "herb", "wood", "worm", "carrot",
                      "acorn", "walnut", "feather", "honey", "porcini", "chanterelle", "fly_amanita", "hemp", "duckweed",
-                     "moonshine", "charcoal", "sulfur", "potassium"),
+                     "moonshine", "charcoal", "sulfur", "potassium", "iron_ore"),
               apples=True)          # the apples of the apple trees grow again too (not the ones lying elsewhere)
 
 # ====================================================================== blue moonshine
@@ -1267,7 +1287,7 @@ TRADERS = dict(
                  stock=(("arrow", 40, 1), ("flare", 3, 6), ("roast_meat", 5, 5), ("armor", 1, 60), ("plate_jerkin", 1, 140),
                         ("iron_helm", 1, 70), ("greave_boots", 1, 60),
                         ("plate_armour", 1, 260), ("chain_jerkin", 1, 190), ("heavy_trousers", 1, 40),
-                        ("plated_trousers", 1, 95), ("launcher", 1, 120), ("blanket", 1, 20),
+                        ("plated_trousers", 1, 95), ("launcher", 1, 120), ("pick", 1, 24), ("blanket", 1, 20),
                         ("pot", 1, 25), ("rod", 1, 15), ("potato", 10, 2), ("oat", 8, 2), ("carrot", 8, 2),
                         ("black_powder", 10, 5), ("bullet", 10, 3), ("whetstone", 1, 12), ("shield_buckler", 1, 35), ("shield_round", 1, 55),
                         ("shield_kite", 1, 85), ("boots", 1, 30), ("cloak", 1, 28), ("feather", 12, 1), ("wire", 6, 3),
@@ -1290,7 +1310,7 @@ CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1)
 # what lies in the ranger's own chest at the camp at the start
 CAMP_CHEST = (("bomb", 3), ("bodkin", 10), ("fire_arrow", 5), ("rocket", 5), ("firebomb", 5), ("shield_round", 1),
               ("crossbow", 1), ("bolt", 20), ("musket", 1), ("black_powder", 20), ("bullet", 20),
-              ("launcher", 1))
+              ("launcher", 1), ("pick", 1))
 
 # ====================================================================== Mira's day
 # (hours of the day; the sun rises at 6 and sets at 20)

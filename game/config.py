@@ -201,6 +201,7 @@ ACTIONS = (
     ("fist", "Fists", "1"),
     ("knife", "Knife", "2"),
     ("axe", "Axe", "3"),
+    ("pick", "Pick", "p"),
     ("bow", "Bow", "4"),
     ("crossbow", "Crossbow", "x"),
     ("flare", "Flare", "5"),

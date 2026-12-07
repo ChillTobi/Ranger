@@ -446,6 +446,7 @@ POSES = {
 }
 
 POSES["flare"] = POSES["axe"]          # the flare is held and swung like the axe
+POSES["pick"] = POSES["axe"]           # (and so is the pick)
 # flint and steel: the flint in the left hand, the steel struck down along it with the right
 _FLINT = hand(L, (-0.07, 0.44, -0.165), (0.45, 0.35, 0.82), (0.25, 0.92, 0.30), 0.9, 0.9)
 _STEEL_UP = hand(R, (0.10, 0.43, -0.07), (-0.55, 0.30, 0.78), (-0.25, 0.92, -0.30))
@@ -618,6 +619,7 @@ class ViewModel:
         self.right = ViewArm(gfx, self.root, R)
         self.left = ViewArm(gfx, self.root, L)
         self.models = {"knife": make_item(gfx, "knife", self.root), "axe": make_item(gfx, "axe", self.root),
+                       "pick": make_item(gfx, "pick", self.root),
                        "flare": make_item(gfx, "flare", self.root),
                        "steel": make_item(gfx, "steel", self.root), "flint": make_item(gfx, "flint", self.root),
                        "burnt_stick": make_item(gfx, "burnt_stick", self.root),

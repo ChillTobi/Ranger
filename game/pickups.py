@@ -10,7 +10,7 @@ from . import tower as tw
 from .items import GROUND_POSE, HELD_AS, ITEMS, item_name, make_item
 from .mathutil import heading_vec, mat_chain, mat_rot_x, mat_rot_z, mat_translate
 from .meshgen import Mesh, blob, box, ellipsoid, quad
-from .stats import APPLE_TREES, BEES, MOONSHINE, SHOWCASE, WALNUT_TREES, BERRIES, CHEST, REGROW, RESIN, ROSES
+from .stats import APPLE_TREES, BEES, ORE, MOONSHINE, SHOWCASE, WALNUT_TREES, BERRIES, CHEST, REGROW, RESIN, ROSES
 
 # Things that lie in the world from the start are many and small: each is one more thing to draw in
 # every frame, so they are drawn only this near (metres from the eye). Dropped things are always drawn.
@@ -473,6 +473,15 @@ class Pickup:
         return "Pick up %s" % item_name(self.item)
 
     def interact(self, game):
+        if self.item == "iron_ore" and self.fixed_id is not None:
+            p = game.player
+            if not p.inventory.has("pick"):
+                game.message("The ore sits fast in the rock. You need a pick to break it out.")
+            else:
+                if p.weapon != "pick":
+                    p.select("pick")
+                game.message("Strike the ore with the pick (left button).")
+            return
         if self.item == "honey" and self.fixed_id is not None:
             p = game.player                     # wild bees: calm in pipe smoke, angry without it
             if p.smoke_t > 0.0:
@@ -1152,9 +1161,84 @@ class Pickups:
                 self._extra["y%d" % k] = dict(verb=verbs[item])
         self._beyond_spawns(out, at, trunks)
         self._powder_spawns(out, at)
+        self._ore_spawns(out, at)
         self._spawns = out
         self._by_id = {e[0]: e for e in out}
         return out
+
+    def _ore_spawns(self, out, at):
+        """Iron ore: rusty lumps that show on the rocks round the old mine, and in the rock at the back of the
+        mine itself. They sit fast: only the pick breaks them out (strike_ore). They come again after a while."""
+        world = self.game.world
+        ter = world.terrain
+        rng = np.random.default_rng(cfg.WORLD_SEED + 1499)
+        mine = ter.mine
+        gx, gy = mine["gate"]
+        ux, uy = mine["dir"]
+        rocks = sorted({(round(c.x, 2), round(c.y, 2)): c for cell in world.physics.grid.values() for c in cell
+                        if c.kind == "rock" and c.r > 0.55 and math.hypot(c.x - gx, c.y - gy) < 110.0}.values(),
+                       key=lambda c: math.hypot(c.x - gx, c.y - gy))
+        chosen = []
+        for c in rocks:
+            if all(math.hypot(c.x - o.x, c.y - o.y) > 9.0 for o in chosen):
+                chosen.append(c)
+            if len(chosen) >= 14:
+                break
+        k = 0
+        for c in chosen:
+            for j in range(1 + (c.r > 1.2)):
+                a = rng.uniform(0.0, math.tau)
+                f = 0.64 if j == 0 else 0.45
+                x, y = c.x + math.cos(a) * c.r * f, c.y + math.sin(a) * c.r * f
+                at("iron_ore", 1 + int(rng.random() < 0.4), x, y, c.top - 0.03, fid="fe%d" % k)
+                self._extra["fe%d" % k] = dict(verb="Iron ore in the rock: strike it with the pick",
+                                               hpr=(math.degrees(a) - 90.0, -25.0 * f / 0.64, float(rng.uniform(0, 60))))
+                k += 1
+        # at the back of the mine, low on the walls of the tunnel
+        bx, by = mine["back"]
+        for n, (back, side) in enumerate(((3.0, 2.4), (5.5, -2.5), (8.0, 2.3))):
+            x, y = bx - ux * back - uy * side, by - uy * back + ux * side
+            at("iron_ore", 2, x, y, ter.height(x, y) + 0.02, fid="fm%d" % n)
+            self._extra["fm%d" % n] = dict(verb="Iron ore in the rock: strike it with the pick",
+                                           hpr=(float(rng.uniform(0, 360)), 0.0, 0.0))
+
+    def strike_ore(self, eye, d, reach):
+        """A blow of the pick: if it lands on a lump of iron ore that sits in the rock, it chips at it, and
+        after a few blows the lump comes free and goes into the pack. True when it struck ore."""
+        game = self.game
+        best, bt = None, reach + 0.4
+        for p in self.near(eye):
+            if p.item != "iron_ore" or p.fixed_id is None:
+                continue
+            q = (p.pos[0] - eye[0], p.pos[1] - eye[1], p.pos[2] + 0.03 - eye[2])
+            t = q[0] * d[0] + q[1] * d[1] + q[2] * d[2]
+            if not 0.0 < t < bt:
+                continue
+            m = (q[0] - d[0] * t, q[1] - d[1] * t, q[2] - d[2] * t)
+            if m[0] * m[0] + m[1] * m[1] + m[2] * m[2] < 0.30 ** 2:
+                best, bt = p, t
+        if best is None:
+            return False
+        p = best
+        at = (p.pos[0], p.pos[1], p.pos[2] + 0.05)
+        game.effects.burst("spark", at, (-d[0], -d[1], 0.6), 1.0)
+        game.effects.burst("dust", at, (-d[0], -d[1], 0.4), 0.8)
+        game.sound.play("hit_stone", 1.1, at, 0.8)
+        p.tries += 1
+        lo, hi = ORE["strikes"]
+        if p.tries < lo + hash_of(p.fixed_id) % (hi - lo + 1):
+            if p.tries == 1:
+                game.message("The ore cracks. Strike it again.")
+            return True
+        inv = game.player.inventory
+        left = inv.add("iron_ore", p.count)
+        if left:
+            self.drop("iron_ore", left, game.player.eye_pos())
+        game.message("+%d %s" % (p.count, item_name("iron_ore", p.count)) +
+                     ("  (your pack is full: it falls to the ground)" if left else ""))
+        game.sound.play("pickup", 0.8, pitch=0.8)
+        self.remove(p)
+        return True
 
     def _powder_spawns(self, out, at):
         """What black powder is made of (with ids of its own, after everything else): charcoal in the ashes

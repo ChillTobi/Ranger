@@ -66,7 +66,7 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Quest book | `Q` |
 | Cook (next to a burning fire); craft (anywhere else) | `C` |
 | Use what is in the belt pouch (two places) | `9`, `0` |
-| Choose a weapon | `1` fists, `2` knife, `3` axe, `4` bow, `5` flare, `6` flint and steel, `7` fishing rod, `8` pipe, `G` rabbit stick, `H` throwing spear, `B` bomb |
+| Choose a weapon | `1` fists, `2` knife, `3` axe, `P` pick, `4` bow, `5` flare, `6` flint and steel, `7` fishing rod, `8` pipe, `G` rabbit stick, `H` throwing spear, `B` bomb |
 | Fishing rod: cast the line; pull when the float goes under | left mouse button |
 | Fishing rod: reel the line in | right mouse button |
 | Pipe: draw at it | left mouse button |
@@ -208,6 +208,13 @@ number, and the two things in the belt pouch.
   less, down to 55 % of that at 150 m; it goes through armour (an orc's iron takes nothing off) and
   through any helmet, so a hit to the head is deadly. The bang is heard by people 70 m away and the
   beasts flee within 60 m. The kick throws the muzzle up.
+- **The pick** (key `P`): an ash haft with an iron head, a long point in front and a chisel behind.
+  It is swung like the axe (one slow downward blow). **Iron ore** shows as rusty red-brown lumps on
+  the rocks round the old mine, and low in the walls at the back of the mine. It sits fast in the rock:
+  strike a lump with the pick two to four times and it comes free into your pack (1 or 2 ore). It comes
+  again after a while. With 3 ore, 2 charcoal and a fire close by you cast a **cast iron bar**; a bar
+  forged at a fire gives 6 **bodkin arrowheads** (iron tips), for bodkin arrows. One pick is in the camp
+  chest, and Garrick sells it for 24.
 - **The rocket tube** (key `K`) is a bored wooden pipe with a leather strip wound round its middle,
   held in one hand; a fireworks rocket from your pack sits in it, stick inside, head out of the muzzle. The right
   button lights the fuse and raises the tube to the shoulder (hold it to aim). After 3 s the rocket
@@ -463,7 +470,9 @@ number, and the two things in the belt pouch.
   | Bow: a reinforced string | 4 hides, 1 tallow, 1 fur | the bow is drawn in 25 % less time, the next arrow is on the string 30 % sooner |
   | Axe: a bound shaft | 2 leather (deer or goat hides), 2 ropes | the axe strikes 10 % harder and its edge wears down half as fast; the cord binding under the head and the leather grip show on the axe |
   | Blunt arrows | 1 firewood, 1 feather, 1 pine resin, 1 antler | 2 blunt arrows |
-  | Bodkin arrow | 1 iron tip (Garrick sells them), 1 firewood, 1 feather, 1 pine resin | 1 bodkin arrow: a narrow steel point that goes through armour (15 % harder, and armour takes only 30 % of what it takes from a plain arrow); a shot to a helmeted head pierces the helmet 3 times in 10, a headshot that kills. As sturdy as a plain arrow; blue and white rings under the feathers |
+  | Cast iron bar | 3 iron ore, 2 charcoal, a burning fire close by | 1 cast iron bar: the ore smelted with the charcoal and cast in a sand mould |
+  | Bodkin arrowheads | 1 cast iron bar, a burning fire close by | 6 iron tips |
+  | Bodkin arrow | 1 iron tip (forged from a cast iron bar, or bought from Garrick), 1 firewood, 1 feather, 1 pine resin | 1 bodkin arrow: a narrow steel point that goes through armour (15 % harder, and armour takes only 30 % of what it takes from a plain arrow); a shot to a helmeted head pierces the helmet 3 times in 10, a headshot that kills. As sturdy as a plain arrow; blue and white rings under the feathers |
   | Rabbit stick | 1 firewood, and a burning fire close by to harden it | 1 rabbit stick (four throws) |
   | Rabbit stick bound with hide | 1 rabbit stick (a worn one is whole again), 1 hide | 1 bound rabbit stick (ten throws) |
   | Fox fur hat | 1 fox pelt, 1 rope | 1 fur hat |
@@ -875,6 +884,7 @@ rate* for what each brings).
 | `tools/models/knife.py` | builds the hunting knife (`models/knife.glb`) in Blender: a plain working knife without a guard, one edge, a dark patina on the steel and a bright honed edge, wooden scales with brass pins: `python tools/models/knife.py` |
 | `tools/models/armour.py` | builds the war gear in Blender: the plate armour (`models/plate_armour.glb`), mail and leather (`models/chain_jerkin.glb`), the heavy leather trousers (`models/heavy_trousers.glb`), the plated leather trousers (`models/plated_trousers.glb`: cuisses of three lames and knee caps), the iron helmet (`models/iron_helm.glb`: four plates on a brow band and ribs, rivets, a nasal guard), the leather armour (`models/plate_jerkin.glb`: boiled leather, laced and belted, a pauldron of three iron lames over each shoulder) and the greaved boots (`models/greave_boots.glb`: high leather boots with strapped iron shin guards): `python tools/models/armour.py` |
 | `tools/models/bycocket.py` | builds the ranger's bycocket (`models/bycocket.glb`: a hat of green felted wool with a ridged crown, the brim pointed in front, turned up and split at the back, a brown wool cord and a barred pheasant tail feather) in Blender: `python tools/models/bycocket.py`. The hat he wears is seen on his body in the shadows and the lake |
+| `tools/models/pick.py` | builds the pick (`models/pick.glb`: an ash haft with a leather grip and an iron head with a long point and a chisel, an iron collar and wedge), a lump of iron ore (`models/iron_ore.glb`) and a cast iron bar (`models/iron_bar.glb`) in Blender: `python tools/models/pick.py` |
 | `tools/models/launcher.py` | builds the rocket tube (`models/launcher.glb`: a bored wooden pipe with a leather strip wound round its middle and rawhide lashings at the ends) in Blender: `python tools/models/launcher.py` |
 | `tools/models/monocular.py` | builds the monocular (`models/monocular.glb`: a brass spyglass with an objective and an eyepiece lens, raised rings, a flared dew shade and a stitched leather wrap) in Blender: `python tools/models/monocular.py` |
 | `tools/models/musket.py` | builds the musket (`models/musket.glb`: a flintlock with a walnut stock, iron barrel and bands, brass trigger guard, butt plate and ramrod pipes), the powder horn (`models/powder_horn.glb`) and a heap of lead bullets (`models/bullets.glb`) in Blender: `python tools/models/musket.py` |
