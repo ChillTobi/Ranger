@@ -736,14 +736,18 @@ number, and the two things in the belt pouch.
 
   | Place | Thing | What it does, worn |
   |---|---|---|
-  | Armour | Leather jerkin (Garrick, 60 silver) | takes 30 % off every blow and arrow, halves the bleeding wounds |
+  | Head | Iron helmet (Garrick, 70 silver: four iron plates riveted to a brow band and ribs, a nasal guard) | takes 10 % off every blow and arrow |
+  | Head | Bycocket (worn from the start: green felted wool, its brim drawn to a point in front and turned up behind, a pheasant feather under the cord) | a sleep without a fire gives 6 health more |
+  | Head | Fox fur hat (made from a fox pelt and a rope) | a sleep without a fire gives 20 health more |
   | Amulet | Old amulet (in the tower's chest) | wards off half of the bleeding wounds and the poison |
   | Amulet | Eagle's feather (from the stranger) | your arrows strike critically half again as often |
-  | Boots | Ranger's boots (Garrick, 30 silver) | people hear you and animals notice you at 80 % of the distance, running costs 20 % less stamina, a fall hurts 30 % less |
-  | Boots | Nailed boots (on the glacier) | your feet find hold on ice, a fall hurts 30 % less |
   | Cloak | Wool cloak (Garrick, 28 silver) | a sleep without a fire gives 25 health more, bandits and orcs see you at 90 % of the distance |
   | Cloak | Watcher's cloak (from the stranger) | a sleep without a fire gives 40 health more, they see you at 72 % of the distance |
-  | Hat | Fox fur hat (made from a fox pelt and a rope) | a sleep without a fire gives 20 health more |
+  | Armour | Leather jerkin (Garrick, 60 silver) | takes 30 % off every blow and arrow, halves the bleeding wounds |
+  | Armour | Leather armour (Garrick, 140 silver: boiled leather, laced and belted, iron pauldrons of three lames over the shoulders) | takes 42 % off every blow and arrow, wounds bleed 60 % less often |
+  | Boots | Ranger's boots (Garrick, 30 silver) | people hear you and animals notice you at 80 % of the distance, running costs 20 % less stamina, a fall hurts 30 % less |
+  | Boots | Nailed boots (on the glacier) | your feet find hold on ice, a fall hurts 30 % less |
+  | Boots | Greaved boots (Garrick, 60 silver: high leather boots with iron shin guards) | take 8 % off every blow and arrow, a fall hurts 30 % less |
   | Shield | Iron buckler (Garrick, 35 silver) | small and light: held up with the guard, it catches blows within 80° to either side; it stops 35 % of the arrows from in front; a blocked blow costs 20 % less stamina |
   | Shield | Round shield (Garrick, 55 silver) | catches blows within 90°; it stops 70 % of the arrows; blocks cost 35 % less stamina; you walk 4 % slower |
   | Shield | Kite shield (Garrick, 85 silver) | catches blows within 100°; it stops 92 % of the arrows; blocks cost 45 % less stamina; you walk 9 % slower |
@@ -854,6 +858,8 @@ rate* for what each brings).
 | `tools/models/animals.py`, `tools/models/kit.py` | build the wolf, fox, bear, doe, stag, goat, squirrel, boar, sow and the farm's two horses (`models/*.glb`) in Blender on the game's own joints: `pip install bpy`, then `python tools/models/animals.py [names]` (add `--preview DIR` for pictures) |
 | `tools/models/rabbit.py` | builds the rabbit (`models/rabbit.glb`) in Blender: `python tools/models/rabbit.py` (add `--preview DIR` for pictures of it) |
 | `tools/models/knife.py` | builds the hunting knife (`models/knife.glb`) in Blender: a plain working knife without a guard, one edge, a dark patina on the steel and a bright honed edge, wooden scales with brass pins: `python tools/models/knife.py` |
+| `tools/models/armour.py` | builds the war gear in Blender: the iron helmet (`models/iron_helm.glb`: four plates on a brow band and ribs, rivets, a nasal guard), the leather armour (`models/plate_jerkin.glb`: boiled leather, laced and belted, a pauldron of three iron lames over each shoulder) and the greaved boots (`models/greave_boots.glb`: high leather boots with strapped iron shin guards): `python tools/models/armour.py` |
+| `tools/models/bycocket.py` | builds the ranger's bycocket (`models/bycocket.glb`: a hat of green felted wool with a ridged crown, the brim pointed in front, turned up and split at the back, a brown wool cord and a barred pheasant tail feather) in Blender: `python tools/models/bycocket.py`. The hat he wears is seen on his body in the shadows and the lake |
 | `tools/models/monocular.py` | builds the monocular (`models/monocular.glb`: a brass spyglass with an objective and an eyepiece lens, raised rings, a flared dew shade and a stitched leather wrap) in Blender: `python tools/models/monocular.py` |
 | `tools/models/musket.py` | builds the musket (`models/musket.glb`: a flintlock with a walnut stock, iron barrel and bands, brass trigger guard, butt plate and ramrod pipes), the powder horn (`models/powder_horn.glb`) and a heap of lead bullets (`models/bullets.glb`) in Blender: `python tools/models/musket.py` |
 | `tools/models/shield.py` | builds the three shields (`models/shield_buckler.glb`, `shield_round.glb`, `shield_kite.glb`) in Blender: oak planks with an iron rim; the buckler with an iron boss and four iron plates, the round shield with a boss and two riveted bands, the kite shield with an iron cross and iron corners, leather straps behind: `python tools/models/shield.py` |

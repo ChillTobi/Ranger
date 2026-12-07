@@ -230,6 +230,25 @@ ITEMS = {
                  desc="A length of thin iron wire. It binds what must not burn through."),
     "blunt_arrow": dict(name="Blunt arrow", plural="Blunt arrows", kind="ammo", stack=99, value=2,
                         desc="An arrow with a blunt antler tip. For small game, or to knock a man senseless."),
+    # ---- war gear (the user's wish, 2026-12-07): made in Blender, tools/models/armour.py
+    "iron_helm": dict(name="Iron helmet", plural="Iron helmets", kind="hat", stack=1, value=70,
+                      wear=dict(protect=0.10),
+                      desc="A pointed helmet of four iron plates riveted to a brow band and four ribs, with a "
+                           "nasal guard down over the nose. Worn, it takes a tenth off every blow and arrow."),
+    "plate_jerkin": dict(name="Leather armour", plural="Leather armours", kind="armor", stack=1, value=140,
+                         wear=dict(protect=0.42, bleed=0.4),
+                         desc="Dark boiled leather, laced in front and belted, and over each shoulder a pauldron "
+                              "of three overlapping iron lames. Worn, it takes much off every blow and arrow, "
+                              "and fewer wounds bleed."),
+    "greave_boots": dict(name="Greaved boots", plural="Greaved boots", kind="boots", stack=1, value=60,
+                         wear=dict(protect=0.08, fall=0.7),
+                         desc="High leather boots with iron shin guards strapped over their fronts. Worn, they "
+                              "take a little off every blow, and a hard landing hurts less."),
+    "bycocket": dict(name="Bycocket", plural="Bycockets", kind="hat", stack=1, value=18, wear=dict(warm=6.0),
+                     desc="A hat of green felted wool: a high crown with a ridge, the brim drawn out to a point "
+                          "in front and turned up at the back, where it is split. A long pheasant feather, buff "
+                          "with dark bars, is tucked under its cord. It keeps off rain and sun, and a little of "
+                          "the night's cold."),
     "fur_hat": dict(name="Fox fur hat", plural="Fox fur hats", kind="hat", stack=1, value=30, wear=dict(warm=20.0),
                     desc="Soft red fox fur, with flaps to pull down over the ears: clothing for the winter. Worn, a "
                          "night without a fire is less cold."),
@@ -382,7 +401,7 @@ ITEMS = {
 #   warm     points of health a sleep without a fire gives on top (up to what a fire gives)
 #   hide     how far enemies see the ranger, as a part of the usual distance
 #   keen     how much more often an arrow is a critical hit
-WEAR_SLOTS = (("armor", "Armour"), ("amulet", "Amulet"), ("boots", "Boots"), ("cloak", "Cloak"), ("hat", "Hat"),
+WEAR_SLOTS = (("hat", "Head"), ("amulet", "Amulet"), ("cloak", "Cloak"), ("armor", "Armour"), ("boots", "Boots"),
               ("shield", "Shield"))
 
 # ====================================================================== shields
@@ -1216,7 +1235,8 @@ TRADE = dict(sell=1.5, buy_goods=1.0, buy_other=0.5)
 # wares at the start of a game: (item, how many, price each)
 TRADERS = dict(
     garrick=dict(title="Garrick's wares",
-                 stock=(("arrow", 40, 1), ("flare", 3, 6), ("roast_meat", 5, 5), ("armor", 1, 60), ("blanket", 1, 20),
+                 stock=(("arrow", 40, 1), ("flare", 3, 6), ("roast_meat", 5, 5), ("armor", 1, 60), ("plate_jerkin", 1, 140),
+                        ("iron_helm", 1, 70), ("greave_boots", 1, 60), ("blanket", 1, 20),
                         ("pot", 1, 25), ("rod", 1, 15), ("potato", 10, 2), ("oat", 8, 2), ("carrot", 8, 2),
                         ("black_powder", 10, 5), ("bullet", 10, 3), ("whetstone", 1, 12), ("shield_buckler", 1, 35), ("shield_round", 1, 55),
                         ("shield_kite", 1, 85), ("boots", 1, 30), ("cloak", 1, 28), ("feather", 12, 1), ("wire", 6, 3),
@@ -1297,6 +1317,7 @@ WATER = dict(
 )
 
 # ====================================================================== what the ranger sets out with
+START_WORN = ("bycocket",)          # and what he wears from the start (it comes with him, out of the pack)
 START_PACK = (("knife", 1), ("axe", 1), ("bow", 1), ("monocular", 1), ("arrow", 14), ("apple", 2), ("bread", 1), ("bottle", 1),
               ("firestriker", 1), ("flare", 1), ("pipe", 1))
 
