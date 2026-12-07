@@ -44,6 +44,23 @@ def pitch(x, lo=50.0, hi=8000.0):
     return float(f[int(np.argmax(s))])
 
 
+def knock_gaps(x):
+    """The time between the knocks of a growl (ms): the peaks of its loudness, at least 25 ms apart."""
+    x = sg.spectral(mono(x), lambda f: sg.band_gain(f, 90.0, 3000.0, 0.5))
+    env = np.sqrt(np.convolve(x * x, np.hanning(int(0.004 * sg.SR)), "same"))
+    k = int(0.025 * sg.SR)
+    idx = []
+    i = 0
+    while i < len(env) - k:
+        j = i + int(np.argmax(env[i:i + k]))
+        if env[j] >= env[max(0, j - k):j + k].max() and env[j] > 0.15 * env.max():
+            idx.append(j)
+            i = j + k // 2
+        else:
+            i = j + 1 if j <= i else j
+    return np.diff(idx) / sg.SR * 1000.0
+
+
 def centre(x):
     x = mono(x)
     s = np.abs(np.fft.rfft(x)) ** 2
@@ -139,9 +156,29 @@ check("the owl hoots low", 300.0 < f < 380.0, "%.0f Hz" % f)
 hw = [pitch(data[("howl", k)], 150.0, 1500.0) for k in range(3)]
 check("a wolf howls on a clear note, between the owl and the small birds", all(330.0 < f < 650.0 for f in hw),
       str([round(f) for f in hw]))
-g, sn, br = (centre(data[(n, 0)]) for n in ("wolf_growl", "wolf_snarl", "growl"))
-check("a wolf growls low and rough, snarls sharper, and is not the bear", g + 80.0 < sn < 2000.0
-      and share(data[("wolf_growl", 0)], 80.0, 1500.0) > 0.6 and abs(g - br) > 80.0, "%.0f / %.0f / %.0f Hz" % (g, sn, br))
+g, sn = centre(data[("wolf_growl", 0)]), centre(data[("wolf_snarl", 0)])
+gl, sl = (data[(n, 0)].shape[-1] / sg.SR for n in ("wolf_growl", "wolf_snarl"))
+check("a wolf growls long and low, and snarls short and harsh", gl > 2.0 and sl < 1.3
+      and share(data[("wolf_growl", 0)], 70.0, 1500.0) > 0.85 and sn > 1.5 * g,
+      "%.1f s, %.1f s, %.0f / %.0f Hz" % (gl, sl, g, sn))
+gaps = [knock_gaps(data[("wolf_growl", k)][int(0.2 * sg.SR):-int(0.2 * sg.SR)]) for k in range(3)]
+med = [float(np.median(d)) for d in gaps]
+jit = [float(np.mean(np.abs(np.diff(d))) / np.mean(d)) for d in gaps]
+# measured on two recordings of growling wolves: the throat knocks every 55 to 57 ms, give or take
+# 27 to 37 %. (A steady buzz under it, or knocks that come evenly, make an engine of it)
+voice = sg.wolf_voice()
+check("the wolf's voice is rebuilt from measurements: three growls, a snarl and a throat for each",
+      len(voice["growl"]) == 3 and len(voice["snarl"]) >= 1
+      and all(t.dtype == np.uint8 and t.shape[0] == len(sg.STRIKE_EDGES) - 1 for t in voice["growl"] + voice["snarl"])
+      and all(len(voice[k][0]) == len(voice[k][1]) > 100 for k in ("growl_throat", "snarl_throat")))
+check("a wolf's growl is slow, uneven knocks of the throat, as in recordings of wolves",
+      all(45.0 < v < 65.0 for v in med) and all(0.25 < v < 0.50 for v in jit),
+      "gaps %s ms, jitter %s" % ([round(v) for v in med], [round(v, 2) for v in jit]))
+fd, fk, fl, ft = (pitch(data[(n, 0)], 100.0, 4000.0) for n in ("owl_deep", "owl_kewick", "owl_little", "owl_tawny"))
+check("the other owls: a deep one, a whistler, the tawny owl's clear song and the hen's sharp call",
+      fd < 300.0 < f < 600.0 < fl < 800.0 < ft < 950.0 < fk < 1200.0, "%.0f, %.0f, %.0f, %.0f Hz" % (fd, fl, ft, fk))
+check("the tawny owl sings a pure note, the hen's call lies in its overtones",
+      share(data[("owl_tawny", 0)], 600.0, 1000.0) > 0.9 and share(data[("owl_kewick", 0)], 1500.0, 4000.0) > 0.5)
 check("small birds whistle high", all(share(data[(n, 0)], 1500.0, 7500.0) > 0.9
                                       for n in ("bird_tit", "bird_finch", "bird_black", "bird_warble")))
 check("crickets sing in a narrow band", share(data[("crickets", 0)], 3500.0, 6000.0) > 0.85,
@@ -416,7 +453,7 @@ dist = [math.hypot(e[2][0] - p.x, e[2][1] - p.y) for e in birds]
 check("at noon the wind blows and no cricket sings", lv["wind"] > 0.5 and lv["crickets"] == 0.0 and lv["underwater"] == 0.0,
       str({k: round(v, 2) for k, v in lv.items()}))
 check("birds call from the trees all around", len(birds) >= 6 and len(set(e[0] for e in birds)) >= 3
-      and min(dist) > 8.0 and max(dist) < 80.0 and not heard("owl", m),
+      and min(dist) > 8.0 and max(dist) < 80.0 and not heard("owl*", m),
       "%d calls of %d kinds, %.0f .. %.0f m away" % (len(birds), len(set(e[0] for e in birds)), min(dist), max(dist)))
 check("far from the lake it cannot be heard", lv["lake"] == 0.0, "%.2f" % lv["lake"])
 sky.set_hour(0.5)
@@ -426,8 +463,8 @@ step(game, 60 * 45)
 lv = dict(sound.levels)
 night_birds = [e for e in sound.log[m:] if e[0].startswith("bird_") or e[0] in ("cuckoo", "woodpecker")]
 check("at night the crickets sing, the birds sleep and an owl calls",
-      lv["crickets"] > 0.9 and not night_birds and len(heard("owl", m)) >= 1,
-      "crickets %.2f, %d birds, %d owls" % (lv["crickets"], len(night_birds), len(heard("owl", m))))
+      lv["crickets"] > 0.9 and not night_birds and len(heard("owl*", m)) >= 1,
+      "crickets %.2f, %d birds, %d owls" % (lv["crickets"], len(night_birds), len(heard("owl*", m))))
 sky.set_hour(15.0)
 shore = None
 for r in np.arange(5.0, 90.0, 0.5):

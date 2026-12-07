@@ -869,7 +869,7 @@ class Wolf(FileBody, Beast):
             self.warn_t += dt
             self.growl_t -= dt
             if self.growl_t <= 0.0:
-                self.growl_t = self.rng.uniform(1.5, 2.3)
+                self.growl_t = self.rng.uniform(2.6, 3.4) / self.voice     # a growl lasts 2.5 s, longer from a deep voice
                 game.sound.play("wolf_growl", 0.75, (self.x, self.y, self.z + 0.6), self.voice)
             pack = any(c.state in self.FIGHT for c in self._others())
             if not p.alive or afraid or d > keep:

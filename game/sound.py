@@ -39,7 +39,8 @@ SHOTS = {
     "lute_intro": (-23.0, 0.0, FX), "lute_win": (-22.0, 0.0, FX), "flute": (-23.0, 70.0, FX),
     "bird_tit": (-19.0, 180.0, AIR), "bird_finch": (-19.0, 180.0, AIR), "bird_black": (-18.0, 180.0, AIR),
     "bird_warble": (-20.0, 180.0, AIR), "cuckoo": (-19.0, 260.0, AIR), "woodpecker": (-19.0, 260.0, AIR),
-    "owl": (-19.0, 240.0, AIR),
+    "owl": (-19.0, 240.0, AIR), "owl_deep": (-19.0, 300.0, AIR), "owl_kewick": (-21.0, 240.0, AIR),
+    "owl_tawny": (-20.0, 260.0, AIR), "owl_little": (-21.0, 220.0, AIR),
     "croak": (-19.0, 200.0, AIR), "coo": (-25.0, 40.0, AIR), "kak": (-19.0, 380.0, AIR),
     "spell": (-20.0, 40.0, FX),
     "growl": (-17.0, 95.0, FX), "eagle": (-19.0, 430.0, AIR), "howl": (-18.0, 430.0, AIR),
@@ -60,6 +61,8 @@ FALL_REACH = 70.0       # the waterfall is heard from the meadow
 BROOK_REACH = 15.0      # the stream only near its banks
 BIRDS = ("bird_tit", "bird_finch", "bird_black", "bird_warble", "cuckoo", "woodpecker")
 BIRD_WEIGHTS = (3.0, 3.0, 2.5, 3.0, 0.6, 0.7)
+OWLS = ("owl", "owl_tawny", "owl_deep", "owl_kewick", "owl_little")
+OWL_WEIGHTS = (2.0, 2.0, 1.5, 1.5, 1.5)
 
 
 def carry(d, reach):
@@ -452,7 +455,7 @@ class Sound:
         d = math.sqrt((bx - ex) ** 2 + (by - ey) ** 2 + (bz - ez) ** 2)
         self._loop("brook", "brook", carry(d, BROOK_REACH) * self.muffle, dt, (bx, by, bz + 0.2))
 
-        # ---- birds by day, the owl by night
+        # ---- birds by day, the owls by night
         rng = self.rng
         self.bird_t -= dt
         if self.bird_t <= 0.0:
@@ -468,7 +471,7 @@ class Sound:
         if self.owl_t <= 0.0:
             self.owl_t = rng.uniform(12.0, 30.0)
             if day < 0.1 and not under:
-                self.play("owl", rng.uniform(0.7, 1.0) * shelter, self._around(rng.uniform(28.0, 70.0), 9.0),
+                self.play(rng.choices(OWLS, OWL_WEIGHTS)[0], rng.uniform(0.7, 1.0) * shelter, self._around(rng.uniform(28.0, 70.0), 9.0),
                           vary=0.03)
 
         # ---- sounds that were told to wait a moment
