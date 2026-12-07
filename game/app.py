@@ -468,6 +468,8 @@ class Game(ShowBase):
         from .forge import Forge
         self.forge = Forge(self)
         self.anvil = Anvil(self)
+        from .grindstone import Grindstone
+        self.grindstone = Grindstone(self)
         self.bed = Bedroll(world.camp)
         self.stranger_bed = StrangerBed(self)
         self.tower_bed = TowerBed(self)
@@ -1816,6 +1818,7 @@ class Game(ShowBase):
         self.fires_oil.update(dt)
         self.holders.update(dt)
         self.forge.update(dt)
+        self.grindstone.update(dt)
         self.smoke_t -= dt
         if self.smoke_t <= 0.0:
             self.smoke_t = 0.22
@@ -1999,6 +2002,7 @@ class Game(ShowBase):
         consider(self.pit)
         consider(self.anvil)
         consider(self.forge)
+        consider(self.grindstone)
         consider(self.bed)
         consider(self.stranger_bed)
         consider(self.tower_bed)

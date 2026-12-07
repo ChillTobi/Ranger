@@ -618,6 +618,10 @@ ANY = dict(
 # keen 1.0 .. 0.0; a blunt blade does `dull_damage` of its damage (in between it falls evenly).
 # Below `dull` the knife is called dull: skinning with it gives half the meat (rounded up), and the
 # hide, pelt or antlers only `dull_hide` of the times. The whetstone makes both blades keen again.
+# The grindstone by the forge: it grinds the knife and the axe razor-sharp, to `edge` (above 1, which is
+# "keen"; the damage grows with it as with any edge), and while the edge is above 1 it wears only `wear`
+# as fast. Turning the wheel takes `seconds`.
+GRIND = dict(edge=1.35, wear=0.5, seconds=2.5)
 EDGE = dict(
     knife=dict(hit=0.020, hard=0.060, skin=0.050),
     axe=dict(hit=0.016, hard=0.030),

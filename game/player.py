@@ -9,7 +9,7 @@ from .collision import MAX_SLOPE, segment_capsule
 from .humanoid import HEAD as HEAD_JOINT, Humanoid
 from .inventory import Inventory
 from .items import BOW_DRAW_BODY, BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
-from .stats import (LAUNCHER, MONOCULAR, MUSKET, ROCKET, SHIELDS, SHIELD_HANDS, BLUNT, BOMB, CROSSBOW, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
+from .stats import (GRIND, LAUNCHER, MONOCULAR, MUSKET, ROCKET, SHIELDS, SHIELD_HANDS, BLUNT, BOMB, CROSSBOW, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
                     START_PACK, START_WORN, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
@@ -318,6 +318,8 @@ class Player:
 
     def edge_word(self, weapon):
         e = self.edge.get(weapon, 1.0)
+        if e > 1.001:
+            return "razor-sharp"
         return "keen" if e >= 0.7 else ("worn" if e >= EDGE["dull"] else "dull")
 
     def wear_edge(self, how, weapon=None):
@@ -330,6 +332,8 @@ class Player:
             return
         before = self.edge_word(w)
         wear = EDGE[w].get(how, 0.0) * (self.axe_factor("wear") if w == "axe" else 1.0)
+        if self.edge[w] > 1.0:
+            wear *= GRIND["wear"]               # (ground on the grindstone: the fine edge holds)
         self.edge[w] = max(0.0, self.edge[w] - wear)
         after = self.edge_word(w)
         if after != before:
@@ -348,10 +352,10 @@ class Player:
             game.message("You have no blade to sharpen.")
             return False
         if all(self.edge[w] >= 0.999 for w in mine) and not dull_spears:
-            game.message("Your blades are as keen as they get.")
+            game.message("Your blades are as keen as a whetstone makes them.")
             return False
         for w in mine:
-            self.edge[w] = 1.0
+            self.edge[w] = max(self.edge[w], 1.0)
         for item in SPEARS[1:]:                 # the points of the throwing spears too
             n = inv.count(item)
             if n:
@@ -362,6 +366,32 @@ class Player:
         game.message("You draw the stone along the edge: %s %s keen again." % (
             " and ".join(names) if len(names) < 3 else ", ".join(names[:-1]) + " and " + names[-1],
             "is" if len(names) == 1 and names[0] != "the spears" else "are"))
+        game.hud.weapon_changed()
+        return True
+
+    def grind(self):
+        """Hold the knife and the axe to the turning grindstone: they come away razor-sharp (GRIND), and the
+        points of the throwing spears are set right too. False if there is nothing to grind."""
+        game = self.game
+        inv = self.inventory
+        mine = [w for w in self.edge if inv.has(w)]
+        dull_spears = sum(inv.count(item) for item in SPEARS[1:])
+        if not mine and not dull_spears:
+            game.message("You have no blade to grind.")
+            return False
+        if all(self.edge[w] >= GRIND["edge"] - 0.01 for w in mine) and not dull_spears:
+            game.message("Your blades are razor-sharp already.")
+            return False
+        for w in mine:
+            self.edge[w] = GRIND["edge"]
+        for item in SPEARS[1:]:
+            n = inv.count(item)
+            if n:
+                inv.remove(item, n)
+                inv.add(SPEARS[0], n)
+        names = ["the " + WEAPON_NAMES[w].lower() for w in mine] + (["the spear points"] if dull_spears else [])
+        game.message("You hold %s to the wet stone as the wheel turns: razor-sharp now, and the fine edge will "
+                     "hold." % (" and ".join(names) if len(names) < 3 else ", ".join(names[:-1]) + " and " + names[-1]))
         game.hud.weapon_changed()
         return True
 
@@ -2485,7 +2515,7 @@ class Player:
                       if k in ("attack", "stamina", "tough", "clot", "weary")}
         for k, v in d.get("edge", {}).items():
             if k in self.edge:
-                self.edge[k] = clamp(float(v), 0.0, 1.0)
+                self.edge[k] = clamp(float(v), 0.0, GRIND["edge"])
         self.arrow_kind = d["arrow_kind"] if d.get("arrow_kind") in ("arrow", "fire_arrow", "blunt_arrow", "bodkin") else "arrow"
         self.bow_ups = set(k for k in d.get("bow_ups", []) if k in BOW_UPGRADES)
         self.bow_changed()
