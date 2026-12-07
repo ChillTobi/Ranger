@@ -27,7 +27,7 @@ HOT_SIZE = 0.098
 HOT_Y = 0.078
 HOT_GAP = 0.035             # between the three groups
 HOT_ITEM = {"knife": "knife", "axe": "axe", "bow": "bow", "flare": "flare", "striker": "firestriker", "rod": "rod",
-            "pipe": "pipe", "spear": "javelin", "bomb": "bomb"}
+            "pipe": "pipe", "spear": "javelin", "bomb": "bomb", "musket": "musket"}
 
 
 def _disc_image(size=128):
@@ -357,6 +357,12 @@ class Hud:
             word = p.edge_word(p.weapon)
             self.weapon_note.setText("" if word == "keen" else ("its edge is worn" if word == "worn" else "dull"))
             self.weapon_note["fg"] = RED if word == "dull" else PARCH_DIM
+        elif p.weapon == "musket":
+            inv = p.inventory
+            powder, balls = inv.count("blackpowder"), inv.count("bullet")
+            state = "loaded" if p.musket_loaded else ("loading" if p.wstate == "load" else "not loaded")
+            self.weapon_note.setText("%s    powder %d, bullets %d" % (state, powder, balls))
+            self.weapon_note["fg"] = PARCH_DIM if (p.musket_loaded or p.wstate == "load" or (powder and balls)) else RED
         elif p.weapon == "bomb":
             self.weapon_note.setText("right button: light the fuse and throw")
             self.weapon_note["fg"] = PARCH_DIM

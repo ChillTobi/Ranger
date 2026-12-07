@@ -16,10 +16,10 @@ from .skeleton import Skeleton
 # ---------------------------------------------------------------------------- definitions
 from .stats import ITEMS, STICKS, stick_left
 
-WEAPON_ORDER = ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick", "spear", "bomb")
+WEAPON_ORDER = ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick", "spear", "bomb", "musket")
 WEAPON_NAMES = {"fist": "Fists", "knife": "Hunting knife", "axe": "Woodsman's axe", "bow": "Yew longbow",
                 "flare": "Flare", "striker": "Flint and steel", "rod": "Fishing rod", "pipe": "Pipe",
-                "stick": "Rabbit stick", "spear": "Throwing spear", "bomb": "Bomb"}
+                "stick": "Rabbit stick", "spear": "Throwing spear", "bomb": "Bomb", "musket": "Musket"}
 # what lies in the pack for each thing that can be taken in the hands (where the names differ)
 HELD_AS = {"flare": "flare", "burnt_stick": "flare", "firestriker": "striker", "rod": "rod", "pipe": "pipe",
            "javelin": "spear", "javelin_worn": "spear", "javelin_dull": "spear", "bomb": "bomb"}
@@ -96,6 +96,18 @@ def build_shield(kind):
     m = Mesh()
     m.add_mesh(ellipsoid(r, 0.012, r * (1.3 if kind == "kite" else 1.0), 20, 6, WOOD, (0, 0, 0)))
     m.add_mesh(ellipsoid(r * 0.22, 0.03, r * 0.22, 12, 5, STEEL_DARK, (0, 0.01, 0)))
+    return m
+
+
+def build_from_file(name, r=0.01, color=None):
+    """A thing from models/<name>.glb (made in Blender, see tools/models/musket.py); without the file a
+    small stand-in."""
+    from .personfile import read_static
+    m = read_static("models/%s.glb" % name)
+    if m is not None:
+        return m
+    m = Mesh()
+    m.add_mesh(ellipsoid(r, r * 6 if name == "musket" else r, r, 8, 5, color or STEEL_DARK, (0, 0, 0)))
     return m
 
 
@@ -1819,6 +1831,8 @@ BUILDERS = {
     "squirrel_pelt": lambda: build_pelt(kind="squirrel"),
     "shield_buckler": lambda: build_shield("buckler"), "shield_round": lambda: build_shield("round"),
     "shield_kite": lambda: build_shield("kite"),
+    "musket": lambda: build_from_file("musket", 0.03, WOOD), "blackpowder": lambda: build_from_file("powder_horn", 0.04),
+    "bullet": lambda: build_from_file("bullets", 0.02), "musket_ball": lambda: build_from_file("musket_ball", 0.0085, (0.42, 0.43, 0.45, 1.0)),
 }
 
 for _i in STICKS:
@@ -1829,6 +1843,7 @@ for _i in STICKS:
 GROUND_POSE = {
     "bodkin": ((15, 0, 0), 0.012), "iron_tip": ((30, 0, 0), 0.006),
     "shield_buckler": ((0, 90, 0), 0.040), "shield_round": ((0, 90, 0), 0.042), "shield_kite": ((0, 90, 0), 0.050),
+    "musket": ((20, 0, 90), 0.025), "blackpowder": ((30, 0, 0), 0.0), "bullet": ((0, 0, 0), 0.0),
     "bomb": ((0, 0, 0), 0.052), "charcoal": ((0, 0, 0), 0.0), "sulfur": ((0, 0, 0), 0.0), "potassium": ((0, 0, 0), 0.0),
     "rope": ((0, 0, 0), 0.0), "trap": ((0, 0, 0), 0.0), "trap3": ((0, 0, 0), 0.0), "trap2": ((0, 0, 0), 0.0),
     "trap1": ((0, 0, 0), 0.0), "trap_fallen": ((0, 0, 0), 0.0), "meat_bait": ((0, 0, 0), 0.0),
@@ -1875,6 +1890,7 @@ ICON_POSE = {
     "bodkin": ((-90, 0, 0), -42, 0.92), "iron_tip": ((-90, 0, 0), -42, 0.80),
     "shield_buckler": ((160, 0, 0), 0, 0.84), "shield_round": ((160, 0, 0), 0, 0.88),
     "shield_kite": ((160, 0, 0), 0, 0.90),
+    "musket": ((90, 0, 0), -38, 0.96), "blackpowder": ((0, 20, 0), -14, 0.84), "bullet": ((0, 50, 0), 0, 0.66),
     "bomb": ((0, 16, 0), 0, 0.82), "charcoal": ((0, 40, 0), 0, 0.72), "sulfur": ((0, 40, 0), 0, 0.70),
     "potassium": ((0, 20, 0), 0, 0.74),
     "horn": ((0, 70, 0), -30, 0.84), "goat_hide": ((0, 74, 0), 0, 0.84), "silver_ore": ((0, 46, 0), 0, 0.60),

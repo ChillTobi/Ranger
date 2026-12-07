@@ -6,7 +6,7 @@ from panda3d.core import LPoint3f, LQuaternionf, LVector3f
 from . import config as cfg
 from .items import ARROW_LENGTH, BOMB_FUSE, make_item
 from .mathutil import heading_vec
-from .stats import ARROW_KEEP, BLOOD, BLUNT, BODKIN, BOMB, CRIT, FIRE_ARROW, KNOCK, NOISE, SNEAK_HIT, STICK, spear_after
+from .stats import MUSKET, ARROW_KEEP, BLOOD, BLUNT, BODKIN, BOMB, CRIT, FIRE_ARROW, KNOCK, NOISE, SNEAK_HIT, STICK, spear_after
 
 GRAVITY = 9.81
 
@@ -254,7 +254,7 @@ class Projectiles:
         a.kind = "fire_arrow" if fire else (kind or "arrow")
         a.item = None
         a.spin = 0.0
-        a.grav = BLUNT["fall"] if a.kind == "blunt_arrow" else 1.0
+        a.grav = BLUNT["fall"] if a.kind == "blunt_arrow" else (MUSKET["fall"] if a.kind == "musket_ball" else 1.0)
         a.node = make_item(self.game.gfx, a.kind, self.root)
         if fire:
             a.damage += FIRE_ARROW["damage"]
@@ -369,6 +369,12 @@ class Projectiles:
                 break
             if done:
                 continue
+            if a.kind == "musket_ball":
+                gone = math.sqrt((a.x - a.origin[0]) ** 2 + (a.y - a.origin[1]) ** 2 + (a.z - a.origin[2]) ** 2)
+                if gone > MUSKET["range"]:              # spent: it falls somewhere far off, unseen
+                    a.node.removeNode()
+                    self.flying.remove(a)
+                    continue
             if a.age > 10.0 or a.z < -30.0:
                 a.node.removeNode()
                 self.flying.remove(a)
@@ -630,6 +636,67 @@ class Projectiles:
         z = game.world.physics.ground(x, y, pos[2] + 0.4)
         game.pickups.add("blunt_arrow", 1, (x, y, z), hpr=(game.rng.uniform(0.0, 360.0), 0.0, 0.0))
 
+    def _ball_hit(self, a, what, pos, d):
+        """A musket ball: through armour and helmet alike; it does not stay where it struck."""
+        game = self.game
+        fx = game.effects
+        a.node.removeNode()
+        kind, target, zone = what
+        by_player = a.owner is game.player
+        back = (-d[0], -d[1], -d[2])
+        if kind == "player":
+            game.player.take_hit(a.damage, a.owner, kind="arrow", foe=getattr(a.owner, "foe", None))
+            return
+        if kind == "target":
+            fx.burst("wood", pos, back)
+            game.sound.play("arrow_wood", 1.0, pos, 0.8)
+            return
+        if kind == "creature":
+            c = target
+            if not c.alive:
+                fx.burst("blood", pos, back, 0.6)
+                return
+            far = math.sqrt((pos[0] - a.origin[0]) ** 2 + (pos[1] - a.origin[1]) ** 2 + (pos[2] - a.origin[2]) ** 2)
+            M = MUSKET
+            k = min(1.0, max(0.0, (far - M["full"]) / (M["range"] - M["full"])))
+            dmg = a.damage * (1.0 - (1.0 - M["far_factor"]) * k)
+            factor, note = c.hit_factor(pos, d, zone, "arrow")
+            dmg *= factor
+            if note == "helmet":
+                note = "pierced"                        # no helmet stops a ball
+            ar = getattr(c, "armor", 0.0)
+            if ar > 0.0:
+                dmg /= (1.0 - ar)                       # nor armour: what it would take off is given back
+            if by_player and c.kind == "person" and game.unaware(c):
+                dmg *= SNEAK_HIT["arrow"]
+                note = "sneak" if note is None else note
+            if by_player and note in ("head", "pierced"):
+                dmg = max(dmg, (c.health + 1.0) / (1.0 - ar) if ar < 1.0 else c.health + 1.0)
+                note = "deadly" if note == "head" else "headshot"
+            killed = c.take_damage(dmg, a.owner, a.origin, "arrow", zone)
+            fx.burst("blood", pos, back, 1.3 if c.kind == "person" else 1.0)
+            c.wound(pos, d, BLOOD["wound"]["arrow"] * 1.5 * (BLOOD["kill"] if killed else 1.0))
+            if c.kind != "person":
+                fx.burst("fur", pos, back)
+            game.sound.play("arrow_flesh", 1.1, pos, 0.8)
+            if by_player:
+                game.on_player_hit(c, killed, note)
+            return
+        surface = target
+        if surface == "water":
+            fx.burst("splash", pos)
+            game.sound.play("splash", 0.5, pos, 1.6)
+        elif surface in ("stone", "rock"):
+            fx.burst("spark", pos, back)
+            fx.burst("dust", pos, back, 0.6)
+            game.sound.play("arrow_stone", 1.0, pos, 1.3)
+        elif surface == "tree":
+            fx.burst("wood", pos, back)
+            game.sound.play("arrow_wood", 1.0, pos, 0.8)
+        else:
+            fx.burst("dust", pos, back)
+            game.sound.play("arrow_ground", 0.9, pos, 0.8)
+
     def _hit(self, a, what, pos, d):
         game = self.game
         fx = game.effects
@@ -642,6 +709,9 @@ class Projectiles:
             return
         if a.kind == "javelin":
             self._javelin_hit(a, what, pos, d)
+            return
+        if a.kind == "musket_ball":
+            self._ball_hit(a, what, pos, d)
             return
         kind, target, zone = what
         by_player = a.owner is game.player

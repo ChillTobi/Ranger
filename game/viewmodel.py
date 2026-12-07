@@ -486,6 +486,7 @@ POSES["stick"] = dict(POSES["axe"])
 POSES["stick"]["aim"] = POSES["axe"]["slash_a"]
 POSES["stick"]["idle"] = POSES["knife"]["idle"]       # (carried forward, not raised like the axe)
 POSES["stick"]["sprint"] = POSES["knife"]["sprint"]
+POSES["musket"] = dict(POSES["knife"])                 # (the hands go where the musket is: see MUSKET_VIEW)
 # the bomb: carried in the hand like the rabbit stick and thrown the same way
 POSES["bomb"] = dict(POSES["stick"])
 # ... but held up at the right, well in view, while its fuse burns and the throw is aimed
@@ -541,6 +542,12 @@ SHIELD_GUARD = {"shield_buckler": (0.03, 0.42, -0.11), "shield_round": (-0.15, 0
 SHIELD_ALONG = {"shield_buckler": 0.06, "shield_round": 0.11, "shield_kite": 0.11}   # hand to the middle
 SHIELD_OFF = {"shield_buckler": 0.040, "shield_round": 0.044, "shield_kite": 0.046}   # forearm to the board
 SHIELDS_SEEN = tuple(SHIELD_ALONG)
+# the musket in the arms' space: where its wrist (the right hand's grip) is, and its turn (h, p, r): at the
+# hip, at the shoulder with the eye along the sights, and stood up before him to be loaded. Where the
+# hands hold it, in its own frame: the right at the wrist, the left under the fore-end.
+MUSKET_VIEW = dict(hip=((0.15, 0.24, -0.25), (5.0, 3.0, -10.0)), aim=((0.0, 0.10, -0.058), (0.0, 0.0, 0.0)),
+                   load=((0.12, 0.40, -0.66), (8.0, 64.0, -14.0)))
+MUSKET_HANDS = dict(right=(0.0, -0.025, -0.020), left=(0.0, 0.40, -0.005), load_left=(0.0, 0.30, -0.005))
 
 
 class ViewModel:
@@ -560,6 +567,10 @@ class ViewModel:
                        "hide_stick": make_item(gfx, "hide_stick", self.root),
                        "javelin": make_item(gfx, "javelin", self.root), "bomb": make_item(gfx, "bomb", self.root)}
         self.shields = {k: make_item(gfx, k, self.root) for k in SHIELDS_SEEN}
+        self.musket = make_item(gfx, "musket", self.root)
+        self.musket_aim = 0.0               # 0 at the hip .. 1 at the shoulder
+        self.musket_load = -1.0             # how far the loading is (0 .. 1), -1 when he does not load
+        self.load_w = 0.0                   # (eases into the pose for loading)
         self.shield = None                  # the shield on the left arm (None: none, or not with this weapon)
         self.guard = 0.0                    # 0 carried low .. 1 held up
         self.stick_key = "rabbit_stick"     # which rabbit stick is in the hand: bound with hide or not
@@ -654,7 +665,7 @@ class ViewModel:
             n.setDepthWrite(False)
             n.setBin("fixed", 21)
         self.fuse_at.hide()
-        for n in list(self.models.values()) + list(self.shields.values()) + [self.bow.node]:
+        for n in list(self.models.values()) + list(self.shields.values()) + [self.bow.node, self.musket]:
             n.node().setBounds(OmniBoundingVolume())
             n.node().setFinal(True)
             n.hide()
@@ -694,6 +705,10 @@ class ViewModel:
             self.bow.node.show()
         else:
             self.bow.node.hide()
+        if weapon == "musket":
+            self.musket.show()
+        else:
+            self.musket.hide()
 
     def _eval(self, weapon, state, t, draw):
         """Target hand poses for a weapon state."""
@@ -812,6 +827,30 @@ class ViewModel:
             c_pos, g_pos = SHIELD_ARM["carry"][0], SHIELD_GUARD[shield]
             pl.pos = LVector3f(*[a + (b - a) * g for a, b in zip(c_pos, g_pos)]) + off
             pl.pos.z -= 0.16 * self.sprint_w
+
+        # ---- the musket: placed first, the hands go where they hold it
+        if wpn == "musket":
+            self.load_w = damp(self.load_w, 1.0 if self.musket_load >= 0.0 else 0.0, 7.0, dt)
+            a = ease_in_out(clamp(self.musket_aim, 0.0, 1.0)) * (1.0 - self.load_w)
+            (p0, h0), (p1, h1), (p2, h2) = MUSKET_VIEW["hip"], MUSKET_VIEW["aim"], MUSKET_VIEW["load"]
+            pos = [x0 + (x1 - x0) * a for x0, x1 in zip(p0, p1)]
+            hpr = [x0 + (x1 - x0) * a for x0, x1 in zip(h0, h1)]
+            pos = [x + (x2 - x) * self.load_w for x, x2 in zip(pos, p2)]
+            hpr = [x + (x2 - x) * self.load_w for x, x2 in zip(hpr, h2)]
+            hpr[1] += self.kick * 9.0                       # (the muzzle jumps at the shot)
+            self.musket.setPosHpr(LVector3f(*pos) + off * (1.0 - 0.7 * a), LVector3f(*hpr))
+            rh = LPoint3f(*MUSKET_HANDS["right"])
+            lh = LPoint3f(*MUSKET_HANDS["left"])
+            if self.musket_load >= 0.0:
+                lh = LPoint3f(*MUSKET_HANDS["load_left"])
+                u = self.musket_load
+                if 0.25 < u < 0.85:                         # the ramrod: the right hand up and down at the muzzle
+                    s = abs(math.sin((u - 0.25) / 0.6 * math.pi * 3.0))
+                    rh = rh + (LPoint3f(0.02, 1.02 - 0.30 * s, 0.0) - rh) * self.load_w
+                elif u >= 0.85:                             # powder in the pan, the cock drawn back
+                    rh = rh + LVector3f(0.03, 0.08, 0.03) * self.load_w
+            pr.pos = LVector3f(self.root.getRelativePoint(self.musket, rh))
+            pl.pos = LVector3f(self.root.getRelativePoint(self.musket, lh))
 
         # ---- solve the arms
         self.left.solve(pl)
