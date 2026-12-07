@@ -11,7 +11,7 @@
 - models/plate_armour.glb: heavy armour of iron: a ridged breastplate and a backplate, a gorget, a fauld of
   three lames at the hips, pauldrons of four lames, straps and buckles at the sides.
 - models/chain_jerkin.glb: a leather jerkin under a shirt of mail (real rings, row by row, hanging from the
-  collar over the shoulders), belted, with iron pauldrons; the leather shows below the mail.
+  collar over the shoulders down to the jerkin's bottom edge), the belt over it, iron pauldrons.
 - models/heavy_trousers.glb and models/plated_trousers.glb: trousers standing as if worn (the ankles at
   z = 0, the waist at about 1 m): heavy dark leather with stitched seams and knee patches; and leather with
   cuisses of three iron lames over the thighs and a poleyn on each knee, strapped round the leg.
@@ -308,8 +308,8 @@ def mail_shirt(spacing=0.0165, ring_r=0.0105, hole=0.0062):
     each row leaning the other way than the one above, the rings of a row overlapping their neighbours;
     the hem a little ragged. Over a dark backing, so that what shows between the rings is dark."""
     # the shirt's profile from the hem up over the shoulder to the collar: (z, rx, ry, y offset)
-    prof = [(0.030, 0.196, 0.134, 0.0)]
-    for z in (0.07, 0.10, 0.16, 0.22, 0.28, 0.34, 0.38):
+    prof = [(-0.004, 0.196, 0.134, 0.0)]                   # (down to the leather's bottom edge)
+    for z in (0.04, 0.10, 0.16, 0.22, 0.28, 0.34, 0.38):
         rx, ry = torso_ring(z)
         prof.append((z, rx + 0.010, ry + 0.010, 0.0))
     prof += [(0.418, 0.190, 0.128, -0.004), (0.448, 0.160, 0.114, -0.008), (0.470, 0.120, 0.099, -0.010),
@@ -396,10 +396,9 @@ def build_chain_jerkin():
     (rings, row by row: see mail_shirt), a leather belt over it, and iron pauldrons on the shoulders."""
     obs = []
     rings = []
-    rings.append((-0.085, 0.196, 0.134, 0.0))           # the leather hangs below the mail like a short skirt
-    for z in (-0.04, 0.0, 0.04, 0.10, 0.16, 0.22, 0.28, 0.34, 0.38):
-        rx, ry = torso_ring(max(z, 0.0))
-        rings.append((z, rx + 0.004 * (z < 0.0), ry + 0.004 * (z < 0.0), 0.0))
+    for z in (0.0, 0.04, 0.10, 0.16, 0.22, 0.28, 0.34, 0.38):
+        rx, ry = torso_ring(z)
+        rings.append((z, rx, ry, 0.0))
     rings += [(0.415, 0.180, 0.118, -0.004), (0.445, 0.150, 0.104, -0.008), (0.468, 0.110, 0.090, -0.010),
               (0.480, 0.082, 0.074, -0.010)]
     v, f = shell(rings, n=56)
