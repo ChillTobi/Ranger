@@ -1881,6 +1881,7 @@ BUILDERS = {
     "hammer": lambda: build_from_file("hammer", 0.02), "anvil": lambda: build_from_file("anvil", 0.2),
     "forge": lambda: build_from_file("forge", 0.4), "forge_coals": lambda: build_from_file("forge_coals", 0.2),
     "forge_coals_hot": lambda: build_from_file("forge_coals_hot", 0.2),
+    "dog_stick": lambda: build_from_file("dog_stick", 0.012),
     "grindstone": lambda: build_from_file("grindstone", 0.3), "grindstone_wheel": lambda: build_from_file("grindstone_wheel", 0.3),
     **{k: (lambda k=k: build_from_file(k, 0.05)) for k in ("copper_ore", "tin_ore", "rock_salt", "vein_gold", "vein_silver")},
     **{g: (lambda g=g: build_from_file("gem_" + g, 0.01)) for g in ("ruby", "sapphire", "emerald", "amethyst", "topaz")},

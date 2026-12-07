@@ -4,7 +4,7 @@
     python tools/models/animals.py wolf bear              # some of them
     python tools/models/animals.py --preview DIR wolf     # ... and pictures of each into DIR
 
-wolf, fox, bear, warg, lion: built on the joints of their bodies in game/beasts.py; doe, stag, goat and the wild pigs
+wolf, fox, bear, warg, lion and Sammy the dog: built on the joints of their bodies in game/beasts.py; doe, stag, goat and the wild pigs
 (boar, sow) on the deer's joints (game/animals.py: DEER_JOINTS, PIG_JOINTS); the squirrel on its own. Each
 model's joints carry the game's joint names and lie where the game's joints lie, so the game moves the
 model as it moved the body it used to build from code (filebody.py, mode "mapped"). The rabbit has a script
@@ -20,7 +20,7 @@ import kit  # noqa: E402
 from kit import blob, cone, curve_horn, tube  # noqa: E402
 
 from game.animals import DEER_JOINTS, PIG_JOINTS, SQUIRREL_JOINTS  # noqa: E402
-from game.beasts import BEAR_BODY, FOX_BODY, LION_BODY, WARG_BODY, WOLF_BODY, beast_joints  # noqa: E402
+from game.beasts import BEAR_BODY, DOG_BODY, FOX_BODY, LION_BODY, WARG_BODY, WOLF_BODY, beast_joints  # noqa: E402
 
 OUT = os.path.join(kit.ROOT, "models")
 
@@ -50,14 +50,16 @@ def head_box(joints, b=None):
 
 
 # ====================================================================== wolf, fox, bear: the beasts
-def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0):
+def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0, eye_turn=38.0, eye_up=22.0, eye_r=0.2):
     """A beast on the body of game/beasts.py: trunk, neck, head, ears, tail and legs as the game has them,
-    fused into one skin, with eyes, a nose and (ruff) a thicker coat about the neck and shoulders."""
+    fused into one skin, with eyes, a nose and (ruff) a thicker coat about the neck and shoulders. The eyes sit on
+    the skull eye_turn degrees to the side of straight ahead and eye_up degrees above the middle of the head."""
     f, h, e = b["front"], b["hind"], b["ear"]
     e = dict(e, rx=e["rx"] * ear_k, ry=e["ry"] * ear_k, rz=e["rz"] * ear_k)
     # (the code's head is a slim wedge: the skull a little broader, the muzzle fuller)
     head = [(y, z, rx * (1.15 if i < 2 else 1.35), rz * (1.1 if i < 2 else 1.3)) for i, (y, z, rx, rz) in enumerate(b["head"])]
-    parts = rings(b["trunk"], voxel * 2.0) + rings(b["neck"], voxel * 2.0) + rings(head, voxel * 1.5)
+    skull = rings(head, voxel * 1.5)
+    parts = rings(b["trunk"], voxel * 2.0) + rings(b["neck"], voxel * 2.0) + skull
     parts += rings([(y, z, rx * brush, rz * brush) for y, z, rx, rz in b["tail"]], voxel * 2.0)
     if ruff:
         y0, z0, rx0, rz0 = b["neck"][0]
@@ -65,7 +67,24 @@ def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0
         y1, z1, rx1, rz1 = b["neck"][1]
         parts.append(blob((0.0, y1, z1 - rz1 * 0.25), (rx1 * (1.0 + ruff * 0.8), rx1 * 0.9, rz1 * (1.0 + ruff * 0.6))))
     hy, hz, hrx, hrz = head[1]
-    eye = lambda s: (s * hrx * 0.86, hy + hrx * 0.30, hz + hrz * 0.40)
+    cheek = lambda s: ((s * hrx * 0.45, hy + hrx * 0.5, hz - hrz * 0.25), (hrx * 0.55, hrx * 0.6, hrz * 0.5))
+    shapes = [(tuple(o.location), tuple(o.scale)) for o in skull] + [cheek(1.0), cheek(-1.0)]
+
+    def eye(s):
+        """Out from the middle of the skull, forward and a little to the side, to the skin; the eyeball sunk
+        half into it."""
+        o = (0.0, hy, hz + hrz * 0.1)
+        a, u = math.radians(eye_turn), math.radians(eye_up)
+        d = (s * math.sin(a) * math.cos(u), math.cos(a) * math.cos(u), math.sin(u))
+        t = 0.0
+        step = hrx * 0.01
+        while t < hrx * 4.0:
+            p = [o[k] + d[k] * (t + step) for k in range(3)]
+            if not any(sum(((p[k] - c[k]) / r[k]) ** 2 for k in range(3)) <= 1.0 for c, r in shapes):
+                break
+            t += step
+        t -= hrx * eye_r * 0.45
+        return tuple(o[k] + d[k] * t for k in range(3))
     fl = dict(f, r_top=f["r_top"] * 1.25, r_knee=f["r_knee"] * 1.45, r_foot=f["r_foot"] * 1.4, paw=f["paw"] * 1.15)
     hl = dict(h, r_top=h["r_top"] * 1.2, r_knee=h["r_knee"] * 1.45, r_foot=h["r_foot"] * 1.4, paw=h["paw"] * 1.15)
 
@@ -82,8 +101,8 @@ def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0
                 p.append(blob((s * (e["x"] + e["rx"] * 0.3 * t), e["y"] - e["rz"] * 0.35 * t, e["z"] - e["rz"] * 0.5 + e["rz"] * 1.6 * t),
                               (r, max(e["ry"] * 1.5 * (1.0 - 0.5 * t), voxel * 1.2), r * 0.9), (-e["lean"], 0.0, s * -8.0)))
         # eyes in their sockets, cheeks
-        p.append(blob(eye(s), (hrx * 0.2,) * 3))
-        p.append(blob((s * hrx * 0.45, hy + hrx * 0.5, hz - hrz * 0.25), (hrx * 0.55, hrx * 0.6, hrz * 0.5)))
+        p.append(blob(eye(s), (hrx * eye_r,) * 3))
+        p.append(blob(*cheek(s)))
         # the legs: shoulder to elbow-knee to the foot, and the paw
         x = s * f["x"]
         p += tube([(x, f["y"] - 0.01, f["top"] + f["r_top"] * 0.6), (x, f["y"], f["knee"]),
@@ -155,7 +174,7 @@ def lion():
     """A mountain lion: tawny, pale underneath and at the muzzle, black at the sides of the muzzle, at the
     backs of the round ears and at the tip of the long tail (the user's wish)."""
     b = LION_BODY
-    mesh, rig, at = beast("Lion", b, 0.0060, 9000, ruff=0.05, ear_shape="round", ear_k=1.1)
+    mesh, rig, at = beast("Lion", b, 0.0060, 9000, ruff=0.05, ear_shape="round", ear_k=1.1, eye_turn=28.0)
     c = kit.Coat(mesh, 1024)
     c.base((0.56, 0.41, 0.25), (0.74, 0.58, 0.38), 320.0, ((0.66, 0.50, 0.31), 12.0, 0.35))
     c.layer((0.48, 0.34, 0.20), c.nz(0.55, 0.95), 0.55)                             # darker along the back
@@ -194,9 +213,34 @@ def fox():
     return mesh, rig
 
 
+def sammy():
+    """Sammy, the camp's dog (the user's wish): black, beige from the belly up over the chest and throat to
+    the mouth, his ears standing up, brown eyes."""
+    b = DOG_BODY
+    mesh, rig, at = beast("Sammy", b, 0.0045, 9000, ruff=0.15)
+    c = kit.Coat(mesh, 1024)
+    c.base((0.055, 0.050, 0.048), (0.12, 0.11, 0.10), 280.0, ((0.09, 0.08, 0.07), 14.0, 0.4))
+    c.layer((0.030, 0.028, 0.027), c.nz(0.5, 0.9), 0.6)                             # darkest along the back
+    tan = (0.78, 0.63, 0.43)
+    c.layer(tan, c.nz(-0.15, -0.6))                                                 # the belly
+    hy, hz, hrx, hrz = at["head"]
+    neck = b["neck"]
+    for (y, z, rx, rz) in neck:                                                     # the chest and throat ...
+        c.layer(tan, c.near((0.0, y + rx * 0.5, z - rz * 0.85), rz * 0.55, rz * 1.05), 0.95)
+    c.layer(tan, c.near((0.0, b["trunk"][-1][0], b["trunk"][-1][1] - 0.06), 0.06, 0.11), 0.95)   # ... the breast
+    c.layer(tan, c.both(c.y(hy - 0.01, hy + 0.03), c.nz(0.05, -0.35)), 0.95)       # ... up under the jaw to the mouth
+    c.layer((0.72, 0.58, 0.40), c.both(c.y(hy + 0.05, hy + 0.09), c.nz(0.0, -0.3)), 0.8)   # the lips
+    for e in at["eyes"]:
+        c.layer((0.30, 0.17, 0.07), c.near(e, 0.015, 0.018))
+        c.layer((0.03, 0.02, 0.02), c.near(e, 0.0118, 0.0145))
+    c.layer((0.02, 0.02, 0.02), c.near(at["nose"], 0.015, 0.022))
+    c.bake()
+    return mesh, rig
+
+
 def bear():
     b = BEAR_BODY
-    mesh, rig, at = beast("Bear", b, 0.011, 10000, ruff=0.25, ear_shape="round")
+    mesh, rig, at = beast("Bear", b, 0.011, 10000, ruff=0.25, ear_shape="round", eye_turn=30.0, eye_r=0.115)
     c = kit.Coat(mesh, 1024)
     c.base((0.20, 0.13, 0.08), (0.34, 0.23, 0.14), 160.0, ((0.30, 0.20, 0.12), 8.0, 0.5))
     c.layer((0.42, 0.30, 0.18), c.nz(0.6, 0.98), 0.45)                              # sun-faded on the back
@@ -507,7 +551,7 @@ def horse_grey():
 
 
 BUILD = dict(wolf=wolf, fox=fox, bear=bear, warg=warg, lion=lion, doe=doe, stag=stag, goat=goat, squirrel=squirrel, boar=boar, sow=sow,
-             horse_bay=horse_bay, horse_grey=horse_grey)
+             horse_bay=horse_bay, horse_grey=horse_grey, sammy=sammy)
 
 
 def main():
