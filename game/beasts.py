@@ -1521,7 +1521,7 @@ class Bear(FileBody, Beast):
                     self.state = "attack"
                     self.attack_t = 0.0
                     self.struck = False
-                    game.sound.play("growl", 0.8, (self.x, self.y, self.z + 1.0), 1.15)
+                    game.sound.play("bear_grunt", 0.8, (self.x, self.y, self.z + 1.0))
             elif wet:
                 self.face(px, py, dt, 160.0)
                 self.settle(dt)
