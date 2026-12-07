@@ -1534,6 +1534,91 @@ def wolf_snarl(rng, i):
     return out * _edge(t / 0.006) * _edge((t[-1] - t) / 0.10)
 
 
+# ---------------------------------------------------------------------- the mountain lion
+# Its cry is a voice, not a rattle: a clear note with its overtones under the roughness, which the
+# wolf's eight broad bands would blur into a whisper. So it is measured more finely: a map of how
+# strong the sound is at each pitch (every 43 Hz up to 6 kHz), 172 times a second (tools/measure_lion.py
+# takes it from a recording and writes game/lionvoice.npz). The game plays no recording: it builds a
+# sound that has this strength at every pitch and moment.
+LION_VOICE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lionvoice.npz")
+MAP_WINDOW = 1024                   # a column of the map every SR / 1024 = 43 Hz ...
+MAP_HOP = 256                       # ... and a row every 256 samples
+MAP_TOP = 6000.0                    # the map ends at this pitch
+MAP_DB = 60.0                       # it holds 0 .. 255 for -60 .. 0 dB
+_lion_voice = {}
+
+
+def lion_voice():
+    """The measurements: {"map": the map of strength (rows: moments, columns: pitches), "cuts": the rows
+    at which each cry in it begins and ends}."""
+    if not _lion_voice:
+        with np.load(LION_VOICE) as z:
+            _lion_voice["map"] = z["map"]
+            _lion_voice["cuts"] = [(int(a), int(b)) for a, b in z["cuts"]]
+    return _lion_voice
+
+
+def _frames(x):
+    """The spectrum of x, window by window: one row for each moment."""
+    at = np.arange(MAP_WINDOW)[None, :] + MAP_HOP * np.arange(1 + (len(x) - MAP_WINDOW) // MAP_HOP)[:, None]
+    return np.fft.rfft(x[at] * np.hanning(MAP_WINDOW + 1)[:-1], axis=1)
+
+
+def _unframes(z, n):
+    """The sound whose windows come nearest to these spectra."""
+    w = np.hanning(MAP_WINDOW + 1)[:-1]
+    parts = np.fft.irfft(z, MAP_WINDOW, axis=1) * w
+    out = np.zeros(n)
+    weight = np.zeros(n)
+    for k in range(len(parts)):
+        out[k * MAP_HOP:k * MAP_HOP + MAP_WINDOW] += parts[k]
+        weight[k * MAP_HOP:k * MAP_HOP + MAP_WINDOW] += w * w
+    return out / np.maximum(weight, 1e-3)
+
+
+def strength_map(x):
+    """The map of a sound's strength, as the table that is kept: 0 .. 255 for -60 .. 0 dB."""
+    z = np.abs(_frames(x))[:, :int(MAP_TOP * MAP_WINDOW / SR) + 1]
+    db = 20.0 * np.log10(z / z.max() + 1e-9)
+    return np.clip(np.round(255.0 + db * 255.0 / MAP_DB), 0, 255).astype(np.uint8)
+
+
+def from_map(rng, table, stretch=1.0, scale=1.0, rounds=60):
+    """A sound that is as strong at every pitch and moment as the map says. The map does not say how
+    the waves lie against each other; that is found by trying (Griffin and Lim's way): begin with
+    them anywhere, then again and again keep how the overlapping windows agree on them and put the
+    map's strength back. stretch draws the sound out in time, scale shifts it in pitch."""
+    rows = max(2, int(round(table.shape[0] * stretch)))
+    row = np.linspace(0.0, table.shape[0] - 1.0, rows)
+    col = np.arange(MAP_WINDOW // 2 + 1) / scale
+    lo = np.floor(row).astype(int)
+    hi = np.minimum(lo + 1, table.shape[0] - 1)
+    t = table.astype(np.float64)
+    t = t[lo] + (t[hi] - t[lo]) * (row - lo)[:, None]
+    t = np.array([np.interp(col, np.arange(t.shape[1]), r, right=0.0) for r in t])
+    mag = 10.0 ** ((t - 255.0) * MAP_DB / 255.0 / 20.0) * (t > 0.5)
+    n = (rows - 1) * MAP_HOP + MAP_WINDOW
+    z = mag * np.exp(1j * rng.uniform(0.0, TAU, mag.shape))
+    out = _unframes(z, n)
+    last = z
+    for _ in range(rounds):
+        now = _frames(out)
+        z = mag * np.exp(1j * np.angle(now + 0.99 * (now - last)))
+        last = now
+        out = _unframes(z, n)
+    return out
+
+
+def lion_snarl(rng, i):
+    """A mountain lion that springs: a hoarse, snarling cry that opens high in the mouth and sinks
+    into a rattle, as measured on one. Takes: the first cry, the second, and the two in a row."""
+    v = lion_voice()
+    a, b = v["cuts"][i % len(v["cuts"])]
+    out = from_map(rng, v["map"][a:b])
+    t = times(len(out))
+    return out * _edge(t / 0.012) * _edge((t[-1] - t) / 0.16)
+
+
 def quack(rng, i):
     """A duck: a few flat, nasal calls, each a little lower and softer than the one before."""
     out = np.zeros(secs(1.6))
@@ -1771,7 +1856,7 @@ SOUNDS = (
     ("croak", 4, croak, False), ("hoof", 3, hoof, False), ("paw", 3, paw, False), ("grunt", 4, grunt, False), ("snort", 2, snort, False), ("pig_snore", 3, pig_snore, False), ("coo", 3, coo, False), ("kak", 2, kak, False),
     ("spell", 2, spell, False),
     ("growl", 2, growl, False), ("eagle", 2, eagle, False), ("howl", 3, howl, False),
-    ("wolf_growl", 3, wolf_growl, False), ("wolf_snarl", 2, wolf_snarl, False),
+    ("wolf_growl", 3, wolf_growl, False), ("wolf_snarl", 2, wolf_snarl, False), ("lion_snarl", 3, lion_snarl, False),
     ("quack", 3, quack, False), ("flutter", 2, flutter, False), ("song", 3, song, False), ("snore", 3, snore, False),
     ("wind", 1, wind, True), ("crickets", 1, crickets, True), ("lake", 1, lake, True), ("fire", 1, fire, True),
     ("underwater", 1, underwater, True), ("waterfall", 1, waterfall, True), ("brook", 1, brook, True),
@@ -1793,7 +1878,7 @@ def cache_folder():
     """The folder name carries a hash of this file, so the sounds are made again when it changes."""
     here = os.path.abspath(__file__)
     md5 = hashlib.md5()
-    for path in (here, WOLF_VOICE):                 # (and when the measurements of the wolf's voice do)
+    for path in (here, WOLF_VOICE, LION_VOICE):     # (and when the measurements of the wolf's and the lion's voice do)
         with open(path, "rb") as f:
             md5.update(f.read())
     h = md5.hexdigest()[:12]
