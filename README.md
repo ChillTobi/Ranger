@@ -487,8 +487,8 @@ number, and the two things in the belt pouch.
   | Bow: a reinforced string | 4 hides, 1 tallow, 1 fur | the bow is drawn in 25 % less time, the next arrow is on the string 30 % sooner |
   | Axe: a bound shaft | 2 leather (deer or goat hides), 2 ropes | the axe strikes 10 % harder and its edge wears down half as fast; the cord binding under the head and the leather grip show on the axe |
   | Blunt arrows | 1 firewood, 1 feather, 1 pine resin, 1 antler | 2 blunt arrows |
-  | Cast iron bar | 3 iron ore, 1 charcoal, the forge at the camp, lit | 1 cast iron bar |
-  | Bronze bar | 3 copper ore, 1 tin ore, 1 charcoal, the forge at the camp, lit | 1 bronze bar: golden-brown with spots of green patina | 1 cast iron bar: the ore smelted with the charcoal and cast in a sand mould |
+  | Cast iron bar | 3 iron ore, 1 charcoal, the forge at the camp, lit | 1 cast iron bar: the ore smelted with the charcoal and cast in a sand mould |
+  | Bronze bar | 3 copper ore, 1 tin ore, 1 charcoal, the forge at the camp, lit | 1 bronze bar: golden-brown with spots of green patina |
   | Bodkin arrowheads | 1 cast iron bar, a hammer, the anvil and the lit forge at the camp | 6 iron tips |
   | Iron wire | 1 cast iron bar, a hammer, the anvil and the lit forge at the camp | 4 wire |
   | Bodkin arrow | 1 iron tip (forged from a cast iron bar, or bought from Garrick), 1 firewood, 1 feather, 1 pine resin | 1 bodkin arrow: a narrow steel point that goes through armour (15 % harder, and armour takes only 30 % of what it takes from a plain arrow); a shot to a helmeted head pierces the helmet 3 times in 10, a headshot that kills. As sturdy as a plain arrow; blue and white rings under the feathers |
