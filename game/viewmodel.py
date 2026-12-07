@@ -499,6 +499,8 @@ POSES["stick"] = dict(POSES["axe"])
 POSES["stick"]["aim"] = POSES["axe"]["slash_a"]
 POSES["stick"]["idle"] = POSES["knife"]["idle"]       # (carried forward, not raised like the axe)
 POSES["stick"]["sprint"] = POSES["knife"]["sprint"]
+POSES["musket"] = dict(POSES["knife"])                 # (the hands go where the musket is: see MUSKET_VIEW)
+POSES["monocular"] = dict(POSES["knife"])              # (the hand goes where the monocular is: see MONO_VIEW)
 # the bomb: carried in the hand like the rabbit stick and thrown the same way
 POSES["bomb"] = dict(POSES["stick"])
 # ... but held up at the right, well in view, while its fuse burns and the throw is aimed
@@ -588,6 +590,16 @@ SHIELD_GUARD = {"shield_buckler": (0.03, 0.42, -0.11), "shield_round": (-0.15, 0
 SHIELD_ALONG = {"shield_buckler": 0.06, "shield_round": 0.11, "shield_kite": 0.11}   # hand to the middle
 SHIELD_OFF = {"shield_buckler": 0.040, "shield_round": 0.044, "shield_kite": 0.046}   # forearm to the board
 SHIELDS_SEEN = tuple(SHIELD_ALONG)
+# the musket in the arms' space: where its wrist (the right hand's grip) is, and its turn (h, p, r): at the
+# hip, at the shoulder with the eye along the sights, and stood up before him to be loaded. Where the
+# hands hold it, in its own frame: the right at the wrist, the left under the fore-end.
+MUSKET_VIEW = dict(hip=((0.19, 0.30, -0.27), (11.0, 7.0, -14.0)), aim=((0.0, 0.27, -0.060), (0.0, 0.0, 0.0)),
+                   load=((0.12, 0.40, -0.66), (8.0, 64.0, -14.0)))
+MUSKET_HANDS = dict(right=(0.0, -0.025, -0.020), left=(0.0, 0.40, -0.005), load_left=(0.0, 0.30, -0.005))
+# the monocular in the arms' space, the middle of its wrap and its turn (h, p, r): held low at the right, and
+# at the eye (its eyepiece just before it). The hand holds it round the wrap, a little behind and below.
+MONO_VIEW = dict(low=((0.13, 0.36, -0.14), (-16.0, 10.0, 0.0)), eye=((0.0, 0.12, 0.0), (0.0, 0.0, 0.0)))
+MONO_HAND = (0.0, -0.012, -0.030)
 
 
 class ViewModel:
@@ -608,6 +620,12 @@ class ViewModel:
                        "javelin": make_item(gfx, "javelin", self.root), "bomb": make_item(gfx, "bomb", self.root),
                        "firebomb": make_item(gfx, "firebomb", self.root)}
         self.shields = {k: make_item(gfx, k, self.root) for k in SHIELDS_SEEN}
+        self.musket = make_item(gfx, "musket", self.root)
+        self.mono = make_item(gfx, "monocular", self.root)
+        self.mono_up = 0.0                  # 0 held low .. 1 at the eye
+        self.musket_aim = 0.0               # 0 at the hip .. 1 at the shoulder
+        self.musket_load = -1.0             # how far the loading is (0 .. 1), -1 when he does not load
+        self.load_w = 0.0                   # (eases into the pose for loading)
         self.xbow = CrossbowModel(gfx, self.root)
         self.xbow.node.hide()
         self.xbow_span = 0.0                # 0 slack .. 1 spanned (set by the player)
@@ -724,7 +742,7 @@ class ViewModel:
             n.setDepthWrite(False)
             n.setBin("fixed", 21)
         self.rag_at.hide()
-        for n in list(self.models.values()) + list(self.shields.values()) + [self.bow.node]:
+        for n in list(self.models.values()) + list(self.shields.values()) + [self.bow.node, self.musket, self.mono]:
             n.node().setBounds(OmniBoundingVolume())
             n.node().setFinal(True)
             n.hide()
@@ -764,6 +782,14 @@ class ViewModel:
             self.bow.node.show()
         else:
             self.bow.node.hide()
+        if weapon == "musket":
+            self.musket.show()
+        else:
+            self.musket.hide()
+        if weapon == "monocular":
+            self.mono.show()
+        else:
+            self.mono.hide()
         if weapon == "crossbow":
             self.xbow.node.show()
         else:
@@ -910,6 +936,43 @@ class ViewModel:
             c_pos, g_pos = SHIELD_ARM["carry"][0], SHIELD_GUARD[shield]
             pl.pos = LVector3f(*[a + (b - a) * g for a, b in zip(c_pos, g_pos)]) + off
             pl.pos.z -= 0.16 * self.sprint_w
+
+        # ---- the musket: placed first, the hands go where they hold it
+        if wpn == "musket":
+            self.load_w = damp(self.load_w, 1.0 if self.musket_load >= 0.0 else 0.0, 7.0, dt)
+            a = ease_in_out(clamp(self.musket_aim, 0.0, 1.0)) * (1.0 - self.load_w)
+            (p0, h0), (p1, h1), (p2, h2) = MUSKET_VIEW["hip"], MUSKET_VIEW["aim"], MUSKET_VIEW["load"]
+            pos = [x0 + (x1 - x0) * a for x0, x1 in zip(p0, p1)]
+            hpr = [x0 + (x1 - x0) * a for x0, x1 in zip(h0, h1)]
+            pos = [x + (x2 - x) * self.load_w for x, x2 in zip(pos, p2)]
+            hpr = [x + (x2 - x) * self.load_w for x, x2 in zip(hpr, h2)]
+            hpr[1] += self.kick * 9.0                       # (the muzzle jumps at the shot)
+            self.musket.setPosHpr(LVector3f(*pos) + off * (1.0 - 0.7 * a), LVector3f(*hpr))
+            rh = LPoint3f(*MUSKET_HANDS["right"])
+            lh = LPoint3f(*MUSKET_HANDS["left"])
+            if self.musket_load >= 0.0:
+                lh = LPoint3f(*MUSKET_HANDS["load_left"])
+                u = self.musket_load
+                if 0.25 < u < 0.85:                         # the ramrod: the right hand up and down at the muzzle
+                    s = abs(math.sin((u - 0.25) / 0.6 * math.pi * 3.0))
+                    rh = rh + (LPoint3f(0.02, 1.02 - 0.30 * s, 0.0) - rh) * self.load_w
+                elif u >= 0.85:                             # powder in the pan, the cock drawn back
+                    rh = rh + LVector3f(0.03, 0.08, 0.03) * self.load_w
+            pr.pos = LVector3f(self.root.getRelativePoint(self.musket, rh))
+            pl.pos = LVector3f(self.root.getRelativePoint(self.musket, lh))
+
+        # ---- the monocular: placed first, the right hand round its wrap; at the eye the arms are not seen
+        if wpn == "monocular":
+            a = ease_in_out(clamp(self.mono_up, 0.0, 1.0))
+            (p0, h0), (p1, h1) = MONO_VIEW["low"], MONO_VIEW["eye"]
+            pos = LVector3f(*[x0 + (x1 - x0) * a for x0, x1 in zip(p0, p1)]) + off * (1.0 - a)
+            self.mono.setPosHpr(pos, LVector3f(*[x0 + (x1 - x0) * a for x0, x1 in zip(h0, h1)]))
+            pr.pos = LVector3f(self.root.getRelativePoint(self.mono, LPoint3f(*MONO_HAND)))
+        hide = wpn == "monocular" and self.mono_up > 0.85
+        if hide or not self.visible:
+            self.root.hide()
+        else:
+            self.root.show()
 
         # ---- solve the arms
         self.left.solve(pl)

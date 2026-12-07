@@ -9,7 +9,7 @@ from .collision import MAX_SLOPE, segment_capsule
 from .humanoid import Humanoid
 from .inventory import Inventory
 from .items import BOW_DRAW_BODY, BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
-from .stats import (SHIELDS, SHIELD_HANDS, BLUNT, BOMB, CROSSBOW, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
+from .stats import (MONOCULAR, MUSKET, SHIELDS, SHIELD_HANDS, BLUNT, BOMB, CROSSBOW, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
                     START_PACK, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
@@ -154,6 +154,10 @@ class Player:
         self.buffs = {}                 # what a good meal gives: "attack" / "stamina" -> [factor, seconds left]
         self.edge = {"knife": 1.0, "axe": 1.0}      # how keen the blades are: 1 = fresh from the stone, 0 = blunt
         self.arrow_kind = "arrow"       # what goes on the string: "arrow" or "fire_arrow"
+        self.musket_loaded = False      # the musket has powder and a ball in it
+        self.musket_aim = 0.0           # 0 at the hip .. 1 at the shoulder, the eye on the sights
+        self.mono_want = False          # the monocular is wanted at the eye (the left button toggles it)
+        self.mono_up = 0.0              # 0 held low .. 1 at the eye
         self.arrow_lit = False          # a fire arrow on the string burns once the bow is drawn
         self.bow_ups = set()            # what was done to his bow: "backing", "string" (see BOW_UPGRADES)
         self.axe_ups = set()            # and to his axe: "shafting" (see AXE_UPGRADES)
@@ -782,6 +786,8 @@ class Player:
         sens = 0.085 * self.game.settings["mouse_sensitivity"]
         if self.draw > 0.3:
             sens *= 0.8
+        if self.mono_up > 0.0:              # through the glass the view turns as much more slowly as it is nearer
+            sens /= 1.0 + (MONOCULAR["zoom"] - 1.0) * self.mono_up
         self.look_dx = inp.look_dx
         self.look_dy = inp.look_dy
         self.yaw = (self.yaw - inp.look_dx * sens) % 360.0
@@ -855,6 +861,10 @@ class Player:
         if self.draw > 0.05:
             top *= 0.55
         elif self.wstate == "block":
+            top *= 0.6
+        elif self.wstate == "load":
+            top *= MUSKET["reload_walk"]                                 # (loading a musket on the move)
+        elif self.weapon == "musket" and self.musket_aim > 0.05:
             top *= 0.6
         if not self.swimming and 0.25 < depth:
             top *= 1.0 - 0.45 * clamp(depth / SWIM_DEPTH, 0.0, 1.0)      # wading
@@ -1119,6 +1129,15 @@ class Player:
         if w == "crossbow":
             self._crossbow(dt, inp, ready)
             return
+        if w == "musket":
+            self._musket(dt, inp, ready)
+            return
+        self.musket_aim = 0.0
+        if w == "monocular":
+            self._monocular(dt, inp, ready)
+            return
+        self.mono_want = False
+        self.mono_up = 0.0
         if w == "rod":
             self._rod(dt, inp, ready)
             return
@@ -1703,6 +1722,119 @@ class Player:
                 self.wstate = "quick"
                 self.wt = 0.0
 
+    # ------------------------------------------------------------------ the musket
+    def load_musket(self):
+        """Start loading the musket (the key for it, or the left button while it is empty)."""
+        game = self.game
+        inv = self.inventory
+        if self.weapon != "musket" or self.wstate == "load" or not self.alive:
+            return
+        if self.musket_loaded:
+            game.message("The musket is loaded.")
+            return
+        if self.swimming:
+            game.message("Not in the water: the powder would be wet.")
+            return
+        if not inv.has("black_powder") or not inv.has("bullet"):
+            game.message("To load the musket you need black powder and a lead bullet." if not (inv.has("black_powder") or inv.has("bullet"))
+                         else ("You have no black powder." if not inv.has("black_powder") else "You have no lead bullets."))
+            return
+        self.wstate = "load"
+        self.wt = 0.0
+        self.musket_aim = 0.0
+        game.sound.play("pickup", 0.7, pitch=0.7)
+        game.message("You load the musket: powder down the barrel, the ball, the ramrod, powder in the pan.")
+
+    def _monocular(self, dt, inp, ready):
+        """The left button brings the monocular to the eye, and takes it down again."""
+        if not ready or self.sprinting:
+            self.mono_want = False
+        elif inp.lmb:
+            self.mono_want = not self.mono_want
+        step = dt / MONOCULAR["raise_time"]
+        self.mono_up = min(1.0, self.mono_up + step) if self.mono_want else max(0.0, self.mono_up - step)
+
+    def _musket(self, dt, inp, ready):
+        game = self.game
+        M = MUSKET
+        if self.swimming and self.musket_loaded:
+            self.musket_loaded = False                  # the water is in the pan and the barrel
+            game.message("The water got into the musket: the charge is spoilt.")
+            game.hud.weapon_changed()
+        if self.wstate == "load":
+            self.wt += dt
+            self.musket_aim = 0.0
+            if self.swimming or self.sprinting:
+                self.wstate = "idle"
+                game.message("You stop loading the musket.")
+                return
+            if self.wt >= M["reload"] * 0.5 and self.wt - dt < M["reload"] * 0.5:
+                game.sound.play("whet", 0.5, pitch=1.6)             # (the ramrod down the barrel)
+            if self.wt >= M["reload"]:
+                inv = self.inventory
+                if inv.has("black_powder") and inv.has("bullet"):
+                    inv.remove("black_powder", 1)
+                    if inv.take_arrow("bullet", 1) < 1:         # (from the quiver's pouch first)
+                        inv.remove("bullet", 1)
+                    self.musket_loaded = True
+                    game.sound.play("clang", 0.35, pitch=1.8)        # the cock drawn back
+                    game.message("The musket is loaded.")
+                self.wstate = "idle"
+                game.hud.weapon_changed()
+            return
+        self.wstate = "idle"
+        want = inp.rmb_held and ready and not self.sprinting
+        if want:
+            self.musket_aim = min(1.0, self.musket_aim + dt / M["aim"])
+        else:
+            self.musket_aim = max(0.0, self.musket_aim - dt / 0.22)
+        if not ready or self.loose_t > 0.0 or not inp.lmb:
+            return
+        if self.musket_loaded:
+            self._fire_musket()
+        else:
+            self.load_musket()
+
+    def _fire_musket(self):
+        game = self.game
+        M = MUSKET
+        self.musket_loaded = False
+        ex, ey, ez = self.eye_pos()
+        fx, fy, fz = self.forward()
+        hx, hy = heading_vec(self.yaw)
+        rx, ry = hy, -hx
+        k = self.musket_aim
+        spread = M["hip_spread"] + (M["spread"] - M["hip_spread"]) * k
+        spread += min(self.speed, 7.0) * 0.25 + (0.0 if self.on_ground else 2.0)
+        spread = math.radians(spread * (0.75 if self.ducked else 1.0))
+        far = max(2.0, self.sight_range(M["range"]))
+        tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
+        side = 0.10 * (1.0 - k)
+        ox, oy, oz = ex + fx * 0.6 + rx * side, ey + fy * 0.6 + ry * side, ez + fz * 0.6 - 0.04 - 0.10 * (1.0 - k)
+        dx, dy, dz = lob(tx - ox, ty - oy, tz - oz, M["speed"], M["fall"])
+        a = self.rng.uniform(0.0, math.tau)
+        r = spread * math.sqrt(self.rng.random())
+        dx += rx * math.cos(a) * r
+        dy += ry * math.cos(a) * r
+        dz += math.sin(a) * r
+        game.projectiles.shoot((ox, oy, oz), (dx, dy, dz), M["speed"], M["damage"] * self.attack_factor(), self,
+                               kind="musket_ball")
+        # the flash and the smoke at the muzzle, the bang, the kick against the shoulder
+        mz = (ex + fx * 1.25 + rx * side, ey + fy * 1.25 + ry * side, ez + fz * 1.25 - 0.03 - 0.10 * (1.0 - k))
+        game.effects.glow.spawn(mz, (0.0, 0.0, 0.0), 0.9, (1.0, 0.72, 0.30, 1.0), 0.06)
+        game.effects.burst("spark", mz, (fx, fy, fz), 1.2)
+        for i in range(4):
+            game.effects.burst("puff", (mz[0] + fx * 0.3 * i, mz[1] + fy * 0.3 * i, mz[2] + fz * 0.3 * i), (fx, fy, 0.4), 1.6)
+        game.sound.play("blast", 0.9, pitch=1.9)
+        game.sound.play("clang", 0.4, pitch=0.6)
+        self.view.punch(1.4)
+        self.shake = max(self.shake, 0.40)
+        self.pitch = min(89.0, self.pitch + M["recoil"] * (0.7 + 0.3 * self.rng.random()) * (0.6 if k > 0.5 else 1.0))
+        self.loose_t = 0.45
+        game.creatures.hear_noise(self.x, self.y, self.z, M["noise_people"])
+        game.creatures.alarm_animals(self.x, self.y, M["noise_animals"], self.x, self.y, None)
+        game.hud.weapon_changed()
+
     # ------------------------------------------------------------------ the crossbow
     def _crossbow(self, dt, inp, ready):
         """The crossbow: while there are bolts in the quiver it is spanned by itself (CROSSBOW["span"] seconds,
@@ -2039,7 +2171,15 @@ class Player:
             fov_off = -11.0 * smoothstep(0.1, 1.0, self.draw)
         if self.weapon == "crossbow" and self.xbow_aim > 0.0:
             fov_off = CROSSBOW["aim_fov"] * smoothstep(0.0, 1.0, self.xbow_aim)
-        game.gfx.set_fov(offset=damp(game.gfx.fov_offset, fov_off, 9.0, dt))
+        up = smoothstep(0.55, 1.0, self.mono_up) if self.weapon == "monocular" else 0.0
+        if up > 0.0:
+            # through the glass: the angle of view `zoom` times narrower (the same on the vertical)
+            fov = game.gfx.fov
+            near = 2.0 * math.degrees(math.atan(math.tan(math.radians(fov) * 0.5) / MONOCULAR["zoom"]))
+            game.gfx.set_fov(offset=(near - fov) * up)
+        else:
+            game.gfx.set_fov(offset=damp(game.gfx.fov_offset, fov_off, 9.0, dt))
+        game.hud.set_scope(up)
         # the arms
         st = self.wstate
         t = 0.0
@@ -2085,6 +2225,9 @@ class Player:
         self.view.bomb_lit = self.weapon in ("bomb", "firebomb") and self.wstate == "aim"
         self.view.arrow_kind = self.nocked()
         self.view.shield = self.shield()
+        self.view.musket_aim = self.musket_aim
+        self.view.mono_up = self.mono_up
+        self.view.musket_load = clamp(self.wt / MUSKET["reload"], 0.0, 1.0) if (self.weapon == "musket" and self.wstate == "load") else -1.0
         self.view.arrow_lit = self.arrow_lit and self.weapon == "bow"
         if self.weapon == "pipe" and self.wstate == "slash":
             u = self.wt / WEAPONS["pipe"]["slash"]["dur"]     # the pipe is at the mouth: the leaf glows
@@ -2213,7 +2356,7 @@ class Player:
                 "breath": round(self.breath, 3),
                 "edge": {k: round(v, 3) for k, v in self.edge.items()}, "arrow_kind": self.arrow_kind,
                 "bow_ups": sorted(self.bow_ups), "axe_ups": sorted(self.axe_ups), "inventory": self.inventory.to_save(),
-                "sex": self.sex}
+                "sex": self.sex, "musket_loaded": self.musket_loaded}
 
     def from_save(self, d):
         self.set_sex("man")                             # (always a man now: also a game saved as a woman)
@@ -2242,6 +2385,7 @@ class Player:
         self.axe_ups = set(k for k in d.get("axe_ups", []) if k in AXE_UPGRADES)
         self.axe_changed()
         self.breath = clamp(float(d.get("breath", 1.0)), 0.0, 1.0)
+        self.musket_loaded = bool(d.get("musket_loaded", False))
         w = d.get("weapon", "fist")
         self.weapon = w if (w in WEAPON_ORDER and self.has_weapon(w)) else "fist"
         self.cam_z = self.z + self.eye

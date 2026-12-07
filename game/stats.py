@@ -280,6 +280,16 @@ ITEMS = {
     "potassium": dict(name="Potassium salt", plural="Potassium salt", kind="stuff", stack=20, value=5,
                       desc="Saltpetre: white, bitter crystals scraped off the walls of stables and from dung pits. "
                            "With charcoal and sulfur it makes black powder. Garrick sells it too."),
+    # ---- the musket (see MUSKET): it shoots lead bullets with black powder, one of each a shot
+    "musket": dict(name="Musket", plural="Muskets", kind="weapon", stack=1, value=140,
+                   desc="A flintlock musket: a long iron barrel in a walnut stock, a lock with a flint. It takes "
+                        "one measure of black powder and one lead bullet to load, and loading takes long. The "
+                        "shot carries up to 150 metres and goes through the heaviest armour and any helmet. Hold "
+                        "the right mouse button to bring it to the shoulder; the left one fires. It is loud: "
+                        "everything near hears it."),
+    "bullet": dict(name="Lead bullet", plural="Lead bullets", kind="bullet", stack=40, value=2,
+                   desc="Round balls of lead, cast in a mould, for the musket. The quiver has a pouch for "
+                        "twenty of them, besides its arrows."),
     # ---- oil, bottles, ale and wine, and the incendiary bomb (the user's wish, 2026-12-06)
     "oil": dict(name="Lamp oil", plural="Lamp oil", kind="stuff", stack=20, value=4,
                 desc="Thick, yellow oil pressed from seed, in a little clay flask. It burns long and hot, and "
@@ -306,7 +316,8 @@ ITEMS = {
     # ---- fireworks (the user's wish, 2026-12-06)
     "black_powder": dict(name="Black powder", plural="Black powder", kind="stuff", stack=20, value=5,
                          desc="Charcoal, sulfur and saltpetre, ground fine and mixed: a grey-black powder that "
-                              "smells of rotten eggs. Keep it dry and away from the fire."),
+                              "smells of rotten eggs. A measure of it loads the musket; three make a "
+                              "fireworks rocket. Keep it dry and away from the fire."),
     "rocket": dict(name="Fireworks rocket", plural="Fireworks rockets", kind="rocket", stack=10, value=12,
                    desc="A tube of red paper packed with black powder, a cone of stars on top, bound to a long "
                         "guide stick. Set it into the ground, light the fuse and stand back: it goes up high and "
@@ -329,6 +340,10 @@ ITEMS = {
                        cures=("bleeding",), buff=("clot", 0.0, 300.0),
                        desc="Acorns boiled until the water is black. It closes a bleeding wound, and for a "
                             "while no blow opens a new one."),
+    "monocular": dict(name="Monocular", plural="Monoculars", kind="tool", stack=1, value=40,
+                      desc="A brass spyglass with two lenses, a leather wrap round its middle. Take it in your hand "
+                           "and click: it goes to your eye and brings what is far off eight times nearer. Click "
+                           "again to lower it."),
     "pipe": dict(name="Pipe", plural="Pipes", kind="tool", stack=1, value=6,
                  desc="A short briar pipe, and a pouch of leaf that never seems to empty. A quiet smoke here "
                       "and there does a man good."),
@@ -559,6 +574,22 @@ WEAPONS = {
     # flint and steel: the "blow" is the strike that throws the sparks
     "striker": dict(reach=0.0, block=1.0, slash=dict(dur=0.40, hit=0.48, dmg=0.0, stam=0.0, arc=0.0)),
 }
+# ====================================================================== the monocular
+# the left button brings it to the eye (in `raise_time` seconds) and takes it down again; at the eye what is
+# seen is `zoom` times as large, and the mouse turns the view that much more slowly
+MONOCULAR = dict(zoom=8.0, raise_time=0.30)
+
+# ====================================================================== the musket
+# Right button held: it comes to the shoulder (in `aim` seconds) and the shot goes where the sights are
+# (`spread` degrees aimed; from the hip `hip_spread`). The left button fires it if it is loaded; if it
+# is not, the left button (or the key to load) loads it: `reload` seconds, one black powder and one bullet,
+# taken at the end. Walking while loading is slow. The ball flies `speed` m/s, drops `fall` times as much as
+# an arrow, and is spent after `range` metres. `damage` at any distance up to `full`, then less, down to
+# `far_factor` of it at `range`. It goes through armour and helmets (see projectiles.py). The bang is heard
+# by people `noise_people` metres away and drives off animals within `noise_animals`.
+MUSKET = dict(aim=0.35, spread=0.30, hip_spread=3.0, reload=9.0, reload_walk=0.45, speed=330.0, fall=0.6,
+              range=150.0, damage=120.0, full=60.0, far_factor=0.55, recoil=6.0,
+              noise_people=70.0, noise_animals=60.0)
 HEAD_HIT = dict(melee=1.5, arrow=2.0)       # a hit to a person's head counts this many times
 SNEAK_HIT = dict(slash=2.0, stab=2.5, arrow=1.8)    # a blow or (people only) an arrow nobody saw coming
 
@@ -751,6 +782,7 @@ BELT = ("knife", "firestriker", "pipe", "bottle")
 # plain arrows in it, and still room for five fire arrows). Only what is in the quiver can be shot. It is
 # filled from the pack, but not while somebody is after the ranger
 QUIVER = dict(places=5, holds=20, each=5,
+              bullets=20,       # and in a pouch of its own it holds so many musket bullets, whatever else is in it
               pack=20)          # and the pack takes no more than so many arrows (both kinds together)
 # Besides these the purse hangs there (silver takes no place in the pack either), and so many
 # things to eat or to tend a wound with can be kept at hand on it (a stack each; keys: see the Keys page).
@@ -1186,7 +1218,7 @@ TRADERS = dict(
     garrick=dict(title="Garrick's wares",
                  stock=(("arrow", 40, 1), ("flare", 3, 6), ("roast_meat", 5, 5), ("armor", 1, 60), ("blanket", 1, 20),
                         ("pot", 1, 25), ("rod", 1, 15), ("potato", 10, 2), ("oat", 8, 2), ("carrot", 8, 2),
-                        ("whetstone", 1, 12), ("shield_buckler", 1, 35), ("shield_round", 1, 55),
+                        ("black_powder", 10, 5), ("bullet", 10, 3), ("whetstone", 1, 12), ("shield_buckler", 1, 35), ("shield_round", 1, 55),
                         ("shield_kite", 1, 85), ("boots", 1, 30), ("cloak", 1, 28), ("feather", 12, 1), ("wire", 6, 3),
                         ("sulfur", 6, 9), ("potassium", 8, 8), ("iron_tip", 12, 4), ("oil", 8, 4),
                         ("bottle_empty", 4, 2), ("wine", 3, 9), ("ale_bottle", 4, 5), ("ale_mug", 3, 4))),
@@ -1206,7 +1238,7 @@ CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1)
          ("ale_bottle", 2), ("oil", 2))
 # what lies in the ranger's own chest at the camp at the start
 CAMP_CHEST = (("bomb", 3), ("bodkin", 10), ("fire_arrow", 5), ("rocket", 5), ("firebomb", 5), ("shield_round", 1),
-              ("crossbow", 1), ("bolt", 20))
+              ("crossbow", 1), ("bolt", 20), ("musket", 1), ("black_powder", 20), ("bullet", 20))
 
 # ====================================================================== Mira's day
 # (hours of the day; the sun rises at 6 and sets at 20)
@@ -1265,7 +1297,7 @@ WATER = dict(
 )
 
 # ====================================================================== what the ranger sets out with
-START_PACK = (("knife", 1), ("axe", 1), ("bow", 1), ("arrow", 14), ("apple", 2), ("bread", 1), ("bottle", 1),
+START_PACK = (("knife", 1), ("axe", 1), ("bow", 1), ("monocular", 1), ("arrow", 14), ("apple", 2), ("bread", 1), ("bottle", 1),
               ("firestriker", 1), ("flare", 1), ("pipe", 1))
 
 # items that were renamed: a saved game that still knows them by the old name gets the new one

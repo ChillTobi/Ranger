@@ -52,6 +52,12 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Bow: fast, weak, less accurate shot | left mouse button (the *Slash* key) |
 | Bow: let the string down without shooting | left mouse button while drawing |
 | Bow: the next kind of arrow from the quiver | `F` |
+| Musket: take it in hand | `J` |
+| Musket: bring it to the shoulder and aim | hold the right mouse button |
+| Musket: fire (loaded) or load it (empty) | left mouse button |
+| Musket: load it | `R` |
+| Monocular: take it in hand | `V` |
+| Monocular: to the eye (8x) and down again | left mouse button |
 | Use, pick up, talk, search, sleep | `E` |
 | Pack (inventory) | `I` |
 | Map | `M` |
@@ -117,7 +123,8 @@ number, and the two things in the belt pouch.
   where it lies. From the pack they are put in with *Into the quiver*, but not while somebody is
   after you: then there is no time for it, and arrows you come by go into the pack. Only an arrow
   you pull out of the ground or a body goes straight back into the quiver. `F` puts the next kind
-  in the quiver on the string.
+  in the quiver on the string. Besides its arrows the quiver has a pouch for musket bullets: it
+  always holds 20 bullets, however many arrows are in the quiver. More bullets go into the pack.
 - **The herb bag.** A herb bag (Mira sells one) adds 6 places for herbs, yarrow, dandelions,
   thistles, wild garlic, hemp, duckweed, mushrooms (porcini, chanterelles and fly amanitas too),
   berries, rose hips and blue moonshine; these go into the bag first. Resin and
@@ -187,6 +194,21 @@ number, and the two things in the belt pouch.
   does up to 95 (15 % of that at the rim, less behind a trunk or a rock); you too, if you stand
   too close. The beasts flee far round, and every enemy within 90 m comes to look. A left click
   while aiming lowers it again, as with the throwing spear (the fuse is pinched out). In the water the fuse goes out.
+- **The musket** (key `J`) is a flintlock: a long iron barrel in a walnut stock. Your chest at the
+  camp holds one at the start, with 20 measures of black powder (the same powder the fireworks are made of: it can be crafted too) and 20 lead
+  bullets; Garrick sells powder (5 silver) and bullets (3 silver) too. Every shot takes one black
+  powder and one bullet, put in when it is loaded: the left button (or `R`) loads an empty musket,
+  and that takes 9 seconds (you walk slowly meanwhile; sprinting or swimming stops it, and the
+  water spoils a charge in it). Loaded, it stays loaded until you fire it. Hold the right button to
+  bring it to the shoulder and look along the sights (0.35 s); from the hip it strays far more. The
+  left button fires: the ball flies 330 m/s and is spent after 150 m. It does 120 up to 60 m, then
+  less, down to 55 % of that at 150 m; it goes through armour (an orc's iron takes nothing off) and
+  through any helmet, so a hit to the head is deadly. The bang is heard by people 70 m away and the
+  beasts flee within 60 m. The kick throws the muzzle up.
+- **The monocular** (key `V`) is in your pack from the start: a brass spyglass with two lenses
+  and a leather wrap round its middle. A left click brings it to your eye (0.3 s): the view goes
+  round and dark at the edges, what is far off is seen 8 times nearer, and the mouse turns the view
+  8 times more slowly. Click again (or sprint, or put it away) to lower it.
 - **Black powder**: *charcoal* is left in the ashes when a fire burns down or is put out (one or
   two lumps) and lies at the two old fire places; *sulfur* grows in yellow crusts round the
   steaming vents of the hot rocks, south of the glacier trail beyond the top of the pass;
@@ -656,7 +678,7 @@ number, and the two things in the belt pouch.
   while you swim.
 - **People and trade.** Garrick the hunter (at the camp near the start) has arrows, flares, roast
   meat, a leather jerkin, a blanket, a pot and spoon, a fishing rod, potatoes, oats, carrots, a
-  whetstone, three shields (a buckler, a round shield, a kite shield), boots, a cloak, feathers and wire. Mira the herb woman has healing draughts, herbs,
+  black powder, lead bullets, whetstone, three shields (a buckler, a round shield, a kite shield), boots, a cloak, feathers and wire. Mira the herb woman has healing draughts, herbs,
   yarrow, linen, a bandage, an anti-poison, a herb bag and honey. Her father Oswin, an old ranger,
   sits by the camp fire and carves; in the evening, from 18:00, he smokes his pipe. He trades
   nothing, but he teaches the ranger's stew, tells how arrows, the Paiute trap and a better bow
@@ -832,6 +854,8 @@ rate* for what each brings).
 | `tools/models/animals.py`, `tools/models/kit.py` | build the wolf, fox, bear, doe, stag, goat, squirrel, boar, sow and the farm's two horses (`models/*.glb`) in Blender on the game's own joints: `pip install bpy`, then `python tools/models/animals.py [names]` (add `--preview DIR` for pictures) |
 | `tools/models/rabbit.py` | builds the rabbit (`models/rabbit.glb`) in Blender: `python tools/models/rabbit.py` (add `--preview DIR` for pictures of it) |
 | `tools/models/knife.py` | builds the hunting knife (`models/knife.glb`) in Blender: a plain working knife without a guard, one edge, a dark patina on the steel and a bright honed edge, wooden scales with brass pins: `python tools/models/knife.py` |
+| `tools/models/monocular.py` | builds the monocular (`models/monocular.glb`: a brass spyglass with an objective and an eyepiece lens, raised rings, a flared dew shade and a stitched leather wrap) in Blender: `python tools/models/monocular.py` |
+| `tools/models/musket.py` | builds the musket (`models/musket.glb`: a flintlock with a walnut stock, iron barrel and bands, brass trigger guard, butt plate and ramrod pipes), the powder horn (`models/powder_horn.glb`) and a heap of lead bullets (`models/bullets.glb`) in Blender: `python tools/models/musket.py` |
 | `tools/models/shield.py` | builds the three shields (`models/shield_buckler.glb`, `shield_round.glb`, `shield_kite.glb`) in Blender: oak planks with an iron rim; the buckler with an iron boss and four iron plates, the round shield with a boss and two riveted bands, the kite shield with an iron cross and iron corners, leather straps behind: `python tools/models/shield.py` |
 | `tools/models/axe.py` | builds the woodsman's axe (`models/axe_ranger.glb`) in Blender: a slim head with a modest beard and a bright edge on an ash haft with a leather grip: `python tools/models/axe.py` |
 | `tools/models/bow.py` | builds the yew longbow (`models/bow.glb`) in Blender on the bow's joints and line: sapwood back, heartwood belly, horn tips, a stitched leather grip with an arrow pad, a string with loops and a serving; and the two upgrades, the rawhide on the back bound with sinew and the stronger cord with its loops and serving (`models/bow_backing.glb`, `models/bow_cord.glb`): `python tools/models/bow.py` |

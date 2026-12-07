@@ -17,15 +17,16 @@ from .skeleton import Skeleton
 from .stats import ITEMS, STICKS, stick_left
 
 WEAPON_ORDER = ("fist", "knife", "axe", "bow", "crossbow", "flare", "striker", "rod", "pipe", "stick", "spear", "bomb",
-                "firebomb")
+                "firebomb", "musket", "monocular")
 WEAPON_NAMES = {"fist": "Fists", "knife": "Hunting knife", "axe": "Woodsman's axe", "bow": "Yew longbow",
                 "crossbow": "Crossbow",
                 "flare": "Flare", "striker": "Flint and steel", "rod": "Fishing rod", "pipe": "Pipe",
                 "stick": "Rabbit stick", "spear": "Throwing spear", "bomb": "Bomb",
-                "firebomb": "Incendiary bomb"}
+                "firebomb": "Incendiary bomb", "musket": "Musket", "monocular": "Monocular"}
 # what lies in the pack for each thing that can be taken in the hands (where the names differ)
 HELD_AS = {"flare": "flare", "burnt_stick": "flare", "firestriker": "striker", "rod": "rod", "pipe": "pipe",
-           "javelin": "spear", "javelin_worn": "spear", "javelin_dull": "spear", "bomb": "bomb", "firebomb": "firebomb"}
+           "javelin": "spear", "javelin_worn": "spear", "javelin_dull": "spear", "bomb": "bomb", "firebomb": "firebomb",
+           "monocular": "monocular"}
 ROD_LENGTH = 1.75
 
 STEEL = (0.74, 0.76, 0.80, 1.0)
@@ -116,6 +117,18 @@ def build_shield(kind):
     m = Mesh()
     m.add_mesh(ellipsoid(r, 0.012, r * (1.3 if kind == "kite" else 1.0), 20, 6, WOOD, (0, 0, 0)))
     m.add_mesh(ellipsoid(r * 0.22, 0.03, r * 0.22, 12, 5, STEEL_DARK, (0, 0.01, 0)))
+    return m
+
+
+def build_from_file(name, r=0.01, color=None):
+    """A thing from models/<name>.glb (made in Blender, see tools/models/musket.py); without the file a
+    small stand-in."""
+    from .personfile import read_static
+    m = read_static("models/%s.glb" % name)
+    if m is not None:
+        return m
+    m = Mesh()
+    m.add_mesh(ellipsoid(r, r * 6 if name == "musket" else r, r, 8, 5, color or STEEL_DARK, (0, 0, 0)))
     return m
 
 
@@ -1902,6 +1915,8 @@ BUILDERS = {
     "squirrel_pelt": lambda: build_pelt(kind="squirrel"),
     "shield_buckler": lambda: build_shield("buckler"), "shield_round": lambda: build_shield("round"),
     "shield_kite": lambda: build_shield("kite"),
+    "musket": lambda: build_from_file("musket", 0.03, WOOD),
+    "bullet": lambda: build_from_file("bullets", 0.02), "monocular": lambda: build_from_file("monocular", 0.015), "musket_ball": lambda: build_from_file("musket_ball", 0.0085, (0.42, 0.43, 0.45, 1.0)),
 }
 
 for _i in STICKS:
@@ -1913,6 +1928,7 @@ GROUND_POSE = {
     "crossbow": ((20, 0, 0), 0.03), "bolt": ((15, 0, 0), 0.008),
     "bodkin": ((15, 0, 0), 0.012), "iron_tip": ((30, 0, 0), 0.006),
     "shield_buckler": ((0, 90, 0), 0.040), "shield_round": ((0, 90, 0), 0.042), "shield_kite": ((0, 90, 0), 0.050),
+    "monocular": ((30, 0, 0), 0.020), "musket": ((20, 0, 90), 0.025), "bullet": ((0, 0, 0), 0.0),
     "rocket": ((0, 90, 0), 0.023), "black_powder": ((0, 0, 0), 0.0),
     "oil": ((0, 0, 0), 0.0), "ale_mug": ((0, 0, 0), 0.0), "bottle_empty": ((20, 90, 0), 0.040),
     "wine": ((20, 90, 0), 0.041), "ale_bottle": ((20, 90, 0), 0.047), "firebomb": ((20, 90, 0), 0.040),
@@ -1964,6 +1980,7 @@ ICON_POSE = {
     "bodkin": ((-90, 0, 0), -42, 0.92), "iron_tip": ((-90, 0, 0), -42, 0.80),
     "shield_buckler": ((160, 0, 0), 0, 0.84), "shield_round": ((160, 0, 0), 0, 0.88),
     "shield_kite": ((160, 0, 0), 0, 0.90),
+    "monocular": ((90, 0, 0), -30, 0.92), "musket": ((90, 0, 0), -38, 0.96), "bullet": ((0, 50, 0), 0, 0.66),
     "rocket": ((0, 0, 0), -40, 0.96), "black_powder": ((0, 40, 0), 0, 0.70),
     "oil": ((0, 12, 0), 0, 0.80), "bottle_empty": ((0, 10, 0), 0, 0.92), "wine": ((0, 10, 0), 0, 0.92),
     "ale_bottle": ((0, 10, 0), 0, 0.84), "ale_mug": ((30, 12, 0), 0, 0.84), "firebomb": ((0, 10, 0), -18, 0.94),

@@ -680,9 +680,12 @@ class Game(ShowBase):
             elif st in ("inventory", "work", "craft", "quests"):
                 self.open_tab("map")
         elif action in ("fist", "knife", "axe", "bow", "crossbow", "flare", "striker", "rod", "pipe", "stick", "spear",
-                        "bomb", "firebomb"):
+                        "bomb", "firebomb", "musket", "monocular"):
             if st == "play":
                 self.player.select(action)
+        elif action == "reload":
+            if st == "play":
+                self.player.load_musket()
         elif action == "quicksave":
             self.quick_save()
         elif action == "quickload":

@@ -13,7 +13,8 @@ COLUMNS = 6
 BAG_SLOTS = HERB_BAG["places"]
 WORN = tuple(k for k, _label in WEAR_SLOTS)
 QUICK = QUICK_SLOTS
-QUIVER_PLACES = QUIVER["places"]
+QUIVER_PLACES = QUIVER["places"] + 1    # (the last place is the pouch for musket bullets)
+BULLETS = QUIVER_PLACES - 1
 
 
 def quick_fits(item):
@@ -40,14 +41,20 @@ class Inventory:
 
     # ---- the quiver
     def quiver_total(self):
-        return sum(s[1] for s in self.quiver if s is not None)
+        """How many arrows are in the quiver (not the bullets in its pouch)."""
+        return sum(s[1] for s in self.quiver[:BULLETS] if s is not None)
 
     def quiver_count(self, item):
         return sum(s[1] for s in self.quiver if s is not None and s[0] == item)
 
     def quiver_kinds(self):
-        """The kinds of arrow in the quiver (for the bow: not the crossbow's bolts)."""
-        return [s[0] for s in self.quiver if s is not None and s[0] != "bolt"]
+        """The kinds of arrow in the quiver (for the bow: not the crossbow's bolts, nor the bullets)."""
+        return [s[0] for s in self.quiver[:BULLETS] if s is not None and s[0] != "bolt"]
+
+    def bullets(self):
+        """The bullets in the quiver's pouch."""
+        s = self.quiver[BULLETS]
+        return s[1] if s is not None else 0
 
     def pack_arrows(self):
         """How many arrows lie in the pack (both kinds together; those in the quiver not counted)."""
@@ -62,19 +69,29 @@ class Inventory:
 
     def quiver_room(self, item):
         """How many more arrows of a kind the quiver takes (none, if it has no place for the kind): up to so
-        many in all, but of each kind always up to QUIVER["each"], however full it is."""
-        if ITEMS.get(item, {}).get("kind") != "ammo":
+        many in all, but of each kind always up to QUIVER["each"], however full it is. For bullets, how
+        many more its pouch takes (the quiver has a pouch for them besides its arrows)."""
+        kind = ITEMS.get(item, {}).get("kind")
+        if kind == "bullet":
+            return max(0, QUIVER["bullets"] - self.bullets())
+        if kind != "ammo":
             return 0
-        if not any(s is None or s[0] == item for s in self.quiver):
+        if not any(s is None or s[0] == item for s in self.quiver[:BULLETS]):
             return 0
         return max(0, QUIVER["holds"] - self.quiver_total(), QUIVER["each"] - self.quiver_count(item))
 
     def to_quiver(self, item, count):
-        """Put arrows into the quiver. Returns how many found room in it."""
+        """Put arrows (or bullets) into the quiver. Returns how many found room in it."""
         n = min(count, self.quiver_room(item))
         if n <= 0:
             return 0
-        for s in self.quiver:
+        if ITEMS[item]["kind"] == "bullet":
+            if self.quiver[BULLETS] is None:
+                self.quiver[BULLETS] = [item, n]
+            else:
+                self.quiver[BULLETS][1] += n
+            return n
+        for s in self.quiver[:BULLETS]:
             if s is not None and s[0] == item:
                 s[1] += n
                 return n
@@ -173,7 +190,7 @@ class Inventory:
         if item == "coin":
             self.coins += count
             return 0
-        if ITEMS[item]["kind"] == "ammo" and (to_quiver or not self.fighting):
+        if ITEMS[item]["kind"] in ("ammo", "bullet") and (to_quiver or not self.fighting):
             count -= self.to_quiver(item, count)
             if count <= 0:
                 return 0
@@ -441,6 +458,13 @@ class Inventory:
                 self.quick[i] = [s[0], int(s[1])]
         self._to_belt()                         # (a game saved when bottle and silver still lay in the pack)
         for i, s in enumerate(data.get("quiver", [])[:QUIVER_PLACES]):
+            if s and ITEMS.get(s[0], {}).get("kind") == "bullet" and int(s[1]) > 0:
+                n = self.to_quiver(s[0], int(s[1]))
+                if int(s[1]) > n:
+                    later.append((s[0], int(s[1]) - n))
+                continue
+            if i >= BULLETS:
+                continue
             if s and ITEMS.get(s[0], {}).get("kind") == "ammo" and int(s[1]) > 0:
                 n = min(int(s[1]), self.quiver_room(s[0])) if self.quiver[i] is None else 0
                 if n > 0:
