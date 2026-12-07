@@ -16,7 +16,7 @@ The animals and the two scouts are made for the game in Blender, by scripts in t
   python tools/models/musket.py       the musket, the powder horn and the lead bullets
   python tools/models/monocular.py    the brass monocular with its leather wrap
   python tools/models/launcher.py     the wooden rocket tube with its leather strip
-  python tools/models/pick.py         the pick, a lump of iron ore and a cast iron bar
+  python tools/models/pick.py         the pick, a lump of iron ore, a cast iron bar and a bronze bar
   python tools/models/smithy.py       the smith's hammer, the anvil on its stump, the forge and its coals
   python tools/models/ores.py         copper and tin ore, rock salt, gold and silver veins, five gems and their crystals
   python tools/models/bycocket.py     the ranger's bycocket of green wool with a pheasant feather

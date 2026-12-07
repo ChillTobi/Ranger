@@ -1,5 +1,5 @@
 """Build the pick, a lump of iron ore and a cast iron bar in Blender and export them to models/pick.glb,
-models/iron_ore.glb and models/iron_bar.glb (pip install bpy):
+models/iron_ore.glb, models/iron_bar.glb and models/bronze_bar.glb (pip install bpy):
 
     python tools/models/pick.py [--preview DIR]
 
@@ -30,6 +30,7 @@ LEATHER = (0.30, 0.18, 0.09)
 IRON = (0.30, 0.31, 0.33)
 IRON_DARK = (0.19, 0.20, 0.22)
 CAST = (0.36, 0.36, 0.37)
+BRONZE = (0.70, 0.45, 0.22)
 ORE = (0.44, 0.22, 0.13)
 
 
@@ -181,8 +182,9 @@ def build_ore():
     return ob
 
 
-def build_bar():
-    """An ingot about 16 cm long: wider below, its top sunken and rough."""
+def build_bar(name="Bar", base=CAST, bronze=False):
+    """An ingot about 16 cm long: wider below, its top sunken and rough. Of iron, rust in places; of bronze,
+    warm and golden-brown with spots of green patina."""
     hx0, hy0, hx1, hy1, h = 0.024, 0.082, 0.018, 0.074, 0.030
     bm = bmesh.new()
     n = 10
@@ -210,15 +212,17 @@ def build_bar():
         bm.faces.new((ring_top[i], ring_bot[i], ring_bot[j], ring_top[j]))
     bm.faces.new(ring_bot[::-1])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    ob = _mesh(bm, "Bar")
+    ob = _mesh(bm, name)
 
     def f(p, n_):
         k = 0.80 + 0.30 * noise(p, 250.0, 6.0)
-        c = [CAST[0] * k, CAST[1] * k, CAST[2] * k]
+        c = [base[0] * k, base[1] * k, base[2] * k]
         if p.z < 0.004:
             c = [x * 0.75 for x in c]
-        if noise(p, 80.0, 3.3) > 0.72:
-            c = [c[0] * 1.1 + 0.04, c[1] * 0.88, c[2] * 0.75]
+        if noise(p, 80.0, 3.3) > (0.80 if bronze else 0.72):
+            c = [0.30, 0.50, 0.38] if bronze else [c[0] * 1.1 + 0.04, c[1] * 0.88, c[2] * 0.75]
+        elif bronze and p.z > 0.024 and noise(p, 300.0, 9.0) > 0.6:
+            c = [min(x * 1.35, 1.0) for x in c]                 # bright where it was rubbed
         return c
     paint(ob, f)
     for poly in ob.data.polygons:
@@ -249,7 +253,7 @@ def preview(folder, obs):
     for ob in obs:
         preview_material(ob)
     views = {"Pick": (Vector((0.0, 0.2, 0.0)), (1.4, 0.3, 0.35)), "Ore": (Vector((0, 0, 0.02)), (0.25, -0.25, 0.2)),
-             "Bar": (Vector((0, 0, 0.015)), (0.25, -0.25, 0.2))}
+             "Bar": (Vector((0, 0, 0.015)), (0.25, -0.25, 0.2)), "Bronze": (Vector((0, 0, 0.015)), (0.25, -0.25, 0.2))}
     for ob in obs:
         for o in obs:
             o.hide_render = o is not ob
@@ -276,11 +280,13 @@ def main():
     pick = build_pick()
     ore = build_ore()
     bar = build_bar()
+    bronze = build_bar("Bronze", BRONZE, bronze=True)
     if "--preview" in args:
-        preview(args[args.index("--preview") + 1], [pick, ore, bar])
+        preview(args[args.index("--preview") + 1], [pick, ore, bar, bronze])
     export(pick, "pick")
     export(ore, "iron_ore")
     export(bar, "iron_bar")
+    export(bronze, "bronze_bar")
 
 
 if __name__ == "__main__":

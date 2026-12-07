@@ -308,10 +308,11 @@ ITEMS = {
                           "rocks round the old mine; a pick breaks it out. Three lumps smelted in the forge cast an iron bar."),
     "copper_ore": dict(name="Copper ore", plural="Copper ore", kind="loot", stack=20, value=5,
                        desc="Brown stone crusted green with malachite and blue with azurite, with specks of red "
-                            "copper. It shows on the rocks not far from the old mine. Garrick buys it."),
+                            "copper. It shows on the rocks not far from the old mine. Three with one tin ore make a "
+                            "bar of bronze in the forge."),
     "tin_ore": dict(name="Tin ore", plural="Tin ore", kind="loot", stack=20, value=7,
                     desc="Tinstone: black-brown, greasy-looking and very heavy. Rare on the rocks of the hills. "
-                         "With copper it makes bronze; Garrick pays well for it."),
+                         "One with three copper ore makes a bar of bronze in the forge."),
     "rock_salt": dict(name="Rock salt", plural="Rock salt", kind="loot", stack=30, value=3,
                       desc="Pale pink-white salt broken into cubes, from the low rocks where the water has "
                            "left it. Salt is worth having: Garrick buys it."),
@@ -325,6 +326,10 @@ ITEMS = {
                      desc="A cut stone of violet quartz."),
     "topaz": dict(name="Topaz", plural="Topazes", kind="loot", stack=10, value=35,
                   desc="A cut stone, golden yellow."),
+    "bronze_bar": dict(name="Bronze bar", plural="Bronze bars", kind="loot", stack=10, value=40,
+                       desc="A golden-brown ingot of bronze: copper with a tenth part of tin, smelted together in "
+                            "the forge and cast. Harder than copper, and worth far more than the ores it was made "
+                            "of: Garrick pays well for it."),
     "iron_bar": dict(name="Cast iron bar", plural="Cast iron bars", kind="stuff", stack=10, value=14,
                      desc="A grey ingot of iron, smelted from ore with charcoal in the forge at the camp and "
                           "cast in a sand mould. Forged with a hammer on the anvil, hot from the "
@@ -1019,6 +1024,8 @@ RECIPES = dict(
     # "hammer" are not used up)
     iron_bar=dict(name="Cast iron bar", needs=dict(iron_ore=3, charcoal=1, forge=1), gives=("iron_bar", 1),
                   where="craft", known=True),
+    bronze_bar=dict(name="Bronze bar", needs=dict(copper_ore=3, tin_ore=1, charcoal=1, forge=1), gives=("bronze_bar", 1),
+                    where="craft", known=True),
     iron_tip=dict(name="Bodkin arrowheads", needs=dict(iron_bar=1, forge=1, anvil=1, hammer=1), gives=("iron_tip", 6),
                   where="craft", known=True),
     iron_wire=dict(name="Iron wire", needs=dict(iron_bar=1, forge=1, anvil=1, hammer=1), gives=("wire", 4),
