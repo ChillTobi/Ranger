@@ -1061,89 +1061,97 @@ def howl(rng, i):
     return _valley(rng, out)
 
 
-# The growl of a wolf, as measured on recordings of wolves growling: it has no pitch. The throat
-# knocks about 18 times a second (a gap of 55 ms, give or take a third, now and then a quick
-# double knock or a long pause), each knock dies away within a few milliseconds, and a rough rasp
-# runs on between them at a third of their strength. Throat and mouth ring at these places
-# (frequency, width in Hz, strength in dB): most of it low, at 90 to 150 Hz.
-GROWL_RING = ((110.0, 70.0, 0.0), (240.0, 110.0, -2.0), (380.0, 140.0, -6.0), (560.0, 180.0, -8.0),
-              (1100.0, 240.0, -14.0), (1380.0, 280.0, -14.0), (2600.0, 1000.0, -26.0))
-# the snarl of a wolf that springs, from recordings of it: the same knocks, more uneven, the jaws
-# wide open, the weight higher up and a hiss of teeth up to 6 kHz
-SNARL_RING = ((150.0, 90.0, -6.0), (300.0, 120.0, 0.0), (450.0, 160.0, -3.0), (680.0, 180.0, 0.0),
-              (930.0, 200.0, -3.0), (1450.0, 320.0, -6.0), (2000.0, 500.0, -7.0), (4000.0, 3000.0, -10.0))
+# The growl and the snarl of a wolf are not made up: they are rebuilt from measurements of
+# recorded ones (game/wolfvoice.npz, written by tools/measure_growl.py; see the credits in the
+# README). Two things were measured. The throat: which frequencies it lets ring, finely, and held
+# fixed. And how it was struck: the strength of the sound that remains when the throat's ringing
+# is taken out, in eight broad bands, 800 times a second. Here noise is given that strength and
+# sent through that throat again. No recording is played: only the measurements are kept.
+WOLF_VOICE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wolfvoice.npz")
+STRIKE_EDGES = (60.0, 150.0, 300.0, 600.0, 1000.0, 1600.0, 2500.0, 4000.0, 8000.0)
+STRIKE_RATE = 800                   # values a second
+STRIKE_DB = 66.0                    # a table holds 0 .. 255 for -66 .. 0 dB
+_wolf_voice = {}
 
 
-def _resonate(x, rings, scale=1.0):
-    """Send x through a row of resonances side by side: (frequency, width in Hz, strength in dB)."""
+def wolf_voice():
+    """The measurements: {"growl_throat": (frequencies, dB), "growl": [tables], "snarl...": ...}."""
+    if not _wolf_voice:
+        with np.load(WOLF_VOICE) as z:
+            for kind in ("growl", "snarl"):
+                _wolf_voice[kind + "_throat"] = (z[kind + "_f"].astype(np.float64), z[kind + "_db"].astype(np.float64))
+                _wolf_voice[kind] = [z[k] for k in sorted(z.files) if k.startswith(kind + "_take")]
+    return _wolf_voice
+
+
+def _analytic(x):
+    """x with its other half: the length of it is the strength of x at each moment."""
     n = len(x)
-    f = np.fft.rfftfreq(n, 1.0 / SR)
-    z = np.exp(-1j * TAU * f / SR)
-    h = np.zeros(len(f), dtype=complex)
-    for fc, bw, db in rings:
-        r = math.exp(-math.pi * bw / SR)
-        c = 2.0 * r * math.cos(TAU * fc * scale / SR)
-        hk = (1.0 - r) / (1.0 - c * z + r * r * z * z)
-        h += hk / np.abs(hk).max() * 10.0 ** (db / 20.0)
-    return np.fft.irfft(np.fft.rfft(x) * h, n)
+    h = np.zeros(n)
+    h[0] = 1.0
+    h[1:(n + 1) // 2] = 2.0
+    if n % 2 == 0:
+        h[n // 2] = 1.0
+    return np.fft.ifft(np.fft.fft(x) * h)
 
 
-def _knocks(rng, n, gap, loud, spread=0.30, doubles=0.10, pauses=0.06):
-    """When the throat knocks, and how hard: gap is the usual time between knocks (seconds) and
-    loud the strength, one value per sample each."""
+def strike_bands(x, rate=STRIKE_RATE, edges=STRIKE_EDGES):
+    """The strength of x in each band, `rate` times a second: one row for each band."""
+    hop = SR // rate
+    rows = []
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        e = np.abs(_analytic(spectral(x, lambda f: band_gain(f, lo, hi, 0.15))))
+        cut = min(hi - lo, rate * 0.45)
+        rows.append(np.maximum(spectral(e, lambda f: 1.0 / (1.0 + (f / cut) ** 6)), 0.0)[::hop])
+    return np.array(rows)
+
+
+def _struck(rng, table, stretch=1.0, rate=STRIKE_RATE, edges=STRIKE_EDGES):
+    """Noise with the measured strength in each band: what struck the throat."""
+    gain = 10.0 ** ((table.astype(np.float64) - 255.0) * STRIKE_DB / 255.0 / 20.0) * (table > 0)
+    n = int(table.shape[1] * SR / rate * stretch)
+    at = np.arange(n) / SR * rate / stretch
     out = np.zeros(n)
-    t = rng.uniform(0.0, 0.02)
-    while t < n / SR - 0.002:
-        j = int(t * SR)
-        out[j] += loud[j] * math.exp(0.30 * rng.standard_normal())
-        roll = rng.random()
-        if roll < doubles:
-            t += gap[j] * rng.uniform(0.45, 0.6)                # a quick second knock
-        elif roll < doubles + pauses:
-            t += gap[j] * rng.uniform(1.6, 2.1)                 # a catch of the breath
-        else:
-            t += gap[j] * math.exp(spread * rng.standard_normal())
+    for k, (lo, hi) in enumerate(zip(edges[:-1], edges[1:])):
+        c = _analytic(spectral(rng.standard_normal(n), lambda f: band_gain(f, lo, hi, 0.15)))
+        c = np.real(c / np.maximum(np.abs(c), 1e-9))                # noise of even strength
+        out += c * np.interp(at, np.arange(table.shape[1]), gain[k])
     return out
 
 
-def _wolf_throat(rng, n, gap, loud, rings, rasp=0.16, scale=1.0, spread=0.30):
-    """A growl or a snarl: the knocks of the throat and the rasp between them, through its rings."""
-    knocks = _knocks(rng, n, gap, loud, spread)
-    m = max(secs(0.0009), 3)
-    src = np.convolve(knocks, np.hanning(m))[:n]                              # a knock: short and hard
-    smooth = np.convolve(knocks, np.exp(-times(secs(0.06)) / 0.02))[:n]
-    air = spectral(rng.standard_normal(n), lambda f: band_gain(f, 70.0, 9000.0, 0.6, -2.0))
-    air = air / rms(air) * (0.25 * loud + 0.75 * smooth / max(float(smooth.max()), 1e-9))
-    knock = _resonate(src, rings, scale)
-    breath = _resonate(air, rings, scale)
-    out = knock / rms(knock) + breath / rms(breath) * rasp * 2.2
-    out = np.tanh(0.6 * out / rms(out))                                       # flesh gives
-    return spectral(out, lambda f: band_gain(f, 55.0, SR, 0.5))
+def through_throat(x, throat, scale=1.0, inverse=False):
+    """Send x through the measured throat (frequencies, dB), which rings on after each blow and
+    never before it. scale shifts its ringing (a smaller beast rings higher); inverse takes the
+    ringing out of a recorded sound again."""
+    n = len(x) + 8192
+    f = np.fft.rfftfreq(n, 1.0 / SR)
+    mag = 10.0 ** (np.maximum(np.interp(f / scale, throat[0], throat[1]), -60.0) / 20.0)
+    cep = np.fft.irfft(np.log(mag), n)                              # (the "minimum phase" filter)
+    w = np.zeros(n)
+    w[0] = w[n // 2] = 1.0
+    w[1:n // 2] = 2.0
+    h = np.exp(np.fft.rfft(cep * w, n))
+    spec = np.fft.rfft(x, n) * (1.0 / h if inverse else h) * band_gain(f, 55.0, 9000.0, 0.3)
+    return np.fft.irfft(spec, n)[:len(x)]
 
 
 def wolf_growl(rng, i):
-    """A wolf that warns: a long, low, rough rumble with no pitch in it, restless in strength."""
-    n = secs(rng.uniform(2.3, 2.8))
-    t = times(n)
-    u = t / t[-1]
-    shape = (1.0 - 0.35 * u, 0.7 + 0.3 * swell(n, 0.3), 0.75 + 0.25 * np.sin(np.pi * u) ** 0.5)[i % 3]
-    loud = shape * np.clip(_wander(rng, n, 2.5, 0.25), 0.3, 1.6)
-    gap = rng.uniform(0.052, 0.060) * _wander(rng, n, 1.0, 0.08)
-    out = _wolf_throat(rng, n, gap, loud, GROWL_RING, scale=rng.uniform(0.93, 1.07))
-    return out * _edge(t / 0.06) * _edge((t[-1] - t) / 0.15)
+    """A wolf that warns: a long, low, rough growl, as measured on a growling wolf."""
+    v = wolf_voice()
+    out = through_throat(_struck(rng, v["growl"][i % len(v["growl"])]), v["growl_throat"])
+    t = times(len(out))
+    return out * _edge(t / 0.05) * _edge((t[-1] - t) / 0.18)
 
 
 def wolf_snarl(rng, i):
-    """A wolf that springs: a short, harsh snarl, jaws wide, that breaks off."""
-    n = secs(rng.uniform(0.8, 1.0))
-    t = times(n)
-    u = t / t[-1]
-    loud = (_edge(u / 0.06) * (1.0 - 0.6 * _edge((u - 0.4) / 0.6))) * np.clip(_wander(rng, n, 8.0, 0.25), 0.3, 1.6)
-    at = rng.uniform(0.55, 0.68)                            # a catch of breath, and it goes on
-    loud = loud * (1.0 - 0.9 * np.exp(-0.5 * ((u - at) / 0.025) ** 2))
-    gap = np.full(n, rng.uniform(0.042, 0.050))
-    out = _wolf_throat(rng, n, gap, loud, SNARL_RING, rasp=0.3, scale=rng.uniform(0.95, 1.05), spread=0.45)
-    return out * (1.0 - np.exp(-t / 0.006)) * _edge((t[-1] - t) / 0.12)
+    """A wolf that springs: a short, harsh snarl, as measured. The second take is a smaller wolf:
+    a little quicker, and its throat rings a little higher."""
+    v = wolf_voice()
+    k = i % len(v["snarl"])
+    small = i // len(v["snarl"]) % 2 == 1
+    out = through_throat(_struck(rng, v["snarl"][k], 0.92 if small else 1.0), v["snarl_throat"], 1.07 if small else 1.0)
+    t = times(len(out))
+    return out * _edge(t / 0.006) * _edge((t[-1] - t) / 0.10)
 
 
 def quack(rng, i):
@@ -1399,8 +1407,11 @@ def make(name, take=0):
 def cache_folder():
     """The folder name carries a hash of this file, so the sounds are made again when it changes."""
     here = os.path.abspath(__file__)
-    with open(here, "rb") as f:
-        h = hashlib.md5(f.read()).hexdigest()[:12]
+    md5 = hashlib.md5()
+    for path in (here, WOLF_VOICE):                 # (and when the measurements of the wolf's voice do)
+        with open(path, "rb") as f:
+            md5.update(f.read())
+    h = md5.hexdigest()[:12]
     base = os.path.join(os.path.dirname(os.path.dirname(here)), "cache")
     return base, os.path.join(base, "sounds_" + h)
 

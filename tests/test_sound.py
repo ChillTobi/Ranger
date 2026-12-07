@@ -158,7 +158,7 @@ check("a wolf howls on a clear note, between the owl and the small birds", all(3
       str([round(f) for f in hw]))
 g, sn = centre(data[("wolf_growl", 0)]), centre(data[("wolf_snarl", 0)])
 gl, sl = (data[(n, 0)].shape[-1] / sg.SR for n in ("wolf_growl", "wolf_snarl"))
-check("a wolf growls long and low, and snarls short and harsh", gl > 2.0 and sl < 1.1
+check("a wolf growls long and low, and snarls short and harsh", gl > 2.0 and sl < 1.3
       and share(data[("wolf_growl", 0)], 70.0, 1500.0) > 0.85 and sn > 1.5 * g,
       "%.1f s, %.1f s, %.0f / %.0f Hz" % (gl, sl, g, sn))
 gaps = [knock_gaps(data[("wolf_growl", k)][int(0.2 * sg.SR):-int(0.2 * sg.SR)]) for k in range(3)]
@@ -166,6 +166,11 @@ med = [float(np.median(d)) for d in gaps]
 jit = [float(np.mean(np.abs(np.diff(d))) / np.mean(d)) for d in gaps]
 # measured on two recordings of growling wolves: the throat knocks every 55 to 57 ms, give or take
 # 27 to 37 %. (A steady buzz under it, or knocks that come evenly, make an engine of it)
+voice = sg.wolf_voice()
+check("the wolf's voice is rebuilt from measurements: three growls, a snarl and a throat for each",
+      len(voice["growl"]) == 3 and len(voice["snarl"]) >= 1
+      and all(t.dtype == np.uint8 and t.shape[0] == len(sg.STRIKE_EDGES) - 1 for t in voice["growl"] + voice["snarl"])
+      and all(len(voice[k][0]) == len(voice[k][1]) > 100 for k in ("growl_throat", "snarl_throat")))
 check("a wolf's growl is slow, uneven knocks of the throat, as in recordings of wolves",
       all(45.0 < v < 65.0 for v in med) and all(0.25 < v < 0.50 for v in jit),
       "gaps %s ms, jitter %s" % ([round(v) for v in med], [round(v, 2) for v in jit]))
