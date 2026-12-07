@@ -45,6 +45,7 @@ SHOTS = {
     "spell": (-20.0, 40.0, FX),
     "growl": (-17.0, 95.0, FX), "eagle": (-19.0, 430.0, AIR), "howl": (-18.0, 430.0, AIR),
     "wolf_growl": (-18.0, 60.0, FX), "wolf_snarl": (-16.0, 80.0, FX), "lion_snarl": (-16.0, 90.0, FX),
+    "bear_grunt": (-17.0, 80.0, FX),
     "quack": (-22.0, 110.0, AIR), "flutter": (-22.0, 70.0, FX), "song": (-24.0, 60.0, FX),
     "snore": (-27.0, 16.0, FX),
     "hoof": (-24.0, 26.0, FX), "paw": (-26.0, 18.0, FX),
