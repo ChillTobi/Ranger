@@ -132,15 +132,15 @@ def cord():
 
 def feather():
     """A pheasant's tail feather: a long, narrow vane on its shaft, buff with dark chevron bars, a rusty
-    edge; the bare quill tucked in under the cord at the right side, a little behind, inside the upturned
+    edge; the bare quill tucked in under the cord at the right side, inside the upturned
     brim."""
-    th = math.radians(108.0)
+    th = math.radians(86.0)                                 # (the right side, square to the face)
     root = Vector((RX * 1.03 * math.sin(th), RY * 1.03 * math.cos(th), 0.012))
     out = Vector((math.sin(th) * RY, math.cos(th) * RX, 0.0)).normalized()
     along = Vector((math.cos(th), -math.sin(th), 0.0))     # round the crown, towards the back
     # inside the upturned brim: up along the crown and towards the back, leaning out no more than the
     # brim does, so that it shows only above the brim's edge
-    d0 = (Vector((0.0, 0.0, 0.80)) + along * 0.52 + out * 0.20).normalized()
+    d0 = (Vector((0.0, 0.0, 0.85)) + along * 0.42 + out * 0.20).normalized()
     face = out.copy()                                       # the flat of it lies against the crown
     face = (face - d0 * face.dot(d0)).normalized()
     L = 0.30
