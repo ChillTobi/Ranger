@@ -10,7 +10,7 @@ from . import tower as tw
 from .items import GROUND_POSE, HELD_AS, ITEMS, item_name, make_item
 from .mathutil import heading_vec, mat_chain, mat_rot_x, mat_rot_z, mat_translate
 from .meshgen import Mesh, blob, box, ellipsoid, quad
-from .stats import APPLE_TREES, BEES, MOONSHINE, SHOWCASE, WALNUT_TREES, BERRIES, CHEST, REGROW, RESIN, ROSES
+from .stats import APPLE_TREES, BEES, DEPOSITS, GEMS, MOONSHINE, SHOWCASE, WALNUT_TREES, BERRIES, CHEST, REGROW, RESIN, ROSES
 
 # Things that lie in the world from the start are many and small: each is one more thing to draw in
 # every frame, so they are drawn only this near (metres from the eye). Dropped things are always drawn.
@@ -447,7 +447,9 @@ class Pickup:
         self.model = model                # what it looks like, where that is not the item's own model
         self.verb = verb                  # what the prompt says instead of "Pick up ..."
         self.hpr = (0.0, 0.0, 0.0)
-        self.tries = 0                    # how often the ranger has reached into this nest of wild bees
+        self.tries = 0                    # how often the ranger has reached into this nest of wild bees (or
+                                          # struck this ore with the pick)
+        self.vein = None                  # in the rock (DEPOSITS): only the pick breaks it out
 
     def focus(self):
         return self.pos
@@ -473,6 +475,15 @@ class Pickup:
         return "Pick up %s" % item_name(self.item)
 
     def interact(self, game):
+        if self.vein:
+            p = game.player
+            if not p.inventory.has("pick"):
+                game.message("It sits fast in the rock. You need a pick to break it out.")
+            else:
+                if p.weapon != "pick":
+                    p.select("pick")
+                game.message("Strike the ore with the pick (left button).")
+            return
         if self.item == "honey" and self.fixed_id is not None:
             p = game.player                     # wild bees: calm in pipe smoke, angry without it
             if p.smoke_t > 0.0:
@@ -813,6 +824,8 @@ class Pickups:
         model = extra.get("model", model)
         hpr = extra.get("hpr", hpr)
         node = self._place(item, pos, hpr, model)
+        if "scale" in extra:
+            node.setScale(extra["scale"])
         size = PLANT_SIZE.get(item)
         if size and fixed_id is not None:
             # something that grows here: its own size and turn, the same every time
@@ -828,6 +841,7 @@ class Pickups:
             node.wrtReparentTo(holder)
         p = Pickup(item, count, (pos[0], pos[1], pos[2] + (0.22 if size else (0.0 if "hpr" in extra else 0.08))),
                    node, fixed_id, verb=extra.get("verb"))
+        p.vein = extra.get("vein")
         p.holder = holder
         self.items.append(p)
         self._near = None
@@ -1152,9 +1166,112 @@ class Pickups:
                 self._extra["y%d" % k] = dict(verb=verbs[item])
         self._beyond_spawns(out, at, trunks)
         self._powder_spawns(out, at)
+        self._ore_spawns(out, at)
         self._spawns = out
         self._by_id = {e[0]: e for e in out}
         return out
+
+    def _ore_spawns(self, out, at):
+        """What the pick breaks out of the rocks (DEPOSITS): iron and copper ore on the rocks round the old
+        mine, tin on the rocks of the hills, salt on the low rocks, silver and gold in quartz and gems in
+        crystals high up, and some of it in the old mine itself. It sits fast: only the pick breaks it out
+        (strike_ore). It shows again after a while (each kind after its own `wait`)."""
+        world = self.game.world
+        ter = world.terrain
+        rng = np.random.default_rng(cfg.WORLD_SEED + 1499)
+        mine = ter.mine
+        gx, gy = mine["gate"]
+        ux, uy = mine["dir"]
+        allrocks = sorted({(round(c.x, 2), round(c.y, 2)): c for cell in world.physics.grid.values() for c in cell
+                           if c.kind == "rock" and c.r > 0.55}.values(), key=lambda c: (c.x, c.y))
+        by_height = sorted(allrocks, key=lambda c: c.top)
+        n = len(by_height)
+        rank = {id(c): i / max(n - 1, 1) for i, c in enumerate(by_height)}
+        used = set()
+        bx, by = mine["back"]
+        spots = [(3.0, 2.4), (5.5, -2.5), (8.0, 2.3), (10.5, -2.4), (4.2, -2.6), (7.0, 2.5), (9.5, 2.2), (2.0, -2.3)]
+        spot = 0
+
+        def pick_rocks(kind, d):
+            if d["where"] == "near_mine":
+                pool = sorted((c for c in allrocks if math.hypot(c.x - gx, c.y - gy) < 140.0),
+                              key=lambda c: math.hypot(c.x - gx, c.y - gy))
+            else:
+                lo, hi = dict(low=(0.0, 0.30), mid=(0.35, 0.70), high=(0.72, 1.0), top=(0.88, 1.0))[d["where"]]
+                pool = [c for c in allrocks if lo <= rank[id(c)] <= hi]
+                pool = [pool[i] for i in rng.permutation(len(pool))]
+            chosen = []
+            for c in pool:
+                if id(c) in used or not all(math.hypot(c.x - o.x, c.y - o.y) > 8.0 for o in chosen):
+                    continue
+                chosen.append(c)
+                used.add(id(c))
+                if len(chosen) >= d["rocks"]:
+                    break
+            return chosen
+
+        for kind, d in DEPOSITS.items():
+            pre = "fe" if kind == "iron" else "d" + kind[:3]
+            extra = dict(verb="%s in the rock: strike it with the pick" % d["name"],
+                         vein=dict(kind=kind, strikes=d["strikes"], wait=d["wait"]))
+            if d["model"]:
+                extra["model"] = d["model"]
+            # (bigger on the rock than in the pack: to be seen from a few steps off)
+            extra["scale"] = 2.2 if kind in GEMS else (1.4 if d["model"] else 1.3)
+            lo, hi = d["count"]
+            for k, c in enumerate(pick_rocks(kind, d)):
+                a = rng.uniform(0.0, math.tau)
+                f = 0.64 if d["model"] is None else 0.50
+                x, y = c.x + math.cos(a) * c.r * f, c.y + math.sin(a) * c.r * f
+                at(d["item"], int(rng.integers(lo, hi + 1)), x, y, c.top - 0.03, fid="%s%d" % (pre, k))
+                self._extra["%s%d" % (pre, k)] = dict(extra, hpr=(math.degrees(a) - 90.0, -25.0 * f / 0.64,
+                                                                  float(rng.uniform(0, 60))))
+            # in the old mine, low on the walls of the tunnel near its back
+            mpre = "fm" if kind == "iron" else "m" + kind[:3]
+            for k in range(d["mine"]):
+                back, side = spots[spot % len(spots)]
+                spot += 1
+                x, y = bx - ux * back - uy * side, by - uy * back + ux * side
+                at(d["item"], hi, x, y, ter.height(x, y) + 0.02, fid="%s%d" % (mpre, k))
+                self._extra["%s%d" % (mpre, k)] = dict(extra, hpr=(float(rng.uniform(0, 360)), 0.0, 0.0))
+
+    def strike_ore(self, eye, d, reach):
+        """A blow of the pick: if it lands on a lump of iron ore that sits in the rock, it chips at it, and
+        after a few blows the lump comes free and goes into the pack. True when it struck ore."""
+        game = self.game
+        best, bt = None, reach + 0.4
+        for p in self.near(eye):
+            if not p.vein:
+                continue
+            q = (p.pos[0] - eye[0], p.pos[1] - eye[1], p.pos[2] + 0.03 - eye[2])
+            t = q[0] * d[0] + q[1] * d[1] + q[2] * d[2]
+            if not 0.0 < t < bt:
+                continue
+            m = (q[0] - d[0] * t, q[1] - d[1] * t, q[2] - d[2] * t)
+            if m[0] * m[0] + m[1] * m[1] + m[2] * m[2] < 0.30 ** 2:
+                best, bt = p, t
+        if best is None:
+            return False
+        p = best
+        at = (p.pos[0], p.pos[1], p.pos[2] + 0.05)
+        game.effects.burst("spark", at, (-d[0], -d[1], 0.6), 1.0)
+        game.effects.burst("dust", at, (-d[0], -d[1], 0.4), 0.8)
+        game.sound.play("hit_stone", 1.1, at, 0.8)
+        p.tries += 1
+        lo, hi = p.vein["strikes"]
+        if p.tries < lo + hash_of(p.fixed_id) % (hi - lo + 1):
+            if p.tries == 1:
+                game.message("The rock cracks round it. Strike it again.")
+            return True
+        inv = game.player.inventory
+        left = inv.add(p.item, p.count)
+        if left:
+            self.drop(p.item, left, game.player.eye_pos())
+        game.message("+%d %s" % (p.count, item_name(p.item, p.count)) +
+                     ("  (your pack is full: it falls to the ground)" if left else ""))
+        game.sound.play("pickup", 0.8, pitch=0.8)
+        self.remove(p)
+        return True
 
     def _powder_spawns(self, out, at):
         """What black powder is made of (with ids of its own, after everything else): charcoal in the ashes
@@ -1326,6 +1443,10 @@ class Pickups:
                 lo, hi = RESIN["wait"]
                 due = lo + (hi - lo) * ((hash_of("%s/%d" % (fid, int(when))) % 1000) / 1000.0)
                 if clock - when < due or (e[3][0] - eye[0]) ** 2 + (e[3][1] - eye[1]) ** 2 < RESIN["far"] ** 2:
+                    continue
+            elif self._extra.get(fid, {}).get("vein"):
+                if clock - when < self._extra[fid]["vein"]["wait"] or \
+                        (e[3][0] - eye[0]) ** 2 + (e[3][1] - eye[1]) ** 2 < far2:
                     continue
             elif not (e[1] in REGROW["items"] or (REGROW["apples"] and fid.startswith("t"))) or clock - when < wait:
                 continue

@@ -16,9 +16,9 @@ from .skeleton import Skeleton
 # ---------------------------------------------------------------------------- definitions
 from .stats import ITEMS, STICKS, stick_left
 
-WEAPON_ORDER = ("fist", "knife", "axe", "bow", "crossbow", "flare", "striker", "rod", "pipe", "stick", "spear", "bomb",
+WEAPON_ORDER = ("fist", "knife", "axe", "pick", "bow", "crossbow", "flare", "striker", "rod", "pipe", "stick", "spear", "bomb",
                 "firebomb", "musket", "monocular", "launcher")
-WEAPON_NAMES = {"fist": "Fists", "knife": "Hunting knife", "axe": "Woodsman's axe", "bow": "Yew longbow",
+WEAPON_NAMES = {"fist": "Fists", "knife": "Hunting knife", "axe": "Woodsman's axe", "pick": "Pick", "bow": "Yew longbow",
                 "crossbow": "Crossbow",
                 "flare": "Flare", "striker": "Flint and steel", "rod": "Fishing rod", "pipe": "Pipe",
                 "stick": "Rabbit stick", "spear": "Throwing spear", "bomb": "Bomb",
@@ -1876,6 +1876,14 @@ BUILDERS = {
                                                                  (0.0, 0.0, 0.0))),
     "bomb": build_bomb, "charcoal": build_charcoal, "sulfur": build_sulfur, "potassium": build_potassium,
     "vent": build_vent, "bodkin": build_bodkin, "iron_tip": build_iron_tip,
+    "pick": lambda: build_from_file("pick", 0.02), "iron_ore": lambda: build_from_file("iron_ore", 0.05, (0.44, 0.22, 0.13, 1.0)),
+    "iron_bar": lambda: build_from_file("iron_bar", 0.03), "bronze_bar": lambda: build_from_file("bronze_bar", 0.03),
+    "hammer": lambda: build_from_file("hammer", 0.02), "anvil": lambda: build_from_file("anvil", 0.2),
+    "forge": lambda: build_from_file("forge", 0.4), "forge_coals": lambda: build_from_file("forge_coals", 0.2),
+    **{k: (lambda k=k: build_from_file(k, 0.05)) for k in ("copper_ore", "tin_ore", "rock_salt", "vein_gold", "vein_silver")},
+    **{g: (lambda g=g: build_from_file("gem_" + g, 0.01)) for g in ("ruby", "sapphire", "emerald", "amethyst", "topaz")},
+    **{"crystals_" + g: (lambda g=g: build_from_file("crystals_" + g, 0.04))
+       for g in ("ruby", "sapphire", "emerald", "amethyst", "topaz")},
     "spear": build_spear, "horn": build_horn, "goat_hide": lambda: build_pelt(kind="goat"),
     "silver_ore": build_nugget, "gold_nugget": lambda: build_nugget((0.92, 0.72, 0.20, 1.0)),
     "rose_hip": build_rose_hip, "honey": build_honey, "honey_nest": build_honeycomb_nest, "rose_tea": build_rose_tea,
@@ -1938,6 +1946,7 @@ for _i in STICKS:
 GROUND_POSE = {
     "crossbow": ((20, 0, 0), 0.03), "bolt": ((15, 0, 0), 0.008),
     "bodkin": ((15, 0, 0), 0.012), "iron_tip": ((30, 0, 0), 0.006),
+    "hammer": ((-30, 0, 90), 0.016), "pick": ((-30, 0, 90), 0.02), "iron_ore": ((0, 0, 0), 0.0), "iron_bar": ((25, 0, 0), 0.0), "bronze_bar": ((25, 0, 0), 0.0),
     "shield_buckler": ((0, 90, 0), 0.040), "shield_round": ((0, 90, 0), 0.042), "shield_kite": ((0, 90, 0), 0.050),
     "monocular": ((30, 0, 0), 0.020), "musket": ((20, 0, 90), 0.025), "bullet": ((0, 0, 0), 0.0),
     "rocket": ((0, 90, 0), 0.023), "black_powder": ((0, 0, 0), 0.0),
@@ -1992,6 +2001,10 @@ for _i in STICKS:
 ICON_POSE = {
     "crossbow": ((-90, 0, 0), -35, 0.96), "bolt": ((-90, 0, 0), -42, 0.70),
     "bodkin": ((-90, 0, 0), -42, 0.92), "iron_tip": ((-90, 0, 0), -42, 0.80),
+    "hammer": ((-90, 0, 0), -52, 0.80), "pick": ((-90, 0, 0), -52, 0.92), "iron_ore": ((0, 46, 0), 0, 0.70), "iron_bar": ((0, 40, 0), 25, 0.85), "bronze_bar": ((0, 40, 0), 25, 0.85),
+    "copper_ore": ((0, 46, 0), 0, 0.70), "tin_ore": ((0, 46, 0), 0, 0.70), "rock_salt": ((0, 46, 0), 0, 0.70),
+    "ruby": ((0, 50, 0), 0, 0.55), "sapphire": ((0, 50, 0), 0, 0.55), "emerald": ((0, 50, 0), 0, 0.55),
+    "amethyst": ((0, 50, 0), 0, 0.55), "topaz": ((0, 50, 0), 0, 0.55),
     "shield_buckler": ((160, 0, 0), 0, 0.84), "shield_round": ((160, 0, 0), 0, 0.88),
     "shield_kite": ((160, 0, 0), 0, 0.90),
     "monocular": ((90, 0, 0), -30, 0.92), "musket": ((90, 0, 0), -38, 0.96), "bullet": ((0, 50, 0), 0, 0.66),

@@ -18,7 +18,7 @@ from .ui import EDGE, GOLD, PARCH, PARCH_DIM, RED
 
 BAR_W = 0.56
 BAR_H = 0.032
-SHORT = {"fist": "Fists", "knife": "Knife", "axe": "Axe", "bow": "Bow", "flare": "Flare", "striker": "Flint",
+SHORT = {"fist": "Fists", "knife": "Knife", "axe": "Axe", "pick": "Pick", "bow": "Bow", "flare": "Flare", "striker": "Flint",
          "rod": "Rod", "pipe": "Pipe"}
 # the row at the bottom of the picture: a small picture of each thing that has a key of its own: what
 # goes in the hand, the arrows that go on the string, and what is in the belt pouch
@@ -26,7 +26,7 @@ HOT = 0.112                 # from one place of the row to the next
 HOT_SIZE = 0.098
 HOT_Y = 0.078
 HOT_GAP = 0.035             # between the three groups
-HOT_ITEM = {"knife": "knife", "axe": "axe", "bow": "bow", "crossbow": "crossbow", "flare": "flare", "striker": "firestriker", "rod": "rod",
+HOT_ITEM = {"knife": "knife", "axe": "axe", "pick": "pick", "bow": "bow", "crossbow": "crossbow", "flare": "flare", "striker": "firestriker", "rod": "rod",
             "pipe": "pipe", "spear": "javelin", "bomb": "bomb",
             "firebomb": "firebomb", "musket": "musket", "monocular": "monocular",
             "launcher": "launcher"}

@@ -92,6 +92,7 @@ def save(game, slot):
         "bushes": [round(b.wait, 1) for b in game.bushes],
         "chest_items": [list(s) for s in game.chest.items],
         "camp_chest_items": [list(s) for s in game.camp_chest.items],
+        "forge": game.forge.to_save(),
         "camp_chest_known": sorted({i for i, _ in _camp_chest_start()}),
         "stock": {who: [list(s) for s in stacks] for who, stacks in game.stock.items()},
         "clouds": list(game.world.sky.cloud_offset),
@@ -199,8 +200,9 @@ def apply(game, data):
         c.set_open(False, instant=True)
     from .stats import ITEMS
     game.camp_chest.items = [[str(i), int(c)] for i, c in data.get("camp_chest_items", []) if i in ITEMS and int(c) > 0]
+    game.forge.from_save(data.get("forge", 0.0))
     # what was put into the chest at the start after this save was made (a new weapon) is laid in it now
-    known = set(data.get("camp_chest_known", [i for i, _ in _camp_chest_start() if i != "launcher"]))
+    known = set(data.get("camp_chest_known", [i for i, _ in _camp_chest_start() if i not in ("launcher", "pick", "hammer")]))
     for i, n in _camp_chest_start():
         if i not in known:
             game.camp_chest.items.append([i, n])

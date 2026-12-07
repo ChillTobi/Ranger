@@ -59,7 +59,7 @@ class Player:
         hide = BitMask32(cfg.MASK_MAIN)
         self.xbow_spanned = False       # the crossbow's string is in the nut, ready to shoot
         self.xbow_aim = 0.0             # 0 .. 1: how far the crossbow is raised to the eye (the right button)
-        self.body_items = {"knife": make_item(gfx, "knife"), "axe": make_item(gfx, "axe"),
+        self.body_items = {"knife": make_item(gfx, "knife"), "axe": make_item(gfx, "axe"), "pick": make_item(gfx, "pick"),
                            "crossbow": make_item(gfx, "crossbow"),
                            "stick": make_item(gfx, "rabbit_stick"), "spear": make_item(gfx, "javelin"),
                            "bomb": make_item(gfx, "bomb"), "firebomb": make_item(gfx, "firebomb")}
@@ -1195,7 +1195,7 @@ class Player:
             a = self.cur
             self.wt += dt
             frac = self.wt / a["dur"]
-            heavy = w == "axe"
+            heavy = w in ("axe", "pick")
             if not self.swish and w not in ("striker", "pipe") and self.wt >= a["dur"] * a["hit"] - (0.20 if heavy else 0.12):
                 self.swish = True                   # timed so that it is loudest as the blow lands
                 self.game.sound.play("swing_heavy" if heavy else "swing_light", 0.65 if w == "fist" else 1.0,
@@ -1673,8 +1673,12 @@ class Player:
             self.shake = max(self.shake, 0.18 if self.weapon != "axe" else 0.35)
             self.view.punch(0.5)
             return
-        # nothing alive in the way: maybe a tree or a wall
+        # nothing alive in the way: maybe iron ore on a rock, a tree or a wall
         fx, fy, fz = self.forward()
+        if self.weapon == "pick" and game.pickups.strike_ore(eye, (fx, fy, fz), reach):
+            self.shake = max(self.shake, 0.22)
+            self.view.punch(0.7)
+            return
         end = (eye[0] + fx * reach, eye[1] + fy * reach, eye[2] + fz * reach)
         w = game.world.physics.segment_hit(eye, end)
         if w is not None and w[1] != "water":
