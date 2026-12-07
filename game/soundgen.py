@@ -1184,6 +1184,99 @@ def spell(rng, i):
     return far(rng, out, 0.35, 1.0)
 
 
+def owl_deep(rng, i):
+    """A great owl, far off in the dark: two deep, breathy notes, the second lower. "Oo-hu"."""
+    out = np.zeros(secs(1.5))
+    f = rng.uniform(262.0, 290.0)
+    put(out, _hoot(f * 1.02, f * 1.06, 0.34, 0.25, 0.45, (0.10, 0.03)), 0.03)
+    put(out, _hoot(f * 0.93, f * 0.78, 0.50, 0.15, 0.6, (0.10, 0.03)), 0.03 + rng.uniform(0.40, 0.46), 0.75)
+    out += hiss(rng, len(out), 200.0, 900.0, -3.0) * np.abs(out) * 0.12        # the breath in it
+    return far(rng, out, 0.4, 0.9)
+
+
+def _call(rng, shape, harm, rough=0.0, breath=0.0, smooth=0.012):
+    """One note of a bird's voice, drawn through the points of shape: (time, pitch in Hz, loudness
+    0 .. 1). harm gives the strength of the overtones (the first is the note itself); rough makes
+    the voice hoarse, breath puts air into it."""
+    pts = np.array(shape, dtype=np.float64)
+    n = secs(pts[-1, 0])
+    t = times(n)
+    k = max(secs(smooth), 3)
+    win = np.hanning(k) / np.hanning(k).sum()
+    f = np.convolve(np.pad(np.interp(t, pts[:, 0], pts[:, 1]), k, mode="edge"), win, "same")[k:-k]
+    loud = np.convolve(np.pad(np.interp(t, pts[:, 0], pts[:, 2]), k, mode="edge"), win, "same")[k:-k]
+    if rough:
+        f = f * _wander(rng, n, 90.0, rough)
+    ph = TAU * np.cumsum(f) / SR
+    out = np.zeros(n)
+    for h, a in enumerate(harm, 1):
+        out += a * np.sin(h * ph + 1.3 * h)
+    out = out / max(sum(harm), 1e-9)
+    if breath:
+        out = out + hiss(rng, n, float(pts[:, 1].min()) * 1.5, 6000.0, -3.0) * breath
+    return out * loud
+
+
+def owl_kewick(rng, i):
+    """The hen owl's call, as recorded: a hoarse, sharp note that jumps up and holds, again and
+    again, twice a second. "Ke-wick, ke-wick". Its weight lies in the overtones, at 2 to 3 kHz."""
+    out = np.zeros(secs(4.0))
+    at = 0.03
+    f = rng.uniform(1020.0, 1090.0)                         # the pitch it holds
+    count = int(rng.integers(4, 7))
+    for k in range(count):
+        d = rng.uniform(0.30, 0.35)
+        g = f * rng.uniform(0.985, 1.015)
+        note = _call(rng, ((0.0, g * 0.68, 0.0), (0.03, g * 0.85, 0.55), (0.10, g * 0.88, 0.9), (0.14, g, 1.0),
+                           (d - 0.08, g * 0.99, 0.8), (d - 0.03, g * 0.97, 0.3), (d, g * 0.95, 0.0)),
+                     (1.0, 1.5, 1.15, 0.5, 0.22, 0.1), 0.012, 0.03)
+        put(out, note, at, min(1.0, 0.6 + 0.2 * k) * rng.uniform(0.85, 1.0))
+        at += rng.uniform(0.48, 0.56)
+    return far(rng, out[:secs(at - 0.15)], 0.25, 0.6)
+
+
+def owl_tawny(rng, i):
+    """The tawny owl's song, as recorded: one long clear note that rises and then sinks away, a
+    wait, a short soft "hu", and a long note that trembles. It sings far higher than one thinks:
+    at 800 to 900 Hz, and almost without overtones."""
+    f = rng.uniform(850.0, 900.0) / 900.0
+    pure = (1.0, 0.03, 0.02)
+    out = np.zeros(secs(5.2))
+    put(out, _call(rng, ((0.0, 820 * f, 0.0), (0.06, 825 * f, 0.30), (0.12, 810 * f, 0.35), (0.20, 898 * f, 0.9),
+                         (0.25, 904 * f, 1.0), (0.50, 878 * f, 0.9), (0.57, 822 * f, 0.6), (0.72, 750 * f, 0.38),
+                         (0.86, 690 * f, 0.0)), pure, breath=0.01, smooth=0.03), 0.03)
+    at = 0.03 + 0.86 + rng.uniform(1.4, 1.8)
+    put(out, _call(rng, ((0.0, 808 * f, 0.0), (0.05, 812 * f, 0.35), (0.11, 810 * f, 0.25), (0.14, 922 * f, 0.13),
+                         (0.28, 905 * f, 0.0)), pure, breath=0.01, smooth=0.02), at)
+    at += 0.28 + rng.uniform(0.32, 0.42)
+    d = rng.uniform(1.0, 1.2)
+    rate = rng.uniform(8.5, 10.0)                           # the tremble
+    pts = []
+    for t in np.arange(0.0, d + 1e-9, 0.008):
+        u = t / d
+        shake = math.sin(TAU * rate * t) * min(1.0, u / 0.2)
+        loud = _edge(u / 0.12) * _edge((1.0 - u) / 0.45) * (0.8 + 0.2 * shake * (0.4 + 0.6 * u))
+        pts.append((t, (865.0 - 100.0 * u ** 1.5) * f * (1.0 + 0.022 * shake), float(loud) if 0.0 < t < d - 0.004 else 0.0))
+    put(out, _call(rng, pts, pure, breath=0.01, smooth=0.01), at)
+    return far(rng, out[:secs(at + d + 0.02)], 0.3, 0.8)
+
+
+def owl_little(rng, i):
+    """A little owl: a soft, clear whistle that rises and ends like a question, a few times over."""
+    out = np.zeros(secs(4.2))
+    at = 0.03
+    f = rng.uniform(640.0, 720.0)
+    for k in range(int(rng.integers(2, 4))):
+        d = rng.uniform(0.42, 0.50)
+        n = secs(d)
+        u = np.arange(n) / n
+        ph = TAU * np.cumsum(f * (1.0 + 0.10 * u + 0.55 * u ** 4)) / SR
+        note = (np.sin(ph) + 0.12 * np.sin(2.0 * ph)) * _edge(u / 0.25) * _edge((1.0 - u) / 0.10)
+        put(out, note, at, 1.0 - 0.08 * k)
+        at += d + rng.uniform(0.75, 1.0)
+    return far(rng, out[:secs(at - 0.6)], 0.32, 0.8)
+
+
 # ====================================================================== bear, eagle, wolves
 def growl(rng, i):
     """The bear: a deep rattle from the chest, swelling and falling."""
@@ -1348,66 +1441,182 @@ def howl(rng, i):
     return _valley(rng, out)
 
 
-def _rattle(rng, n, rates, jitter=0.14):
-    """The loose flesh of a growling throat flaps in the stream of air, twenty or thirty times a
-    second and never twice alike. Returns how far it lets the voice through (0 .. about 1);
-    rates gives the flaps per second, one value per sample."""
-    beats = np.zeros(n)
-    t = rng.uniform(0.0, 0.02)
-    while t < n / SR - 0.002:
-        j = int(t * SR)
-        beats[j] += max(0.3, 1.0 + 0.3 * rng.standard_normal()) * (0.4 if rng.random() < 0.06 else 1.0)
-        t += max(0.45, 1.0 + jitter * rng.standard_normal()) / rates[j]
-    mean = float(np.mean(rates))
-    m = secs(2.5 / mean)
-    k = times(m)
-    flap = (1.0 - np.exp(-k / 0.003)) * np.exp(-k * mean / 0.42)       # open at once, shut slowly
-    return np.minimum(np.convolve(beats, flap / flap.max())[:n], 1.4)
+# The growl and the snarl of a wolf are not made up: they are rebuilt from measurements of
+# recorded ones (game/wolfvoice.npz, written by tools/measure_growl.py; see the credits in the
+# README). Two things were measured. The throat: which frequencies it lets ring, finely, and held
+# fixed. And how it was struck: the strength of the sound that remains when the throat's ringing
+# is taken out, in eight broad bands, 800 times a second. Here noise is given that strength and
+# sent through that throat again. No recording is played: only the measurements are kept.
+WOLF_VOICE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wolfvoice.npz")
+STRIKE_EDGES = (60.0, 150.0, 300.0, 600.0, 1000.0, 1600.0, 2500.0, 4000.0, 8000.0)
+STRIKE_RATE = 800                   # values a second
+STRIKE_DB = 66.0                    # a table holds 0 .. 255 for -66 .. 0 dB
+_wolf_voice = {}
 
 
-def _growl_voice(rng, pitch, rates, mouth, air=0.5, depth=0.75, length=0.24):
-    """A growl: a low, pressed, unsteady voice, broken up by the rattle of the throat and with the
-    breath rushing through it. pitch, rates and mouth hold one value per sample."""
-    n = len(pitch)
-    f = pitch * _wander(rng, n, 5.0, 0.035) * _wander(rng, n, 45.0, 0.03)
-    voice = _folds(f, 0.52)
-    # a throat under such strain does not beat evenly: every other beat comes weaker, more or less
-    weak = np.clip(0.38 * _wander(rng, n, 3.0, 0.6), 0.0, 0.75)
-    voice = voice * (1.0 - weak * (np.floor(np.cumsum(f) / SR) % 2.0))
-    wind = spectral(rng.standard_normal(n), lambda fq: band_gain(fq, 250.0, 7000.0, 0.8, -3.0))
-    gate = (1.0 - depth) + depth * _rattle(rng, n, rates)
-    src = (voice / rms(voice) + wind / rms(wind) * air) * gate
-    # teeth shut and lips drawn back for the low rumble; the jaw drops as it grows
-    shut = _tube(length, 0.72, width=110.0)
-    wide = _tube(length * 0.9, 1.5, width=130.0)
-    out = _mouth(src, shut, wide, mouth)
-    out = np.tanh(0.45 * out / rms(out))                    # flesh gives: the hardest beats are rounded off
-    return spectral(out, lambda fq: band_gain(fq, 45.0, SR, 0.5) / np.sqrt(1.0 + (fq / 2200.0) ** 2))
+def wolf_voice():
+    """The measurements: {"growl_throat": (frequencies, dB), "growl": [tables], "snarl...": ...}."""
+    if not _wolf_voice:
+        with np.load(WOLF_VOICE) as z:
+            for kind in ("growl", "snarl"):
+                _wolf_voice[kind + "_throat"] = (z[kind + "_f"].astype(np.float64), z[kind + "_db"].astype(np.float64))
+                _wolf_voice[kind] = [z[k] for k in sorted(z.files) if k.startswith(kind + "_take")]
+    return _wolf_voice
+
+
+def _analytic(x):
+    """x with its other half: the length of it is the strength of x at each moment."""
+    n = len(x)
+    h = np.zeros(n)
+    h[0] = 1.0
+    h[1:(n + 1) // 2] = 2.0
+    if n % 2 == 0:
+        h[n // 2] = 1.0
+    return np.fft.ifft(np.fft.fft(x) * h)
+
+
+def strike_bands(x, rate=STRIKE_RATE, edges=STRIKE_EDGES):
+    """The strength of x in each band, `rate` times a second: one row for each band."""
+    hop = SR // rate
+    rows = []
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        e = np.abs(_analytic(spectral(x, lambda f: band_gain(f, lo, hi, 0.15))))
+        cut = min(hi - lo, rate * 0.45)
+        rows.append(np.maximum(spectral(e, lambda f: 1.0 / (1.0 + (f / cut) ** 6)), 0.0)[::hop])
+    return np.array(rows)
+
+
+def _struck(rng, table, stretch=1.0, rate=STRIKE_RATE, edges=STRIKE_EDGES):
+    """Noise with the measured strength in each band: what struck the throat."""
+    gain = 10.0 ** ((table.astype(np.float64) - 255.0) * STRIKE_DB / 255.0 / 20.0) * (table > 0)
+    n = int(table.shape[1] * SR / rate * stretch)
+    at = np.arange(n) / SR * rate / stretch
+    out = np.zeros(n)
+    for k, (lo, hi) in enumerate(zip(edges[:-1], edges[1:])):
+        c = _analytic(spectral(rng.standard_normal(n), lambda f: band_gain(f, lo, hi, 0.15)))
+        c = np.real(c / np.maximum(np.abs(c), 1e-9))                # noise of even strength
+        out += c * np.interp(at, np.arange(table.shape[1]), gain[k])
+    return out
+
+
+def through_throat(x, throat, scale=1.0, inverse=False):
+    """Send x through the measured throat (frequencies, dB), which rings on after each blow and
+    never before it. scale shifts its ringing (a smaller beast rings higher); inverse takes the
+    ringing out of a recorded sound again."""
+    n = len(x) + 8192
+    f = np.fft.rfftfreq(n, 1.0 / SR)
+    mag = 10.0 ** (np.maximum(np.interp(f / scale, throat[0], throat[1]), -60.0) / 20.0)
+    cep = np.fft.irfft(np.log(mag), n)                              # (the "minimum phase" filter)
+    w = np.zeros(n)
+    w[0] = w[n // 2] = 1.0
+    w[1:n // 2] = 2.0
+    h = np.exp(np.fft.rfft(cep * w, n))
+    spec = np.fft.rfft(x, n) * (1.0 / h if inverse else h) * band_gain(f, 55.0, 9000.0, 0.3)
+    return np.fft.irfft(spec, n)[:len(x)]
 
 
 def wolf_growl(rng, i):
-    """A wolf that warns: a low, rough voice through bared teeth, rattling, swelling and sinking."""
-    n = secs(rng.uniform(1.45, 1.65))
-    u = np.arange(n) / n
-    surge = swell(n, (0.55, 0.40, 0.68)[i % 3], 1.2)
-    low = rng.uniform(80.0, 90.0)
-    pitch = low * (1.0 + 0.32 * surge)
-    rates = (rng.uniform(20.0, 23.0) + 8.0 * surge) * _wander(rng, n, 3.0, 0.08)
-    out = _growl_voice(rng, pitch, rates, 0.05 + 0.40 * surge ** 2, 0.40 + 0.25 * surge)
-    env = _edge(u / 0.08) * _edge((1.0 - u) / 0.22) * (0.45 + 0.55 * surge) * _wander(rng, n, 6.0, 0.08)
-    return out * env
+    """A wolf that warns: a long, low, rough growl, as measured on a growling wolf."""
+    v = wolf_voice()
+    out = through_throat(_struck(rng, v["growl"][i % len(v["growl"])]), v["growl_throat"])
+    t = times(len(out))
+    return out * _edge(t / 0.05) * _edge((t[-1] - t) / 0.18)
 
 
 def wolf_snarl(rng, i):
-    """A wolf that springs: the growl bursts open, short and sharp, jaws wide, and breaks off."""
-    n = secs(rng.uniform(0.70, 0.85))
-    u = np.arange(n) / n
-    burst = _edge(u / 0.10) * (1.0 - 0.7 * _edge((u - 0.35) / 0.65))
-    pitch = rng.uniform(115.0, 130.0) * (1.0 + 0.45 * burst)
-    rates = (30.0 + 12.0 * burst) * _wander(rng, n, 6.0, 0.08)
-    out = _growl_voice(rng, pitch, rates, 0.25 + 0.75 * burst, 0.7 + 0.4 * burst, depth=0.6)
-    env = (1.0 - np.exp(-times(n) / 0.010)) * (0.35 + 0.65 * burst) * _edge((1.0 - u) / 0.25)
-    return out * env * _wander(rng, n, 14.0, 0.08)
+    """A wolf that springs: a short, harsh snarl, as measured. The second take is a smaller wolf:
+    a little quicker, and its throat rings a little higher."""
+    v = wolf_voice()
+    k = i % len(v["snarl"])
+    small = i // len(v["snarl"]) % 2 == 1
+    out = through_throat(_struck(rng, v["snarl"][k], 0.92 if small else 1.0), v["snarl_throat"], 1.07 if small else 1.0)
+    t = times(len(out))
+    return out * _edge(t / 0.006) * _edge((t[-1] - t) / 0.10)
+
+
+# ---------------------------------------------------------------------- the mountain lion
+# Its cry is a voice, not a rattle: a clear note with its overtones under the roughness, which the
+# wolf's eight broad bands would blur into a whisper. So it is measured more finely: a map of how
+# strong the sound is at each pitch (every 43 Hz up to 6 kHz), 172 times a second (tools/measure_lion.py
+# takes it from a recording and writes game/lionvoice.npz). The game plays no recording: it builds a
+# sound that has this strength at every pitch and moment.
+LION_VOICE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lionvoice.npz")
+MAP_WINDOW = 1024                   # a column of the map every SR / 1024 = 43 Hz ...
+MAP_HOP = 256                       # ... and a row every 256 samples
+MAP_TOP = 6000.0                    # the map ends at this pitch
+MAP_DB = 60.0                       # it holds 0 .. 255 for -60 .. 0 dB
+_lion_voice = {}
+
+
+def lion_voice():
+    """The measurements: {"map": the map of strength (rows: moments, columns: pitches), "cuts": the rows
+    at which each cry in it begins and ends}."""
+    if not _lion_voice:
+        with np.load(LION_VOICE) as z:
+            _lion_voice["map"] = z["map"]
+            _lion_voice["cuts"] = [(int(a), int(b)) for a, b in z["cuts"]]
+    return _lion_voice
+
+
+def _frames(x):
+    """The spectrum of x, window by window: one row for each moment."""
+    at = np.arange(MAP_WINDOW)[None, :] + MAP_HOP * np.arange(1 + (len(x) - MAP_WINDOW) // MAP_HOP)[:, None]
+    return np.fft.rfft(x[at] * np.hanning(MAP_WINDOW + 1)[:-1], axis=1)
+
+
+def _unframes(z, n):
+    """The sound whose windows come nearest to these spectra."""
+    w = np.hanning(MAP_WINDOW + 1)[:-1]
+    parts = np.fft.irfft(z, MAP_WINDOW, axis=1) * w
+    out = np.zeros(n)
+    weight = np.zeros(n)
+    for k in range(len(parts)):
+        out[k * MAP_HOP:k * MAP_HOP + MAP_WINDOW] += parts[k]
+        weight[k * MAP_HOP:k * MAP_HOP + MAP_WINDOW] += w * w
+    return out / np.maximum(weight, 1e-3)
+
+
+def strength_map(x):
+    """The map of a sound's strength, as the table that is kept: 0 .. 255 for -60 .. 0 dB."""
+    z = np.abs(_frames(x))[:, :int(MAP_TOP * MAP_WINDOW / SR) + 1]
+    db = 20.0 * np.log10(z / z.max() + 1e-9)
+    return np.clip(np.round(255.0 + db * 255.0 / MAP_DB), 0, 255).astype(np.uint8)
+
+
+def from_map(rng, table, stretch=1.0, scale=1.0, rounds=60):
+    """A sound that is as strong at every pitch and moment as the map says. The map does not say how
+    the waves lie against each other; that is found by trying (Griffin and Lim's way): begin with
+    them anywhere, then again and again keep how the overlapping windows agree on them and put the
+    map's strength back. stretch draws the sound out in time, scale shifts it in pitch."""
+    rows = max(2, int(round(table.shape[0] * stretch)))
+    row = np.linspace(0.0, table.shape[0] - 1.0, rows)
+    col = np.arange(MAP_WINDOW // 2 + 1) / scale
+    lo = np.floor(row).astype(int)
+    hi = np.minimum(lo + 1, table.shape[0] - 1)
+    t = table.astype(np.float64)
+    t = t[lo] + (t[hi] - t[lo]) * (row - lo)[:, None]
+    t = np.array([np.interp(col, np.arange(t.shape[1]), r, right=0.0) for r in t])
+    mag = 10.0 ** ((t - 255.0) * MAP_DB / 255.0 / 20.0) * (t > 0.5)
+    n = (rows - 1) * MAP_HOP + MAP_WINDOW
+    z = mag * np.exp(1j * rng.uniform(0.0, TAU, mag.shape))
+    out = _unframes(z, n)
+    last = z
+    for _ in range(rounds):
+        now = _frames(out)
+        z = mag * np.exp(1j * np.angle(now + 0.99 * (now - last)))
+        last = now
+        out = _unframes(z, n)
+    return out
+
+
+def lion_snarl(rng, i):
+    """A mountain lion that springs: a hoarse, snarling cry that opens high in the mouth and sinks
+    into a rattle, as measured on one. Takes: the first cry, the second, and the two in a row."""
+    v = lion_voice()
+    a, b = v["cuts"][i % len(v["cuts"])]
+    out = from_map(rng, v["map"][a:b])
+    t = times(len(out))
+    return out * _edge(t / 0.012) * _edge((t[-1] - t) / 0.16)
 
 
 def quack(rng, i):
@@ -1642,11 +1851,12 @@ SOUNDS = (
     ("lute_intro", 1, lute_intro, False), ("lute_win", 1, lute_win, False), ("flute", 3, flute, False),
     ("bird_tit", 3, bird_tit, False), ("bird_finch", 3, bird_finch, False), ("bird_black", 4, bird_black, False),
     ("bird_warble", 3, bird_warble, False), ("cuckoo", 1, cuckoo, False), ("woodpecker", 2, woodpecker, False),
-    ("owl", 3, owl, False),
+    ("owl", 3, owl, False), ("owl_deep", 2, owl_deep, False), ("owl_kewick", 2, owl_kewick, False),
+    ("owl_tawny", 2, owl_tawny, False), ("owl_little", 2, owl_little, False),
     ("croak", 4, croak, False), ("hoof", 3, hoof, False), ("paw", 3, paw, False), ("grunt", 4, grunt, False), ("snort", 2, snort, False), ("pig_snore", 3, pig_snore, False), ("coo", 3, coo, False), ("kak", 2, kak, False),
     ("spell", 2, spell, False),
     ("growl", 2, growl, False), ("eagle", 2, eagle, False), ("howl", 3, howl, False),
-    ("wolf_growl", 3, wolf_growl, False), ("wolf_snarl", 2, wolf_snarl, False),
+    ("wolf_growl", 3, wolf_growl, False), ("wolf_snarl", 2, wolf_snarl, False), ("lion_snarl", 3, lion_snarl, False),
     ("quack", 3, quack, False), ("flutter", 2, flutter, False), ("song", 3, song, False), ("snore", 3, snore, False),
     ("wind", 1, wind, True), ("crickets", 1, crickets, True), ("lake", 1, lake, True), ("fire", 1, fire, True),
     ("underwater", 1, underwater, True), ("waterfall", 1, waterfall, True), ("brook", 1, brook, True),
@@ -1667,8 +1877,11 @@ def make(name, take=0):
 def cache_folder():
     """The folder name carries a hash of this file, so the sounds are made again when it changes."""
     here = os.path.abspath(__file__)
-    with open(here, "rb") as f:
-        h = hashlib.md5(f.read()).hexdigest()[:12]
+    md5 = hashlib.md5()
+    for path in (here, WOLF_VOICE, LION_VOICE):     # (and when the measurements of the wolf's and the lion's voice do)
+        with open(path, "rb") as f:
+            md5.update(f.read())
+    h = md5.hexdigest()[:12]
     base = os.path.join(os.path.dirname(os.path.dirname(here)), "cache")
     return base, os.path.join(base, "sounds_" + h)
 

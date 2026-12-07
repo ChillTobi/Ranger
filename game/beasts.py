@@ -528,6 +528,7 @@ class Wolf(FileBody, Beast):
     pack = "valley"                             # which pack it belongs to (see beyond.py)
     S = WOLF                                    # its numbers (the warg and the mountain lion have their own)
     voice = 1.0                                 # the pitch of its growl, snarl and howl
+    snarl = "wolf_snarl"                        # the sound it springs with
     TXT = dict(growl="A wolf growls at you. Back away, slowly.", come="The wolves come for you!",
                fire="The wolves shy back from the fire.", here="The wolves will not follow you here.",
                off="The wolves break off.", let="The wolves let you go.")
@@ -689,7 +690,7 @@ class Wolf(FileBody, Beast):
         self.side = self.rng.choice((-1.0, 1.0))
         if first:
             game.flags["wolves_fought"] = True
-            game.sound.play("wolf_snarl", 0.95, (self.x, self.y, self.z + 0.6), self.voice)
+            game.sound.play(self.snarl, 0.95, (self.x, self.y, self.z + 0.6), self.voice)
             game.hud.spotted()
             game.message(self.TXT["come"])
 
@@ -869,7 +870,7 @@ class Wolf(FileBody, Beast):
             self.warn_t += dt
             self.growl_t -= dt
             if self.growl_t <= 0.0:
-                self.growl_t = self.rng.uniform(1.5, 2.3)
+                self.growl_t = self.rng.uniform(2.6, 3.4) / self.voice     # a growl lasts 2.5 s, longer from a deep voice
                 game.sound.play("wolf_growl", 0.75, (self.x, self.y, self.z + 0.6), self.voice)
             pack = any(c.state in self.FIGHT for c in self._others())
             if not p.alive or afraid or d > keep:
@@ -1016,7 +1017,8 @@ class Lion(Wolf):
     reach = 2.6
     free = True                                 # it lives in the heights, outside the valley's ring
     S = LION
-    voice = 1.35
+    voice = 1.0                                 # it has its own cry (no longer the wolf's, pitched up)
+    snarl = "lion_snarl"
     walk_ref = 1.3
     run_from, run_full = 3.0, 7.0
     swing_walk, swing_run = 22.0, 48.0
@@ -1092,7 +1094,7 @@ class Lion(Wolf):
         self.stun = 0.0
         self.lie = 0.0
         self.side = self.rng.choice((-1.0, 1.0))
-        game.sound.play("wolf_snarl", 1.0, (self.x, self.y, self.z + 0.6), self.voice)
+        game.sound.play(self.snarl, 1.0, (self.x, self.y, self.z + 0.6), self.voice)
         game.hud.spotted()
         game.message("A mountain lion leaps at you!")
 
