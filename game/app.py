@@ -465,6 +465,8 @@ class Game(ShowBase):
             world.physics.add(Collider(c.collider_xy[0], c.collider_xy[1], 0.46, c.bottom, c.top, "prop"))
         self.fires = [CampFire(f) for f in world.fires]
         from .anvil import Anvil
+        from .forge import Forge
+        self.forge = Forge(self)
         self.anvil = Anvil(self)
         self.bed = Bedroll(world.camp)
         self.stranger_bed = StrangerBed(self)
@@ -1813,6 +1815,7 @@ class Game(ShowBase):
         self.rockets.update(dt)
         self.fires_oil.update(dt)
         self.holders.update(dt)
+        self.forge.update(dt)
         self.smoke_t -= dt
         if self.smoke_t <= 0.0:
             self.smoke_t = 0.22
@@ -1995,6 +1998,7 @@ class Game(ShowBase):
             consider(c)
         consider(self.pit)
         consider(self.anvil)
+        consider(self.forge)
         consider(self.bed)
         consider(self.stranger_bed)
         consider(self.tower_bed)

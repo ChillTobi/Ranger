@@ -27,6 +27,8 @@ def have(game, what):
         return 1 if fire_close(game) else 0
     if what == "anvil":
         return 1 if game.anvil.near(p.x, p.y) else 0
+    if what == "forge":
+        return 1 if game.forge.lit and game.forge.near(p.x, p.y) else 0
     if what == "hammer":
         return 1 if p.inventory.has("hammer") else 0
     if what in ANY:
@@ -49,6 +51,8 @@ def need_name(what, n=1):
         return "A burning fire close by"
     if what == "anvil":
         return "The anvil at the camp close by"
+    if what == "forge":
+        return "The forge at the camp, lit"
     if what == "hammer":
         return "A hammer (not used up)"
     if what in ANY:
@@ -58,8 +62,8 @@ def need_name(what, n=1):
 
 def _use_up(game, what, n):
     p = game.player
-    if what in ("fire", "anvil", "hammer"):
-        return                                  # (the fire, the anvil and the hammer are not used up)
+    if what in ("fire", "anvil", "hammer", "forge"):
+        return                                  # (the fire, the forge, the anvil and the hammer are not used up)
     if what == "water":
         p.bottle -= n
     elif what in ANY:
@@ -231,9 +235,11 @@ class CraftScreen:
                     if not p.inventory.has("bottle"):
                         return False, "needs a water bottle"
                     return False, "the bottle is empty" if p.bottle <= 0 else "not enough water in the bottle"
-                if what in ("fire", "anvil", "hammer"):
+                if what in ("fire", "anvil", "hammer", "forge"):
                     return False, {"fire": "needs a burning fire close by", "anvil": "needs the anvil at the camp",
-                                   "hammer": "needs a hammer"}[what]
+                                   "hammer": "needs a hammer",
+                                   "forge": "needs the forge at the camp, lit" if not self.game.forge.lit
+                                   else "stand at the forge"}[what]
                 return False, "not enough %s" % need_name(what, 2).lower()
         return True, ""
 

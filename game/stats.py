@@ -305,7 +305,7 @@ ITEMS = {
                           "from a cast iron bar at the anvil, or bought from Garrick."),
     "iron_ore": dict(name="Iron ore", plural="Iron ore", kind="stuff", stack=20, value=3,
                      desc="Red-brown, rusty stone, heavy for its size, with dark specks that shine. It shows on the "
-                          "rocks round the old mine; a pick breaks it out. Three lumps and charcoal cast an iron bar."),
+                          "rocks round the old mine; a pick breaks it out. Three lumps smelted in the forge cast an iron bar."),
     "copper_ore": dict(name="Copper ore", plural="Copper ore", kind="loot", stack=20, value=5,
                        desc="Brown stone crusted green with malachite and blue with azurite, with specks of red "
                             "copper. It shows on the rocks not far from the old mine. Garrick buys it."),
@@ -326,9 +326,9 @@ ITEMS = {
     "topaz": dict(name="Topaz", plural="Topazes", kind="loot", stack=10, value=35,
                   desc="A cut stone, golden yellow."),
     "iron_bar": dict(name="Cast iron bar", plural="Cast iron bars", kind="stuff", stack=10, value=14,
-                     desc="A grey ingot of iron, smelted from ore with charcoal in the fire and cast in a sand "
-                          "mould. Forged with a hammer on the anvil at the camp, hot from the "
-                          "fire, it gives bodkin arrowheads or iron wire."),
+                     desc="A grey ingot of iron, smelted from ore with charcoal in the forge at the camp and "
+                          "cast in a sand mould. Forged with a hammer on the anvil, hot from the "
+                          "forge, it gives bodkin arrowheads or iron wire."),
     "bodkin": dict(name="Bodkin arrow", plural="Bodkin arrows", kind="ammo", stack=99, value=4,
                    desc="An arrow with a narrow steel point that goes through mail and plate where a broadhead "
                         "stops: it strikes harder at men in armour, and a shot at the head pierces a helmet "
@@ -702,6 +702,10 @@ HELMETS = ("bandit_brute", "orc", "orc_archer", "orc_brute")
 # an arrow it takes only `armor`; a shot that strikes a helmeted head pierces it `pierce` of the time (a
 # headshot: it kills, as an arrow to a bare head does)
 BODKIN = dict(damage=1.15, armor=0.30, pierce=0.30)
+# The forge at the camp: lit with `charcoal` lumps its coals glow `burn` seconds (a lump more on half-spent
+# coals adds half that again); the ranger works at it within `reach` metres; its light
+FORGE = dict(charcoal=2, burn=600.0, reach=2.8, light=2.4, light_radius=11.0)
+
 GEMS = ("ruby", "sapphire", "emerald", "amethyst", "topaz")
 # What the pick breaks out of the rocks. Per kind: the item it gives (count: from .. to), the model seen on
 # the rock (none: the item's own), how many rocks carry it and which (`where`: near_mine = the rocks nearest
@@ -1011,12 +1015,13 @@ RECIPES = dict(
     bodkin=dict(name="Bodkin arrow", needs=dict(iron_tip=1, wood=1, feather=1, resin=1), gives=("bodkin", 1),
                 where="craft", known=True),
     # iron: ore from the rocks smelted with charcoal and cast into a bar, the bar forged into bodkin points
-    iron_bar=dict(name="Cast iron bar", needs=dict(iron_ore=3, charcoal=2, fire=1), gives=("iron_bar", 1),
+    # (in the lit forge at the camp; then on the anvil beside it, with a hammer: "forge", "anvil" and
+    # "hammer" are not used up)
+    iron_bar=dict(name="Cast iron bar", needs=dict(iron_ore=3, charcoal=1, forge=1), gives=("iron_bar", 1),
                   where="craft", known=True),
-    # (forged at the anvil by the camp fire, with a hammer: "anvil" and "hammer" are not used up)
-    iron_tip=dict(name="Bodkin arrowheads", needs=dict(iron_bar=1, fire=1, anvil=1, hammer=1), gives=("iron_tip", 6),
+    iron_tip=dict(name="Bodkin arrowheads", needs=dict(iron_bar=1, forge=1, anvil=1, hammer=1), gives=("iron_tip", 6),
                   where="craft", known=True),
-    iron_wire=dict(name="Iron wire", needs=dict(iron_bar=1, fire=1, anvil=1, hammer=1), gives=("wire", 4),
+    iron_wire=dict(name="Iron wire", needs=dict(iron_bar=1, forge=1, anvil=1, hammer=1), gives=("wire", 4),
                    where="craft", known=True),
     # (Mira teaches these two when she is shown a blue moonshine)
     moon_draught=dict(name="Moonlight draught", needs=dict(moonshine=1, potion=1, water=1), gives=("moon_draught", 1),

@@ -1879,6 +1879,7 @@ BUILDERS = {
     "pick": lambda: build_from_file("pick", 0.02), "iron_ore": lambda: build_from_file("iron_ore", 0.05, (0.44, 0.22, 0.13, 1.0)),
     "iron_bar": lambda: build_from_file("iron_bar", 0.03),
     "hammer": lambda: build_from_file("hammer", 0.02), "anvil": lambda: build_from_file("anvil", 0.2),
+    "forge": lambda: build_from_file("forge", 0.4), "forge_coals": lambda: build_from_file("forge_coals", 0.2),
     **{k: (lambda k=k: build_from_file(k, 0.05)) for k in ("copper_ore", "tin_ore", "rock_salt", "vein_gold", "vein_silver")},
     **{g: (lambda g=g: build_from_file("gem_" + g, 0.01)) for g in ("ruby", "sapphire", "emerald", "amethyst", "topaz")},
     **{"crystals_" + g: (lambda g=g: build_from_file("crystals_" + g, 0.04))
