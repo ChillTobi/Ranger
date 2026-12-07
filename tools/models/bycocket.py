@@ -132,11 +132,16 @@ def cord():
 
 def feather():
     """A pheasant's tail feather: a long, narrow vane on its shaft, buff with dark chevron bars, a rusty
-    edge; the bare quill tucked in under the cord at the right side, a little behind."""
-    th = math.radians(112.0)
-    root = Vector((RX * 1.06 * math.sin(th), RY * 1.06 * math.cos(th), 0.020))
-    d0 = Vector((0.30, -0.70, 0.65)).normalized()           # out, back and up
-    face = Vector((1.0, 0.25, -0.15)).normalized()          # the flat of it turned outwards
+    edge; the bare quill tucked in under the cord at the right side, a little behind, inside the upturned
+    brim."""
+    th = math.radians(108.0)
+    root = Vector((RX * 1.03 * math.sin(th), RY * 1.03 * math.cos(th), 0.012))
+    out = Vector((math.sin(th) * RY, math.cos(th) * RX, 0.0)).normalized()
+    along = Vector((math.cos(th), -math.sin(th), 0.0))     # round the crown, towards the back
+    # inside the upturned brim: up along the crown and towards the back, leaning out no more than the
+    # brim does, so that it shows only above the brim's edge
+    d0 = (Vector((0.0, 0.0, 0.80)) + along * 0.52 + out * 0.20).normalized()
+    face = out.copy()                                       # the flat of it lies against the crown
     face = (face - d0 * face.dot(d0)).normalized()
     L = 0.30
     K, A = 64, 7
@@ -229,7 +234,7 @@ def preview(folder, ob):
     sc.collection.objects.link(cam)
     sc.camera = cam
     aim = Vector((0.0, 0.0, 0.09))
-    for label, pos in (("side", (0.95, 0.15, 0.30)), ("front", (0.45, 0.75, 0.35)), ("back", (-0.5, -0.75, 0.40))):
+    for label, pos in (("side", (0.95, 0.15, 0.30)), ("front", (0.45, 0.75, 0.35)), ("back", (0.55, -0.65, 0.30))):
         cam.location = pos
         cam.rotation_euler = (aim - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
         sc.render.filepath = os.path.join(folder, "bycocket_%s.png" % label)
