@@ -28,7 +28,7 @@ import kit  # noqa: E402
 from knife import noise  # noqa: E402
 
 from game.figure import MAT  # noqa: E402
-from game.items import BOW_BRACE, BOW_JOINTS, BOW_TIP_Z, _bow_limb_y  # noqa: E402
+from game.items import BOW_BRACE, BOW_JOINTS, BOW_NOCK_Z, BOW_TIP_Z, _bow_limb_y  # noqa: E402
 
 OUT = os.path.join(kit.ROOT, "models", "bow.glb")
 GRIP = 0.062                    # the leather grip: half its length
@@ -162,7 +162,7 @@ def build():
         lp.scale = (hx * k + 0.0008, hy * k * 1.0 + 0.0008, hx * k + 0.0008)
         parts.append(tagged(kit._join([lp], "loop"), STRING))
     sv = []
-    for z in [-0.030 + 0.060 * i / 30 for i in range(31)]:
+    for z in [BOW_NOCK_Z - 0.030 + 0.060 * i / 30 for i in range(31)]:     # (round the nocking point)
         c = Vector((0.0, ys, z))
         sv.append([c + Vector((0.0034 * math.cos(k / sec * math.tau), 0.0034 * math.sin(k / sec * math.tau), 0.0))
                    for k in range(sec)])
@@ -224,8 +224,8 @@ def paint(ob):
 
 def rig(ob):
     """The bow's joints, and its weights as build_bow gives them: the stave from the grip into the upper or
-    the lower limb (fully the limb beyond 0.16 from the middle), the string's middle with the nock and its
-    ends with the limbs."""
+    the lower limb (fully the limb beyond 0.16 from the middle), the string with the nock, less and less
+    towards its ends, which go with the limbs."""
     arm = bpy.data.armatures.new("BowRig")
     rg = bpy.data.objects.new("BowRig", arm)
     bpy.context.scene.collection.objects.link(rg)
@@ -248,9 +248,16 @@ def rig(ob):
         r = int(round(reg[v.index].value))
         limb = "upper" if z >= 0.0 else "lower"
         if r in (STRING, SERVING, CORD, CORD_SERVING):
-            # (the string's middle goes back with the nock; the rest of it, and the loops, with the limbs)
-            j = "nock" if abs(z) < 0.1 and v.co.y < -BOW_BRACE + 0.01 else limb
-            g[j].add([v.index], 1.0, "REPLACE")
+            # (drawn, the string runs straight from each tip to the nock, a V: so the nock's share falls off
+            # evenly from the middle to the tips; the loops round the tips go with the limbs)
+            on_string = v.co.y < -BOW_BRACE + 0.01 and abs(z) < BOW_TIP_Z - 0.02
+            # (the V's point is where the arrow is nocked, at the height of the rest above the grip)
+            reach = (BOW_TIP_Z - 0.012) - BOW_NOCK_Z if z >= BOW_NOCK_Z else (BOW_TIP_Z - 0.012) + BOW_NOCK_Z
+            w = max(0.0, 1.0 - abs(z - BOW_NOCK_Z) / reach) if on_string else 0.0
+            if w > 0.0:
+                g["nock"].add([v.index], w, "REPLACE")
+            if w < 1.0:
+                g[limb].add([v.index], 1.0 - w, "REPLACE")
         else:
             w = min(1.0, max(0.0, (abs(z) - 0.06) / 0.10))
             if w > 0.0:
@@ -331,7 +338,7 @@ def build_cord():
         parts.append(tagged(kit._join([lp], "loop"), CORD))
     sv = []
     for i in range(31):
-        z = -0.034 + 0.068 * i / 30
+        z = BOW_NOCK_Z - 0.034 + 0.068 * i / 30
         c = Vector((0.0, ys, z))
         sv.append([c + Vector((0.0046 * math.cos(k / sec * math.tau), 0.0046 * math.sin(k / sec * math.tau), 0.0))
                    for k in range(sec)])

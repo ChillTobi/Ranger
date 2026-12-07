@@ -583,6 +583,107 @@ def sizzle(rng, i):
     return out
 
 
+def glass_break(rng, i):
+    """A bottle shattering: a sharp crack, then the bright tinkle of shards falling."""
+    n = secs(0.9)
+    t = times(n)
+    out = hiss(rng, n, 2000.0, 11000.0, -1.0) * strike(n, 0.02, 0.0004) * 1.6
+    out += ring(rng, n, (2900.0 + 100.0 * i, 4300.0, 6100.0, 7900.0), (0.05, 0.035, 0.025, 0.02), (0.5, 0.4, 0.3, 0.25))
+    for k in range(14):
+        at = rng.uniform(0.04, 0.6)
+        m = secs(0.06)
+        f = rng.uniform(3500.0, 9000.0)
+        put(out, ring(rng, m, (f, f * 1.47), (0.012, 0.008), (1.0, 0.5)), at, rng.uniform(0.15, 0.45) * (1.0 - at))
+    out += hiss(rng, n, 200.0, 1500.0) * strike(n, 0.04) * 0.5
+    return out
+
+
+def ignite(rng, i):
+    """Oil catching fire: a soft, deep whoomp, and the roar of the flames rising out of it."""
+    n = secs(1.3)
+    t = times(n)
+    u = np.arange(n) / n
+    whoomp = hiss(rng, n, 50.0, 400.0) * (1.0 - np.exp(-t / 0.03)) * np.exp(-t / 0.25) * 1.4
+    roar = hiss(rng, n, 300.0, 3500.0, -2.0) * swell(n, 0.25, 1.2) * 0.6
+    roar *= 0.7 + 0.3 * hiss(rng, n, 5.0, 25.0)
+    return (whoomp + roar) * _edge((1.0 - u) / 0.4)
+
+
+def scream(rng, i):
+    """Someone burning: a long, raw cry of pain, breaking at its height, then another, shorter."""
+    out = np.zeros(secs(1.9))
+    at = 0.0
+    for k, (dur, top) in enumerate(((rng.uniform(0.75, 1.0), 1.0), (rng.uniform(0.4, 0.6), 0.85))):
+        n = secs(dur)
+        u = np.arange(n) / n
+        f0 = rng.uniform(300.0, 360.0) * top
+        f = f0 * (0.8 + 0.45 * np.sin(np.pi * np.minimum(1.0, u * 1.4)) ** 0.7)
+        f *= 1.0 + 0.04 * np.sin(TAU * 7.0 * times(n)) + 0.03 * _wander(rng, n, 30.0, 1.0)
+        src = _folds(f, 0.45)
+        src = src * (1.0 - 0.35 * (np.floor(np.cumsum(f) / SR) % 2.0))          # the voice breaks, rough
+        src += hiss(rng, n, 800.0, 6000.0, -2.0) * rms(src) * 0.45
+        v = _tract(src, [(850.0, 110.0), (1250.0, 140.0), (2900.0, 220.0), (3800.0, 300.0)])
+        env = _edge(u / 0.08) * _edge((1.0 - u) / 0.35)
+        put(out, v * env, at, 1.0 - 0.2 * k)
+        at += dur + rng.uniform(0.08, 0.18)
+    return far(rng, out[:secs(at)], 0.18, 0.5)
+
+
+def firework(rng, i):
+    """A fireworks rocket bursting high up: a hard, round bang, its echo rolling off the hills, and after it
+    the crackle of the stars."""
+    n = secs(3.4)
+    t = times(n)
+    out = hiss(rng, n, 40.0, 300.0) * strike(n, 0.22, 0.002) * 2.0
+    out += np.sin(TAU * np.cumsum(np.full(n, 58.0) * (0.8 + 0.2 * np.exp(-t / 0.2))) / SR) * np.exp(-t / 0.18) * 1.2
+    out += hiss(rng, n, 400.0, 4000.0) * strike(n, 0.05, 0.0006) * 1.4
+    out += hiss(rng, n, 30.0, 160.0) * swell(n, 0.10, 1.5) * np.exp(-t / 0.7) * 0.7          # the echo
+    crackle = hiss(rng, n, 1500.0, 9000.0, -1.0) * grains(rng, n, 70 + 10 * i, 1.15, 2.6, 0.0015, 0.006)
+    crackle += hiss(rng, n, 300.0, 2500.0) * grains(rng, n, 25, 1.2, 2.4, 0.004, 0.012) * 0.6
+    out += crackle * 0.45
+    return out
+
+
+def rocket_launch(rng, i):
+    """A rocket going up: a rushing hiss that rises in pitch, and a thin whistle in it, fading as it climbs
+    away."""
+    n = secs(2.8)
+    t = times(n)
+    u = np.arange(n) / n
+    env = (1.0 - np.exp(-t / 0.03)) * np.exp(-t / 0.9)
+    low = hiss(rng, n, 300.0, 2500.0, -1.0)
+    high = hiss(rng, n, 1800.0, 9000.0, -1.0)
+    rush = low * (1.0 - u) + high * u
+    rush *= 0.75 + 0.25 * hiss(rng, n, 4.0, 30.0)                   # it sputters
+    whistle = glide(1500.0 + 150.0 * i, 2600.0 + 200.0 * i, n, 0.7) * 0.18 * swell(n, 0.25)
+    return (rush + whistle) * env
+
+
+def rocket_fuse(rng, i):
+    """A fuse burning down: spitting, crackling, hissing."""
+    n = secs(2.6)
+    u = np.arange(n) / n
+    flick = np.clip(0.6 + 0.35 * hiss(rng, n, 3.0, 25.0), 0.0, 1.4)
+    out = hiss(rng, n, 2500.0, 10000.0, -1.0) * flick * _edge(u / 0.03) * _edge((1.0 - u) / 0.05) * 0.7
+    out += hiss(rng, n, 1500.0, 7000.0) * grains(rng, n, 60, 0.0, 2.55, 0.001, 0.004)
+    return out
+
+
+def blast(rng, i):
+    """A powder bomb going off: a hard crack, a deep boom that rolls on, and earth and stones pattering
+    down after it."""
+    n = secs(2.6)
+    t = times(n)
+    out = hiss(rng, n, 30.0, 220.0) * strike(n, 0.38, 0.003) * 2.2
+    out += np.sin(TAU * np.cumsum(np.full(n, 46.0) * (0.75 + 0.25 * np.exp(-t / 0.3))) / SR) * np.exp(-t / 0.28) * 1.4
+    out += hiss(rng, n, 200.0, 2400.0) * strike(n, 0.09, 0.0008) * 1.6
+    out += hiss(rng, n, 1800.0, 9000.0) * strike(n, 0.018, 0.0003) * 1.2           # the crack
+    roll = hiss(rng, n, 25.0, 140.0) * swell(n, 0.12, 1.5) * np.exp(-t / 0.9) * 0.9   # it rolls round the hills
+    out += roll
+    out += hiss(rng, n, 900.0, 5000.0, -2.0) * grains(rng, n, 40, 0.25, 1.5, 0.004, 0.014) * 0.22
+    return out
+
+
 def whet(rng, i):
     """A stone drawn along a blade, three times."""
     n = secs(1.5)
@@ -774,12 +875,20 @@ def _hoot(f0, f1, dur, rise=0.2, fall=0.45, harm=(0.25, 0.08), trem=0.0):
 
 
 def cuckoo(rng, i):
-    out = np.zeros(secs(2.6))
+    """The cuckoo's 'cu-coo': two soft, hollow notes, a third apart, each swelling in gently and sliding a
+    little down at its end; nearly pure, with a breath of air on them (the user's wish: the old one, two flat
+    tones with overtones that came on at once, sounded like a horn's honk)."""
+    out = np.zeros(secs(2.8))
     at = 0.03
-    for _ in range(2):
-        put(out, _hoot(667.0, 667.0, 0.20), at)
-        put(out, _hoot(545.0, 545.0, 0.27), at + 0.34, 0.9)
-        at += 1.15
+    f = rng.uniform(640.0, 690.0)
+    for k in range(2):
+        cu = _hoot(f, f * 0.95, 0.17, 0.45, 0.5, (0.05, 0.0))
+        coo = _hoot(f * 0.80, f * 0.74, 0.30, 0.35, 0.6, (0.05, 0.0))
+        for part in (cu, coo):
+            part += hiss(rng, len(part), f * 0.7, f * 1.5) * 0.04 * np.abs(part)
+        put(out, cu, at, 0.85)
+        put(out, coo, at + 0.27, 0.9)
+        at += 1.05 + rng.uniform(-0.05, 0.08)
     return far(rng, out[:secs(at)], 0.3, 0.7)
 
 
@@ -794,14 +903,285 @@ def woodpecker(rng, i):
     return far(rng, out[:secs(at + 0.05)], 0.35, 0.7)
 
 
+def _owl_hoot(rng, f0, f1, dur, quaver=0.0, rise=0.3, fall=0.5):
+    """One hoot of a tawny owl: a hollow, breathy tone, swelling in; quaver: the pitch and the strength
+    shake, as at the end of its song."""
+    n = secs(dur)
+    u = np.arange(n) / n
+    t = times(n)
+    f = (f0 + (f1 - f0) * u) * (1.0 + quaver * 0.035 * np.sin(TAU * 9.0 * t) * u)
+    ph = TAU * np.cumsum(f) / SR
+    tone = np.sin(ph) + 0.12 * np.sin(2.0 * ph) + 0.03 * np.sin(3.0 * ph)
+    env = _edge(u / rise) * _edge((1.0 - u) / fall) * (1.0 + quaver * 0.35 * np.sin(TAU * 9.0 * t) * u)
+    air = hiss(rng, n, f0 * 0.6, f0 * 2.4) * 0.10
+    return (tone + air) * env
+
+
+def _kewick(rng):
+    """The female tawny owl's 'ke-wick': sharp, hoarse, rising."""
+    n = secs(0.34)
+    u = np.arange(n) / n
+    out = np.zeros(n)
+    for at, d, f0, f1, g in ((0.0, 0.07, 1500.0, 1650.0, 0.6), (0.11, 0.2, 1350.0, 1850.0, 1.0)):
+        m = secs(d)
+        call = _harsh(f0, d, ((1700.0, 1.0, 0.5), (3200.0, 0.4, 0.4)), rasp=0.35, rasp_rate=120.0,
+                      bend=(f1 - f0) / f0, attack=0.1, release=0.5)
+        put(out, call, at, g)
+    return out
+
+
 def owl(rng, i):
-    out = np.zeros(secs(1.9))
-    f = rng.uniform(325.0, 360.0)
-    put(out, _hoot(f, f * 0.98, 0.30, 0.22, 0.35, (0.18, 0.05)), 0.03)
-    put(out, _hoot(f, f, 0.11, 0.3, 0.4, (0.18, 0.05)), 0.75, 0.8)
-    put(out, _hoot(f, f, 0.11, 0.3, 0.4, (0.18, 0.05)), 0.93, 0.8)
-    put(out, _hoot(f * 1.01, f * 0.93, 0.62, 0.18, 0.4, (0.18, 0.05), 0.12), 1.15)
-    return far(rng, out, 0.3, 0.8)
+    """A tawny owl in the night (the user's wish: something one hears and knows): the male's long
+    'hoooo', a pause, a short 'hu' and the quavering 'hu-hu-hoooo'; or the female's sharp 'ke-wick'; or
+    the two answering each other."""
+    out = np.zeros(secs(4.6))
+    f = rng.uniform(380.0, 420.0)
+    at = 0.03
+    if i % 3 in (0, 2):
+        put(out, _owl_hoot(rng, f, f * 0.97, 0.55, 0.0, 0.25, 0.45), at)
+        at += 0.55 + rng.uniform(0.9, 1.3)
+        put(out, _owl_hoot(rng, f * 1.02, f, 0.12, 0.0, 0.3, 0.5), at, 0.7)
+        at += 0.20
+        for k in range(3):
+            put(out, _owl_hoot(rng, f * 1.03, f * 1.0, 0.08, 0.0, 0.3, 0.5), at, 0.6)
+            at += 0.13
+        put(out, _owl_hoot(rng, f * 1.04, f * 0.95, 0.85, 1.0, 0.15, 0.4), at)
+        at += 0.85
+        if i % 3 == 2:
+            at += 0.4
+            put(out, _kewick(rng), at, 0.55)
+            at += 0.34
+    else:
+        put(out, _kewick(rng), at)
+        at += 0.34 + rng.uniform(0.8, 1.2)
+        put(out, _kewick(rng), at, 0.85)
+        at += 0.34
+    return far(rng, out[:secs(at + 0.05)], 0.35, 0.9)
+
+
+# ====================================================================== raven, pigeon, falcon
+def _harsh(f, dur, formants, rasp=0.0, rasp_rate=70.0, bend=0.0, attack=0.04, release=0.4):
+    """A rough, buzzy call: a tone rich in overtones, coloured by a few broad humps (the throat), with
+    an optional rattle on it. f may glide by `bend` (a fraction) over the call."""
+    n = secs(dur)
+    u = np.arange(n) / n
+    fr = f * (1.0 + bend * (np.sin(np.pi * u) - 0.5))
+    ph = TAU * np.cumsum(fr) / SR
+    tone = np.zeros(n)
+    for h in range(1, int(min(40, 6000.0 / f)) + 1):
+        fh = f * h
+        g = sum(a * math.exp(-0.5 * (math.log2(fh / fc) / w) ** 2) for fc, a, w in formants) + 0.03
+        tone += g / h ** 0.35 * np.sin(h * ph + 0.9 * h)
+    if rasp:
+        tone *= 1.0 - rasp + rasp * (0.5 + 0.5 * np.sin(TAU * rasp_rate * times(n))) ** 2
+    env = np.minimum(1.0, u / attack) * np.clip((1.0 - u) / release, 0.0, 1.0) ** 0.8
+    return tone * env
+
+
+def croak(rng, i):
+    """The raven: one to three deep, hollow 'krok's."""
+    out = np.zeros(secs(1.8))
+    at = 0.02
+    f = rng.uniform(260.0, 320.0)
+    for k in range(int(rng.integers(1, 4))):
+        d = rng.uniform(0.22, 0.32)
+        call = _harsh(f * (1.0 - 0.04 * k), d, ((900.0, 1.0, 0.45), (1600.0, 0.6, 0.35), (2600.0, 0.2, 0.3)),
+                      rasp=0.55, rasp_rate=rng.uniform(55.0, 75.0), bend=0.12, attack=0.12)
+        call += hiss(rng, len(call), 600.0, 3000.0, -3.0) * 0.08 * np.max(np.abs(call))
+        put(out, call, at, 1.0 - 0.1 * k)
+        at += d + rng.uniform(0.18, 0.35)
+    return far(rng, out[:secs(at + 0.05)], 0.28, 0.7)
+
+
+def _raven_call(rng, f, dur, kind="kraa"):
+    """One call of a raven (the user's wish: the old one was a plain buzz). A raven's voice is hoarse: its
+    pulses come unevenly, every other one weaker (that roughness is what makes it a croak), with breath
+    rushing through, and it rings in a long throat. kind: "kraa" (open, the pitch rising and falling
+    away), "kronk" (deep, short, pressed), "rrok" (deep and rolling: the voice rattles)."""
+    n = secs(dur)
+    u = np.arange(n) / n
+    if kind == "kraa":
+        contour = 1.0 + 0.10 * np.sin(np.pi * np.clip(u / 0.5, 0.0, 1.0)) - 0.16 * _edge((u - 0.5) / 0.5)
+        open_part, rough, breath = 0.42, 0.45, 0.30
+        throat = [(700.0, 170.0), (1320.0, 210.0), (2250.0, 260.0), (3350.0, 340.0)]
+    else:
+        contour = 1.05 - 0.12 * u
+        open_part, rough, breath = 0.30, 0.60, 0.22
+        throat = [(540.0, 140.0), (1080.0, 180.0), (2050.0, 240.0), (3000.0, 320.0)]
+    fr = f * contour * _wander(rng, n, 30.0, 0.035)
+    src = _folds(fr, open_part)
+    cyc = np.floor(np.cumsum(fr) / SR) % 2.0                # every other pulse weaker: the hoarseness
+    src = src * (1.0 - rough * cyc)
+    src += hiss(rng, n, 500.0, 5000.0, -3.0) * rms(src) * breath
+    voice = _tract(src, throat)
+    env = np.minimum(1.0, u / 0.05) * np.clip((1.0 - u) / 0.3, 0.0, 1.0) ** 0.7
+    if kind == "rrok":
+        env = env * (0.5 + 0.5 * np.abs(np.sin(TAU * 14.0 * times(n))))     # the rattle
+    return voice * env
+
+
+def _raven_tok(rng):
+    """The raven's knock: a hollow 'tok', like a stick on a hollow log."""
+    n = secs(0.07)
+    out = ring(rng, n, (1150.0, 1900.0, 2900.0), (0.011, 0.007, 0.004), (1.0, 0.55, 0.3))
+    out += hiss(rng, n, 900.0, 4000.0) * strike(n, 0.004) * 0.35
+    return out
+
+
+def croak(rng, i):
+    """The raven: a few hoarse 'kraa's falling away, a deep 'kronk' or two, a 'kraa' and a rolling 'rrok',
+    or its knocking 'tok-tok-tok' and a 'kronk' after it (one take each)."""
+    out = np.zeros(secs(2.4))
+    at = 0.02
+    f = rng.uniform(420.0, 500.0)
+    if i % 4 == 0:
+        for k in range(int(rng.integers(2, 5))):
+            d = rng.uniform(0.30, 0.42)
+            put(out, _raven_call(rng, f * (1.0 - 0.035 * k), d, "kraa"), at, 1.0 - 0.08 * k)
+            at += d + rng.uniform(0.22, 0.36)
+    elif i % 4 == 1:
+        for k in range(int(rng.integers(1, 3))):
+            d = rng.uniform(0.18, 0.25)
+            put(out, _raven_call(rng, f * 0.72, d, "kronk"), at)
+            at += d + rng.uniform(0.25, 0.4)
+    elif i % 4 == 2:
+        d = rng.uniform(0.32, 0.40)
+        put(out, _raven_call(rng, f, d, "kraa"), at)
+        at += d + 0.3
+        d = rng.uniform(0.38, 0.5)
+        put(out, _raven_call(rng, f * 0.68, d, "rrok"), at, 0.9)
+        at += d
+    else:
+        for k in range(int(rng.integers(3, 5))):
+            put(out, _raven_tok(rng), at, 0.8)
+            at += rng.uniform(0.11, 0.15)
+        at += 0.2
+        d = rng.uniform(0.2, 0.26)
+        put(out, _raven_call(rng, f * 0.74, d, "kronk"), at)
+        at += d
+    return far(rng, out[:secs(at + 0.05)], 0.3, 0.8)
+
+
+def grunt(rng, i):
+    """A wild pig rooting about: a few short, rough, nasal grunts through the snout (the user's wish)."""
+    out = np.zeros(secs(1.4))
+    at = 0.02
+    f = rng.uniform(95.0, 130.0)
+    for k in range(int(rng.integers(2, 5))):
+        d = rng.uniform(0.11, 0.2)
+        n = secs(d)
+        u = np.arange(n) / n
+        fr = f * (1.08 - 0.15 * u) * _wander(rng, n, 25.0, 0.05)
+        src = _folds(fr, 0.35)
+        src = src * (1.0 - 0.6 * (np.floor(np.cumsum(fr) / SR) % 2.0))         # rough
+        src += hiss(rng, n, 300.0, 3500.0, -3.0) * rms(src) * 0.6                # breath through the snout
+        v = _tract(src, [(420.0, 130.0), (1050.0, 200.0), (2300.0, 300.0)])
+        env = np.minimum(1.0, u / 0.12) * np.clip((1.0 - u) / 0.45, 0.0, 1.0)
+        env = env * (0.65 + 0.35 * np.abs(np.sin(TAU * 22.0 * times(n))))      # the rattle in it
+        put(out, v * env, at, 1.0 - 0.1 * k)
+        at += d + rng.uniform(0.08, 0.22)
+    return out[:secs(at + 0.03)]
+
+
+def pig_snore(rng, i):
+    """A wild pig asleep (the user's wish): a slow, rattling snore through the snout as it breathes in,
+    and a soft puff of air as it breathes out."""
+    n_in = secs(rng.uniform(0.8, 1.05))
+    u = np.arange(n_in) / n_in
+    f = rng.uniform(62.0, 78.0) * (1.0 + 0.08 * np.sin(np.pi * u)) * _wander(rng, n_in, 8.0, 0.04)
+    src = _folds(f, 0.3)
+    src = src * (1.0 - 0.5 * (np.floor(np.cumsum(f) / SR) % 2.0))
+    src += hiss(rng, n_in, 200.0, 3000.0, -4.0) * rms(src) * 0.9
+    snore = _tract(src, [(380.0, 120.0), (900.0, 180.0), (2100.0, 260.0)])
+    snore *= swell(n_in, 0.55, 1.2) * (0.55 + 0.45 * np.abs(np.sin(TAU * 31.0 * times(n_in))))
+    n_out = secs(0.7)
+    puff = _tract(hiss(rng, n_out, 150.0, 2200.0, -4.0), [(420.0, 200.0), (1100.0, 300.0)]) * swell(n_out, 0.25, 1.5)
+    out = np.zeros(n_in + secs(0.12) + n_out)
+    put(out, snore, 0.0)
+    put(out, puff * rms(snore) / rms(puff) * 0.45, n_in / SR + 0.12)
+    return out
+
+
+def snort(rng, i):
+    """A wild pig that bolts: one hard blow of air through the snout, fluttering."""
+    n = secs(0.32)
+    u = np.arange(n) / n
+    x = hiss(rng, n, 250.0, 3200.0, -2.0)
+    x = _tract(x, [(500.0, 180.0), (1300.0, 260.0)])
+    env = (1.0 - np.exp(-times(n) / 0.006)) * np.exp(-times(n) / 0.11)
+    return x * env * (0.7 + 0.3 * np.sin(TAU * 38.0 * times(n)))
+
+
+def hoof(rng, i):
+    """A running deer, goat or pig: two hooves striking the forest floor close together, a sharp knock
+    of horn on earth, and the leaves flying (not a man's boot: the old sound was that, pitched down, and
+    from far off it was a dull thump nobody could place)."""
+    n = secs(0.22)
+    out = np.zeros(n)
+    for at, g in ((0.0, 1.0), (rng.uniform(0.035, 0.06), 0.75)):
+        m = secs(0.08)
+        knock = ring(rng, m, (rng.uniform(420.0, 520.0), rng.uniform(900.0, 1100.0)), (0.008, 0.005), (1.0, 0.5))
+        knock += _press(rng, m, 120.0, 1600.0, 0.0015, 0.014) * 0.8
+        put(out, knock, at, g)
+    out += _crunch(rng, n, int(rng.integers(8, 13)), 0.0, 0.1, 900.0, 7000.0) * 0.4
+    return out
+
+
+def paw(rng, i):
+    """The bear walking: a heavy, soft pad on the ground and the litter under it."""
+    n = secs(0.3)
+    out = _press(rng, n, 60.0, 600.0, 0.008, 0.05) * 0.8
+    out += _crunch(rng, n, int(rng.integers(6, 10)), 0.01, 0.12, 700.0, 5000.0) * 0.3
+    return out
+
+
+def coo(rng, i):
+    """A pigeon: a soft, throaty 'hoo-roo-coo', swelling in the middle."""
+    out = np.zeros(secs(1.6))
+    f = rng.uniform(320.0, 360.0)
+    at = 0.02
+    for d, rise, fall, g in ((0.16, 1.00, 1.04, 0.6), (0.42, 1.06, 0.92, 1.0), (0.22, 0.95, 0.90, 0.7)):
+        n = secs(d)
+        u = np.arange(n) / n
+        ph = TAU * np.cumsum(f * (rise + (fall - rise) * u)) / SR
+        tone = np.sin(ph) + 0.35 * np.sin(2.0 * ph) + 0.1 * np.sin(3.0 * ph)
+        tone *= 0.8 + 0.2 * np.sin(TAU * 32.0 * times(n))           # the purr in the throat
+        put(out, tone * np.sin(np.pi * u) ** 0.8, at, g)
+        at += d + 0.04
+    return far(rng, out[:secs(at + 0.05)], 0.14, 0.4)
+
+
+def kak(rng, i):
+    """The peregrine: a harsh, rapid 'kek-kek-kek-kek'."""
+    out = np.zeros(secs(1.6))
+    at = 0.02
+    f = rng.uniform(1500.0, 1750.0)
+    count = int(rng.integers(5, 10))
+    for k in range(count):
+        d = 0.075
+        call = _harsh(f * (1.0 + 0.02 * math.sin(k)), d, ((2200.0, 1.0, 0.4), (3600.0, 0.5, 0.3)),
+                      rasp=0.4, rasp_rate=180.0, bend=0.15, attack=0.15, release=0.5)
+        put(out, call, at, 0.85 + 0.15 * math.sin(k * 0.7))
+        at += d + rng.uniform(0.045, 0.06)
+    return far(rng, out[:secs(at + 0.03)], 0.3, 0.8)
+
+
+def spell(rng, i):
+    """Selene's spell: a shimmer of high, bell-like tones rising out of a soft rush of air."""
+    n = secs(2.0)
+    t = times(n)
+    out = hiss(rng, n, 1500.0, 9000.0, -2.0) * 0.10 * swell(n, 0.35, 1.2)
+    base = rng.uniform(620.0, 700.0)
+    for k, ratio in enumerate((1.0, 1.5, 2.0, 2.52, 3.0, 4.0)):
+        at = 0.08 + 0.13 * k
+        m = n - secs(at)
+        u = times(m)
+        f = base * ratio * (1.0 + 0.04 * u)
+        ph = TAU * np.cumsum(f) / SR
+        tone = (np.sin(ph) + 0.3 * np.sin(2.76 * ph)) * (1.0 - np.exp(-u / 0.01)) * np.exp(-u / 0.55)
+        tone *= 1.0 + 0.3 * np.sin(TAU * 6.0 * u + k)
+        put(out, tone, at, 0.42 / (1.0 + 0.25 * k))
+    return far(rng, out, 0.35, 1.0)
 
 
 def owl_deep(rng, i):
@@ -1378,13 +1758,18 @@ SOUNDS = (
     ("arrow_stone", 2, arrow_stone, False), ("arrow_flesh", 2, arrow_flesh, False),
     ("splash", 2, splash, False), ("pickup", 3, pickup, False), ("coins", 2, coins, False), ("eat", 2, eat, False),
     ("drink", 1, drink, False), ("chest", 1, chest, False), ("sizzle", 1, sizzle, False),
+    ("blast", 2, blast, False),
+    ("glass_break", 3, glass_break, False), ("ignite", 2, ignite, False), ("scream", 4, scream, False),
+    ("firework", 3, firework, False), ("rocket_launch", 2, rocket_launch, False), ("rocket_fuse", 2, rocket_fuse, False),
     ("whet", 1, whet, False),
     ("ui_click", 1, ui_click, False), ("ui_open", 2, ui_open, False), ("drum", 1, drum, False),
     ("lute_intro", 1, lute_intro, False), ("lute_win", 1, lute_win, False), ("flute", 3, flute, False),
     ("bird_tit", 3, bird_tit, False), ("bird_finch", 3, bird_finch, False), ("bird_black", 4, bird_black, False),
     ("bird_warble", 3, bird_warble, False), ("cuckoo", 1, cuckoo, False), ("woodpecker", 2, woodpecker, False),
-    ("owl", 2, owl, False), ("owl_deep", 2, owl_deep, False), ("owl_kewick", 2, owl_kewick, False), ("owl_tawny", 2, owl_tawny, False),
-    ("owl_little", 2, owl_little, False),
+    ("owl", 3, owl, False), ("owl_deep", 2, owl_deep, False), ("owl_kewick", 2, owl_kewick, False),
+    ("owl_tawny", 2, owl_tawny, False), ("owl_little", 2, owl_little, False),
+    ("croak", 4, croak, False), ("hoof", 3, hoof, False), ("paw", 3, paw, False), ("grunt", 4, grunt, False), ("snort", 2, snort, False), ("pig_snore", 3, pig_snore, False), ("coo", 3, coo, False), ("kak", 2, kak, False),
+    ("spell", 2, spell, False),
     ("growl", 2, growl, False), ("eagle", 2, eagle, False), ("howl", 3, howl, False),
     ("wolf_growl", 3, wolf_growl, False), ("wolf_snarl", 2, wolf_snarl, False),
     ("quack", 3, quack, False), ("flutter", 2, flutter, False), ("song", 3, song, False), ("snore", 3, snore, False),

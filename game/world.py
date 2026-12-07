@@ -115,6 +115,7 @@ class World:
         blanket = make_item(gfx, "blanket_flat", self.root)
         blanket.setPos(bx, by, bz + 0.035)
         blanket.setH(byaw + 180.0)
+        self.stranger_blanket = blanket             # (the ranger may take it: then the fur lies bare)
         veg.colliders.extend(f.collider for f in self.fires)
         (ax, ay, az), (bx, by, bz) = lm.cave_dark
         gfx.set_input("u_cave_a", LVecBase4f(ax, ay, az, 6.6))
@@ -125,6 +126,11 @@ class World:
         # the orcs keep a fire at their place on the pass
         ofx, ofy, ofz = lm.orc_fire
         self.orc_fire = Fire(gfx, self.root, ofx, ofy, ofz, light=0, radius=8.5, seed=7, size=0.9)
+        # the hot rocks south of the glacier trail, where sulfur grows round steaming vents
+        from .vents import Vents, vent_mouths
+        self.vents = Vents(gfx, ter, self.root)
+        veg.colliders.extend(self.vents.colliders)
+        self.vent_mouths = vent_mouths(ter)
         self.fires.append(self.orc_fire)
         veg.colliders.append(self.orc_fire.collider)
         ux, uy = ter.cave["dir"]
@@ -188,6 +194,15 @@ class World:
         self.farm_fire.hang_pot("camp")
         self.fires.append(self.farm_fire)
         veg.colliders.append(self.farm_fire.collider)
+        # Selene's glade in the western wood: her fire with the cauldron over it, candles, her potions
+        from .selene import Glade
+        self.glade = Glade(gfx, ter, self.root)
+        veg.colliders.extend(self.glade.colliders)
+        wx, wy = cfg.WITCH_POS
+        self.witch_fire = Fire(gfx, self.root, wx, wy, ter.height(wx, wy), light=0, radius=8.0, seed=13, size=0.8)
+        self.witch_fire.hang_pot("camp")
+        self.fires.append(self.witch_fire)
+        veg.colliders.append(self.witch_fire.collider)
         # what lies beyond the far meadow is drawn only while the eye is not far away in the west
         holder = self.beyond_holder = self.root.attachNewNode("beyond")
         veg.grain_root.reparentTo(holder)

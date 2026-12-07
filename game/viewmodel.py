@@ -11,7 +11,7 @@ from panda3d.core import (BitMask32, ColorBlendAttrib, NodePath, TransparencyAtt
                           LMatrix3f, LMatrix4f, LPoint3f, LQuaternionf, LVecBase3f, LVector3f,
                           OmniBoundingVolume, composeMatrix)
 
-from .items import ARROW_LENGTH, BowModel, ROD_LENGTH, bow_nock_y, make_item
+from .items import ARROW_LENGTH, BOMB_FUSE, LAUNCHER_AXIS_Z, LAUNCHER_MUZZLE, ROCKET_FUSE, FIREBOMB_RAG, BOW_NOCK_Z, BowModel, CrossbowModel, ROD_LENGTH, bow_nock_y, make_item
 from . import config as cfg
 from .mathutil import clamp, damp, ease_in, ease_in_out, ease_out, mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_translate, smoothstep
 from .meshgen import Mesh, card, ellipsoid, flame_cards, tube
@@ -336,10 +336,31 @@ GRIP_R = LMatrix4f(0, 0, 1, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0.004, 0.064, -0.031, 1
 # the bowl opens to where the thumb points, the stem runs back past the heel of the hand to the mouth
 PIPE_AT = (-0.030, 0.095, -0.036)       # where the bowl sits, in the hand's frame
 PIPE_CURL = 0.60                        # how far the fingers close round it
+# the bomb lies in the hand: its pot on the fingers, a little forward of the grip, the fuse up
+GRIP_BOMB = LMatrix4f.scaleMat(0.72) * LMatrix4f.translateMat(0.0, 0.030, 0.022) * GRIP_R
 GRIP_PIPE = LMatrix4f(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, PIPE_AT[0], PIPE_AT[1], PIPE_AT[2], 1)
-# (the hand holds the bow a little below its middle, so that the arrow lies on top of the fist)
-GRIP_L_BOW = LMatrix4f(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0.044, 0.066, -0.029, 1)
-ARROW_REST_X = -0.017        # the arrow lies on the left side of the stave
+# (the hand holds the bow below its middle, the grip's upper end at the top of the fist, so that the arrow,
+# on the rest above the grip, lies on the fist (on the index finger and the thumb) and not above it)
+BOW_HAND_UP = 0.076         # how much higher on the bow the hand holds it than it did (it held it too low)
+GRIP_L_BOW = LMatrix4f(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0.044 - BOW_HAND_UP, 0.066, -0.029, 1)
+ARROW_REST_X = -0.017        # the arrow lies on the left side of the stave, on the rest above the grip
+ARROW_REST_Z = BOW_NOCK_Z    # (not through the bow hand)
+
+
+def place_nocked(node, draw):
+    """The arrow on the bow: its nock on the string (in the bow's middle, x = 0), its shaft lying on the
+    rest beside the stave (ARROW_REST_X): so it lies a little aslant, as a real one does (the user saw a gap
+    between the nock and the string when it lay parallel to the bow, beside the string)."""
+    y = bow_nock_y(draw, VIEW_DRAW_LENGTH)
+    node.setPos(0.0, y, ARROW_REST_Z)
+    node.setHpr(math.degrees(math.atan2(-ARROW_REST_X, -y)), 0.0, 0.0)
+# where the string runs through the drawing hand, from the hand's middle towards its thumb side: between the
+# index finger and the middle finger (FINGERS: index at 0.031, middle at 0.010 across the hand)
+STRING_BELOW_INDEX = 0.5 * (-FINGERS[0][1][0] - FINGERS[1][1][0])
+# how far the string comes back in the view at full draw: less than on the real bow, so that the drawing hand
+# stops in front of the eye and is seen holding the arrow (the user's wish; at the bow's own length it
+# came back to the eye itself, out of sight)
+VIEW_DRAW_LENGTH = 0.36
 
 
 # ====================================================================== poses
@@ -356,6 +377,14 @@ def _fist_r(pos, kn=(-0.22, 0.90, 0.38), th=(-0.38, -0.25, 0.89)):
 
 def _fist_l(pos, kn=(0.22, 0.90, 0.38), th=(0.38, -0.25, 0.89)):
     return hand(L, pos, th, kn, 1.0)
+
+
+def _bow_l(pos, th, kn):
+    """The bow hand, BOW_HAND_UP further up the bow (along the thumb: the hand's X, the bow's length), so that
+    with GRIP_L_BOW the bow itself stays where it was and the fist comes up under the arrow."""
+    t = LVector3f(*th)
+    t.normalize()
+    return hand(L, tuple(LVector3f(*pos) + t * BOW_HAND_UP), th, kn)
 
 
 REST_L = hand(L, (-0.25, 0.33, -0.30), (0.5, 0.5, 0.7), (0.2, 0.85, 0.3), 0.45, 0.3)
@@ -407,11 +436,12 @@ POSES = {
         "charge": _p(hand(R, (0.29, 0.33, 0.03), (0.34, -0.38, 0.86), (0.0, 0.90, 0.44)), REST_L),
     },
     "bow": {
-        # carried low on the right and canted; drawn, it comes to the middle and stands upright
-        "idle": _p(REST_R, hand(L, (0.13, 0.52, -0.20), (0.74, 0.10, 0.66), (0.06, 0.98, 0.12))),
-        "sprint": _p(REST_R, hand(L, (0.06, 0.44, -0.26), (0.86, 0.15, 0.48), (0.04, 0.96, 0.28))),
-        "draw": _p(REST_R, hand(L, (0.035, 0.66, -0.100), (0.05, 0.03, 0.998), (-0.106, 0.993, 0.045))),
-        "block": _p(REST_R, hand(L, (0.13, 0.52, -0.20), (0.74, 0.10, 0.66), (0.06, 0.98, 0.12))),
+        # carried low on the right and canted; drawn, it comes to the middle, a little low so that the arm does not hide the mark, and stands upright (the bow
+        # hand's poses are where the bow is: _bow_l moves the hand up it, so that the bow stays where it was)
+        "idle": _p(REST_R, _bow_l((0.13, 0.52, -0.20), (0.74, 0.10, 0.66), (0.06, 0.98, 0.12))),
+        "sprint": _p(REST_R, _bow_l((0.06, 0.44, -0.26), (0.86, 0.15, 0.48), (0.04, 0.96, 0.28))),
+        "draw": _p(REST_R, _bow_l((0.035, 0.66, -0.155), (0.05, 0.03, 0.998), (-0.106, 0.993, 0.045))),
+        "block": _p(REST_R, _bow_l((0.13, 0.52, -0.20), (0.74, 0.10, 0.66), (0.06, 0.98, 0.12))),
     },
 }
 
@@ -469,6 +499,14 @@ POSES["stick"] = dict(POSES["axe"])
 POSES["stick"]["aim"] = POSES["axe"]["slash_a"]
 POSES["stick"]["idle"] = POSES["knife"]["idle"]       # (carried forward, not raised like the axe)
 POSES["stick"]["sprint"] = POSES["knife"]["sprint"]
+POSES["musket"] = dict(POSES["knife"])                 # (the hands go where the musket is: see MUSKET_VIEW)
+POSES["launcher"] = dict(POSES["knife"])               # (the right hand goes where the tube is: see LAUNCH_VIEW)
+POSES["monocular"] = dict(POSES["knife"])              # (the hand goes where the monocular is: see MONO_VIEW)
+# the bomb: carried in the hand like the rabbit stick and thrown the same way
+POSES["bomb"] = dict(POSES["stick"])
+# ... but held up at the right, well in view, while its fuse burns and the throw is aimed
+POSES["bomb"]["aim"] = _p(hand(R, (0.235, 0.38, -0.085), (-0.15, 0.35, 0.92), (-0.20, 0.90, -0.35)), REST_L)
+POSES["firebomb"] = POSES["bomb"]          # (the incendiary bomb: the same)
 
 # the throwing spear: carried low at the right side, its point forward; the left button thrusts it straight
 # out; the guard holds it across. For a throw it is drawn back over the shoulder, the point forward and a
@@ -486,6 +524,39 @@ POSES["spear"] = {
     "slash_b": _p(hand(R, (0.12, 0.66, 0.0), (-0.05, 0.99, -0.05), (0.30, 0.0, 0.95)), REST_L),
     "slash_c": _p(hand(R, (0.05, 0.58, -0.22), (-0.10, 0.80, -0.59), (0.30, 0.50, 0.81)), REST_L),
 }
+
+# the crossbow: where it is in the arms' space (position; heading, pitch, roll) carried ready, aimed (the
+# eye looks along the top of its stock), tipped nose down to span it (the foot in the stirrup), and lowered for
+# a sprint. The hands go where it is: the right on its grip (GRIP_R), the left under the fore-stock at
+# XBOW_LEFT (crossbow frame)
+XBOW_VIEW = dict(
+    idle=((0.15, 0.44, -0.235), (4.0, 4.0, -8.0)),
+    aim=((0.0, 0.30, -0.150), (0.0, 3.5, 0.0)),
+    span=((0.12, 0.52, -0.300), (14.0, -24.0, -16.0)),
+    sprint=((0.20, 0.28, -0.30), (16.0, -16.0, -22.0)),
+)
+XBOW_LEFT = (0.0, 0.265, -0.010)
+POSES["crossbow"] = {"idle": _p(REST_R, REST_L), "sprint": _p(REST_R, REST_L), "block": _p(REST_R, REST_L)}
+
+
+def _xbow_hands(m):
+    """The hands on the crossbow placed by matrix m: the right in its grip, the left under the fore-stock."""
+    inv = LMatrix4f(GRIP_R)
+    inv.invertInPlace()
+    h = inv * m
+    q = LQuaternionf()
+    q.setFromMatrix(h.getUpper3())
+    right = HandPose(LVector3f(h.getRow3(3)), q, 1.0, 1.0)
+    fwd, up, side = m.xformVec(LVector3f(0, 1, 0)), m.xformVec(LVector3f(0, 0, 1)), m.xformVec(LVector3f(1, 0, 0))
+    t = fwd * 0.9 + up * 0.15
+    t.normalize()
+    k = up * -0.96 - side * 0.25
+    k = k - t * k.dot(t)
+    k.normalize()
+    p = LVector3f(m.xformPoint(LPoint3f(*XBOW_LEFT)))
+    pos = p - k * 0.064 - t.cross(k) * 0.031
+    return right, hand(L, pos, t, k, 0.85, 0.7)
+
 
 # attack animations: (time 0..1, pose name, easing into this key)
 ANIMS = {
@@ -506,6 +577,36 @@ ANIMS = {
              (0.76, "slash_c", ease_in_out), (1.0, "idle", ease_in_out)],
 }
 PUFF_GLOW = (0.30, 0.42, 0.57, 0.66)    # the leaf glows: from, full from, full until, gone (of the draw)
+# a shield strapped to the left forearm (the arm runs along the back of it, the hand in the grip): where
+# the left hand is, carried low at the side and held up with the guard, and where the face of the shield
+# then looks. With the guard the arm comes across before the body and the shield turns in, its face
+# from the side round to the front and a little over to the right.
+SHIELD_ARM = dict(
+    carry=((-0.27, 0.34, -0.40), (-1.0, 0.25, 0.05)),
+    guard=((0.03, 0.42, -0.11), (0.35, 1.0, 0.06)),
+)
+# (a bigger shield is held further out and more to the left: the eye looks past its right edge)
+SHIELD_GUARD = {"shield_buckler": (0.03, 0.42, -0.11), "shield_round": (-0.15, 0.56, -0.33),
+                "shield_kite": (-0.13, 0.56, -0.41)}
+SHIELD_ALONG = {"shield_buckler": 0.06, "shield_round": 0.11, "shield_kite": 0.11}   # hand to the middle
+SHIELD_OFF = {"shield_buckler": 0.040, "shield_round": 0.044, "shield_kite": 0.046}   # forearm to the board
+SHIELDS_SEEN = tuple(SHIELD_ALONG)
+# the musket in the arms' space: where its wrist (the right hand's grip) is, and its turn (h, p, r): at the
+# hip, at the shoulder with the eye along the sights, and stood up before him to be loaded. Where the
+# hands hold it, in its own frame: the right at the wrist, the left under the fore-end.
+MUSKET_VIEW = dict(hip=((0.19, 0.30, -0.27), (11.0, 7.0, -14.0)), aim=((0.0, 0.27, -0.060), (0.0, 0.0, 0.0)),
+                   load=((0.12, 0.40, -0.66), (8.0, 64.0, -14.0)))
+MUSKET_HANDS = dict(right=(0.0, -0.025, -0.020), left=(0.0, 0.40, -0.005), load_left=(0.0, 0.30, -0.005))
+# the monocular in the arms' space, the middle of its wrap and its turn (h, p, r): held low at the right, and
+# at the eye (its eyepiece just before it). The hand holds it round the wrap, a little behind and below.
+MONO_VIEW = dict(low=((0.13, 0.36, -0.14), (-16.0, 10.0, 0.0)), eye=((0.0, 0.12, 0.0), (0.0, 0.0, 0.0)))
+MONO_HAND = (0.0, -0.012, -0.030)
+# the rocket tube in the arms' space, its grip and its turn (h, p, r): carried low at the right, the muzzle a
+# little down, and up on the right shoulder, the eye looking past it. One hand only, the right, on the grip.
+LAUNCH_VIEW = dict(low=((0.21, 0.30, -0.27), (6.0, -4.0, -8.0)), aim=((0.085, 0.38, -0.137), (-1.5, 0.6, 0.0)))
+LAUNCH_HAND = (0.0, 0.0, -0.012)
+# the rocket in the tube: its stick inside, the fuse just out of the muzzle, the head before it
+LAUNCH_ROCKET_Y = LAUNCHER_MUZZLE - ROCKET_FUSE[2] + 0.03
 
 
 class ViewModel:
@@ -523,10 +624,33 @@ class ViewModel:
                        "rod": make_item(gfx, "rod", self.root), "pipe": make_item(gfx, "pipe", self.root),
                        "rabbit_stick": make_item(gfx, "rabbit_stick", self.root),
                        "hide_stick": make_item(gfx, "hide_stick", self.root),
-                       "javelin": make_item(gfx, "javelin", self.root)}
+                       "javelin": make_item(gfx, "javelin", self.root), "bomb": make_item(gfx, "bomb", self.root),
+                       "firebomb": make_item(gfx, "firebomb", self.root)}
+        self.shields = {k: make_item(gfx, k, self.root) for k in SHIELDS_SEEN}
+        self.musket = make_item(gfx, "musket", self.root)
+        self.mono = make_item(gfx, "monocular", self.root)
+        self.launcher = make_item(gfx, "launcher", self.root)
+        self.launch_rocket = make_item(gfx, "rocket", self.launcher)
+        self.launch_rocket.setPosHpr(0.0, LAUNCH_ROCKET_Y, LAUNCHER_AXIS_Z, 0.0, -90.0, 0.0)
+        self.launch_aim = 0.0               # 0 carried .. 1 at the shoulder (set by the player)
+        self.launch_lit = False             # the fuse of the rocket in it burns
+        self.launch_loaded = False          # a rocket sits in it
+        self.mono_up = 0.0                  # 0 held low .. 1 at the eye
+        self.musket_aim = 0.0               # 0 at the hip .. 1 at the shoulder
+        self.musket_load = -1.0             # how far the loading is (0 .. 1), -1 when he does not load
+        self.load_w = 0.0                   # (eases into the pose for loading)
+        self.xbow = CrossbowModel(gfx, self.root)
+        self.xbow.node.hide()
+        self.xbow_span = 0.0                # 0 slack .. 1 spanned (set by the player)
+        self.xbow_bolt = False              # a bolt lies on it
+        self.xbow_at = None                 # where it is now: [position, hpr]
+        self.shield = None                  # the shield on the left arm (None: none, or not with this weapon)
+        self.guard = 0.0                    # 0 carried low .. 1 held up
         self.stick_key = "rabbit_stick"     # which rabbit stick is in the hand: bound with hide or not
         self.stick_out = False              # it has left the hand (thrown) and the next is not there yet
         self.spear_out = False              # (the same for the throwing spear)
+        self.bomb_out = False               # (and for the bomb)
+        self.bomb_lit = False               # the fuse of the bomb in the hand burns
         # the fishing line: a thread from the tip of the rod to the float
         self.line = self.root.attachNewNode(tube([(0, 0, 0), (0, 1, 0)], [0.0011, 0.0011], segs=4,
                                                  color=(0.86, 0.85, 0.78, 1.0)).to_node("fishing_line"))
@@ -571,14 +695,16 @@ class ViewModel:
         self.flame.hide()
         self.flare_key = "flare"        # which stick is in the hand: "flare" or "burnt_stick"
         self.flare_lit = False
-        self.bow = BowModel(gfx, self.root)
+        self.bow = BowModel(gfx, self.root, VIEW_DRAW_LENGTH)
+        self.eye = gfx.vm_cam
         self.arrows = {"arrow": make_item(gfx, "arrow", self.bow.node), "fire_arrow": make_item(gfx, "fire_arrow", self.bow.node),
-                       "blunt_arrow": make_item(gfx, "blunt_arrow", self.bow.node)}
+                       "blunt_arrow": make_item(gfx, "blunt_arrow", self.bow.node),
+                       "bodkin": make_item(gfx, "bodkin", self.bow.node)}
         self.arrow = self.arrows["arrow"]
         self.arrow_kind = "arrow"       # the kind of arrow on the string
         self.arrow_lit = False          # a fire arrow burns once the bow is drawn
         for a in self.arrows.values():
-            a.setPos(ARROW_REST_X, bow_nock_y(0.0), 0.0)
+            place_nocked(a, 0.0)
             a.hide()
         # the flame on the head of a fire arrow: layered tongues of fire turned to face the eye each frame
         # (see update), so that no edge of a card is ever seen
@@ -594,7 +720,60 @@ class ViewModel:
         self.arrow_flame.setDepthWrite(False)
         self.arrow_flame.setBin("fixed", 20)
         self.arrow_flame.hide()
-        for n in list(self.models.values()) + [self.bow.node]:
+        # the burning fuse of the bomb: a small sputtering flame, and a glow round it
+        fl = flame_cards(0.022, 0.040, seed=0.7, depth=0.004)
+        self.fuse_at = self.models["bomb"].attachNewNode("fuse_at")
+        self.fuse_at.setPos(*BOMB_FUSE)
+        self.fuse_flame = self.fuse_at.attachNewNode(fl.to_node("fuse_flame"))
+        self.fuse_flame.setShader(gfx.shaders.get("flame"))
+        glow = card(0.06, 0.06, (1.0, 0.62, 0.20, 0.55), pivot_bottom=False)
+        self.fuse_glow = self.fuse_at.attachNewNode(glow.to_node("fuse_glow"))
+        self.fuse_glow.setShader(gfx.shaders.get("sprite_glow"))
+        self.fuse_glow.setTexture(gfx.tex.dot, 1)
+        for n in (self.fuse_flame, self.fuse_glow):
+            n.setTwoSided(True)
+            n.setTransparency(TransparencyAttrib.MAlpha)
+            n.setAttrib(ColorBlendAttrib.make(ColorBlendAttrib.MAdd, ColorBlendAttrib.OIncomingAlpha,
+                                              ColorBlendAttrib.OOne))
+            n.setDepthWrite(False)
+            n.setBin("fixed", 21)
+        self.fuse_at.hide()
+        # the burning rag of the incendiary bomb: a bigger flame
+        self.rag_at = self.models["firebomb"].attachNewNode("rag_at")
+        self.rag_at.setPos(*FIREBOMB_RAG)
+        self.rag_flame = self.rag_at.attachNewNode(flame_cards(0.034, 0.075, seed=1.3, depth=0.006).to_node("rag_flame"))
+        self.rag_flame.setShader(gfx.shaders.get("flame"))
+        glow = card(0.10, 0.10, (1.0, 0.58, 0.18, 0.55), pivot_bottom=False)
+        self.rag_glow = self.rag_at.attachNewNode(glow.to_node("rag_glow"))
+        self.rag_glow.setShader(gfx.shaders.get("sprite_glow"))
+        self.rag_glow.setTexture(gfx.tex.dot, 1)
+        for n in (self.rag_flame, self.rag_glow):
+            n.setTwoSided(True)
+            n.setTransparency(TransparencyAttrib.MAlpha)
+            n.setAttrib(ColorBlendAttrib.make(ColorBlendAttrib.MAdd, ColorBlendAttrib.OIncomingAlpha,
+                                              ColorBlendAttrib.OOne))
+            n.setDepthWrite(False)
+            n.setBin("fixed", 21)
+        self.rag_at.hide()
+        # the fuse of the rocket in the tube: the same small flame as the bomb's
+        self.lfuse_at = self.launch_rocket.attachNewNode("lfuse_at")
+        self.lfuse_at.setPos(*ROCKET_FUSE)
+        self.lfuse_flame = self.lfuse_at.attachNewNode(fl.to_node("lfuse_flame"))
+        self.lfuse_flame.setShader(gfx.shaders.get("flame"))
+        glow = card(0.06, 0.06, (1.0, 0.62, 0.20, 0.55), pivot_bottom=False)
+        self.lfuse_glow = self.lfuse_at.attachNewNode(glow.to_node("lfuse_glow"))
+        self.lfuse_glow.setShader(gfx.shaders.get("sprite_glow"))
+        self.lfuse_glow.setTexture(gfx.tex.dot, 1)
+        for n in (self.lfuse_flame, self.lfuse_glow):
+            n.setTwoSided(True)
+            n.setTransparency(TransparencyAttrib.MAlpha)
+            n.setAttrib(ColorBlendAttrib.make(ColorBlendAttrib.MAdd, ColorBlendAttrib.OIncomingAlpha,
+                                              ColorBlendAttrib.OOne))
+            n.setDepthWrite(False)
+            n.setBin("fixed", 21)
+        self.lfuse_at.hide()
+        for n in (list(self.models.values()) + list(self.shields.values()) +
+                  [self.bow.node, self.musket, self.mono, self.launcher]):
             n.node().setBounds(OmniBoundingVolume())
             n.node().setFinal(True)
             n.hide()
@@ -634,6 +813,22 @@ class ViewModel:
             self.bow.node.show()
         else:
             self.bow.node.hide()
+        if weapon == "musket":
+            self.musket.show()
+        else:
+            self.musket.hide()
+        if weapon == "launcher":
+            self.launcher.show()
+        else:
+            self.launcher.hide()
+        if weapon == "monocular":
+            self.mono.show()
+        else:
+            self.mono.hide()
+        if weapon == "crossbow":
+            self.xbow.node.show()
+        else:
+            self.xbow.node.hide()
 
     def _eval(self, weapon, state, t, draw):
         """Target hand poses for a weapon state."""
@@ -695,7 +890,8 @@ class ViewModel:
         else:
             self.raise_t = min(1.0, self.raise_t + dt / 0.22)
         wpn = self.shown
-        tr, tl = self._eval(wpn, state, t, draw)
+        shield = self.shield if wpn == self.weapon else None
+        tr, tl = self._eval(wpn, "idle" if (shield and state == "block") else state, t, draw)
         tr = tr.copy()
         tl = tl.copy()
 
@@ -713,7 +909,7 @@ class ViewModel:
             for kind, node in self.arrows.items():
                 if kind == self.arrow_kind and has_arrow and loose <= 0.0:
                     node.show()
-                    node.setPos(ARROW_REST_X, bow_nock_y(bow_draw), 0.0)
+                    place_nocked(node, bow_draw)
                 else:
                     node.hide()
             if self.arrow_lit and self.arrow_kind == "fire_arrow":
@@ -744,23 +940,147 @@ class ViewModel:
         pr.pos += off
         pl.pos += off
 
+        # ---- the crossbow: placed by itself, the hands on it
+        if wpn == "crossbow":
+            v = XBOW_VIEW
+            if state == "span":
+                w = smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.84, 1.0, t))
+                tgt = [_lerp3(v["idle"][i], v["span"][i], w) for i in range(2)]
+            else:
+                a = ease_in_out(clamp(draw, 0.0, 1.0))
+                tgt = [_lerp3(v["idle"][i], v["aim"][i], a) for i in range(2)]
+            if self.sprint_w > 0.01:
+                tgt = [_lerp3(tgt[i], v["sprint"][i], self.sprint_w) for i in range(2)]
+            if self.xbow_at is None:
+                self.xbow_at = [list(tgt[0]), list(tgt[1])]
+            kx = 1.0 - math.exp(-dt * 16.0)
+            self.xbow_at = [_lerp3(self.xbow_at[i], tgt[i], kx) for i in range(2)]
+            m = LMatrix4f()
+            p_ = self.xbow_at[0]
+            composeMatrix(m, LVecBase3f(1, 1, 1), LVecBase3f(0, 0, 0), LVecBase3f(*self.xbow_at[1]),
+                          LVecBase3f(p_[0] + off[0], p_[1] + off[1], p_[2] + off[2]))
+            self.xbow.node.setMat(m)
+            self.xbow.set_span(self.xbow_span)
+            self.xbow.show_bolt(self.xbow_bolt)
+            pr, pl = _xbow_hands(m)
+
+        # ---- the shield: the left hand goes where the arm carries it or holds it up
+        self.guard = damp(self.guard, 1.0 if (shield and state == "block") else 0.0, 16.0, dt)
+        g = ease_in_out(self.guard)
+        if shield:
+            c_pos, g_pos = SHIELD_ARM["carry"][0], SHIELD_GUARD[shield]
+            pl.pos = LVector3f(*[a + (b - a) * g for a, b in zip(c_pos, g_pos)]) + off
+            pl.pos.z -= 0.16 * self.sprint_w
+
+        # ---- the musket: placed first, the hands go where they hold it
+        if wpn == "musket":
+            self.load_w = damp(self.load_w, 1.0 if self.musket_load >= 0.0 else 0.0, 7.0, dt)
+            a = ease_in_out(clamp(self.musket_aim, 0.0, 1.0)) * (1.0 - self.load_w)
+            (p0, h0), (p1, h1), (p2, h2) = MUSKET_VIEW["hip"], MUSKET_VIEW["aim"], MUSKET_VIEW["load"]
+            pos = [x0 + (x1 - x0) * a for x0, x1 in zip(p0, p1)]
+            hpr = [x0 + (x1 - x0) * a for x0, x1 in zip(h0, h1)]
+            pos = [x + (x2 - x) * self.load_w for x, x2 in zip(pos, p2)]
+            hpr = [x + (x2 - x) * self.load_w for x, x2 in zip(hpr, h2)]
+            hpr[1] += self.kick * 9.0                       # (the muzzle jumps at the shot)
+            self.musket.setPosHpr(LVector3f(*pos) + off * (1.0 - 0.7 * a), LVector3f(*hpr))
+            rh = LPoint3f(*MUSKET_HANDS["right"])
+            lh = LPoint3f(*MUSKET_HANDS["left"])
+            if self.musket_load >= 0.0:
+                lh = LPoint3f(*MUSKET_HANDS["load_left"])
+                u = self.musket_load
+                if 0.25 < u < 0.85:                         # the ramrod: the right hand up and down at the muzzle
+                    s = abs(math.sin((u - 0.25) / 0.6 * math.pi * 3.0))
+                    rh = rh + (LPoint3f(0.02, 1.02 - 0.30 * s, 0.0) - rh) * self.load_w
+                elif u >= 0.85:                             # powder in the pan, the cock drawn back
+                    rh = rh + LVector3f(0.03, 0.08, 0.03) * self.load_w
+            pr.pos = LVector3f(self.root.getRelativePoint(self.musket, rh))
+            pl.pos = LVector3f(self.root.getRelativePoint(self.musket, lh))
+
+        # ---- the monocular: placed first, the right hand round its wrap; at the eye the arms are not seen
+        if wpn == "monocular":
+            a = ease_in_out(clamp(self.mono_up, 0.0, 1.0))
+            (p0, h0), (p1, h1) = MONO_VIEW["low"], MONO_VIEW["eye"]
+            pos = LVector3f(*[x0 + (x1 - x0) * a for x0, x1 in zip(p0, p1)]) + off * (1.0 - a)
+            self.mono.setPosHpr(pos, LVector3f(*[x0 + (x1 - x0) * a for x0, x1 in zip(h0, h1)]))
+            pr.pos = LVector3f(self.root.getRelativePoint(self.mono, LPoint3f(*MONO_HAND)))
+        # ---- the rocket tube: placed first, the right hand on its grip, the left hand at rest
+        if wpn == "launcher":
+            a = ease_in_out(clamp(self.launch_aim, 0.0, 1.0))
+            (p0, h0), (p1, h1) = LAUNCH_VIEW["low"], LAUNCH_VIEW["aim"]
+            pos = LVector3f(*[x0 + (x1 - x0) * a for x0, x1 in zip(p0, p1)]) + off * (1.0 - 0.7 * a)
+            hpr = [x0 + (x1 - x0) * a for x0, x1 in zip(h0, h1)]
+            hpr[1] += self.kick * 12.0                      # (the tube jumps at the shot)
+            if self.launch_lit:                             # (and trembles a little while the fuse spits)
+                hpr[0] += 0.25 * math.sin(self.time * 31.0)
+                hpr[1] += 0.25 * math.sin(self.time * 27.0 + 1.0)
+            self.launcher.setPosHpr(pos, LVector3f(*hpr))
+            pr.pos = LVector3f(self.root.getRelativePoint(self.launcher, LPoint3f(*LAUNCH_HAND)))
+            if self.launch_loaded:
+                self.launch_rocket.show()
+            else:
+                self.launch_rocket.hide()
+            if self.launch_lit and self.launch_loaded:
+                self.lfuse_at.show()
+                self.face_flame(self.lfuse_flame, dt, 2.5)
+                spit = 0.8 + 0.5 * abs(math.sin(self.time * 37.0) * math.sin(self.time * 23.0 + 1.0))
+                self.lfuse_flame.setScale(self.lfuse_flame.getScale() * spit)
+                self.lfuse_glow.setHpr(NodePath(), self.gfx.vm_root.getH(), self.gfx.vm_root.getP(), 0.0)
+                self.lfuse_glow.setScale(0.8 + 0.4 * spit)
+            else:
+                self.lfuse_at.hide()
+        hide = wpn == "monocular" and self.mono_up > 0.85
+        if hide or not self.visible:
+            self.root.hide()
+        else:
+            self.root.show()
+
         # ---- solve the arms
         self.left.solve(pl)
+        for k, n in self.shields.items():
+            if k != shield:
+                n.hide()
+                continue
+            n.show()
+            # strapped to the forearm, the board just before it; it stands upright (the arm bends at the wrist
+            # in the straps), its face turned from the side to the front as the guard comes up
+            w_ = self.left.world
+            elbow, wrist = LVector3f(w_[1].getRow3(3)), LVector3f(w_[2].getRow3(3))
+            ax = wrist - elbow
+            ax.normalize()
+            d0, d1 = SHIELD_ARM["carry"][1], SHIELD_ARM["guard"][1]
+            face = LVector3f(*[a + (b - a) * g for a, b in zip(d0, d1)])
+            face.normalize()
+            up = LVector3f(0.0, 0.0, 1.0) - face * face.z
+            up.normalize()
+            side = face.cross(up)
+            o = wrist - ax * SHIELD_ALONG[k] + face * SHIELD_OFF[k]
+            n.setMat(LMatrix4f(side[0], side[1], side[2], 0.0, face[0], face[1], face[2], 0.0,
+                               up[0], up[1], up[2], 0.0, o[0], o[1], o[2], 1.0))
         if wpn == "bow":
             self.bow.node.setMat(GRIP_L_BOW * self.left.hand_mat())
-            if bow_draw > 0.02 or loose > 0.0:
+            self._turn_arrow()
+            # (an arrow on the string: the string hand holds it there, drawn or not; the user's wish)
+            self.nocked_w = damp(getattr(self, "nocked_w", 0.0), 1.0 if (has_arrow and loose <= 0.0) else 0.0, 10.0, dt)
+            if bow_draw > 0.02 or loose > 0.0 or self.nocked_w > 0.01:
                 # the string hand rides on the nocking point
                 m = self.bow.node.getMat()
-                nock = m.xformPoint(LPoint3f(ARROW_REST_X * 0.3, bow_nock_y(bow_draw) - 0.012, 0.012))
+                nock = m.xformPoint(LPoint3f(ARROW_REST_X * 0.3, bow_nock_y(bow_draw, VIEW_DRAW_LENGTH) - 0.012, ARROW_REST_Z))
                 fwd = m.xformVec(LVector3f(0, 1, 0))
                 up = m.xformVec(LVector3f(0, 0, 1))
                 side = m.xformVec(LVector3f(1, 0, 0))
-                grab = hand(R, nock + side * 0.058 + fwd * 0.012, up * 1.0 + fwd * -0.25, side * -1.0 + fwd * 0.25,
-                            0.62, 0.35)
-                w = smoothstep(0.02, 0.22, bow_draw) if loose <= 0.0 else 0.0
+                thumb = up * 1.0 + fwd * -0.25
+                thumb.normalize()
+                # the string is held between the index finger (above the arrow's nock) and the other fingers
+                # (below it): the hand sits lower by the step from its middle to between index and middle finger.
+                # Its knuckles are just in front of the string and to the right of it, so that the fingers reach
+                # round it and it lies in their bend (side 0.118, fwd 0.016: measured on the hand's joints; with
+                # less the string ran through the palm)
+                grab = hand(R, nock + side * 0.118 + fwd * 0.016 - thumb * STRING_BELOW_INDEX, thumb,
+                            side * -1.0 + fwd * 0.25, 0.62, 0.35)
+                w = max(smoothstep(0.02, 0.22, bow_draw), self.nocked_w) if loose <= 0.0 else 0.0
                 if loose > 0.0:
                     # the fingers fly open and the hand recoils
-                    grab = hand(R, nock + side * 0.09 - fwd * 0.05, up * 1.0 + fwd * -0.2,
+                    grab = hand(R, nock + side * 0.09 - fwd * 0.05 - thumb * STRING_BELOW_INDEX, up * 1.0 + fwd * -0.2,
                                 side * -1.0 + fwd * 0.3, 0.12, 0.1)
                     w = clamp(loose, 0.0, 1.0)
                 mix_hand(pr, grab, w, pr)
@@ -784,6 +1104,28 @@ class ViewModel:
                     self.models[k].show()
                 else:
                     self.models[k].hide()
+        if wpn in ("bomb", "firebomb"):
+            at, flame, glow = ((self.fuse_at, self.fuse_flame, self.fuse_glow) if wpn == "bomb" else
+                               (self.rag_at, self.rag_flame, self.rag_glow))
+            if self.bomb_out:
+                self.models[wpn].hide()
+            else:
+                self.models[wpn].show()
+            if self.bomb_lit and not self.bomb_out:
+                at.show()
+                self.face_flame(flame, dt, 2.0)
+                spit = 0.8 + 0.5 * abs(math.sin(self.time * 37.0) * math.sin(self.time * 23.0 + 1.0))
+                if wpn == "firebomb":
+                    spit = 0.85 + 0.25 * abs(math.sin(self.time * 17.0) * math.sin(self.time * 11.0 + 1.0))
+                flame.setScale(flame.getScale() * spit)
+                glow.setHpr(NodePath(), self.gfx.vm_root.getH(), self.gfx.vm_root.getP(), 0.0)
+                glow.setScale(0.8 + 0.4 * spit)
+            else:
+                at.hide()
+        if wpn != "bomb":
+            self.fuse_at.hide()
+        if wpn != "firebomb":
+            self.rag_at.hide()
         if wpn == "spear":
             if self.spear_out:
                 self.models["javelin"].hide()
@@ -792,7 +1134,14 @@ class ViewModel:
         node = self.models.get({"flare": self.flare_key, "striker": "steel", "stick": self.stick_key,
                                 "spear": "javelin"}.get(wpn, wpn))
         if node is not None:
-            node.setMat((GRIP_PIPE if wpn == "pipe" else GRIP_R) * self.right.hand_mat())
+            node.setMat({"pipe": GRIP_PIPE, "bomb": GRIP_BOMB, "firebomb": GRIP_BOMB}.get(wpn, GRIP_R) * self.right.hand_mat())
+            if wpn == "bomb":
+                # a round pot: it goes where the hand goes, but always stands upright, its fuse up and
+                # bending off to the right, a little turned to the eye
+                node.setPosHprScale(node.getPos(), (-20.0, 8.0, 0.0), (0.72, 0.72, 0.72))
+            elif wpn == "firebomb":
+                # the bottle upright in the fist, its neck and the rag up, leaning a little away
+                node.setPosHprScale(node.getPos(), (-20.0, 8.0, -12.0), (0.8, 0.8, 0.8))
         if wpn == "pipe" and self.pipe_glow > 0.03:
             self.ember.show()
             flick = 0.92 + 0.08 * math.sin(self.time * 31.0)
@@ -818,6 +1167,22 @@ class ViewModel:
         tall = 1.0 + 0.10 * math.sin(t * 17.0) + 0.07 * math.sin(t * 29.0 + 1.3) + 0.05 * math.sin(t * 7.1)
         node.setScale(0.95 + 0.06 * math.sin(t * 11.0), 1.0, tall)
 
+    def _turn_arrow(self):
+        """Roll the arrow on the string about its shaft so that its cock feather (the red one, at the arrow's
+        +Z) points towards the eye, as the archer nocks it."""
+        node = self.arrows.get(self.arrow_kind)
+        if node is None or node.isHidden():
+            return
+        eye = self.bow.node.getRelativePoint(self.eye, LPoint3f(0.0, 0.0, 0.0))
+        dx, dz = eye.x - ARROW_REST_X, eye.z - ARROW_REST_Z
+        if dx * dx + dz * dz < 1e-8:
+            return
+        r = math.degrees(math.atan2(dx, dz))
+        node.setR(r)
+        v = node.getMat().xformVec(LVector3f(0.0, 0.0, 1.0))
+        if v.x * dx + v.z * dz < 0.0:               # (whichever way the roll turns)
+            node.setR(-r)
+
     def arrow_head_world(self):
         """Where the head of the arrow on the string is, in the world (for the sparks of a burning one)."""
         p = self.arrow_flame_at.getPos(NodePath())
@@ -826,3 +1191,7 @@ class ViewModel:
     def punch(self, amount=1.0):
         """A short recoil of the arms (bow release, parry impact)."""
         self.kick = max(self.kick, amount)
+
+
+def _lerp3(a, b, t):
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]

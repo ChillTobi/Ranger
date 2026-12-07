@@ -6,11 +6,11 @@ from panda3d.core import BitMask32, LVecBase3f, LVecBase4f
 
 from . import config as cfg
 from .collision import MAX_SLOPE, segment_capsule
-from .humanoid import Humanoid
+from .humanoid import HEAD as HEAD_JOINT, Humanoid
 from .inventory import Inventory
 from .items import BOW_DRAW_BODY, BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
-from .stats import (BLUNT, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
-                    START_PACK, STRIKER, WATER, WEAPONS)
+from .stats import (LAUNCHER, MONOCULAR, MUSKET, ROCKET, SHIELDS, SHIELD_HANDS, BLUNT, BOMB, CROSSBOW, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
+                    START_PACK, START_WORN, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
 
@@ -44,17 +44,25 @@ def lob(dx, dy, dz, speed, fall=1.0):
     return dx / ln, dy / ln, dz / ln
 
 
+HAT_ON_HEAD = (0.0, 0.004, 0.205)      # where a hat sits, from the head's joint (the neck)
+
+
 class Player:
     def __init__(self, game):
         self.game = game
         gfx = game.gfx
         self.inventory = Inventory()
         self.view = ViewModel(gfx)
-        self.body = Humanoid(gfx, gfx.render, "ranger")
-        self.body.set_first_person(True)
+        self.sex = None                     # "man" or "woman": chosen for a new game (set_sex)
+        self.body = None
+        self.set_sex("man")
         hide = BitMask32(cfg.MASK_MAIN)
+        self.xbow_spanned = False       # the crossbow's string is in the nut, ready to shoot
+        self.xbow_aim = 0.0             # 0 .. 1: how far the crossbow is raised to the eye (the right button)
         self.body_items = {"knife": make_item(gfx, "knife"), "axe": make_item(gfx, "axe"),
-                           "stick": make_item(gfx, "rabbit_stick"), "spear": make_item(gfx, "javelin")}
+                           "crossbow": make_item(gfx, "crossbow"),
+                           "stick": make_item(gfx, "rabbit_stick"), "spear": make_item(gfx, "javelin"),
+                           "bomb": make_item(gfx, "bomb"), "firebomb": make_item(gfx, "firebomb")}
         self.body_bow = BowModel(gfx, length=BOW_DRAW_BODY)
         for n in list(self.body_items.values()) + [self.body_bow.node]:
             n.hide(hide)
@@ -64,6 +72,27 @@ class Player:
         self.float.setScale(2.4)                            # larger than life, to be seen from the shore
         self.float.hide()
         self.reset()
+
+    # ------------------------------------------------------------------ who the ranger is
+    def set_sex(self, sex):
+        """The ranger as a man or as a woman: the body seen in the shadow, in the lake's mirror and when he or
+        she looks down (models/ranger.glb or ranger_f.glb)."""
+        sex = "woman" if sex == "woman" else "man"
+        if sex == self.sex and self.body is not None:
+            return
+        self.sex = sex
+        old = self.body
+        gfx = self.game.gfx
+        self.body = Humanoid(gfx, gfx.render, "ranger_f" if sex == "woman" else "ranger")
+        self.body.set_first_person(True)
+        if old is not None:
+            for side in list(old.held):                 # (what it held goes into the new hands)
+                old.hold(side, None)
+            if old.root.isHidden():
+                self.body.root.hide()
+            old.destroy()
+            self._body_weapon = None
+            self._sync_body_weapon()
 
     # ------------------------------------------------------------------ state
     def reset(self, x=None, y=None, yaw=None):
@@ -98,6 +127,7 @@ class Player:
         self.weapon = "fist"
         self.wstate = "idle"
         self.wt = 0.0
+        self.fuse_hiss = 0.0            # (the lit fuse of a bomb in the hand: when it hisses next)
         self.hit_done = False
         self.draw = 0.0
         self.full_time = 0.0
@@ -127,6 +157,12 @@ class Player:
         self.buffs = {}                 # what a good meal gives: "attack" / "stamina" -> [factor, seconds left]
         self.edge = {"knife": 1.0, "axe": 1.0}      # how keen the blades are: 1 = fresh from the stone, 0 = blunt
         self.arrow_kind = "arrow"       # what goes on the string: "arrow" or "fire_arrow"
+        self.musket_loaded = False      # the musket has powder and a ball in it
+        self.musket_aim = 0.0           # 0 at the hip .. 1 at the shoulder, the eye on the sights
+        self.launch_fuse = -1.0         # the rocket tube: how long its fuse has burnt (-1: not lit)
+        self.launch_aim = 0.0           # 0 carried .. 1 at the shoulder
+        self.mono_want = False          # the monocular is wanted at the eye (the left button toggles it)
+        self.mono_up = 0.0              # 0 held low .. 1 at the eye
         self.arrow_lit = False          # a fire arrow on the string burns once the bow is drawn
         self.bow_ups = set()            # what was done to his bow: "backing", "string" (see BOW_UPGRADES)
         self.axe_ups = set()            # and to his axe: "shafting" (see AXE_UPGRADES)
@@ -150,6 +186,9 @@ class Player:
         self.inventory.clear()
         for item, count in START_PACK:
             self.inventory.add(item, count)
+        for item in START_WORN:
+            self.inventory.add(item, 1)
+            self.inventory.wear_item(item)
         self._had_flare = self.inventory.has("flare")
         self.look_dx = 0.0
         self.look_dy = 0.0
@@ -240,7 +279,7 @@ class Player:
         if kind not in self.inventory.quiver_kinds():
             return
         self.arrow_kind = kind
-        self.game.message({"fire_arrow": "Fire arrows", "blunt_arrow": "Blunt arrows"}.get(kind, "Plain arrows")
+        self.game.message({"fire_arrow": "Fire arrows", "blunt_arrow": "Blunt arrows", "bodkin": "Bodkin arrows"}.get(kind, "Plain arrows")
                           + " go on the string now.")
         self.game.hud.weapon_changed()
 
@@ -260,7 +299,7 @@ class Player:
         """Say why the bow cannot be drawn: the quiver is empty (and maybe the pack is not)."""
         game = self.game
         inv = self.inventory
-        if inv.count("arrow") + inv.count("fire_arrow") + inv.count("blunt_arrow") > 0:
+        if inv.count("arrow") + inv.count("fire_arrow") + inv.count("blunt_arrow") + inv.count("bodkin") > 0:
             game.message("Your quiver is empty. There are arrows in your pack: fill it %s." % (
                 "when nobody is after you" if game.hunted() else "from there (%s)" % game.key_label("pack")))
         else:
@@ -377,6 +416,8 @@ class Player:
             out.append(("Poisoned", True))
         if self.exhausted:
             out.append(("Exhausted", True))
+        if "dazed" in self.buffs:
+            out.append(("Dazed", True))
         for what, label in (("attack", "Strong"), ("stamina", "Hearty"), ("tough", "Hardy"), ("clot", "Staunch"),
                             ("weary", "Weary")):
             b = self.buffs.get(what)
@@ -503,7 +544,7 @@ class Player:
         b.hold("r", None)
         b.hold("l", None)
         if w in self.body_items:
-            b.hold("r", self.body_items[w])
+            b.hold("r", self.body_items[w], hpr=(0, -90, 0) if w == "crossbow" else (0, 0, 0))
             b.stance = "armed"
         elif w == "bow":
             b.hold("l", self.body_bow.node, hpr=(0, -90, 0))
@@ -555,6 +596,8 @@ class Player:
             return self.sharpen()
         if kind == "trap":
             return game.set_trap(item)
+        if kind == "rocket":
+            return game.set_rocket(item)
         if kind not in ("food", "remedy"):
             return False
         heal = d.get("heal", 0)
@@ -567,6 +610,7 @@ class Player:
         helps = (room >= 0.5 and (heal or now)) or (stam and self.stamina < cfg.MAX_STAMINA)
         helps = helps or (buff and buff[0] not in self.buffs)
         helps = helps or ("bleeding" in cures and self.bleeding) or ("poison" in cures and self.poison)
+        helps = helps or (d.get("water") and self.water < 95.0)
         helps = helps or d.get("poisons")                   # (nothing stops him eating what is bad for him)
         if not helps:
             game.message("You are not poisoned." if cures == ("poison",) else "You do not need that right now.")
@@ -594,6 +638,10 @@ class Player:
             self.exhausted = False
         if d.get("water"):
             self.water = min(100.0, self.water + d["water"])
+        if d.get("leaves"):
+            if self.inventory.add(d["leaves"], 1):
+                game.pickups.drop(d["leaves"], 1, self.feet())
+            said.append("the bottle is kept")
         if buff:
             what, factor, lasts = buff
             self.buffs[what] = [factor, lasts]
@@ -606,7 +654,8 @@ class Player:
             game.sound.play("eat")
             return True
         game.message("%s: %s" % (d["name"], ", ".join(said) if said else "done"))
-        game.sound.play("drink" if item in ("potion", "antidote", "acorn_brew", "rose_tea", "moon_draught", "moon_ward") else
+        game.sound.play("drink" if item in ("potion", "antidote", "acorn_brew", "rose_tea", "moon_draught", "moon_ward",
+                                            "wine", "ale_bottle", "ale_mug") else
                         ("pickup" if item == "bandage" else "eat"))
         return True
 
@@ -623,6 +672,11 @@ class Player:
         """Health that food already eaten will still give."""
         return sum(e[0] for e in self.healing)
 
+    def shield(self):
+        """The shield he wears, if he can hold it up now (a weapon of one hand in the right): its id, or None."""
+        item = self.inventory.worn.get("shield")
+        return item if item in SHIELDS and self.weapon in SHIELD_HANDS else None
+
     def take_hit(self, damage, attacker=None, kind="melee", foe=None):
         """A blow or an arrow reaches the ranger. Returns parried / blocked / hit / dead.
         foe names the entry of FOES in stats.py that says what else the blow may do: strike
@@ -631,15 +685,27 @@ class Player:
             return "dead"
         game = self.game
         snd = game.sound
-        armed = self.weapon != "fist"
+        shield = self.shield()
+        sh = SHIELDS.get(shield)
+        armed = self.weapon != "fist" or sh is not None
         result = "hit"
+        if kind == "arrow" and sh and self.wstate == "block" and attacker is not None:
+            to = heading_to(attacker.x - self.x, attacker.y - self.y)
+            if abs(angle_diff(to, self.yaw)) < sh["arc"] and game.rng.random() < sh["arrow"]:
+                ex, ey, ez = self.eye_pos()
+                fx, fy, fz = self.forward()
+                game.effects.burst("puff", (ex + fx * 0.6, ey + fy * 0.6, ez - 0.2), (fx, fy, 0.3))
+                self.view.punch(0.7)
+                snd.play("arrow_wood", 1.1)
+                game.message("The arrow strikes your shield.")
+                return "blocked"
         if kind == "melee" and self.wstate == "block" and attacker is not None:
             to = heading_to(attacker.x - self.x, attacker.y - self.y)
-            if abs(angle_diff(to, self.yaw)) < 75.0:
+            if abs(angle_diff(to, self.yaw)) < (sh["arc"] if sh else 75.0):
                 ex, ey, ez = self.eye_pos()
                 fx, fy, fz = self.forward()
                 spot = (ex + fx * 0.6, ey + fy * 0.6, ez + fz * 0.6 - 0.15)
-                if self.block_time <= PARRY_WINDOW:
+                if self.block_time <= PARRY_WINDOW and (not sh or self.stamina >= 4.0):
                     game.effects.burst("spark", spot, (fx, fy, 0.3))
                     self.view.punch(0.8)
                     self.shake = max(self.shake, 0.25)
@@ -647,13 +713,16 @@ class Player:
                     game.message("Parried!")
                     snd.play("clang" if armed else "punch", 1.25, pitch=1.12)
                     return "parried"
-                cost = 15.0
-                if self.stamina >= cost * 0.5:
-                    damage *= WEAPONS[self.weapon]["block"]
+                cost = 15.0 * (sh["cost"] if sh else 1.0)
+                if self.stamina >= (cost if sh else cost * 0.5):
+                    # a shield takes the whole blow, as long as the arm has the strength for it
+                    damage = 0.0 if sh else damage * WEAPONS[self.weapon]["block"]
                     self.use_stamina(cost)
-                    game.effects.burst("spark" if self.weapon != "fist" else "puff", spot, (fx, fy, 0.3))
+                    game.effects.burst("spark" if armed else "puff", spot, (fx, fy, 0.3))
                     self.view.punch(1.0)
-                    snd.play("clang" if armed else "punch", 0.9, pitch=0.94)
+                    if sh:
+                        snd.play("hit_wood", 1.0, pitch=0.9)
+                    snd.play("clang" if armed else "punch", 0.9 if not sh else 0.6, pitch=0.94)
                     result = "blocked"
                 else:
                     damage *= 0.7
@@ -720,11 +789,26 @@ class Player:
         self._weapons(dt, inp)
         self._camera(dt, inp)
         self._body(dt)
+        self._sync_body_hat()
+
+    def _sync_body_hat(self):
+        """The body seen in shadows and reflections wears the same hat."""
+        hat = self.inventory.worn.get("hat")
+        if hat == getattr(self, "_body_hat", None):
+            return
+        self._body_hat = hat
+        node = None
+        if hat:
+            node = make_item(self.game.gfx, hat)
+            node.hide(BitMask32(cfg.MASK_MAIN))         # (like the head: not before his own eyes, but in the shadow)
+        self.body.hold("hat", node, hpr=(0.0, -6.0, 0.0), pos=HAT_ON_HEAD, joint=HEAD_JOINT)
 
     def _look(self, dt, inp):
         sens = 0.085 * self.game.settings["mouse_sensitivity"]
         if self.draw > 0.3:
             sens *= 0.8
+        if self.mono_up > 0.0:              # through the glass the view turns as much more slowly as it is nearer
+            sens /= 1.0 + (MONOCULAR["zoom"] - 1.0) * self.mono_up
         self.look_dx = inp.look_dx
         self.look_dy = inp.look_dy
         self.yaw = (self.yaw - inp.look_dx * sens) % 360.0
@@ -792,12 +876,23 @@ class Player:
             top = cfg.SPEED_WALK
         if my < -0.1 and not self.swimming:
             top *= 0.78
+        worn_shield = self.inventory.worn.get("shield")
+        if worn_shield in SHIELDS and not self.swimming:
+            top *= SHIELDS[worn_shield]["speed"]                         # (a shield is heavy on the arm)
         if self.draw > 0.05:
             top *= 0.55
         elif self.wstate == "block":
             top *= 0.6
+        elif self.wstate == "load":
+            top *= MUSKET["reload_walk"]                                 # (loading a musket on the move)
+        elif self.weapon == "musket" and self.musket_aim > 0.05:
+            top *= 0.6
+        elif self.weapon == "launcher" and self.launch_aim > 0.05:
+            top *= 0.7
         if not self.swimming and 0.25 < depth:
             top *= 1.0 - 0.45 * clamp(depth / SWIM_DEPTH, 0.0, 1.0)      # wading
+        if "dazed" in self.buffs:
+            top *= self.buffs["dazed"][0]                                # (run down by a boar: a moment slow)
 
         # ---- too steep to stand on: slide down
         steep = False
@@ -1051,15 +1146,36 @@ class Player:
         if self.swimming and st != "idle":
             self.wstate = st = "idle"
             self.draw = 0.0
+        if w != "launcher" and self.launch_fuse >= 0.0:
+            self._launch_out("You put the rocket tube away and pinch out the fuse.")
+        if w == "launcher":
+            self._launcher(dt, inp, ready)
+            return
+        self.launch_aim = 0.0
         if w == "bow":
             self._bow(dt, inp, ready)
             return
+        if w == "crossbow":
+            self._crossbow(dt, inp, ready)
+            return
+        if w == "musket":
+            self._musket(dt, inp, ready)
+            return
+        self.musket_aim = 0.0
+        if w == "monocular":
+            self._monocular(dt, inp, ready)
+            return
+        self.mono_want = False
+        self.mono_up = 0.0
         if w == "rod":
             self._rod(dt, inp, ready)
             return
         if w == "stick" and self._stick(dt, inp, ready):
             return
         if w == "spear" and self._spear(dt, inp, ready):
+            return
+        if w in ("bomb", "firebomb"):
+            self._bomb(dt, inp, ready)
             return
         spec = WEAPONS[w]
         if st == "charge":
@@ -1209,6 +1325,93 @@ class Player:
             self.aim = 0.0
             return True
         return False
+
+    def _bomb(self, dt, inp, ready):
+        """The bomb's right button: held, the fuse is lit and the arm drawn back (the aim grows steadier);
+        let go, it is thrown, and bursts BOMB["fuse"] seconds later. A left click while aiming pinches the
+        fuse out again. (There is no blow with it.)"""
+        st = self.wstate
+        game = self.game
+        view = self.view
+        w = self.weapon                         # (the powder bomb, or the incendiary bomb)
+        if not inp.rmb_held:
+            self.draw_off = False
+        if st == "aim":
+            if inp.lmb or inp.mmb_held or self.swimming:
+                self.wstate = "idle"            # the fuse pinched out between finger and thumb
+                self.draw_off = True
+                view.bomb_lit = False
+                return
+            if inp.rmb_held:
+                self.aim = min(1.0, self.aim + dt / BOMB["aim_time"])
+                self.fuse_hiss -= dt
+                if self.fuse_hiss <= 0.0:
+                    self.fuse_hiss = 1.1
+                    game.sound.play("sizzle", 0.55, self.eye_pos(), 1.5)
+                return
+            self.wstate = "throw"
+            self.wt = 0.0
+            self.thrown = False
+            game.sound.play("swing_light", 0.9, pitch=0.8)
+            return
+        if st == "throw":
+            self.wt += dt
+            if not self.thrown and self.wt >= BOMB["throw_time"] * BOMB["release"]:
+                self.thrown = True
+                self._throw_bomb(self.aim)
+            if self.wt >= BOMB["throw_time"]:
+                self.wstate = "idle"
+                view.bomb_out = False
+                self.body_items[w].show()
+                if self.has_weapon(w):
+                    view.raise_t = min(view.raise_t, 0.3)       # the next one comes to hand
+                else:
+                    self.check_weapon()
+                game.hud.weapon_changed()
+            return
+        if st == "idle" and ready and inp.rmb_held and not self.draw_off and not inp.mmb_held:
+            if self.spent():
+                return
+            self.wstate = "aim"
+            self.aim = 0.0
+            self.fuse_hiss = 0.0
+            view.bomb_lit = True
+            game.sound.play("sizzle", 0.7, self.eye_pos(), 1.8)
+
+    def _throw_bomb(self, aim):
+        """The bomb leaves the hand, its fuse burning, on to the point under the crosshair (as the rabbit
+        stick is thrown)."""
+        game = self.game
+        w = self.weapon if self.weapon in ("bomb", "firebomb") else "bomb"
+        if not self.inventory.has(w):
+            return
+        self.inventory.remove(w, 1)
+        self.use_stamina(BOMB["stam"])
+        spread = math.radians(self.throw_spread(aim, w))
+        ex, ey, ez = self.eye_pos()
+        fx, fy, fz = self.forward()
+        hx, hy = heading_vec(self.yaw)
+        rx, ry = hy, -hx
+        far = BOMB["aim_at"]
+        tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
+        ox, oy, oz = ex + fx * 0.45 + rx * 0.18, ey + fy * 0.45 + ry * 0.18, ez - 0.05
+        dx, dy, dz = tx - ox, ty - oy, tz - oz
+        ln = math.sqrt(dx * dx + dy * dy + dz * dz)
+        dx, dy, dz = dx / ln, dy / ln, dz / ln
+        a = self.rng.uniform(0.0, math.tau)
+        r = spread * math.sqrt(self.rng.random())
+        dx += rx * math.cos(a) * r
+        dy += ry * math.cos(a) * r
+        dz += math.sin(a) * r
+        speed = BOMB["speed"][0] + (BOMB["speed"][1] - BOMB["speed"][0]) * aim
+        dz += 0.5 * 9.81 * BOMB["fall"] * far / (speed * speed)      # (what it falls on its way there, made up for)
+        game.projectiles.throw_bomb((ox, oy, oz), (dx, dy, dz), speed, self, w)
+        self.view.bomb_out = True
+        self.view.bomb_lit = False
+        self.body_items[w].hide()
+        self.view.punch(0.3)
+        self.stamina_delay = max(self.stamina_delay, 0.4)
+        game.hud.weapon_changed()
 
     def _throw_spear(self, aim):
         """The spear leaves the hand, on to the point under the crosshair."""
@@ -1548,6 +1751,286 @@ class Player:
                 self.wstate = "quick"
                 self.wt = 0.0
 
+    # ------------------------------------------------------------------ the musket
+    def load_musket(self):
+        """Start loading the musket (the key for it, or the left button while it is empty)."""
+        game = self.game
+        inv = self.inventory
+        if self.weapon != "musket" or self.wstate == "load" or not self.alive:
+            return
+        if self.musket_loaded:
+            game.message("The musket is loaded.")
+            return
+        if self.swimming:
+            game.message("Not in the water: the powder would be wet.")
+            return
+        if not inv.has("black_powder") or not inv.has("bullet"):
+            game.message("To load the musket you need black powder and a lead bullet." if not (inv.has("black_powder") or inv.has("bullet"))
+                         else ("You have no black powder." if not inv.has("black_powder") else "You have no lead bullets."))
+            return
+        self.wstate = "load"
+        self.wt = 0.0
+        self.musket_aim = 0.0
+        game.sound.play("pickup", 0.7, pitch=0.7)
+        game.message("You load the musket: powder down the barrel, the ball, the ramrod, powder in the pan.")
+
+    # ------------------------------------------------------------------ the rocket tube
+    def _launcher(self, dt, inp, ready):
+        """The right button lights the fuse of the rocket in the tube and raises it to aim; after LAUNCHER["fuse"]
+        seconds the rocket goes, aimed or not. Only the left button puts the fuse out."""
+        game = self.game
+        L = LAUNCHER
+        if self.launch_fuse >= 0.0:
+            self.launch_fuse += dt
+            if self.swimming:
+                self._launch_out("The water puts out the fuse.")
+            elif inp.lmb:
+                self._launch_out("You pinch out the fuse.")
+            elif self.launch_fuse >= L["fuse"]:
+                self._fire_rocket()
+        want = inp.rmb_held and ready and not self.sprinting
+        self.launch_aim = approach(self.launch_aim, 1.0 if want else 0.0, dt / (L["aim"] if want else 0.25))
+        if inp.rmb and ready and self.launch_fuse < 0.0 and self.loose_t <= 0.0 and not self.sprinting:
+            if not self.inventory.has("rocket"):
+                game.message("You have no fireworks rocket for the tube.")
+                return
+            self.launch_fuse = 0.0
+            game.sound.play("rocket_fuse", 1.0)
+            if not game.flags.get("launcher_lit"):
+                game.flags["launcher_lit"] = True
+                game.message("The fuse hisses: in three seconds the rocket goes. The left button pinches it out.")
+            game.hud.weapon_changed()
+
+    def _launch_out(self, text):
+        self.launch_fuse = -1.0
+        self.game.sound.play("sizzle", 0.4)
+        self.game.message(text)
+        self.game.hud.weapon_changed()
+
+    def _fire_rocket(self):
+        game = self.game
+        L = LAUNCHER
+        self.launch_fuse = -1.0
+        if not self.inventory.has("rocket"):
+            game.hud.weapon_changed()
+            return
+        self.inventory.remove("rocket", 1)
+        k = self.launch_aim
+        ex, ey, ez = self.eye_pos()
+        fx, fy, fz = self.forward()
+        hx, hy = heading_vec(self.yaw)
+        rx, ry = hy, -hx
+        # far from true: a wide cone, wider from the hip and on the move
+        spread = math.radians(L["spread"] + (L["hip_spread"] - L["spread"]) * (1.0 - k) + min(self.speed, 7.0) * 0.4)
+        a = self.rng.uniform(0.0, math.tau)
+        r = spread * math.sqrt(self.rng.random())
+        dx, dy, dz = fx + rx * math.cos(a) * r, fy + ry * math.cos(a) * r, fz + math.sin(a) * r
+        n = math.sqrt(dx * dx + dy * dy + dz * dz)
+        d = (dx / n, dy / n, dz / n)
+        side, drop = 0.10 + 0.12 * (1.0 - k), 0.06 + 0.18 * (1.0 - k)
+        mx, my, mz = ex + fx * 0.75 + rx * side, ey + fy * 0.75 + ry * side, ez + fz * 0.75 - drop
+        foot = (mx - d[0] * 0.5, my - d[1] * 0.5, mz - d[2] * 0.5)
+        game.rockets.fire(foot, d, L["speed"], self, L["wobble"], L["burst"])
+        # the blast out of the back of the tube, the hiss, a shove against the shoulder
+        bx, by, bz = ex - fx * 0.5 + rx * side, ey - fy * 0.5 + ry * side, ez - fz * 0.5 - drop
+        game.effects.burst("spark", (bx, by, bz), (-fx, -fy, -fz), 1.4)
+        for i in range(3):
+            game.effects.burst("puff", (bx - fx * 0.3 * i, by - fy * 0.3 * i, bz), (-fx, -fy, 0.3), 1.4)
+        game.effects.burst("spark", (mx, my, mz), (fx, fy, fz), 0.8)
+        game.sound.play("rocket_launch", 1.0)
+        self.view.punch(1.0)
+        self.shake = max(self.shake, 0.25)
+        self.pitch = min(89.0, self.pitch + L["recoil"] * (0.6 + 0.4 * self.rng.random()))
+        self.loose_t = 0.6
+        game.creatures.hear_noise(self.x, self.y, self.z, L["noise"])
+        game.hud.weapon_changed()
+
+    def _monocular(self, dt, inp, ready):
+        """The left button brings the monocular to the eye, and takes it down again."""
+        if not ready or self.sprinting:
+            self.mono_want = False
+        elif inp.lmb:
+            self.mono_want = not self.mono_want
+        step = dt / MONOCULAR["raise_time"]
+        self.mono_up = min(1.0, self.mono_up + step) if self.mono_want else max(0.0, self.mono_up - step)
+
+    def _musket(self, dt, inp, ready):
+        game = self.game
+        M = MUSKET
+        if self.swimming and self.musket_loaded:
+            self.musket_loaded = False                  # the water is in the pan and the barrel
+            game.message("The water got into the musket: the charge is spoilt.")
+            game.hud.weapon_changed()
+        if self.wstate == "load":
+            self.wt += dt
+            self.musket_aim = 0.0
+            if self.swimming or self.sprinting:
+                self.wstate = "idle"
+                game.message("You stop loading the musket.")
+                return
+            if self.wt >= M["reload"] * 0.5 and self.wt - dt < M["reload"] * 0.5:
+                game.sound.play("whet", 0.5, pitch=1.6)             # (the ramrod down the barrel)
+            if self.wt >= M["reload"]:
+                inv = self.inventory
+                if inv.has("black_powder") and inv.has("bullet"):
+                    inv.remove("black_powder", 1)
+                    if inv.take_arrow("bullet", 1) < 1:         # (from the quiver's pouch first)
+                        inv.remove("bullet", 1)
+                    self.musket_loaded = True
+                    game.sound.play("clang", 0.35, pitch=1.8)        # the cock drawn back
+                    game.message("The musket is loaded.")
+                self.wstate = "idle"
+                game.hud.weapon_changed()
+            return
+        self.wstate = "idle"
+        want = inp.rmb_held and ready and not self.sprinting
+        if want:
+            self.musket_aim = min(1.0, self.musket_aim + dt / M["aim"])
+        else:
+            self.musket_aim = max(0.0, self.musket_aim - dt / 0.22)
+        if not ready or self.loose_t > 0.0 or not inp.lmb:
+            return
+        if self.musket_loaded:
+            self._fire_musket()
+        else:
+            self.load_musket()
+
+    def _fire_musket(self):
+        game = self.game
+        M = MUSKET
+        self.musket_loaded = False
+        ex, ey, ez = self.eye_pos()
+        fx, fy, fz = self.forward()
+        hx, hy = heading_vec(self.yaw)
+        rx, ry = hy, -hx
+        k = self.musket_aim
+        spread = M["hip_spread"] + (M["spread"] - M["hip_spread"]) * k
+        spread += min(self.speed, 7.0) * 0.25 + (0.0 if self.on_ground else 2.0)
+        spread = math.radians(spread * (0.75 if self.ducked else 1.0))
+        far = max(2.0, self.sight_range(M["range"]))
+        tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
+        side = 0.10 * (1.0 - k)
+        ox, oy, oz = ex + fx * 0.6 + rx * side, ey + fy * 0.6 + ry * side, ez + fz * 0.6 - 0.04 - 0.10 * (1.0 - k)
+        dx, dy, dz = lob(tx - ox, ty - oy, tz - oz, M["speed"], M["fall"])
+        a = self.rng.uniform(0.0, math.tau)
+        r = spread * math.sqrt(self.rng.random())
+        dx += rx * math.cos(a) * r
+        dy += ry * math.cos(a) * r
+        dz += math.sin(a) * r
+        game.projectiles.shoot((ox, oy, oz), (dx, dy, dz), M["speed"], M["damage"] * self.attack_factor(), self,
+                               kind="musket_ball")
+        # the flash and the smoke at the muzzle, the bang, the kick against the shoulder
+        mz = (ex + fx * 1.25 + rx * side, ey + fy * 1.25 + ry * side, ez + fz * 1.25 - 0.03 - 0.10 * (1.0 - k))
+        game.effects.glow.spawn(mz, (0.0, 0.0, 0.0), 0.9, (1.0, 0.72, 0.30, 1.0), 0.06)
+        game.effects.burst("spark", mz, (fx, fy, fz), 1.2)
+        for i in range(4):
+            game.effects.burst("puff", (mz[0] + fx * 0.3 * i, mz[1] + fy * 0.3 * i, mz[2] + fz * 0.3 * i), (fx, fy, 0.4), 1.6)
+        game.sound.play("blast", 0.9, pitch=1.9)
+        game.sound.play("clang", 0.4, pitch=0.6)
+        self.view.punch(1.4)
+        self.shake = max(self.shake, 0.40)
+        self.pitch = min(89.0, self.pitch + M["recoil"] * (0.7 + 0.3 * self.rng.random()) * (0.6 if k > 0.5 else 1.0))
+        self.loose_t = 0.45
+        game.creatures.hear_noise(self.x, self.y, self.z, M["noise_people"])
+        game.creatures.alarm_animals(self.x, self.y, M["noise_animals"], self.x, self.y, None)
+        game.hud.weapon_changed()
+
+    # ------------------------------------------------------------------ the crossbow
+    def _crossbow(self, dt, inp, ready):
+        """The crossbow: while there are bolts in the quiver it is spanned by itself (CROSSBOW["span"] seconds,
+        the foot in the stirrup); then the left button shoots, the right one raises it to the eye."""
+        game = self.game
+        have = self.inventory.quiver_count("bolt") > 0
+        st = self.wstate
+        up = 1.0 if (inp.rmb_held and st != "span" and ready) else 0.0
+        self.xbow_aim = approach(self.xbow_aim, up, dt / 0.22)
+        if st == "span":
+            self.wt += dt
+            if self.wt >= CROSSBOW["span"]:
+                self.wstate = "idle"
+                self.xbow_spanned = True
+                game.sound.play("pickup", 0.9, pitch=0.7)           # the click of the string in the nut
+                game.hud.weapon_changed()
+            return
+        if not ready or self.loose_t > 0.0:
+            return
+        if not self.xbow_spanned:
+            if not have:
+                if inp.lmb:
+                    self.no_bolts()
+                return
+            if self.exhausted or self.stamina < CROSSBOW["stamina"] * 0.5:
+                if inp.lmb:
+                    self.spent()
+                return
+            self.wstate = "span"
+            self.wt = 0.0
+            self.xbow_aim = 0.0
+            self.use_stamina(CROSSBOW["stamina"])
+            game.sound.play("bow_draw", 0.9, pitch=0.62)
+            game.hud.weapon_changed()
+            return
+        if inp.lmb:
+            if not have:
+                self.no_bolts()
+                return
+            self._shoot_bolt()
+
+    def xbow_spread(self):
+        """Half angle (degrees) the next bolt may stray: little when aimed, more from the hip, more on the move."""
+        lo, hi = CROSSBOW["spread"]
+        s = hi + (lo - hi) * self.xbow_aim + min(self.speed, 7.0) * 0.18
+        if not self.on_ground:
+            s += 2.0
+        if self.ducked:
+            s *= 0.75
+        return s
+
+    def no_bolts(self):
+        game = self.game
+        if self.inventory.count("bolt") > 0:
+            game.message("There are no bolts in your quiver. There are bolts in your pack: fill it %s." % (
+                "when nobody is after you" if game.hunted() else "from there (%s)" % game.key_label("pack")))
+        else:
+            game.message("No crossbow bolts left.")
+
+    def _shoot_bolt(self):
+        game = self.game
+        if self.inventory.take_arrow("bolt", 1) < 1:
+            return
+        spread = math.radians(self.xbow_spread())
+        ex, ey, ez = self.eye_pos()
+        fx, fy, fz = self.forward()
+        hx, hy = heading_vec(self.yaw)
+        rx, ry = hy, -hx
+        speed = CROSSBOW["speed"]
+        reach = BOW["sight"]
+        far = self.sight_range(reach)
+        drop = 0.07 * (1.0 - self.xbow_aim) + 0.05
+        ox, oy, oz = ex + fx * 0.55 + rx * 0.06 * (1.0 - self.xbow_aim), ey + fy * 0.55 + ry * 0.06 * (1.0 - self.xbow_aim), ez + fz * 0.55 - drop
+        dx, dy, dz = fx, fy, fz
+        if far < reach - 0.01:
+            far = max(2.0, far)
+            tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
+            lx, ly, lz = lob(tx - ox, ty - oy, tz - oz, speed, CROSSBOW["fall"])
+            if lx * fx + ly * fy + lz * fz > math.cos(math.radians(15.0)):
+                dx, dy, dz = lx, ly, lz
+        a = self.rng.uniform(0.0, math.tau)
+        r = spread * math.sqrt(self.rng.random())
+        dx += (rx * math.cos(a)) * r
+        dy += (ry * math.cos(a)) * r
+        dz += math.sin(a) * r
+        damage = CROSSBOW["damage"] * self.attack_factor()
+        game.projectiles.shoot((ox, oy, oz), (dx, dy, dz), speed, damage, self, kind="bolt")
+        game.sound.play("bow_shot", 1.0, pitch=0.72)
+        game.sound.play("clang", 0.25, pitch=1.6)
+        self.view.punch(1.3)
+        self.shake = max(self.shake, 0.22)
+        self.xbow_spanned = False
+        self.loose_t = 0.45
+        self.stamina_delay = max(self.stamina_delay, 0.4)
+        game.hud.weapon_changed()
+
     # ------------------------------------------------------------------ fishing
     def bait(self):
         """What goes on the hook next: worms before crumbs. None if there is nothing."""
@@ -1663,7 +2146,7 @@ class Player:
         """Half angle (degrees) a thrown spear or rabbit stick may stray: less the longer it was aimed,
         more on the run or in the air."""
         w = weapon or self.weapon
-        lo, hi = (SPEAR if w == "spear" else STICK)["spread"]
+        lo, hi = {"spear": SPEAR, "bomb": BOMB, "firebomb": BOMB}.get(w, STICK)["spread"]
         a = self.aim if aim is None else aim
         return lo + (hi - lo) * a + min(self.speed, 7.0) * 0.25 + (2.0 if not self.on_ground else 0.0)
 
@@ -1680,6 +2163,31 @@ class Player:
             s += min(2.0, (self.full_time - 2.5) * 0.6)         # a long hold makes the arm tremble
         return s
 
+    def sight_range(self, most):
+        """How far off the first thing under the crosshair is (a creature, the archery butt, the ground, a
+        wall or a tree), or `most` if there is nothing nearer."""
+        game = self.game
+        p0 = self.eye_pos()
+        d = self.forward()
+        best = most
+        for c in game.creatures.all:
+            if c.removed:
+                continue
+            ex, ey = c.x - p0[0], c.y - p0[1]
+            if ex * ex + ey * ey > (most + 2.5) ** 2:
+                continue
+            h = c.ray_hit(p0, d, most)
+            if h is not None and h[0] < best:
+                best = h[0]
+        p1 = (p0[0] + d[0] * most, p0[1] + d[1] * most, p0[2] + d[2] * most)
+        w = game.world.physics.segment_hit(p0, p1)
+        if w is not None:
+            best = min(best, w[0] * most)
+        tg = game.butt.ray_hit(p0, d, most)
+        if tg is not None:
+            best = min(best, tg[0])
+        return best
+
     def _loose(self, power, extra_spread=0.0):
         game = self.game
         kind = self.nocked()
@@ -1691,14 +2199,23 @@ class Player:
         fx, fy, fz = self.forward()
         hx, hy = heading_vec(self.yaw)
         rx, ry = hy, -hx
-        # its arc passes through the point under the crosshair BOW["zero"] metres off
+        # its arc passes through the point under the crosshair, if there is something there (a beast, a man,
+        # a tree, the ground) nearer than BOW["sight"] metres and the shot can reach it on a flat arc. Else (the
+        # sky; the user's wish: a snap shot into the sky flew far too high, sent up to reach a point in the air)
+        # it leaves along the crosshair, and drops under it as it flies.
         speed = arrow_speed(power) * self.bow_factor("speed") * (BLUNT["speed"] if kind == "blunt_arrow" else 1.0)
-        far = BOW["zero"]
-        tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
+        reach = BOW["sight"]
+        far = self.sight_range(reach)
         ox = ex + fx * 0.55 + rx * 0.07
         oy = ey + fy * 0.55 + ry * 0.07
         oz = ez + fz * 0.55 - 0.07
-        dx, dy, dz = lob(tx - ox, ty - oy, tz - oz, speed, BLUNT["fall"] if kind == "blunt_arrow" else 1.0)
+        dx, dy, dz = fx, fy, fz
+        if far < reach - 0.01:
+            far = max(2.0, far)
+            tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
+            lx, ly, lz = lob(tx - ox, ty - oy, tz - oz, speed, BLUNT["fall"] if kind == "blunt_arrow" else 1.0)
+            if lx * fx + ly * fy + lz * fz > math.cos(math.radians(15.0)):     # (not a lob up into the air)
+                dx, dy, dz = lx, ly, lz
         a = self.rng.uniform(0.0, math.tau)
         r = spread * math.sqrt(self.rng.random())
         dx += (rx * math.cos(a)) * r
@@ -1752,7 +2269,17 @@ class Player:
             fov_off = 5.0
         if self.weapon == "bow" and self.draw > 0.0:
             fov_off = -11.0 * smoothstep(0.1, 1.0, self.draw)
-        game.gfx.set_fov(offset=damp(game.gfx.fov_offset, fov_off, 9.0, dt))
+        if self.weapon == "crossbow" and self.xbow_aim > 0.0:
+            fov_off = CROSSBOW["aim_fov"] * smoothstep(0.0, 1.0, self.xbow_aim)
+        up = smoothstep(0.55, 1.0, self.mono_up) if self.weapon == "monocular" else 0.0
+        if up > 0.0:
+            # through the glass: the angle of view `zoom` times narrower (the same on the vertical)
+            fov = game.gfx.fov
+            near = 2.0 * math.degrees(math.atan(math.tan(math.radians(fov) * 0.5) / MONOCULAR["zoom"]))
+            game.gfx.set_fov(offset=(near - fov) * up)
+        else:
+            game.gfx.set_fov(offset=damp(game.gfx.fov_offset, fov_off, 9.0, dt))
+        game.hud.set_scope(up)
         # the arms
         st = self.wstate
         t = 0.0
@@ -1764,7 +2291,7 @@ class Player:
             vstate = st
         elif st == "throw":
             vstate = "throw"
-            t = clamp(self.wt / (SPEAR if self.weapon == "spear" else STICK)["throw_time"], 0.0, 1.0)
+            t = clamp(self.wt / {"spear": SPEAR, "bomb": BOMB, "firebomb": BOMB}.get(self.weapon, STICK)["throw_time"], 0.0, 1.0)
         elif st == "cast":
             vstate = "slash"
             t = clamp(self.wt / 0.75, 0.0, 1.0)
@@ -1795,7 +2322,15 @@ class Player:
         stick = self.stick_item()
         if stick is not None and not self.view.stick_out:
             self.view.stick_key = "hide_stick" if stick_left(stick)[0] else "rabbit_stick"
+        self.view.bomb_lit = self.weapon in ("bomb", "firebomb") and self.wstate == "aim"
         self.view.arrow_kind = self.nocked()
+        self.view.shield = self.shield()
+        self.view.musket_aim = self.musket_aim
+        self.view.launch_aim = self.launch_aim
+        self.view.launch_lit = self.launch_fuse >= 0.0
+        self.view.launch_loaded = self.weapon == "launcher" and self.inventory.has("rocket")
+        self.view.mono_up = self.mono_up
+        self.view.musket_load = clamp(self.wt / MUSKET["reload"], 0.0, 1.0) if (self.weapon == "musket" and self.wstate == "load") else -1.0
         self.view.arrow_lit = self.arrow_lit and self.weapon == "bow"
         if self.weapon == "pipe" and self.wstate == "slash":
             u = self.wt / WEAPONS["pipe"]["slash"]["dur"]     # the pipe is at the mouth: the leaf glows
@@ -1837,7 +2372,16 @@ class Player:
             self._flare_light = False
             game.gfx.set_input("u_plight3_color", LVecBase3f(0.0, 0.0, 0.0))
         self.view.set_visible(not self.swimming and self.game.state != "dialogue")
-        self.view.update(dt, self.weapon, vstate, t, self.draw if self.weapon == "bow" else 0.0,
+        if self.weapon == "crossbow":
+            if st == "span":
+                vstate = "span"
+                t = clamp(self.wt / CROSSBOW["span"], 0.0, 1.0)
+                self.view.xbow_span = smoothstep(0.30, 0.78, t)
+            else:
+                self.view.xbow_span = 1.0 if self.xbow_spanned else 0.0
+            self.view.xbow_bolt = self.xbow_spanned and self.inventory.quiver_count("bolt") > 0 and self.loose_t <= 0.0
+        self.view.update(dt, self.weapon, vstate, t, self.draw if self.weapon == "bow" else
+                         (self.xbow_aim if self.weapon == "crossbow" else 0.0),
                          self.arrows() > 0 and self.nock_t < 0.25, move, ph, self.sprinting and self.speed > 4.5,
                          self.look_dx, self.look_dy, air, self.loose_t / 0.32 if self.loose_t > 0.0 else 0.0)
 
@@ -1868,7 +2412,7 @@ class Player:
             b.action_t = 0.36                   # the arm stays drawn back
         elif st == "throw":
             b.action = "slash"
-            b.action_t = 0.36 + 0.64 * clamp(self.wt / (SPEAR if self.weapon == "spear" else STICK)["throw_time"], 0.0, 1.0)
+            b.action_t = 0.36 + 0.64 * clamp(self.wt / {"spear": SPEAR, "bomb": BOMB, "firebomb": BOMB}.get(self.weapon, STICK)["throw_time"], 0.0, 1.0)
         else:
             b.action = None
         b.block = approach(b.block, 1.0 if st == "block" else 0.0, dt * 8.0)
@@ -1914,9 +2458,11 @@ class Player:
                 "buffs": {k: [v[0], round(v[1], 1)] for k, v in self.buffs.items()},
                 "breath": round(self.breath, 3),
                 "edge": {k: round(v, 3) for k, v in self.edge.items()}, "arrow_kind": self.arrow_kind,
-                "bow_ups": sorted(self.bow_ups), "axe_ups": sorted(self.axe_ups), "inventory": self.inventory.to_save()}
+                "bow_ups": sorted(self.bow_ups), "axe_ups": sorted(self.axe_ups), "inventory": self.inventory.to_save(),
+                "sex": self.sex, "musket_loaded": self.musket_loaded}
 
     def from_save(self, d):
+        self.set_sex("man")                             # (always a man now: also a game saved as a woman)
         self.reset(float(d["x"]), float(d["y"]), float(d.get("yaw", 0.0)))
         self.z = float(d.get("z", self.z))
         self.pitch = float(d.get("pitch", 0.0))
@@ -1936,12 +2482,13 @@ class Player:
         for k, v in d.get("edge", {}).items():
             if k in self.edge:
                 self.edge[k] = clamp(float(v), 0.0, 1.0)
-        self.arrow_kind = d["arrow_kind"] if d.get("arrow_kind") in ("arrow", "fire_arrow", "blunt_arrow") else "arrow"
+        self.arrow_kind = d["arrow_kind"] if d.get("arrow_kind") in ("arrow", "fire_arrow", "blunt_arrow", "bodkin") else "arrow"
         self.bow_ups = set(k for k in d.get("bow_ups", []) if k in BOW_UPGRADES)
         self.bow_changed()
         self.axe_ups = set(k for k in d.get("axe_ups", []) if k in AXE_UPGRADES)
         self.axe_changed()
         self.breath = clamp(float(d.get("breath", 1.0)), 0.0, 1.0)
+        self.musket_loaded = bool(d.get("musket_loaded", False))
         w = d.get("weapon", "fist")
         self.weapon = w if (w in WEAPON_ORDER and self.has_weapon(w)) else "fist"
         self.cam_z = self.z + self.eye

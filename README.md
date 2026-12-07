@@ -9,7 +9,7 @@ valley. An old trail climbs beside it to a lookout where a stranger waits, and g
 canyon to the top of the pass, between walls of ice under the glacier, past three orcs and down
 to a far meadow, and beyond it through a forest, over a great river on a wooden bridge, to open
 fields and a farm. From the orcs' place a path follows the glacier north to old diggings in the
-mountain. Behind the tower an old mine goes into the mountain. Day turns into night and back while
+mountain. Round the back of the tower stands what is left of its curtain wall, half way round and fallen at both ends; behind it an old mine goes into the mountain. Day turns into night and back while
 you play.
 
 The game is written in Python on the [Panda3D](https://www.panda3d.org) engine. Every model,
@@ -29,6 +29,13 @@ The first start takes about 30 seconds because the textures are painted, the sou
 the land is shaped once and stored in the `cache` folder (about 70 MB). Later starts take about
 6 seconds. After a change to the game's code the part it concerns is made once more.
 
+When you start a new game (**New** in the menu) you choose who the ranger is: **a man** (short
+brown hair, clean-shaven, heavy brows) or **a woman** (brown hair bound in a tail). Both wear the ranger's green
+tunic with the hood down on the shoulders, bracers, a knife on the belt and the quiver on the back
+(`models/ranger.glb` and `models/ranger_f.glb`). You see the body in your shadow, in the lake's
+mirror and when you look down. The choice is kept in the saved game (a game saved before it loads
+as a man). What people say still calls the ranger "he" in places.
+
 ## Controls
 The keys in the first table are the ones the game starts with. They can be changed under
 `Esc` → Settings → Keys.
@@ -40,19 +47,27 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Duck (hold); swimming: dive (hold) | `Ctrl` |
 | Sprint (hold) | `Shift` |
 | Slash; with the throwing spear: thrust (and while aiming it: lower it again) | left mouse button |
-| Stab (knife, fists, flare); with the axe: hold to draw it back, release to strike; with the rabbit stick or the throwing spear: hold to aim, release to throw | right mouse button |
+| Stab (knife, fists, flare); with the axe: hold to draw it back, release to strike; with the rabbit stick, the throwing spear or a bomb: hold to aim (a bomb's fuse is lit), release to throw | right mouse button |
 | Parry and block with a melee weapon or the fists (hold) | middle mouse button |
 | Bow: draw and shoot | hold the right mouse button (the *Stab* key), release to shoot |
 | Bow: fast, weak, less accurate shot | left mouse button (the *Slash* key) |
 | Bow: let the string down without shooting | left mouse button while drawing |
 | Bow: the next kind of arrow from the quiver | `F` |
+| Musket: take it in hand | `J` |
+| Musket: bring it to the shoulder and aim | hold the right mouse button |
+| Musket: fire (loaded) or load it (empty) | left mouse button |
+| Musket: load it | `R` |
+| Rocket tube: take it in hand | `K` |
+| Rocket tube: light the fuse and aim (hold); left button pinches the fuse out | right mouse button |
+| Monocular: take it in hand | `V` |
+| Monocular: to the eye (8x) and down again | left mouse button |
 | Use, pick up, talk, search, sleep | `E` |
 | Pack (inventory) | `I` |
 | Map | `M` |
 | Quest book | `Q` |
 | Cook (next to a burning fire); craft (anywhere else) | `C` |
 | Use what is in the belt pouch (two places) | `9`, `0` |
-| Choose a weapon | `1` fists, `2` knife, `3` axe, `4` bow, `5` flare, `6` flint and steel, `7` fishing rod, `8` pipe, `G` rabbit stick, `H` throwing spear |
+| Choose a weapon | `1` fists, `2` knife, `3` axe, `4` bow, `5` flare, `6` flint and steel, `7` fishing rod, `8` pipe, `G` rabbit stick, `H` throwing spear, `B` bomb |
 | Fishing rod: cast the line; pull when the float goes under | left mouse button |
 | Fishing rod: reel the line in | right mouse button |
 | Pipe: draw at it | left mouse button |
@@ -82,7 +97,8 @@ These keys are fixed:
 In the pack: click an item to choose it, the *Use* key or a right click uses, wields or wears it,
 `R` drops it (not what is on the belt). Some things have a button of their own there: the knife
 *Craft*, food and remedies *Belt pouch*, arrows *Into the quiver*. In a conversation: click an
-answer or press its number.
+answer or press its number. Every conversation has a way out (*Farewell*) as its last answer;
+when the words do not fit above the answers they scroll (the mouse wheel, or the bar at the right).
 
 The row at the bottom of the screen shows a small picture of everything that has a key: what you
 can take in your hands (the one you hold is framed), the arrows that go on the string with their
@@ -105,13 +121,14 @@ number, and the two things in the belt pouch.
   without opening the pack. The two can change places, or go back into the pack; more of the same
   that you pick up goes into the pouch.
 - **The quiver.** Only arrows in the quiver can be shot. It has three places, one for each kind of
-  arrow (arrows, fire arrows, blunt arrows), and holds 20 arrows in all; the pack takes 20 more,
+  arrow (three of the four kinds: arrows, fire arrows, blunt arrows, bodkins), and holds 20 arrows in all; the pack takes 20 more,
   and no more (all kinds together). Arrows you buy, make or pick up go into the quiver while there
   is room, the rest into the pack; when both are full, no more are made, and what you find stays
   where it lies. From the pack they are put in with *Into the quiver*, but not while somebody is
   after you: then there is no time for it, and arrows you come by go into the pack. Only an arrow
   you pull out of the ground or a body goes straight back into the quiver. `F` puts the next kind
-  in the quiver on the string.
+  in the quiver on the string. Besides its arrows the quiver has a pouch for musket bullets: it
+  always holds 20 bullets, however many arrows are in the quiver. More bullets go into the pack.
 - **The herb bag.** A herb bag (Mira sells one) adds 6 places for herbs, yarrow, dandelions,
   thistles, wild garlic, hemp, duckweed, mushrooms (porcini, chanterelles and fly amanitas too),
   berries, rose hips and blue moonshine; these go into the bag first. Resin and
@@ -173,6 +190,41 @@ number, and the two things in the belt pouch.
   fell into the water) and can be picked up; with empty hands it goes into your hand at once. It
   stands four throws, bound with hide ten; then it breaks. The row at the bottom shows how many
   throws are left in the one in your hand.
+- **The bomb** (key `B`) is a clay pot of black powder with a fuse (see *Crafting*). Hold the right
+  button: the fuse is lit and sputters in your raised hand while you aim (it does not count down
+  yet); let go and it is thrown as the rabbit stick is, 15 m at the most. It bursts three seconds
+  after it leaves the hand, wherever it is by then: in the air, or where it lies after it has
+  bounced and rolled a little. Within 6 m it
+  does up to 95 (15 % of that at the rim, less behind a trunk or a rock); you too, if you stand
+  too close. The beasts flee far round, and every enemy within 90 m comes to look. A left click
+  while aiming lowers it again, as with the throwing spear (the fuse is pinched out). In the water the fuse goes out.
+- **The musket** (key `J`) is a flintlock: a long iron barrel in a walnut stock. Your chest at the
+  camp holds one at the start, with 20 measures of black powder (the same powder the fireworks are made of: it can be crafted too) and 20 lead
+  bullets; Garrick sells powder (5 silver) and bullets (3 silver) too. Every shot takes one black
+  powder and one bullet, put in when it is loaded: the left button (or `R`) loads an empty musket,
+  and that takes 9 seconds (you walk slowly meanwhile; sprinting or swimming stops it, and the
+  water spoils a charge in it). Loaded, it stays loaded until you fire it. Hold the right button to
+  bring it to the shoulder and look along the sights (0.35 s); from the hip it strays far more. The
+  left button fires: the ball flies 330 m/s and is spent after 150 m. It does 120 up to 60 m, then
+  less, down to 55 % of that at 150 m; it goes through armour (an orc's iron takes nothing off) and
+  through any helmet, so a hit to the head is deadly. The bang is heard by people 70 m away and the
+  beasts flee within 60 m. The kick throws the muzzle up.
+- **The rocket tube** (key `K`) is a bored wooden pipe with a leather strip wound round its middle,
+  held in one hand; a fireworks rocket from your pack sits in it, stick inside, head out of the muzzle. The right
+  button lights the fuse and raises the tube to the shoulder (hold it to aim). After 3 s the rocket
+  goes, whether you still aim or not; only the left button (or water) puts the fuse out. The rocket
+  bursts where it strikes or after 3 to 3.6 s of flight. It is far from true: 5° of spread at the
+  shoulder, 12° from the hip, more on the move, and the rocket wobbles in flight. Garrick sells one
+  for 120, and there is one in the camp chest.
+- **The monocular** (key `V`) is in your pack from the start: a brass spyglass with two lenses
+  and a leather wrap round its middle. A left click brings it to your eye (0.3 s): the view goes
+  round and dark at the edges, what is far off is seen 8 times nearer, and the mouse turns the view
+  8 times more slowly. Click again (or sprint, or put it away) to lower it.
+- **Black powder**: *charcoal* is left in the ashes when a fire burns down or is put out (one or
+  two lumps) and lies at the two old fire places; *sulfur* grows in yellow crusts round the
+  steaming vents of the hot rocks, south of the glacier trail beyond the top of the pass;
+  *potassium salt* (saltpetre) grows white at the foot of the dung heap by the farm's stable.
+  Garrick sells sulfur and saltpetre too. All of them come again after a while.
 - **Blades wear out.** The knife and the axe lose their edge with use: a little with every blow
   that lands on a body (knife 2 %, axe 1.6 %), more with one that lands on wood, stone or the
   ground (6 % and 3 %), and the knife 5 % with every animal it skins. A blunt blade does only
@@ -315,6 +367,13 @@ number, and the two things in the belt pouch.
   a burning flare, and a fire arrow drives them off. They give the camp, the tower and Mira's
   shore a berth of 30 m. At night one of them howls. A wolf has 60 health and gives a pelt (16
   silver) and 2 pieces of meat.
+- **Ravens, pigeons and a falcon.** A few ravens walk and hop about the tower ruin and the orc
+  post, croaking; come within about 14 m and they get up, wheel over the place and come down again
+  somewhere else. Pigeons live at the farm, in the yard and on the ridges of the house and stable
+  roofs: they coo and peck, now and then take a turn round the farm together, and scatter when you
+  walk into them (about 7 m). Both can be caught in the Paiute trap: pigeons with bread, ravens with
+  meat bait. High over the farm fields a peregrine falcon circles and cries
+  "kek-kek-kek"; now and then it stoops on the pigeons, which burst away, and climbs back up again.
 - **Eagles.** Two eagles circle high over the valley. Now and then one flies home to the nest on
   the crag above the lookout, sits there for a while and takes off again. A third one needs help
   (see *The stranger*).
@@ -405,9 +464,11 @@ number, and the two things in the belt pouch.
   | Bow: a reinforced string | 4 hides, 1 tallow, 1 fur | the bow is drawn in 25 % less time, the next arrow is on the string 30 % sooner |
   | Axe: a bound shaft | 2 leather (deer or goat hides), 2 ropes | the axe strikes 10 % harder and its edge wears down half as fast; the cord binding under the head and the leather grip show on the axe |
   | Blunt arrows | 1 firewood, 1 feather, 1 pine resin, 1 antler | 2 blunt arrows |
+  | Bodkin arrow | 1 iron tip (Garrick sells them), 1 firewood, 1 feather, 1 pine resin | 1 bodkin arrow: a narrow steel point that goes through armour (15 % harder, and armour takes only 30 % of what it takes from a plain arrow); a shot to a helmeted head pierces the helmet 3 times in 10, a headshot that kills. As sturdy as a plain arrow; blue and white rings under the feathers |
   | Rabbit stick | 1 firewood, and a burning fire close by to harden it | 1 rabbit stick (four throws) |
   | Rabbit stick bound with hide | 1 rabbit stick (a worn one is whole again), 1 hide | 1 bound rabbit stick (ten throws) |
   | Fox fur hat | 1 fox pelt, 1 rope | 1 fur hat |
+  | Bomb | 1 charcoal, 1 sulfur, 2 potassium salt, 1 linen, 1 pine resin | 1 bomb |
   | Healing bandage (Mira) | 1 linen, 1 acorn, 2 yarrow, and a burning fire close by | stops bleeding, 40 health over 12 s |
 
   Where a recipe asks for "a hide", a deer's or a goat's will do (the goat's is used first; a
@@ -416,11 +477,13 @@ number, and the two things in the belt pouch.
 - **The Paiute trap** is a flat stone on three sticks that falls on small game. Use it in the
   pack to set it up on the ground before you, then bait it (`E`): a carrot brings a rabbit, bread
   a duck, meat bait a fox. A duck comes only to a trap within 14 m of the water of the lake or the
-  river, and nothing comes to one within 30 m of the camp, the tower or Mira's shore. Nothing
+  river. By the farm (within 50 m of the yard) bread brings one of its pigeons instead, and near
+  the tower ruin or the orc post (within 70 m) meat brings a raven instead of a fox. Nothing comes to one within 30 m of the camp, the tower or Mira's shore. Nothing
   comes while you are nearer than 22 m either: go away, and after 1 to 3 minutes the trap has
-  fallen (it also does while you sleep). Three times in four there is game under the stone: a
-  rabbit gives 1 meat and a pelt, a duck 1 meat and 3 feathers, a fox its pelt (14 silver).
-  Otherwise only the bait is gone. A fallen trap can be baited again where it stands, or taken up
+  fallen (it also does while you sleep). Three times in four there is game under the stone (for a
+  rabbit, a duck or a pigeon; a fox or a raven is cleverer and is caught only one time in four): a
+  rabbit gives 1 meat and a pelt, a duck 1 meat and 3 feathers, a pigeon 1 meat and 2 feathers, a
+  raven 5 black feathers, a fox its pelt (14 silver). Otherwise only the bait is gone. A fallen trap can be baited again where it stands, or taken up
   and carried on. It falls four times; then it is worn out, and one stick of it is still good for
   the fire.
 - **The practice target** stands at the edge of the camp: a butt of straw with rings on it.
@@ -592,6 +655,15 @@ number, and the two things in the belt pouch.
   he wants to know whether you have fought a wolf. From 19:00 the two sit at the table in the house,
   at 22:00 Amara and Bram lie down in the bed and Tiko goes up to sleep in the loft, and at 6:00
   they are up again (in the garden from 7:00). Their words are shown, not yet spoken (see *Voices*).
+- **Selene, the witch.** Deep in the western wood, about 50 m west of the tower ruin, lies a glade
+  with a fire and a cauldron over it, candles burning on a stump and on a flat stone, and herbs
+  drying on a pole. Selene lives there: a woman in her thirties with long black curly hair, a red stone in gold on a golden chain, a
+  dark violet dress, a black cloak, belt and boots. The wolves keep away from her glade. She knows
+  spells: for 12 silver she heals you (all your health, the poison out of your blood, your wounds
+  closed), and for 18 silver she lays a hex on your weapons (blows 40 % harder for 5 minutes). She
+  brews potions and sells them (healing draughts, anti-poison, wild rose tea, oak brew, a starlight
+  ward and a moonlight draught); what you buy she brews again, one potion every 3 hours. Once you
+  have met her, the glade is written on the map. Her words are spoken (see *Voices*).
 - **The old mine.** Behind the tower, away from the lake, an old cart track leads to a tunnel in
   the cliff. It is low, narrow and dark, 27 m long, and its end stands under water. Somebody is
   still in there, and what he found. A flare stands in a holder before the gate and another in the
@@ -617,7 +689,7 @@ number, and the two things in the belt pouch.
   while you swim.
 - **People and trade.** Garrick the hunter (at the camp near the start) has arrows, flares, roast
   meat, a leather jerkin, a blanket, a pot and spoon, a fishing rod, potatoes, oats, carrots, a
-  whetstone, boots, a cloak, feathers and wire. Mira the herb woman has healing draughts, herbs,
+  black powder, lead bullets, whetstone, three shields (a buckler, a round shield, a kite shield), boots, a cloak, feathers and wire. Mira the herb woman has healing draughts, herbs,
   yarrow, linen, a bandage, an anti-poison, a herb bag and honey. Her father Oswin, an old ranger,
   sits by the camp fire and carves; in the evening, from 18:00, he smokes his pipe. He trades
   nothing, but he teaches the ranger's stew, tells how arrows, the Paiute trap and a better bow
@@ -671,18 +743,35 @@ number, and the two things in the belt pouch.
 - **Snoring.** Garrick and Oswin snore now and then while they sleep, heard within about 16 m of
   their tents.
 - **What you wear.** Things only work when they are worn: choose them in the pack and put them
-  on. One thing fits in each place.
+  on. One thing fits in each place: head, amulet, cloak, armour, legs, boots and shield. All that is worn
+  together takes at most 90 % off a blow.
 
   | Place | Thing | What it does, worn |
   |---|---|---|
-  | Armour | Leather jerkin (Garrick, 60 silver) | takes 30 % off every blow and arrow, halves the bleeding wounds |
+  | Head | Iron helmet (Garrick, 70 silver: four iron plates riveted to a brow band and ribs, a nasal guard) | takes 10 % off every blow and arrow |
+  | Head | Bycocket (worn from the start: green felted wool, its brim drawn to a point in front and turned up behind, a pheasant feather under the cord) | a sleep without a fire gives 6 health more |
+  | Head | Fox fur hat (made from a fox pelt and a rope) | a sleep without a fire gives 20 health more |
   | Amulet | Old amulet (in the tower's chest) | wards off half of the bleeding wounds and the poison |
   | Amulet | Eagle's feather (from the stranger) | your arrows strike critically half again as often |
-  | Boots | Ranger's boots (Garrick, 30 silver) | people hear you and animals notice you at 80 % of the distance, running costs 20 % less stamina, a fall hurts 30 % less |
-  | Boots | Nailed boots (on the glacier) | your feet find hold on ice, a fall hurts 30 % less |
   | Cloak | Wool cloak (Garrick, 28 silver) | a sleep without a fire gives 25 health more, bandits and orcs see you at 90 % of the distance |
   | Cloak | Watcher's cloak (from the stranger) | a sleep without a fire gives 40 health more, they see you at 72 % of the distance |
-  | Hat | Fox fur hat (made from a fox pelt and a rope) | a sleep without a fire gives 20 health more |
+  | Armour | Leather jerkin (Garrick, 60 silver) | takes 30 % off every blow and arrow, halves the bleeding wounds |
+  | Armour | Leather armour (Garrick, 140 silver: boiled leather, laced and belted, iron pauldrons of three lames over the shoulders) | takes 42 % off every blow and arrow, wounds bleed 60 % less often |
+  | Armour | Mail and leather (Garrick, 190 silver: a leather jerkin under a shirt of mail, belted, iron pauldrons) | takes 48 % off every blow and arrow, wounds bleed 65 % less often; the rings chink: you are heard 10 % further |
+  | Armour | Plate armour (Garrick, 260 silver: a ridged iron breastplate and backplate over a padded coat, a gorget, a fauld of three lames, great pauldrons) | takes 55 % off every blow and arrow, wounds bleed 70 % less often; heavy and loud: running costs 25 % more stamina, you are heard 20 % further |
+  | Legs | Heavy leather trousers (Garrick, 40 silver: thick dark leather, the seams stitched twice, the knees and seat doubled) | take 6 % off every blow and arrow, a sleep without a fire gives 5 health more |
+  | Legs | Plated leather trousers (Garrick, 95 silver: three iron lames over each thigh, a cap on each knee) | take 14 % off every blow and arrow |
+  | Boots | Ranger's boots (Garrick, 30 silver) | people hear you and animals notice you at 80 % of the distance, running costs 20 % less stamina, a fall hurts 30 % less |
+  | Boots | Nailed boots (on the glacier) | your feet find hold on ice, a fall hurts 30 % less |
+  | Boots | Greaved boots (Garrick, 60 silver: high leather boots with iron shin guards) | take 8 % off every blow and arrow, a fall hurts 30 % less |
+  | Shield | Iron buckler (Garrick, 35 silver) | small and light: held up with the guard, it catches blows within 80° to either side; it stops 35 % of the arrows from in front; a blocked blow costs 20 % less stamina |
+  | Shield | Round shield (Garrick, 55 silver) | catches blows within 90°; it stops 70 % of the arrows; blocks cost 35 % less stamina; you walk 4 % slower |
+  | Shield | Kite shield (Garrick, 85 silver) | catches blows within 100°; it stops 92 % of the arrows; blocks cost 45 % less stamina; you walk 9 % slower |
+
+  A shield is oak planks with iron on them (a rim, a boss, bands or plates). It sits on the left
+  arm and works with a weapon of one hand: fists, knife, axe, flare, rabbit stick or spear. Hold the
+  guard (middle button) to raise it. A blow the shield blocks or parries does no harm at all, as
+  long as you have the stamina for it; when you are too tired the guard is beaten down. With the bow in your hands it hangs on your back and does nothing.
 
 - **Quest book.** `Q` shows what you have been asked to do or have set your mind on, and what is
   done: the titles on the left, and on the right what the book says about the one you click. The
@@ -692,7 +781,7 @@ number, and the two things in the belt pouch.
   is left of an upper floor with a chest. Under the stair lies a blanket somebody sleeps on: roll
   it up and it is yours. Opening the chest shows what is in it next to your pack: click what you
   want to take, or put things in to keep them there.
-- **Your chest at the camp** stands by the crate and the barrel, empty at the start: a place to keep
+- **Your chest at the camp** stands by the crate and the barrel, with 3 bombs and 5 bodkin arrows in it at the start: a place to keep
   what you do not want to carry. `E` opens it next to your pack, like the tower's chest; a click moves
   a thing across. It holds 30 kinds of things (as many of each as you like), and it is saved with
   the game.
@@ -700,14 +789,15 @@ number, and the two things in the belt pouch.
   fish live in it.
 - **Sound.** Sounds come from where they happen: you can hear on which side a bandit runs up or
   where an arrow struck. Birds sing by day, crickets and owls by night (five kinds of call: the
-  hoot, the tawny owl's trembling song, a deep "oo-hu", a sharp "ke-wick" and a soft rising whistle). The bear growls when it
+  tawny owl's hooting song with the hen's answer, its clear trembling song and the sharp "ke-wick"
+  as measured on recordings, a deep "oo-hu" and a soft rising whistle). The bear growls when it
   comes for you; the wolves have their own voice: a long, low, rough growl as a warning and a
   harsh snarl when they spring. These two are not made up but rebuilt from measurements of
   recorded ones (no recording is played: `game/wolfvoice.npz` holds which frequencies the throat
   lets ring and how strongly it was struck, 800 times a second, and the game shapes noise with
   that). The growl was measured on "21_Lobo_gruñendo.wav" by JoseAgudelo
   (https://freesound.org/s/472401/, CC0), the snarl on "Wolf & Dog Aggressive" by EminYILDIRIM
-  (https://freesound.org/s/547368/, CC BY 4.0). The eagles cry, and at night a wolf howls in the distance (now and then
+  (https://freesound.org/s/547368/, CC BY 4.0). The eagles cry, ravens croak, pigeons coo, the falcon calls, and at night a wolf howls in the distance (now and then
   a second one answers). The
   fall and the river are heard from near by. When another program is in front, the game is silent.
 - **Voices.** Garrick, Mira, Oswin and Lilly speak everything they say: greetings, advice, tales,
@@ -717,7 +807,13 @@ number, and the two things in the belt pouch.
   front of her words, not spoken). Where Oswin names one of your keys, that sentence is only
   written. Rayna and Nareen, the scouts on the meadow road, speak too, in tough voices: where
   the text tells what they do and quotes what they say, only the words in quotes are spoken (Nareen's
-  silent nod stays silent). Leaving the talk cuts them short. The stranger does not speak yet.
+  silent nod stays silent). The stranger on the lookout speaks too, and the farm folk. Leaving
+  the talk cuts them short.
+- **Bandits shout.** When one spots you ("There! Get him!"), hears a noise, loses you, gives up
+  looking, strikes, is hurt or comes round after a knock on the head. One man shouts at most every
+  five seconds, and two do not shout the same thing at once. Two ordinary bandit voices, a deep one
+  for the brute, a quick one for the cut-throat; nothing is written on the screen. Orcs and the
+  scouts do not shout.
 - **Steps.** Footfalls are made of the heel, the sole rolling over and the toe pushing off, with
   grass and twigs giving way or grit on the stone. Sneaking has footfalls of its own: the foot is
   set down slowly, a soft rustle instead of a step.
@@ -782,15 +878,23 @@ rate* for what each brings).
 | `tools/make_voices.py` | speaks the lines of `game/voices.py` into `voices/` |
 | `game/wolfvoice.npz`, `tools/measure_growl.py` | the measurements of a wolf's growl and snarl that the game rebuilds them from, and the script that takes them from two recordings: `python tools/measure_growl.py growl.wav snarl.wav` |
 | `models/` | the animals, the scouts, the ranger's arms, the knife, the axe, the bow, the arrows and the quiver as model files (`.glb`, made in Blender, see `tools/models/`), with `CREDITS.txt` |
+| `tools/viewer.py` | a viewer for the models: a gallery of a folder's `.glb`/`.gltf` files as pictures (click one to view it, click a folder to go into it), and the model turned with the left mouse button, moved with the right, zoomed with the wheel: `python tools/viewer.py [FOLDER or MODEL.glb]` |
 | `tools/models/animals.py`, `tools/models/kit.py` | build the wolf, fox, bear, doe, stag, goat, squirrel, boar, sow and the farm's two horses (`models/*.glb`) in Blender on the game's own joints: `pip install bpy`, then `python tools/models/animals.py [names]` (add `--preview DIR` for pictures) |
 | `tools/models/rabbit.py` | builds the rabbit (`models/rabbit.glb`) in Blender: `python tools/models/rabbit.py` (add `--preview DIR` for pictures of it) |
 | `tools/models/knife.py` | builds the hunting knife (`models/knife.glb`) in Blender: a plain working knife without a guard, one edge, a dark patina on the steel and a bright honed edge, wooden scales with brass pins: `python tools/models/knife.py` |
+| `tools/models/armour.py` | builds the war gear in Blender: the plate armour (`models/plate_armour.glb`), mail and leather (`models/chain_jerkin.glb`), the heavy leather trousers (`models/heavy_trousers.glb`), the plated leather trousers (`models/plated_trousers.glb`: cuisses of three lames and knee caps), the iron helmet (`models/iron_helm.glb`: four plates on a brow band and ribs, rivets, a nasal guard), the leather armour (`models/plate_jerkin.glb`: boiled leather, laced and belted, a pauldron of three iron lames over each shoulder) and the greaved boots (`models/greave_boots.glb`: high leather boots with strapped iron shin guards): `python tools/models/armour.py` |
+| `tools/models/bycocket.py` | builds the ranger's bycocket (`models/bycocket.glb`: a hat of green felted wool with a ridged crown, the brim pointed in front, turned up and split at the back, a brown wool cord and a barred pheasant tail feather) in Blender: `python tools/models/bycocket.py`. The hat he wears is seen on his body in the shadows and the lake |
+| `tools/models/launcher.py` | builds the rocket tube (`models/launcher.glb`: a bored wooden pipe with a leather strip wound round its middle and rawhide lashings at the ends) in Blender: `python tools/models/launcher.py` |
+| `tools/models/monocular.py` | builds the monocular (`models/monocular.glb`: a brass spyglass with an objective and an eyepiece lens, raised rings, a flared dew shade and a stitched leather wrap) in Blender: `python tools/models/monocular.py` |
+| `tools/models/musket.py` | builds the musket (`models/musket.glb`: a flintlock with a walnut stock, iron barrel and bands, brass trigger guard, butt plate and ramrod pipes), the powder horn (`models/powder_horn.glb`) and a heap of lead bullets (`models/bullets.glb`) in Blender: `python tools/models/musket.py` |
+| `tools/models/shield.py` | builds the three shields (`models/shield_buckler.glb`, `shield_round.glb`, `shield_kite.glb`) in Blender: oak planks with an iron rim; the buckler with an iron boss and four iron plates, the round shield with a boss and two riveted bands, the kite shield with an iron cross and iron corners, leather straps behind: `python tools/models/shield.py` |
 | `tools/models/axe.py` | builds the woodsman's axe (`models/axe_ranger.glb`) in Blender: a slim head with a modest beard and a bright edge on an ash haft with a leather grip: `python tools/models/axe.py` |
 | `tools/models/bow.py` | builds the yew longbow (`models/bow.glb`) in Blender on the bow's joints and line: sapwood back, heartwood belly, horn tips, a stitched leather grip with an arrow pad, a string with loops and a serving; and the two upgrades, the rawhide on the back bound with sinew and the stronger cord with its loops and serving (`models/bow_backing.glb`, `models/bow_cord.glb`): `python tools/models/bow.py` |
-| `tools/models/arrows.py` | builds the arrows (`models/arrow.glb`, `models/arrow_blunt.glb`) in Blender: an ash shaft with cresting, a horn nock, three bound feathers (a red cock feather), a forged broadhead or a knob of antler (the fire arrow's wrap is laid over the broadhead): `python tools/models/arrows.py` |
+| `tools/models/arrows.py` | builds the arrows (`models/arrow.glb`, `models/arrow_blunt.glb`, `models/arrow_bodkin.glb`, `models/arrow_fire.glb`) in Blender: an ash shaft with cresting, a horn nock, three bound feathers (a red cock feather), a forged broadhead, a bodkin or a knob of antler; the fire arrow has a lumpy wrap of resin-soaked linen bound with twine behind its broadhead: `python tools/models/arrows.py` |
+| `tools/models/candles.py` | builds candles in three sizes, unlit and lit (`models/candle_small.glb`, `candle_medium.glb`, `candle_tall.glb` and each `_lit`): a tallow stub in a clay dish, a tallow candle with old drips, a beeswax taper on an iron pricket stand; lit, the top is melted into a cup with fresh drips, the wick glows and a flame burns over it: `python tools/models/candles.py` |
 | `tools/models/quiver.py` | builds the quiver the archers carry (`models/quiver.glb`) in Blender: stitched leather with a rawhide rim, tooled bands and a loop for the strap, six fletched arrows standing in it: `python tools/models/quiver.py` |
 | `tools/models/arms.py` | builds the ranger's own arm as he sees it (`models/ranger_arm.glb`) in Blender on the joints of `viewmodel.py`: a smooth hand with knuckles, nails and a padded thumb, the bracer and the sleeve (the game mirrors it for the left arm): `python tools/models/arms.py` |
-| `tools/models/people.py` | builds Rayna and Nareen (`models/rayna.glb`, `models/nareen.glb`) in Blender on the game's people's joints, with a jaw, eyelids and brows: `python tools/models/people.py` (add `--preview DIR` for pictures) |
+| `tools/models/people.py` | builds the people (the scouts Rayna and Nareen, the camp's Garrick, Mira, Lilly and Oswin, the farm's Amara, Bram and Tiko, Selene the witch, the ranger as a man and as a woman, and the bandits: `models/bandit.glb`, `bandit_archer.glb`, `bandit_brute.glb` and `models/<name>.glb`) in Blender on the game's people's joints, with a jaw, eyelids and brows: `python tools/models/people.py` (add `--preview DIR` for pictures) |
 | `settings.json` | your settings |
 | `tests/` | scripted test sessions (see below) |
 
@@ -944,14 +1048,17 @@ with `en_GB-cori-high`, a little slower, Oswin with `en_GB-alan-medium`, slower 
 `en_GB-jenny_dioco-medium`, a little higher, Rayna with `en_GB-alba-medium` and Nareen with
 `en_US-hfc_female-medium`, both lower, clipped and steady (`SPEAKERS` in `voices.py`). The farm
 folk's lines (Amara: `en_US-kristin-medium`, Bram: `en_US-ryan-medium`, lower, Tiko:
-`en_US-joe-medium`, higher) are written but not yet spoken: run the script once to make them. Lines that contain numbers
+`en_US-joe-medium`, higher), the stranger (`en_US-norman-medium`, slow and deep) and the bandits'
+shouts (`BARKS`, the same words in four voices: `en_US-john-medium`, `en_US-bryce-medium`, the brute
+`en_US-ryan-high` much lower, the cut-throat `en_US-kusal-medium` quick). Selene speaks with
+`en_GB-southern_english_female-low`, lower and slower than the model's own voice. Lines that contain numbers
 from `stats.py` (Lilly's tanning and prize) are written with those numbers, so changing one there
 makes the line silent until the script has been run again. The game plays a file only while its words still match the line in
 `voices.py`; a changed line is silent until the script has been run again.
 
 ## Not in the game yet
 - Music, apart from a few notes of a lute at the start and when the tower is free.
-- A voice for the stranger (he sings, without words), and none for the ranger's own answers. Of the animals, only the bear, the eagles, the wolves and the ducks have a voice.
+- No voice for the ranger's own answers, and no words for the orcs. Of the animals, only the bear, the eagles, the wolves and the ducks have a voice.
 - Setting things other than fire places, flares and arrows on fire.
 - Enemies do not bleed from each other, tend their wounds or cook; traders do not restock.
 - Spoken voices for the farm folk (their lines are written; see *Voices*).

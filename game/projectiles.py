@@ -1,12 +1,12 @@
 """Arrows in flight: gravity, hits on creatures and the world, sticking where they land."""
 import math
 
-from panda3d.core import LPoint3f
+from panda3d.core import LPoint3f, LQuaternionf, LVector3f
 
 from . import config as cfg
-from .items import ARROW_LENGTH, make_item
+from .items import ARROW_LENGTH, BOMB_FUSE, FIREBOMB_RAG, make_item
 from .mathutil import heading_vec
-from .stats import ARROW_KEEP, BLOOD, BLUNT, CRIT, FIRE_ARROW, KNOCK, NOISE, SNEAK_HIT, STICK, spear_after
+from .stats import ARROW_KEEP, BLOOD, BLUNT, BODKIN, BOMB, CRIT, CROSSBOW, FIRE_ARROW, MUSKET, KNOCK, NOISE, SNEAK_HIT, STICK, spear_after
 
 GRAVITY = 9.81
 
@@ -16,16 +16,291 @@ class Arrow:
                  "kind", "item", "spin", "grav")
 
 
+class Bomb:
+    """A thrown bomb: it flies, bounces, rolls, and bursts when its fuse has burnt down."""
+    __slots__ = ("x", "y", "z", "vx", "vy", "vz", "node", "owner", "origin", "fuse", "rolling", "turn", "spark",
+                 "kind")
+
+
+BOMB_R = 0.055          # (the pot's radius: it rests on the ground this high)
+
+
 class Projectiles:
     def __init__(self, game):
         self.game = game
         self.root = game.gfx.render.attachNewNode("projectiles")
         self.flying = []
+        self.bombs = []
 
     def clear(self):
         for a in self.flying:
             a.node.removeNode()
         self.flying = []
+        for b in self.bombs:
+            b.node.removeNode()
+        self.bombs = []
+
+    # ------------------------------------------------------------------ the bomb
+    def throw_bomb(self, origin, direction, speed, owner, kind="bomb"):
+        """A bomb leaves the hand, its fuse burning: it bursts BOMB["fuse"] seconds from now. An incendiary
+        bomb (kind "firebomb") has no fuse: it shatters where it strikes (see _shatter)."""
+        dx, dy, dz = direction
+        ln = math.sqrt(dx * dx + dy * dy + dz * dz) or 1.0
+        b = Bomb()
+        b.x, b.y, b.z = origin
+        b.vx, b.vy, b.vz = dx / ln * speed, dy / ln * speed, dz / ln * speed
+        b.owner = owner
+        b.origin = tuple(origin)
+        b.fuse = BOMB["fuse"] if kind == "bomb" else 20.0
+        b.kind = kind
+        b.rolling = False
+        b.turn = LQuaternionf()
+        b.spark = 0.0
+        b.node = make_item(self.game.gfx, kind, self.root)
+        b.node.setPos(b.x, b.y, b.z)
+        self.bombs.append(b)
+        return b
+
+    def _bomb_turn(self, b, dist, spin=1.0):
+        """It turns as it rolls (or tumbles as it flies) about the axis across its way."""
+        hx, hy = b.vx, b.vy
+        hl = math.hypot(hx, hy)
+        if hl < 1e-4 or dist <= 0.0:
+            return
+        q = LQuaternionf()
+        q.setFromAxisAngle(math.degrees(dist / BOMB_R) * spin, LVector3f(hy / hl, -hx / hl, 0.0))
+        b.turn = b.turn * q
+        b.turn.normalize()
+
+    def _ground_normal(self, x, y, z):
+        phys = self.game.world.physics
+        e = 0.25
+        h0 = phys.ground(x, y, z + 0.4)
+        hx = phys.ground(x + e, y, z + 0.4) - h0
+        hy = phys.ground(x, y + e, z + 0.4) - h0
+        nx, ny, nz = -hx / e, -hy / e, 1.0
+        ln = math.sqrt(nx * nx + ny * ny + nz * nz)
+        return h0, (nx / ln, ny / ln, nz / ln)
+
+    def _update_bombs(self, dt):
+        game = self.game
+        phys = game.world.physics
+        water = cfg.WATER_LEVEL
+        for b in list(self.bombs):
+            b.fuse -= dt
+            if b.rolling:
+                self._roll(b, dt)
+            else:
+                speed = math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz)
+                steps = max(1, int(speed * dt / 0.3) + 1)
+                sdt = dt / steps
+                for _ in range(steps):
+                    b.vz -= GRAVITY * BOMB["fall"] * sdt
+                    x1, y1, z1 = b.x + b.vx * sdt, b.y + b.vy * sdt, b.z + b.vz * sdt
+                    hit = phys.segment_hit((b.x, b.y, b.z), (x1, y1, z1 - BOMB_R))
+                    gz, n = self._ground_normal(x1, y1, z1)
+                    if hit is not None and hit[1] == "water" or (z1 < water and game.world.terrain.height(x1, y1) < water - 0.05):
+                        self._bomb_drowns(b, (x1, y1, water))
+                        break
+                    if b.kind == "firebomb":
+                        # it shatters on whatever it strikes first: someone, a wall, the ground
+                        c = self._pot_strikes(b, (x1, y1, z1))
+                        if c is not None:
+                            self._shatter(b, (c.x, c.y, min(max(z1, c.z + 0.3), c.z + 1.6)), "creature", c)
+                            break
+                        if hit is not None and hit[1] != "ground":
+                            t = hit[0]
+                            at = (b.x + (x1 - b.x) * t, b.y + (y1 - b.y) * t, b.z + (z1 - b.z) * t)
+                            self._shatter(b, at, "wall", None)
+                            break
+                        if z1 - BOMB_R <= gz or hit is not None:
+                            self._shatter(b, (x1, y1, gz), "ground", None)
+                            break
+                    if z1 - BOMB_R <= gz:
+                        # the ground: it bounces, less each time, and then rolls
+                        vn = b.vx * n[0] + b.vy * n[1] + b.vz * n[2]
+                        if vn < 0.0:
+                            tx, ty, tz = b.vx - vn * n[0], b.vy - vn * n[1], b.vz - vn * n[2]
+                            keep, up = BOMB["bounce"]
+                            b.vx = tx * keep - vn * up * n[0]
+                            b.vy = ty * keep - vn * up * n[1]
+                            b.vz = tz * keep - vn * up * n[2]
+                            if -vn > 2.0:
+                                game.sound.play("hit_ground", min(1.0, -vn / 8.0), (x1, y1, gz), 0.8)
+                                game.effects.burst("dust", (x1, y1, gz + 0.02), n, 0.8)
+                            if -vn * up < 1.2:
+                                b.rolling = True
+                        b.x, b.y, b.z = x1, y1, gz + BOMB_R
+                        if b.rolling:
+                            break
+                        continue
+                    if hit is not None and hit[1] != "ground":
+                        # a trunk, a rock or a wall: it bounces back off it
+                        t = hit[0]
+                        b.x, b.y, b.z = b.x + (x1 - b.x) * t * 0.9, b.y + (y1 - b.y) * t * 0.9, b.z + (z1 - b.z) * t * 0.9
+                        b.vx, b.vy, b.vz = -b.vx * 0.35, -b.vy * 0.35, b.vz * 0.5
+                        game.sound.play("hit_stone" if hit[1] in ("rock", "stone") else "hit_wood", 0.6, (b.x, b.y, b.z), 1.3)
+                        continue
+                    self._bomb_turn(b, math.sqrt((x1 - b.x) ** 2 + (y1 - b.y) ** 2) * 0.5, 0.6)
+                    b.x, b.y, b.z = x1, y1, z1
+            if b not in self.bombs:
+                continue
+            b.node.setPos(b.x, b.y, b.z)
+            b.node.setQuat(b.turn)
+            # the burning fuse spits sparks (the rag of an incendiary bomb burns with a flame)
+            tip = b.node.getMat(game.render).xformPoint(LPoint3f(*(BOMB_FUSE if b.kind == "bomb" else FIREBOMB_RAG)))
+            if b.kind == "firebomb":
+                for _ in range(2):
+                    fx_ = game.effects
+                    fx_.glow.spawn((tip[0], tip[1], tip[2]), (game.rng.gauss(0.0, 0.3), game.rng.gauss(0.0, 0.3), 0.8),
+                                   game.rng.uniform(0.05, 0.09), (1.0, 0.55, 0.15, 0.9), 0.18, -0.5, 0.5, -0.1)
+            fx = game.effects
+            fx.glow.spawn((tip[0], tip[1], tip[2]), (0.0, 0.0, 0.0), 0.06, (1.0, 0.6, 0.2, 0.8), max(dt, 0.001) * 1.5)
+            b.spark -= dt
+            while b.spark <= 0.0:
+                b.spark += 0.03
+                fx.glow.spawn((tip[0], tip[1], tip[2]),
+                              (game.rng.gauss(0.0, 0.8), game.rng.gauss(0.0, 0.8), game.rng.uniform(0.3, 1.6)),
+                              game.rng.uniform(0.006, 0.012), (1.0, 0.82, 0.40, 1.0), game.rng.uniform(0.15, 0.35), 3.0, 0.8)
+            if game.rng.random() < dt * 3.0:
+                fx.soft.spawn((tip[0], tip[1], tip[2] + 0.02), (0.0, 0.0, 0.25), 0.03, (0.6, 0.6, 0.6, 0.3), 0.8, -0.05, 0.5, 0.1)
+            if b.fuse <= 0.0:
+                self.bombs.remove(b)
+                b.node.removeNode()
+                self.explode(b, (b.x, b.y, b.z))
+
+    def _roll(self, b, dt):
+        """On the ground: it rolls down the slope, slows and stops; a trunk or a rock turns it back."""
+        game = self.game
+        phys = game.world.physics
+        gz, n = self._ground_normal(b.x, b.y, b.z)
+        # down the slope it goes faster, the ground slows it
+        b.vx += GRAVITY * n[0] * dt
+        b.vy += GRAVITY * n[1] * dt
+        sp = math.hypot(b.vx, b.vy)
+        if sp > 1e-4:
+            k = max(0.0, sp - BOMB["roll"] * dt) / sp
+            b.vx *= k
+            b.vy *= k
+            if sp < 0.12 and n[2] > 0.97:
+                b.vx = b.vy = 0.0
+        x1, y1 = b.x + b.vx * dt, b.y + b.vy * dt
+        hit = phys.segment_hit((b.x, b.y, b.z + 0.02), (x1, y1, b.z + 0.02))
+        if hit is not None and hit[1] not in ("ground", "water"):
+            b.vx, b.vy = -b.vx * 0.4, -b.vy * 0.4
+            return
+        if game.world.terrain.height(x1, y1) < cfg.WATER_LEVEL - 0.05:
+            self._bomb_drowns(b, (x1, y1, cfg.WATER_LEVEL))
+            return
+        self._bomb_turn(b, math.hypot(x1 - b.x, y1 - b.y))
+        b.x, b.y = x1, y1
+        b.z = phys.ground(x1, y1, b.z + 0.4) + BOMB_R
+        b.vz = 0.0
+
+    def _pot_strikes(self, b, to):
+        """Does the incendiary bomb on its way from where it is to `to` strike a creature? (Not its thrower.)"""
+        game = self.game
+        dx, dy, dz = to[0] - b.x, to[1] - b.y, to[2] - b.z
+        ln = math.sqrt(dx * dx + dy * dy + dz * dz)
+        if ln < 1e-6:
+            return None
+        d = (dx / ln, dy / ln, dz / ln)
+        best, best_t = None, 1e9
+        for c in game.creatures.all:
+            if c.removed or not c.alive or c is b.owner:
+                continue
+            if abs(c.x - b.x) > ln + 3.0 or abs(c.y - b.y) > ln + 3.0:
+                continue
+            h = c.ray_hit((b.x, b.y, b.z), d, ln + BOMB_R, BOMB_R)
+            if h is not None and h[0] < best_t:
+                best, best_t = c, h[0]
+        return best
+
+    def _shatter(self, b, pos, where, target):
+        """The incendiary bomb shatters: glass, a whoosh, and the oil burns (firepools.py)."""
+        game = self.game
+        if b in self.bombs:
+            self.bombs.remove(b)
+        b.node.removeNode()
+        game.sound.play("glass_break", 1.0, pos)
+        game.sound.play("ignite", 1.0, pos)
+        fx = game.effects
+        fx.burst("spark", pos, (0.0, 0.0, 1.0), 1.4)
+        for _ in range(8):
+            fx.glow.spawn(pos, (game.rng.gauss(0.0, 2.0), game.rng.gauss(0.0, 2.0), game.rng.uniform(0.5, 2.5)),
+                          game.rng.uniform(0.15, 0.3), (1.0, 0.6, 0.2, 0.9), game.rng.uniform(0.2, 0.4), -0.5, 2.0, 0.4)
+        oil = game.fires_oil
+        if where == "creature":
+            oil.ignite(target, b.owner, b.origin, direct=True)
+            if b.owner is game.player and not target.spared:
+                game.on_player_hit(target, not target.alive, None)
+            oil.ground((target.x, target.y, target.z), b.owner, r=1.0)        # (what runs off it burns at its feet)
+        elif where == "wall":
+            oil.wall(pos, (b.vx, b.vy, b.vz), b.owner)
+        else:
+            oil.ground(pos, b.owner)
+        game.creatures.hear_noise(pos[0], pos[1], pos[2], 30.0)
+
+    def _bomb_drowns(self, b, pos):
+        """Into the water: the fuse goes out with a hiss, and it sinks."""
+        game = self.game
+        if b in self.bombs:
+            self.bombs.remove(b)
+        b.node.removeNode()
+        game.effects.burst("splash", pos, (0.0, 0.0, 1.0), 0.8)
+        game.sound.play("splash", 0.6, pos, 1.2)
+        game.sound.play("sizzle", 0.6, pos, 1.4)
+        if b.owner is game.player:
+            game.message("The bomb falls into the water and the fuse goes out." if b.kind == "bomb" else
+                         "The bottle falls into the water and the rag goes out.")
+
+    def explode(self, b, pos):
+        """The bomb bursts: it wounds all within BOMB["radius"] (less the further off, and less behind a
+        trunk or a rock), the ranger too; the beasts far around flee, people hear it."""
+        game = self.game
+        x, y, z = pos
+        game.effects.explosion(pos)
+        game.sound.play("blast", 1.0, pos)
+        gz, n = self._ground_normal(x, y, z)
+        if z - gz < 0.6:
+            game.effects.stains.add((x, y, gz), n, 0.9, (0.07, 0.06, 0.05, 0.85))      # the ground scorched
+        phys = game.world.physics
+        R = BOMB["radius"]
+        by_player = b.owner is game.player
+
+        def harm(d, at):
+            if d >= R:
+                return 0.0
+            f = 1.0 - (1.0 - BOMB["edge"]) * (d / R)
+            if not phys.line_of_sight((x, y, z + 0.3), at):
+                f *= 0.4                                    # behind cover
+            return BOMB["damage"] * f
+
+        for c in list(game.creatures.all):
+            if c.removed or not c.alive or c.spared:
+                continue
+            cz = c.z + 0.6
+            d = max(0.0, math.sqrt((c.x - x) ** 2 + (c.y - y) ** 2 + (cz - z) ** 2) - c.radius)
+            dmg = harm(d, (c.x, c.y, cz))
+            if dmg <= 0.0:
+                continue
+            killed = c.take_damage(dmg, b.owner, b.origin, "blast", "body")
+            game.effects.burst("blood", (c.x, c.y, cz), (c.x - x, c.y - y, 0.5), 1.0)
+            if by_player:
+                game.on_player_hit(c, killed, "deadly" if killed else None)
+        p = game.player
+        if p.alive:
+            pz = p.z + 0.9
+            d = math.sqrt((p.x - x) ** 2 + (p.y - y) ** 2 + (pz - z) ** 2)
+            dmg = harm(max(0.0, d - 0.3), (p.x, p.y, pz))
+            if dmg > 0.0:
+                p.take_hit(dmg, b.owner if b.owner is not p else None, kind="blast")
+                if not p.alive and by_player:
+                    game.message("You were too close to your own bomb.")
+            far = max(0.0, 1.0 - d / 40.0)
+            p.shake = max(p.shake, min(1.0, far * 1.2))     # the blast is felt
+        game.creatures.alarm_animals(x, y, BOMB["fear"], x, y, None, fire=True)
+        game.creatures.hear_noise(x, y, z, BOMB["noise"])
 
     def shoot(self, origin, direction, speed, damage, owner, fire=False, kind=None):
         """origin: where the arrow head starts; direction need not be normalised. A fire arrow burns; a blunt
@@ -46,10 +321,13 @@ class Projectiles:
         a.kind = "fire_arrow" if fire else (kind or "arrow")
         a.item = None
         a.spin = 0.0
-        a.grav = BLUNT["fall"] if a.kind == "blunt_arrow" else 1.0
+        a.grav = BLUNT["fall"] if a.kind == "blunt_arrow" else (CROSSBOW["fall"] if a.kind == "bolt" else
+                                                                (MUSKET["fall"] if a.kind == "musket_ball" else 1.0))
         a.node = make_item(self.game.gfx, a.kind, self.root)
         if fire:
             a.damage += FIRE_ARROW["damage"]
+        if a.kind == "bodkin":
+            a.damage *= BODKIN["damage"]
         self._orient(a)
         self.flying.append(a)
         contest = getattr(self.game, "contest", None)
@@ -95,6 +373,8 @@ class Projectiles:
         a.node.lookAt(LPoint3f(a.x, a.y, a.z))
 
     def update(self, dt):
+        if self.bombs:
+            self._update_bombs(dt)
         if not self.flying:
             return
         game = self.game
@@ -157,6 +437,12 @@ class Projectiles:
                 break
             if done:
                 continue
+            if a.kind == "musket_ball":
+                gone = math.sqrt((a.x - a.origin[0]) ** 2 + (a.y - a.origin[1]) ** 2 + (a.z - a.origin[2]) ** 2)
+                if gone > MUSKET["range"]:              # spent: it falls somewhere far off, unseen
+                    a.node.removeNode()
+                    self.flying.remove(a)
+                    continue
             if a.age > 10.0 or a.z < -30.0:
                 a.node.removeNode()
                 self.flying.remove(a)
@@ -293,6 +579,23 @@ class Projectiles:
             z = game.world.physics.ground(x, y, pos[2] + 0.4)
         game.pickups.add(a.item, 1, (x, y, z), hpr=(game.rng.uniform(0.0, 360.0), 0.0, 0.0))
 
+    def _caught(self, a, c, pos, d):
+        """It has stopped in a shield (a scout's buckler): no harm done; a thrown spear or stick falls by her."""
+        game = self.game
+        back = (-d[0], -d[1], -d[2])
+        a.node.removeNode()
+        game.effects.burst("wood", pos, back, 0.7)
+        game.sound.play("arrow_wood", 1.1, pos, 0.85)
+        game.sound.play("clang", 0.35, pos, 1.4)
+        if a.kind in ("javelin", "stick") and getattr(a, "item", None):
+            hl = math.hypot(d[0], d[1]) or 1.0
+            r = c.radius + 0.5
+            game.pickups.drop(a.item, 1, (c.x - d[0] / hl * r, c.y - d[1] / hl * r, c.z))
+        told = "shield_caught" + ("" if c.id in ("rayna", "nareen") else "_" + c.id)
+        if a.owner is game.player and not game.flags.get(told):
+            game.flags[told] = True
+            game.message(getattr(c, "catch_msg", None) or "%s catches it on her buckler!" % c.name)
+
     def _javelin_hit(self, a, what, pos, d):
         """A throwing spear (Rayna's or the ranger's) has struck. It wounds whom it strikes and falls by them;
         in the ground or a tree it sticks, in the straw of the practice target too; from stone it glances
@@ -418,10 +721,75 @@ class Projectiles:
         z = game.world.physics.ground(x, y, pos[2] + 0.4)
         game.pickups.add("blunt_arrow", 1, (x, y, z), hpr=(game.rng.uniform(0.0, 360.0), 0.0, 0.0))
 
+    def _ball_hit(self, a, what, pos, d):
+        """A musket ball: through armour and helmet alike; it does not stay where it struck."""
+        game = self.game
+        fx = game.effects
+        a.node.removeNode()
+        kind, target, zone = what
+        by_player = a.owner is game.player
+        back = (-d[0], -d[1], -d[2])
+        if kind == "player":
+            game.player.take_hit(a.damage, a.owner, kind="arrow", foe=getattr(a.owner, "foe", None))
+            return
+        if kind == "target":
+            fx.burst("wood", pos, back)
+            game.sound.play("arrow_wood", 1.0, pos, 0.8)
+            return
+        if kind == "creature":
+            c = target
+            if not c.alive:
+                fx.burst("blood", pos, back, 0.6)
+                return
+            far = math.sqrt((pos[0] - a.origin[0]) ** 2 + (pos[1] - a.origin[1]) ** 2 + (pos[2] - a.origin[2]) ** 2)
+            M = MUSKET
+            k = min(1.0, max(0.0, (far - M["full"]) / (M["range"] - M["full"])))
+            dmg = a.damage * (1.0 - (1.0 - M["far_factor"]) * k)
+            factor, note = c.hit_factor(pos, d, zone, "arrow")
+            dmg *= factor
+            if note == "helmet":
+                note = "pierced"                        # no helmet stops a ball
+            ar = getattr(c, "armor", 0.0)
+            if ar > 0.0:
+                dmg /= (1.0 - ar)                       # nor armour: what it would take off is given back
+            if by_player and c.kind == "person" and game.unaware(c):
+                dmg *= SNEAK_HIT["arrow"]
+                note = "sneak" if note is None else note
+            if by_player and note in ("head", "pierced"):
+                dmg = max(dmg, (c.health + 1.0) / (1.0 - ar) if ar < 1.0 else c.health + 1.0)
+                note = "deadly" if note == "head" else "headshot"
+            killed = c.take_damage(dmg, a.owner, a.origin, "arrow", zone)
+            fx.burst("blood", pos, back, 1.3 if c.kind == "person" else 1.0)
+            c.wound(pos, d, BLOOD["wound"]["arrow"] * 1.5 * (BLOOD["kill"] if killed else 1.0))
+            if c.kind != "person":
+                fx.burst("fur", pos, back)
+            game.sound.play("arrow_flesh", 1.1, pos, 0.8)
+            if by_player:
+                game.on_player_hit(c, killed, note)
+            return
+        surface = target
+        if surface == "water":
+            fx.burst("splash", pos)
+            game.sound.play("splash", 0.5, pos, 1.6)
+        elif surface in ("stone", "rock"):
+            fx.burst("spark", pos, back)
+            fx.burst("dust", pos, back, 0.6)
+            game.sound.play("arrow_stone", 1.0, pos, 1.3)
+        elif surface == "tree":
+            fx.burst("wood", pos, back)
+            game.sound.play("arrow_wood", 1.0, pos, 0.8)
+        else:
+            fx.burst("dust", pos, back)
+            game.sound.play("arrow_ground", 0.9, pos, 0.8)
+
     def _hit(self, a, what, pos, d):
         game = self.game
         fx = game.effects
         self.flying.remove(a)
+        kind, target, zone = what
+        if kind == "creature" and target.alive and getattr(target, "catches", None) and target.catches(a, d):
+            self._caught(a, target, pos, d)
+            return
         if a.kind == "stick":
             self._stick_hit(a, what, pos, d)
             return
@@ -430,6 +798,9 @@ class Projectiles:
             return
         if a.kind == "javelin":
             self._javelin_hit(a, what, pos, d)
+            return
+        if a.kind == "musket_ball":
+            self._ball_hit(a, what, pos, d)
             return
         kind, target, zone = what
         by_player = a.owner is game.player
@@ -457,10 +828,18 @@ class Projectiles:
                 if by_player and c.kind == "person" and game.unaware(c):
                     dmg *= SNEAK_HIT["arrow"]
                     note = "sneak" if note is None else note
+                bodkin = a.kind in ("bodkin", "bolt")
+                pierce = CROSSBOW if a.kind == "bolt" else BODKIN
+                if bodkin and note == "helmet" and game.rng.random() < pierce["pierce"]:
+                    note = "pierced"                            # the bodkin (or the bolt) goes through the helmet
+                if bodkin and getattr(c, "armor", 0.0) > 0.0:
+                    # the narrow point goes through the mail: armour takes only part of what it would
+                    ar = c.armor
+                    dmg *= (1.0 - ar * pierce["armor"]) / (1.0 - ar)
                 if by_player:
-                    if note == "head":
-                        dmg = max(dmg, c.health + 1.0)          # an arrow to a bare head kills
-                        note = "deadly"
+                    if note in ("head", "pierced"):
+                        dmg = max(dmg, c.health + 1.0 if note == "head" else (c.health + 1.0) / (1.0 - getattr(c, "armor", 0.0)))
+                        note = "deadly" if note == "head" else "headshot"   # an arrow to a bare head kills
                     else:
                         if note == "helmet":
                             game.sound.play("clang", 0.6, pos, 1.3)
@@ -487,6 +866,10 @@ class Projectiles:
             a.x, a.y, a.z = pos[0] + d[0] * 0.24, pos[1] + d[1] * 0.24, pos[2] + d[2] * 0.24
             self._orient(a)
             c.attach_arrow(a.node)
+            if a.kind == "bodkin":
+                c.stuck_bodkins += 1
+            elif a.kind == "bolt":
+                c.stuck_bolts += 1
             return
         # the world
         surface = target
@@ -525,4 +908,4 @@ class Projectiles:
         if keep is not None:
             keep(a.node)                        # (Lilly fetches her own)
             return
-        game.pickups.add_stuck_arrow(a.node, grab)
+        game.pickups.add_stuck_arrow(a.node, grab, a.kind if a.kind in ("bodkin", "bolt") else "arrow")

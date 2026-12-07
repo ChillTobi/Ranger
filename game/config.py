@@ -25,6 +25,7 @@ WATER_LEVEL = 0.0
 LAKE_CENTER = (28.0, 18.0)
 TOWER_POS = (-38.0, 48.0)
 CAMP_POS = (-22.0, -62.0)
+WITCH_POS = (-90.0, 20.0)   # Selene's glade in the western wood
 MEADOW_POS = (64.0, -40.0)
 START_POS = (-27.0, -78.0)
 START_YAW = -10.0           # degrees, 0 = north (+Y), positive = turn left
@@ -201,12 +202,19 @@ ACTIONS = (
     ("knife", "Knife", "2"),
     ("axe", "Axe", "3"),
     ("bow", "Bow", "4"),
+    ("crossbow", "Crossbow", "x"),
     ("flare", "Flare", "5"),
     ("striker", "Flint and steel", "6"),
     ("rod", "Fishing rod", "7"),
     ("pipe", "Pipe", "8"),
     ("stick", "Rabbit stick", "g"),
     ("spear", "Throwing spear", "h"),
+    ("bomb", "Bomb", "b"),
+    ("firebomb", "Incendiary bomb", "n"),
+    ("musket", "Musket", "j"),
+    ("reload", "Load the musket", "r"),
+    ("monocular", "Monocular", "v"),
+    ("launcher", "Rocket tube", "k"),
     ("arrows", "Other arrows from the quiver", "f"),
     ("quick1", "Belt pouch: first thing", "9"),
     ("quick2", "Belt pouch: second thing", "0"),

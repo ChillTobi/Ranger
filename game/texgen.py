@@ -315,13 +315,13 @@ def _bark_column(w, h, seed, kind):
         fur = np.abs(np.sin((X * 5.0 + warp * 0.9 + n * 0.35) * math.pi))
         plates = np_smoothstep(0.0, 0.35, fur)
         t = np.clip(plates * 0.75 + to01(fine) * 0.3 + to01(n) * 0.15 - 0.1, 0.0, 1.0)
-        img = _mix(_rgb(40, 30, 24), _rgb(112, 86, 66), t)
+        img = _mix(_rgb(44, 30, 24), _rgb(150, 104, 74), t)
         scale = np_smoothstep(0.55, 0.9, to01(spectral_noise(size, 1.6, seed + 5, 10)[:h, :w]))
         img = img * (1.0 - 0.18 * scale[:, :, None])
     elif kind == "oak":
         fur = np.abs(np.sin((X * 7.0 + warp * 1.2 + n * 0.5) * math.pi))
         t = np.clip(np_smoothstep(0.0, 0.5, fur) * 0.7 + to01(fine) * 0.35 - 0.05, 0.0, 1.0)
-        img = _mix(_rgb(40, 34, 28), _rgb(118, 104, 86), t)
+        img = _mix(_rgb(42, 35, 28), _rgb(150, 134, 112), t)
         moss = np_smoothstep(0.62, 0.85, to01(spectral_noise(size, 2.4, seed + 6, 3)[:h, :w])) * 0.4
         img = img * (1.0 - moss[:, :, None]) + _rgb(74, 96, 44) * moss[:, :, None]
     elif kind == "birch":
@@ -499,7 +499,10 @@ def _leaf_cluster(size, seed, n_leaves, leaf_len, palette, spread=0.40, twig=Tru
     for i in range(n_leaves):
         t = order[i]
         a = rng.random() * TAU
-        r = math.sqrt(rng.random()) * spread * size * rng.uniform(0.75, 1.08)
+        # thinner towards the rim, and the leaves there smaller: the cluster feathers out instead of
+        # ending in a hard round outline
+        r = rng.random() ** 0.62 * spread * size * rng.uniform(0.75, 1.0)
+        rim = r / (spread * size)
         x = c + math.cos(a) * r
         y = c + math.sin(a) * r
         ang = a + rng.normal(0.0, 0.9)
@@ -507,7 +510,7 @@ def _leaf_cluster(size, seed, n_leaves, leaf_len, palette, spread=0.40, twig=Tru
         if rng.random() < 0.08:
             col = palette[2]
         col = col * rng.uniform(0.85, 1.12)
-        ln = leaf_len * rng.uniform(0.75, 1.25)
+        ln = leaf_len * rng.uniform(0.75, 1.25) * (1.0 - 0.38 * rim * rim)
         stamp_leaf(img, x, y, ln, ln * ratio * rng.uniform(0.85, 1.15), ang, col)
     return fill_transparent(img)
 
@@ -563,24 +566,31 @@ def _pine_skirt(size, seed):
 def _grass_tuft(size, seed, seeds=False):
     img = np.zeros((size, size, 4), dtype=np.float32)
     rng = np.random.default_rng(seed)
-    dark = _rgb(56, 90, 30)
-    light = _rgb(126, 158, 62)
-    n = 34
-    order = rng.permutation(n)
+    dark = _rgb(48, 80, 26)
+    light = _rgb(132, 164, 64)
+    n = 48
+    # the short ones at the back, the tall ones in front
+    order = np.argsort(rng.random(n))
     for k in order:
-        x0 = size * (0.5 + rng.normal(0, 0.11))
-        lean = rng.normal(0, 0.16) * size + (x0 - size * 0.5) * 0.9
-        h = size * rng.uniform(0.45, 0.95)
+        # the blades spring from a narrow foot and fan out, so a tuft is not a block of green
+        x0 = size * (0.5 + rng.normal(0, 0.06))
+        lean = rng.normal(0, 0.13) * size + (x0 - size * 0.5) * 2.6
+        h = size * rng.uniform(0.40, 0.97)
         tint = rng.uniform(0.0, 1.0)
-        c0 = dark * rng.uniform(0.85, 1.0)
-        c1 = (dark + (light - dark) * (0.45 + 0.55 * tint)) * rng.uniform(0.9, 1.1)
-        if rng.random() < 0.12:
-            c1 = _rgb(150, 146, 74)
+        c0 = dark * rng.uniform(0.75, 1.0)
+        c1 = (dark + (light - dark) * (0.40 + 0.60 * tint)) * rng.uniform(0.9, 1.1)
+        u = rng.random()
+        if u < 0.10:
+            c1 = _rgb(156, 148, 76)                 # a blade gone to straw at its tip
+        elif u < 0.22:
+            c1 = _rgb(84, 128, 74)                  # a bluer kind of grass
+        elif u < 0.30:
+            c1 = _rgb(150, 176, 70)                 # fresh and yellow-green
         pts = []
         for s in range(7):
             t = s / 6.0
-            pts.append((x0 + lean * t * t, -2 + h * t))
-        stamp_curve(img, pts, size * rng.uniform(0.022, 0.04), 1.0, c0, c1)
+            pts.append((x0 + lean * t ** 1.7, -2 + h * t))
+        stamp_curve(img, pts, size * rng.uniform(0.018, 0.032), 1.0, c0, c1)
         if seeds and rng.random() < 0.25:
             tx, ty = pts[-1]
             for j in range(5):

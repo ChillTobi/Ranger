@@ -1,3 +1,4 @@
 cache/
 saves/
 __pycache__/
+tests/out/

@@ -17,7 +17,7 @@ from . import voices
 from .gfx import Gfx
 from .items import item_name
 from .mathutil import clamp, damp, heading_vec
-from .stats import FIRE, FIRE_ARROW, NIGHT, RECIPES, SLEEP, TRADERS, WATER
+from .stats import CAMP_CHEST, FIRE, FIRE_ARROW, NIGHT, RECIPES, SLEEP, TRADERS, WATER
 from .sky import START_HOUR, clock_text, time_name
 from .ui import GOLD, PARCH_DIM, Theme
 
@@ -163,26 +163,105 @@ class Bedroll:
         game.ask_sleep(False)
 
 
-class StrangerBed:
-    """The stranger's bed on the lookout: a blanket on a fur beside his fire. The ranger may sleep on
-    it whenever its owner does not lie on it himself; it is not his to take."""
+class TowerBed:
+    """A blanket spread on the tower's stair, where the bandits sleep. The ranger may sleep on it, but
+    (the user's wish, 2026-12-06) not take it: it is not a find, only a bed."""
     reach = 2.6
 
     def __init__(self, game):
-        x, y, z, _yaw = game.world.landmarks.stranger_bed
-        self.pos = (x, y, z + 0.08)
+        from . import tower as tw
+        from .items import make_item
+        world = game.world
+        tower = world.tower
+        a = tw.STAIR_A0 + 117.0
+        x, y, z = tower.point(a, (tw.RS + tw.RAIL_W + tw.RI) * 0.5 - 0.05, 0.0)
+        z = world.physics.ground(x, y, z + 0.6)
+        self.node = make_item(game.gfx, "blanket_flat", game.gfx.render)
+        self.node.setPos(x, y, z + 0.012)
+        self.node.setHpr(a + tw.ANG0, 0.0, 0.0)
+        self.pos = (x, y, z + 0.1)
 
     def focus(self):
         return self.pos
 
     def prompt(self, game):
-        s = game.creatures.by_id.get("stranger")
-        if s is None or s.removed:
-            return "Sleep on the blanket"
-        return None if s.in_bed() else "Sleep on the stranger's blanket"
+        return "Sleep on the blanket"
 
     def interact(self, game):
         game.ask_sleep(False)
+
+
+class StrangerBed:
+    """The stranger's bed on the lookout: a blanket on a fur beside his fire. The ranger may sleep on
+    it whenever its owner does not lie on it himself, and (the user's wish) roll the blanket up and take
+    it; then the fur lies bare (flag "stranger_blanket_taken"), and he may still sleep on that."""
+    reach = 2.6
+    name = "A bed by the fire"
+
+    def __init__(self, game):
+        self.game = game
+        x, y, z, _yaw = game.world.landmarks.stranger_bed
+        self.pos = (x, y, z + 0.08)
+        self.talking = False
+        self.talk_t = 0.0
+
+    def focus(self):
+        return self.pos
+
+    def taken(self):
+        return bool(self.game.flags.get("stranger_blanket_taken"))
+
+    def sync(self):
+        """Show the blanket on the fur, or not (after a new game, a loaded one, or when it is taken)."""
+        node = self.game.world.stranger_blanket
+        if self.taken():
+            node.hide()
+        else:
+            node.show()
+
+    def prompt(self, game):
+        s = game.creatures.by_id.get("stranger")
+        if s is not None and not s.removed and s.in_bed():
+            return None
+        if self.taken():
+            return "Sleep on the fur"
+        return "The blanket on the fur" if s is None or s.removed else "The stranger's blanket"
+
+    def interact(self, game):
+        if self.taken():
+            game.ask_sleep(False)
+            return
+        game.start_dialogue(self)
+
+    def dialogue(self, game):
+        s = game.creatures.by_id.get("stranger")
+        his = s is not None and not s.removed and s.alive
+        text = ("A woollen blanket spread on a fur by the fire%s." %
+                (": the stranger's bed" if his else ", where somebody slept"))
+        return text, [("Lie down and sleep.", self._sleep), ("Roll up the blanket and take it.", self._take),
+                      ("Leave it.", None)]
+
+    def _sleep(self):
+        game = self.game
+        why = game.cannot_sleep()
+        if why:
+            game.message(why)
+            return None
+        game.rest.blanket = False
+        game.pending_sleep = None
+        return game.rest.dialogue(game)
+
+    def _take(self):
+        game = self.game
+        if game.player.inventory.add("blanket", 1):
+            game.message("There is no room in your pack for the blanket.")
+            return None
+        game.flags["stranger_blanket_taken"] = True
+        self.sync()
+        game.sound.play("pickup", 0.9, pitch=0.85)
+        game.message("You roll up the blanket and take it.")
+        game.player.pack_changed()
+        return None
 
 
 class Rest:
@@ -374,22 +453,28 @@ class Game(ShowBase):
         self.pickups = Pickups(self)
         self.projectiles = Projectiles(self)
         self.chest = Chest.in_tower(gfx, world.root, world.tower)
-        # the ranger's own chest at the camp, by the crate and the barrel, its front to the fire: empty at the
-        # start, for whatever he wants to leave there
+        # the ranger's own chest at the camp, by the crate and the barrel, its front to the fire: a few bombs
+        # and bodkin arrows in it at the start (CAMP_CHEST), and room for whatever he wants to leave there
         cx, cy = cfg.CAMP_POS
         bx, by = cx - 5.6, cy - 1.1
         self.camp_chest = Chest(gfx, world.root, bx, by, world.camp.pos[2],
-                                math.degrees(math.atan2(cy - by, cx - bx)) - 90.0, (), "Your chest at the camp", places=30)
+                                math.degrees(math.atan2(cy - by, cx - bx)) - 90.0, CAMP_CHEST, "Your chest at the camp",
+                                places=30)
         self.chests = [self.chest, self.camp_chest]
         for c in self.chests:
             world.physics.add(Collider(c.collider_xy[0], c.collider_xy[1], 0.46, c.bottom, c.top, "prop"))
         self.fires = [CampFire(f) for f in world.fires]
         self.bed = Bedroll(world.camp)
         self.stranger_bed = StrangerBed(self)
+        self.tower_bed = TowerBed(self)
         self.rest = Rest(self)
         from .traps import Traps, TrapTalk
         self.traps = Traps(self)
         self.trap_talk = TrapTalk(self)
+        from .rockets import Rockets
+        self.rockets = Rockets(self)
+        from .firepools import FirePools
+        self.fires_oil = FirePools(self)
         self.eagle = WoundedEagle(self)
         self.shore = Shore(self)
         from .target import Target
@@ -444,6 +529,8 @@ class Game(ShowBase):
         self.wildlife = Wildlife(self)
         from .beyond import Birds
         self.birds = Birds(self)                # small birds on the meadows beyond the far meadow
+        from .skybirds import SkyBirds
+        self.skybirds = SkyBirds(self)          # ravens at the ruin and the orc post, pigeons and a falcon at the farm
         self.dialogue = DialogueBox(self)
         self.hud.weapon_changed()
 
@@ -511,11 +598,13 @@ class Game(ShowBase):
                 self.player.cycle(-1 if key == "wheel_up" else 1)
             elif st == "work":
                 self.work.scroll(-3 if key == "wheel_up" else 3)
+            elif st == "dialogue":
+                self.dialogue.scroll_text(-0.15 if key == "wheel_up" else 0.15)
         elif st == "inventory" and key in ("arrow_left", "arrow_right", "arrow_up", "arrow_down", "enter", "r"):
             self.inventory_ui.key(key.replace("arrow_", ""))
         elif st == "work" and key in ("arrow_up", "arrow_down", "enter"):
             self.work.key(key.replace("arrow_", ""))
-        elif st == "dialogue" and key in ("1", "2", "3", "4", "5"):
+        elif st == "dialogue" and key in ("1", "2", "3", "4", "5", "6", "7", "8"):
             self.dialogue.choose(int(key) - 1, True)
         elif st == "dialogue" and key in ("enter", "space"):
             self.dialogue.choose(0, True)
@@ -592,9 +681,13 @@ class Game(ShowBase):
                 self.close_map()
             elif st in ("inventory", "work", "craft", "quests"):
                 self.open_tab("map")
-        elif action in ("fist", "knife", "axe", "bow", "flare", "striker", "rod", "pipe", "stick", "spear"):
+        elif action in ("fist", "knife", "axe", "bow", "crossbow", "flare", "striker", "rod", "pipe", "stick", "spear",
+                        "bomb", "firebomb", "musket", "monocular", "launcher"):
             if st == "play":
                 self.player.select(action)
+        elif action == "reload":
+            if st == "play":
+                self.player.load_musket()
         elif action == "quicksave":
             self.quick_save()
         elif action == "quickload":
@@ -755,6 +848,8 @@ class Game(ShowBase):
             self.message("A hit to the heart!")
         elif note == "crit":
             self.message("A critical hit!")
+        elif note == "headshot":
+            self.message("Headshot! The bodkin went through the helmet.")
         elif note == "deadly":
             self.message("A deadly hit!")
         elif note == "helmet":
@@ -796,12 +891,16 @@ class Game(ShowBase):
         self.hud.set_prompt("")
         self.sound.play("body_fall", delay=0.5)
 
-    def new_game(self):
+    def new_game(self, sex=None):
+        """sex: "man" (the menu starts every game with a man); None keeps who the ranger was."""
+        if sex is not None:
+            self.player.set_sex(sex)
         self._reset_world()
         self.player.reset()
         self.creatures.spawn_all()
         self.pickups.spawn_world()
         self.flags = {}
+        self.stranger_bed.sync()
         self.marks = []
         self.stock = {who: [[i, c] for i, c, _price in t["stock"]] for who, t in TRADERS.items()}
         for c in self.chests:
@@ -826,8 +925,14 @@ class Game(ShowBase):
         """Set a trap from the pack on the ground before the ranger."""
         return self.traps.set_up(item)
 
+    def set_rocket(self, item):
+        """Set a fireworks rocket from the pack into the ground before the ranger."""
+        return self.rockets.set_up(item)
+
     def _reset_world(self):
         self.traps.clear()
+        self.rockets.clear()
+        self.fires_oil.clear()
         self.holders.reset()
         self.contest.reset()
         for fire in list(self.own_fires):
@@ -1049,8 +1154,13 @@ class Game(ShowBase):
         return True
 
     def _fire_went_out(self, fire, fuel_left=0.0):
-        """A fire has burnt down or was put out: now and then a piece of wood that can still be used
-        is left in the ashes (always, if it was put out with wood enough still on it)."""
+        """A fire has burnt down or was put out: one or two lumps of charcoal are left in the ashes, and now
+        and then a piece of wood that can still be used (always, if it was put out with wood enough still on
+        it)."""
+        for k in range(self.rng.randint(1, 2)):
+            a = self.rng.uniform(0.0, math.tau)
+            x, y = fire.pos[0] + math.cos(a) * 0.18, fire.pos[1] + math.sin(a) * 0.18
+            self.pickups.add("charcoal", 1, (x, y, fire.pos[2] + 0.01), hpr=(self.rng.uniform(0.0, 360.0), 0, 0))
         if fuel_left >= FIRE["left_wood_from"] or self.rng.random() < FIRE["left_wood"]:
             a = self.rng.uniform(0.0, math.tau)
             x, y = fire.pos[0] + math.cos(a) * 0.26, fire.pos[1] + math.sin(a) * 0.26
@@ -1677,6 +1787,7 @@ class Game(ShowBase):
         self.creatures.update(dt)
         self.wildlife.update(dt)
         self.birds.update(dt)
+        self.skybirds.update(dt)
         self.projectiles.update(dt)
         self.world.update(dt)
         self.world.river.update(dt, self.effects, (player.x, player.y, player.z))
@@ -1697,6 +1808,8 @@ class Game(ShowBase):
                     self.message("The fire has burnt down." if fire.own else "The fire at the old fire place has burnt down.")
         self._cold_fires(dt)
         self.traps.update(dt)
+        self.rockets.update(dt)
+        self.fires_oil.update(dt)
         self.holders.update(dt)
         self.smoke_t -= dt
         if self.smoke_t <= 0.0:
@@ -1705,9 +1818,15 @@ class Game(ShowBase):
             for fire in self.world.fires:
                 fx, fy, fz = fire.pos
                 if fire.lit and (px - fx) ** 2 + (py - fy) ** 2 < 90.0 ** 2:
-                    self.effects.smoke((fx, fy, fz + 0.9))
+                    steam = fire.steam_at()
+                    self.effects.smoke((fx, fy, fz + (0.9 if steam is None else 1.15)))
+                    if steam is not None and (px - fx) ** 2 + (py - fy) ** 2 < 40.0 ** 2:
+                        self.effects.steam(steam)
                     if self.rng.random() < 0.6:
                         self.effects.ember((fx, fy, fz + 0.4))
+            for vx, vy, vz, s in self.world.vent_mouths:      # the hot rocks steam
+                if (px - vx) ** 2 + (py - vy) ** 2 < 120.0 ** 2:
+                    self.effects.vent_steam((vx, vy, vz), s)
         eye = player.eye_pos()
         self._far_fires(dt, eye)
         self.pickups.update(dt, eye)
@@ -1875,9 +1994,13 @@ class Game(ShowBase):
         consider(self.pit)
         consider(self.bed)
         consider(self.stranger_bed)
+        consider(self.tower_bed)
         for t in self.traps.all:
             if abs(t.pos[0] - ex) < 4.0 and abs(t.pos[1] - ey) < 4.0:
                 consider(t)
+        for r in self.rockets.all:
+            if r.state == "set" and abs(r.pos[0] - ex) < 4.0 and abs(r.pos[1] - ey) < 4.0:
+                consider(r)
         for h in self.holders.all:
             if abs(h.pos[0] - ex) < 4.0 and abs(h.pos[1] - ey) < 4.0:
                 consider(h)

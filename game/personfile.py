@@ -49,11 +49,15 @@ def read_static(path):
             nrm = _accessor(doc, blob, at["NORMAL"]).astype(np.float64)
             col = _accessor(doc, blob, at["COLOR_0"]).astype(np.float32) if "COLOR_0" in at else np.ones((len(pos), 4), np.float32)
             tri = _accessor(doc, blob, prim["indices"]).reshape(-1, 3).astype(np.int64)
+            uv = None
+            if "TEXCOORD_0" in at:      # (glTF counts v from the top of the picture, the game from the foot)
+                uv = _accessor(doc, blob, at["TEXCOORD_0"]).astype(np.float64)
+                uv[:, 1] = 1.0 - uv[:, 1]
             pos = np.stack([pos[:, 0], -pos[:, 2], pos[:, 1]], axis=1)
             nrm = np.stack([nrm[:, 0], -nrm[:, 2], nrm[:, 1]], axis=1)
             if col.shape[1] == 3:
                 col = np.concatenate([col, np.ones((len(col), 1), np.float32)], axis=1)
-            out.add(pos, nrm, None, tri, col)
+            out.add(pos, nrm, uv, tri, col)
     return out
 
 

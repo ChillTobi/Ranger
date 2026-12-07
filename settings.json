@@ -43,6 +43,8 @@
     "pipe": "8",
     "stick": "g",
     "spear": "h",
+    "bomb": "b",
+    "firebomb": "n",
     "arrows": "f",
     "quick1": "9",
     "quick2": "0",

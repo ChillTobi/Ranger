@@ -186,23 +186,40 @@ class Farm:
             if zb > max(za, plinth):
                 self._block(self.plain, bx[0], bx[1], bx[2], bx[3], max(za, plinth), zb, PLASTER)
 
-    def _frame(self, along_x, fixed, lo, hi, z0, z1, outward, braces=True):
-        """Timbers on the face of a wall: posts, a sill and a top plate, and braces."""
+    def _frame(self, along_x, fixed, lo, hi, z0, z1, outward, braces=True, holes=()):
+        """Timbers on the face of a wall: posts, a sill and a top plate, and braces; none of them across the
+        doors (`holes`: (a, b) along the wall), which get a post on each side instead."""
         off = outward * 0.035
         n = max(2, int(round((hi - lo) / 1.6)))
         xs = np.linspace(lo + 0.1, hi - 0.1, n + 1)
+        gaps = [(h0 - 0.12, h1 + 0.12) for h0, h1 in holes]
+
+        def free(a):
+            return all(not (g0 < a < g1) for g0, g1 in gaps)
 
         def bar(a0, z_0, a1, z_1, w=0.16):
             p0 = (a0, fixed + off, z_0) if along_x else (fixed + off, a0, z_0)
             p1 = (a1, fixed + off, z_1) if along_x else (fixed + off, a1, z_1)
             self.wood.add_mesh(tube([p0, p1], [w * 0.55, w * 0.55], segs=4, color=TIMBER))
         for a in xs:
-            bar(a, z0 + 0.5, a, z1)
+            if free(a):
+                bar(a, z0 + 0.5, a, z1)
+        for h0, h1 in holes:                                # the door posts
+            bar(h0 - 0.08, z0 + 0.02, h0 - 0.08, z1)
+            bar(h1 + 0.08, z0 + 0.02, h1 + 0.08, z1)
         bar(lo, z1 - 0.08, hi, z1 - 0.08)
-        bar(lo, z0 + 0.55, hi, z0 + 0.55)
+        a = lo                                              # the sill, broken at the doors
+        for h0, h1 in sorted(holes):
+            if h0 - 0.08 > a:
+                bar(a, z0 + 0.55, h0 - 0.08, z0 + 0.55)
+            a = h1 + 0.08
+        if hi > a:
+            bar(a, z0 + 0.55, hi, z0 + 0.55)
         if braces:
             for k in (0, n - 1):
                 a0, a1 = xs[k], xs[k + 1]
+                if not all(free(t) for t in np.linspace(a0, a1, 9)):
+                    continue
                 if k == 0:
                     bar(a0, z0 + 0.6, a1, z1 - 0.1, 0.13)
                 else:
@@ -245,8 +262,8 @@ class Farm:
         for x, out in ((x0, -1.0), (x1, 1.0)):
             _gable(self.plain, x, y0, y1, eave, ridge, PLASTER, out)
             b.add(x - (WALL if out > 0 else 0.0), x + (WALL if out < 0 else 0.0), y0, y1, eave, ridge)
-        for fixed, out in ((y0, -1.0), (y1, 1.0)):
-            self._frame(True, fixed, x0, x1, L, eave, out)
+        self._frame(True, y0, x0, x1, L, eave, -1.0, holes=[door])
+        self._frame(True, y1, x0, x1, L, eave, 1.0)
         for fixed, out in ((x0, -1.0), (x1, 1.0)):
             self._frame(False, fixed, y0, y1, L, eave, out)
         _gable_roof(self.plain, x0, x1, y0, y1, eave, ridge, 0.55, 0.32, THATCH)
@@ -351,8 +368,8 @@ class Farm:
         for x, out in ((x0, -1.0), (x1, 1.0)):
             _gable(self.wood, x, y0, y1, eave, ridge, PLANK, out)
             b.add(x - (WALL if out > 0 else 0.0), x + (WALL if out < 0 else 0.0), y0, y1, eave, ridge)
-        for fixed, out in ((y0, -1.0), (y1, 1.0)):
-            self._frame(True, fixed, x0, x1, L, eave, out, braces=False)
+        self._frame(True, y0, x0, x1, L, eave, -1.0, braces=False, holes=[big, small])
+        self._frame(True, y1, x0, x1, L, eave, 1.0, braces=False)
         for fixed, out in ((x0, -1.0), (x1, 1.0)):
             self._frame(False, fixed, y0, y1, L, eave, out)
         _gable_roof(self.wood, x0, x1, y0, y1, eave, ridge, 0.5, 0.2, SHINGLE, 0.8)
@@ -739,6 +756,44 @@ class Farm:
         cart.transform(mat_chain(mat_translate(hx, hy, L), mat_rot_z(20.0)))
         self.wood.add_mesh(cart)
         self.colliders.append(Collider(hx, hy, 0.9, L, L + 1.0, "prop"))
+        self._dung_heap()
+
+    def _dung_heap(self):
+        """The dung heap west of the stable, in a frame of planks: where the saltpetre grows, white crusts
+        along the foot of the boards (pickups.world_spawns lays it there)."""
+        L = self.level
+        sx_, sy_ = cfg.FARM["stable"]
+        dx, dy = sx_ - cfg.FARM["stable_size"][0] * 0.5 - 3.2, sy_ + 0.8
+        self.colliders.append(Collider(dx, dy, 1.2, L - 0.3, L + 0.6, "prop"))
+        self.dung = (dx, dy, L)
+        from .personfile import read_static
+        model = read_static("models/dung_heap.glb")         # (made in Blender: tools/models/powder.py)
+        if model is not None:
+            self.plain.add_mesh(model.transformed(mat_translate(dx, dy, L)))
+            return
+        rng = np.random.default_rng(cfg.WORLD_SEED + 715)
+        dung = (0.30, 0.22, 0.14, 1.0)
+        for k in range(5):
+            self.plain.add_mesh(blob(rng.uniform(0.6, 0.9), rng.uniform(0.5, 0.7), rng.uniform(0.25, 0.42),
+                                     seed=int(rng.integers(1 << 30)), subdiv=1, rough=0.35, color=dung)
+                                .transformed(mat_translate(dx + rng.uniform(-0.5, 0.5), dy + rng.uniform(-0.5, 0.5), L)))
+        for k in range(12):                                 # old straw in it
+            self.plain.add_mesh(blob(0.25, 0.18, 0.04, seed=int(rng.integers(1 << 30)), subdiv=1, rough=0.3,
+                                     color=(0.62, 0.52, 0.30, 1.0))
+                                .transformed(mat_translate(dx + rng.uniform(-0.9, 0.9), dy + rng.uniform(-0.8, 0.8),
+                                                           L + rng.uniform(0.15, 0.40))))
+        # the frame on three sides (open to the east, where the barrow comes in)
+        for x0, x1, y0, y1 in ((dx - 1.3, dx - 1.22, dy - 1.2, dy + 1.2), (dx - 1.3, dx + 1.3, dy + 1.12, dy + 1.2),
+                               (dx - 1.3, dx + 1.3, dy - 1.2, dy - 1.12)):
+            self._block(self.wood, x0, x1, y0, y1, L - 0.1, L + 0.7, PLANK)
+        # the white crust at the foot of the boards
+        for k in range(14):
+            side = k % 3
+            t = rng.uniform(-1.0, 1.0)
+            px, py = ((dx - 1.17, dy + t * 1.0), (dx + t * 1.1, dy + 1.07), (dx + t * 1.1, dy - 1.07))[side]
+            self.plain.add_mesh(blob(rng.uniform(0.08, 0.16), rng.uniform(0.06, 0.12), rng.uniform(0.02, 0.04),
+                                     seed=int(rng.integers(1 << 30)), subdiv=1, rough=0.4, color=(0.88, 0.87, 0.82, 1.0))
+                                .transformed(mat_translate(px, py, L + 0.01)))
 
     def destroy(self):
         self.root.removeNode()

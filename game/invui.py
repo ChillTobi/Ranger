@@ -7,7 +7,7 @@ from direct.gui.DirectGui import DirectButton, DirectFrame
 from panda3d.core import TransparencyAttrib
 
 from .icons import icon_model
-from .inventory import BAG_SLOTS, COLUMNS, QUICK, QUIVER_PLACES, SLOTS, WORN, quick_fits
+from .inventory import BAG_SLOTS, BULLETS, COLUMNS, QUICK, QUIVER_PLACES, SLOTS, WORN, quick_fits
 from .stats import BELT
 from .craftui import effect_text
 from .items import HELD_AS, ITEMS, item_name
@@ -19,7 +19,8 @@ SIZE = 0.150
 GRID_X = -1.24
 GRID_Y = 0.40
 WORN_X = -0.12              # the middle of the column of worn things
-WORN_PITCH = 0.165
+WORN_SIZE = 0.118            # (smaller than the pack's places: seven of them stand above the belt)
+WORN_PITCH = 0.127
 BAG_CELL = 0.096
 BAG_SIZE = 0.090
 BAG_Y = -0.505
@@ -66,9 +67,9 @@ class InventoryScreen:
                 cx = GRID_X + (i - BAG0) * BAG_CELL + BAG_SIZE * 0.5
                 cy = BAG_Y
             elif i < BELT0:
-                size = SIZE
+                size = WORN_SIZE
                 cx = WORN_X
-                cy = GRID_Y - SIZE * 0.5 - (i - WORN0) * WORN_PITCH
+                cy = GRID_Y - WORN_SIZE * 0.5 - (i - WORN0) * WORN_PITCH
             elif i < QUICK0:
                 size = BELT_SIZE
                 cx = BELT_X + (i - BELT0) * BELT_CELL
@@ -100,7 +101,7 @@ class InventoryScreen:
         # what is worn where
         self.worn_names = []
         for k, (_place, label) in enumerate(WEAR_SLOTS):
-            cy = GRID_Y - SIZE * 0.5 - k * WORN_PITCH
+            cy = GRID_Y - WORN_SIZE * 0.5 - k * WORN_PITCH
             self.worn_names.append(th.label(self.root, label, (WORN_X, cy - 0.012), 0.030, (0.50, 0.46, 0.38, 1.0),
                                             "center", shadow=False))
         th.label(self.root, "Worn", (WORN_X, 0.495), 0.046, PARCH_DIM, "center")
@@ -222,7 +223,8 @@ class InventoryScreen:
             else:
                 self.marks[i].hide()
         self.coins.setText("Silver: %d" % inv.count("coin"))
-        self.quiver_title.setText("Quiver  (%d of %d)" % (inv.quiver_total(), QUIVER["holds"]))
+        t, h = inv.quiver_total(), QUIVER["holds"]
+        self.quiver_title.setText("Quiver  (%d of %d)" % (t, h) if t <= h else "Quiver  (%d, full)" % t)
         self._show_details()
 
     def _current(self):
@@ -253,10 +255,16 @@ class InventoryScreen:
         if s is None:
             self.d_name.setText("")
             self.d_kind.setText("")
-            if i >= QUIVER0:
+            if i == QUIVER0 + QUIVER_PLACES - 1:
+                self.d_text.setText("The quiver's pouch for musket bullets is empty. It holds %d bullets, whatever "
+                                    "arrows are in the quiver: choose bullets in your pack and put them in."
+                                    % QUIVER["bullets"])
+            elif i >= QUIVER0:
                 self.d_text.setText("This place of the quiver is empty. Only arrows in the quiver can be shot: choose "
-                                    "arrows in your pack and put them in. It holds %d arrows in all, of %d kinds. It "
-                                    "cannot be filled while somebody is after you." % (QUIVER["holds"], QUIVER_PLACES))
+                                    "arrows in your pack and put them in. It holds %d arrows in all, but always %d of "
+                                    "each kind, however full it is; and in a pouch of its own %d musket bullets. It "
+                                    "cannot be filled while somebody is after you."
+                                    % (QUIVER["holds"], QUIVER["each"], QUIVER["bullets"]))
             elif i >= QUICK0:
                 self.d_text.setText("This place of the belt pouch is empty. Choose something to eat or a remedy in "
                                     "your pack and put it in the pouch: the key %s then uses it without opening "
@@ -281,10 +289,10 @@ class InventoryScreen:
         d = ITEMS[item]
         kind = d["kind"]
         self.d_name.setText(d["name"])
-        kinds = {"weapon": "Weapon", "ammo": "Ammunition", "food": "Food and remedies", "loot": "Goods",
+        kinds = {"weapon": "Weapon", "ammo": "Ammunition", "bullet": "Ammunition", "food": "Food and remedies", "loot": "Goods",
                  "coin": "Coin", "tool": "Tool", "bottle": "Drink", "armor": "Armour", "amulet": "Amulet",
-                 "boots": "Boots", "cloak": "Cloak", "blanket": "Gear", "wood": "Firewood", "stuff": "Supplies",
-                 "bait": "Bait", "remedy": "Remedy", "trap": "Trap"}
+                 "boots": "Boots", "cloak": "Cloak", "shield": "Shield", "hat": "Headgear", "legs": "Legs", "blanket": "Gear", "wood": "Firewood", "stuff": "Supplies",
+                 "bait": "Bait", "remedy": "Remedy", "trap": "Trap", "rocket": "Fireworks"}
         worn = WORN0 <= i < BELT0
         on_belt = i >= BELT0
         in_quiver = i >= QUIVER0
@@ -321,15 +329,20 @@ class InventoryScreen:
                 stats.append("These go on the string")
             else:
                 stats.append("%s puts them on the string" % g.key_label("arrows"))
+        if kind == "bullet":
+            stats.append("In the quiver's pouch: %d of %d" % (inv.bullets(), QUIVER["bullets"]))
+        if item == "musket":
+            stats.append("Loaded" if p.musket_loaded else "Not loaded")
         if on_belt and i < QUICK0:
             stats.append("What is on the belt cannot be dropped")
         self.d_stats.setText("     ".join(stats))
-        can_use = (kind in ("weapon", "food", "tool", "bottle", "blanket", "wood", "remedy", "trap") and item != "pot") \
-            or kind in WEARABLE or (kind == "ammo" and not (in_quiver and item == p.nocked()))
+        can_use = (kind in ("weapon", "food", "tool", "bottle", "blanket", "wood", "remedy", "trap", "rocket") and item != "pot") \
+            or kind in WEARABLE or (kind == "ammo" and not (in_quiver and item == p.nocked())) \
+            or (kind == "bullet" and not in_quiver)
         text = {"weapon": "Wield" if held != g.player.weapon else "Put away",
-                "food": "Eat" if item not in ("potion", "rose_tea", "moon_ward") else "Drink",
+                "food": "Eat" if item not in ("potion", "rose_tea", "moon_ward", "wine", "ale_bottle", "ale_mug") else "Drink",
                 "tool": "Take in hand" if held != g.player.weapon else "Put away",
-                "bottle": "Drink", "blanket": "Sleep", "wood": "Lay a fire", "trap": "Set it up",
+                "bottle": "Drink", "blanket": "Sleep", "wood": "Lay a fire", "trap": "Set it up", "rocket": "Set it in the ground",
                 "remedy": "Drink" if item in ("antidote", "acorn_brew") else "Use"}.get(kind, "Use")
         if kind in WEARABLE:
             text = "Take off" if worn else "Put on"
@@ -339,6 +352,8 @@ class InventoryScreen:
             text = "Take in hand" if held != g.player.weapon else "Put away"
         elif kind == "ammo":
             text = ("On the string" if item == p.nocked() else "Shoot these") if in_quiver else "Into the quiver"
+        elif kind == "bullet":
+            text = "In the quiver" if in_quiver else "Into the quiver"
         self.b_use["text"] = text
         th.set_enabled(self.b_use, can_use)
         th.set_enabled(self.b_drop, not on_belt)
@@ -411,10 +426,12 @@ class InventoryScreen:
                 p.set_arrow(item)
             else:
                 self._fill_quiver(i)
-        elif kind == "weapon" or item in ("firestriker", "rod", "pipe"):
+        elif kind == "bullet" and i < QUIVER0:
+            self._fill_quiver(i)
+        elif kind == "weapon" or item in ("firestriker", "rod", "pipe", "monocular"):
             w = HELD_AS.get(item, item)
             p.select("fist" if p.weapon == w else w)
-        elif kind in ("food", "tool", "bottle", "blanket", "wood", "remedy", "trap"):
+        elif kind in ("food", "tool", "bottle", "blanket", "wood", "remedy", "trap", "rocket"):
             p.use_item(item)
             if g.state != "inventory":
                 return                          # the blanket, a fire, a trap: the pack was closed for it
@@ -431,8 +448,11 @@ class InventoryScreen:
             return
         n = inv.fill_quiver(i)
         if n <= 0:
-            g.message("The quiver is full." if inv.quiver_total() >= QUIVER["holds"]
-                      else "Both places of the quiver hold other arrows.")
+            if ITEMS[s[0]]["kind"] == "bullet":
+                g.message("The quiver's pouch is full of bullets.")
+            else:
+                g.message("The quiver is full." if any(q is None or q[0] == s[0] for q in inv.quiver[:BULLETS])
+                          else "All places of the quiver hold other arrows.")
             return
         g.message("%d %s into the quiver." % (n, item_name(s[0], n).lower()))
         g.sound.play("pickup", 0.8, pitch=1.2)

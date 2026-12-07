@@ -500,6 +500,7 @@ step(game, 180)
 check("nothing comes while the ranger stands by", t.wait == w0 and t.state == "baited")
 x0, y0 = p.x, p.y
 stats.TRAP["chance"] = 1.0
+stats.TRAP["wary"] = {}
 place(game, x0 - 45.0, y0)
 n = 0
 while t.state == "baited" and n < 260:
@@ -537,6 +538,7 @@ game.traps.sleep(400.0)
 check("not every time is something caught: the bait is gone and the stone has fallen for nothing", t.state == "fallen" and t.catch is None
       and t.uses == 2 and t.bait is None)
 stats.TRAP["chance"] = 1.0
+stats.TRAP["wary"] = {}
 t.set_bait("meat_bait")
 check("saving", game.save_game("slot3"))
 check("loading", game.load_game("slot3"))

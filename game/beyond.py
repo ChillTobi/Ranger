@@ -11,10 +11,10 @@ from panda3d.core import BitMask32
 
 from . import config as cfg
 from .animals import Deer, Rabbit, WildPig
-from .beasts import Wolf
+from .beasts import Warg, Wolf
 from .mathutil import heading_to, heading_vec, mat_chain, mat_rot_x, mat_rot_z, mat_translate, turn_towards
 from .meshgen import Mesh, blob, ellipsoid
-from .vegetation import Collider
+from .vegetation import Collider, boulder
 
 BEYOND_X0 = 416.0           # the animals of the land beyond keep east of this
 
@@ -23,9 +23,9 @@ BEYOND_X0 = 416.0           # the animals of the land beyond keep east of this
 def _rock_colour(m, tone, wet=0.0):
     up = np.clip(m.nrm[:, 2], 0.0, 1.0)
     k = tone * (1.0 - 0.35 * wet)
-    m.col[:, 0] = k * (0.86 - 0.12 * up)
-    m.col[:, 1] = k * (0.86 + 0.02 * up)
-    m.col[:, 2] = k * (0.84 - 0.20 * up)
+    m.col[:, 0] *= k * (0.86 - 0.12 * up)
+    m.col[:, 1] *= k * (0.86 + 0.02 * up)
+    m.col[:, 2] *= k * (0.84 - 0.20 * up)
     return m
 
 
@@ -74,7 +74,7 @@ class BeyondLand:
             s = rng.uniform(0.45, 1.3) if not bank else rng.uniform(0.35, 0.9)
             ground = ter.height(x, y)
             z = max(ground, level - s * 0.55) if not bank else ground
-            st = blob(s, s * rng.uniform(0.75, 1.1), s * rng.uniform(0.55, 0.8), seed=int(rng.integers(1 << 30)), subdiv=2,
+            st = boulder(s, s * rng.uniform(0.75, 1.1), s * rng.uniform(0.55, 0.8), seed=int(rng.integers(1 << 30)), subdiv=2,
                       rough=0.22, uv_scale=0.4)
             st.transform(mat_chain(mat_translate(x, y, z + s * 0.1), mat_rot_z(rng.random() * 360.0), mat_rot_x(rng.normal(0, 6))))
             _rock_colour(st, rng.uniform(0.70, 0.92), 0.0 if bank else 0.6)
@@ -201,6 +201,29 @@ def spawn(creatures):
         lead = lead or w
 
 
+class NorthWarg(BeyondAnimal, Warg):
+    """A warg of the pack up the north path (the user's wish): it keeps to the heights where the path ends."""
+    pack = "north"
+    SHUN = ()
+    GROUND = (436.0, 494.0, 24.0, 80.0)         # where it prowls: x from, to, y from, to
+    _pick = PackWolf._pick
+
+
+def spawn_wargs(creatures):
+    """Three wargs up the north path (called after all the others, so that their ids are new)."""
+    game = creatures.game
+    ter = game.world.terrain
+    lead = None
+    for i, (x, y) in enumerate(((470.0, 62.0), (476.0, 58.0), (466.0, 68.0))):
+        for r in (0.0, 2.0, 4.0, 6.0, 8.0):
+            px, py = x + r, y - r
+            if math.hypot(*ter.gradient(px, py)) < 0.6:
+                x, y = px, py
+                break
+        w = creatures.add(NorthWarg(game, "warg_%d" % i, x, y, 200.0 + 25.0 * i, leader=lead))
+        lead = lead or w
+
+
 # ====================================================================== small birds
 def _bird_parts():
     """A small brown bird: its body (with the head and the beak), and one wing (the right one)."""
@@ -231,7 +254,8 @@ class Bird:
         for side in (1.0, -1.0):
             pivot = self.node.attachNewNode("wing")
             pivot.setPos(side * 0.03, 0.0, 0.012)
-            w = pivot.attachNewNode(wing)
+            w = pivot.attachNewNode("w")            # (its own node: a transform on the shared wing would mirror all)
+            w.attachNewNode(wing)
             if side < 0:
                 w.setSx(-1.0)
             self.wings.append((pivot, side))

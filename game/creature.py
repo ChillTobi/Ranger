@@ -19,6 +19,8 @@ class Creature:
     height = 1.8
     hostile = False
     friendly = False
+    spared = False                  # (the ranger's friends, and the farm's horses: nothing he does can harm them,
+                                    # not a bomb, a rocket or fire either)
     max_health = 50.0
     reach = 2.6                    # how close the player must be to search the body
     corpse_time = 360.0            # seconds a body stays if nobody touches it
@@ -42,6 +44,8 @@ class Creature:
         self.looted = False
         self.loot = []
         self.stuck_arrows = 0
+        self.stuck_bodkins = 0          # (of those, how many are bodkins)
+        self.stuck_bolts = 0            # (and how many crossbow bolts)
         self.arrow_nodes = []
         self.arrow_pins = []           # (node, joint, where it sits on that joint): arrows move with the body
         self.bleeding = []             # wounds: [health lost per second, seconds left, who dealt it]
@@ -96,11 +100,13 @@ class Creature:
 
     # ------------------------------------------------------------------ bleeding
     def add_bleed(self, per_second, seconds, attacker=None):
-        if self.alive:
+        if self.alive and not self.spared:
             self.bleeding.append([per_second, seconds, attacker])
 
     def set_alight(self, per_second, seconds, attacker=None):
         """A fire arrow has struck: it burns (which costs health like a wound, and is seen)."""
+        if self.spared:
+            return
         self.add_bleed(per_second, seconds, attacker)
         self.burn_t = max(self.burn_t, seconds)
         self.scorched += 1
@@ -207,7 +213,11 @@ class Creature:
 
     # ------------------------------------------------------------------ movement
     def walk(self, dt, heading, speed, bound=None):
-        """Step forward along a heading, sliding around obstacles and following the ground."""
+        """Step forward along a heading, sliding around obstacles and following the ground (and round
+        burning oil, unless it is itself on fire and has lost its head)."""
+        oil = getattr(self.game, "fires_oil", None)
+        if oil is not None and oil.pools and getattr(self, "panic_t", 0.0) <= 0.0:
+            heading = oil.steer(self, heading)
         self.move_h = heading
         phys = self.game.world.physics
         fx, fy = heading_vec(heading)
@@ -243,7 +253,7 @@ class Creature:
     # ------------------------------------------------------------------ damage
     def take_damage(self, amount, attacker=None, origin=None, kind="melee", zone="body"):
         """Returns True if this killed the creature."""
-        if not self.alive:
+        if not self.alive or self.spared:
             return False
         self.health -= amount
         self.on_hurt(amount, attacker, origin, kind)
@@ -260,6 +270,10 @@ class Creature:
         return False
 
     def on_hurt(self, amount, attacker, origin, kind):
+        pass
+
+    def panic(self, seconds, origin):
+        """Set alight, it loses its head (people and beasts say how)."""
         pass
 
     def on_death(self, attacker):
@@ -305,6 +319,8 @@ class Creature:
         self.arrow_nodes = []
         self.arrow_pins = []
         self.stuck_arrows = 0
+        self.stuck_bodkins = 0          # (of those, how many are bodkins)
+        self.stuck_bolts = 0            # (and how many crossbow bolts)
 
     # ------------------------------------------------------------------ searching the body
     def focus(self):
@@ -325,7 +341,15 @@ class Creature:
         got = []
         items = [(item, count, False) for item, count in self.loot]
         if self.stuck_arrows:
-            items.append(("arrow", self.stuck_arrows, True))     # his own arrows: back into the quiver
+            bolts = min(self.stuck_bolts, self.stuck_arrows)
+            bodkins = min(self.stuck_bodkins, self.stuck_arrows - bolts)
+            plain = self.stuck_arrows - bolts - bodkins
+            if plain:
+                items.append(("arrow", plain, True))            # his own arrows: back into the quiver
+            if bodkins:
+                items.append(("bodkin", bodkins, True))
+            if bolts:
+                items.append(("bolt", bolts, True))
         for item, count, own in items:
             left = game.player.inventory.add(item, count, to_quiver=own)
             if count - left > 0:
@@ -386,7 +410,7 @@ class Creature:
     def to_save(self):
         return {"x": self.x, "y": self.y, "z": self.z, "yaw": self.yaw, "health": self.health, "alive": self.alive,
                 "looted": self.looted, "removed": self.removed, "dead_time": self.dead_time,
-                "arrows": self.stuck_arrows, "wounds": [list(w) for w in self.wounds]}
+                "arrows": self.stuck_arrows, "bodkins": self.stuck_bodkins, "bolts": self.stuck_bolts, "wounds": [list(w) for w in self.wounds]}
 
     def from_save(self, d):
         self.x = float(d.get("x", self.x))
@@ -399,6 +423,8 @@ class Creature:
         self.removed = bool(d.get("removed", False))
         self.dead_time = float(d.get("dead_time", 0.0))
         self.stuck_arrows = int(d.get("arrows", 0))
+        self.stuck_bodkins = int(d.get("bodkins", 0))
+        self.stuck_bolts = int(d.get("bolts", 0))
         self.wounds = [[float(v) for v in w[:4]] for w in d.get("wounds", []) if len(w) >= 4][-4:]
         self.show_wounds()
         self.death_anim = 0.0 if self.alive else 1.0

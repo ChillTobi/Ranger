@@ -1606,5 +1606,2097 @@
    "db": -9.44,
    "seconds": 9.01
   }
+ },
+ "stranger": {
+  "met": {
+   "file": "stranger_met.wav",
+   "text": "So you found the way up. Few do. Warm yourself at the fire, if you are cold. I am only watching.",
+   "how": {
+    "model": "en_US-norman-medium",
+    "length_scale": 1.22,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.38,
+    "pitch": 0.9
+   },
+   "db": -10.81,
+   "seconds": 8.46
+  },
+  "back_1": {
+   "file": "stranger_back_1.wav",
+   "text": "Still here. And so are you. Good.",
+   "how": {
+    "model": "en_US-norman-medium",
+    "length_scale": 1.22,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.38,
+    "pitch": 0.9
+   },
+   "db": -12.19,
+   "seconds": 4.88
+  },
+  "back_2": {
+   "file": "stranger_back_2.wav",
+   "text": "You again. The wind is from the west today. The eagles like that.",
+   "how": {
+    "model": "en_US-norman-medium",
+    "length_scale": 1.22,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.38,
+    "pitch": 0.9
+   },
+   "db": -12.31,
+   "seconds": 4.69
+  },
+  "back_3": {
+   "file": "stranger_back_3.wav",
+   "text": "Sit, if you like. There is nothing to say, and that is fine too.",
+   "how": {
+    "model": "en_US-norman-medium",
+    "length_scale": 1.22,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.38,
+    "pitch": 0.9
+   },
+   "db": -12.09,
+   "seconds": 5.08
+  },
+  "tower": {
+   "file": "stranger_tower.wav",
+   "text": "The tower is quiet. I saw the crows leave it. That was your doing, I think.",
+   "how": {
+    "model": "en_US-norman-medium",
+    "length_scale": 1.22,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.38,
+    "pitch": 0.9
+   },
+   "db": -12.94,
+   "seconds": 5.84
+  },
+  "bear": {
+   "file": "stranger_bear.wav",
+   "text": "The cave in the cliff is empty now. The old one lived there long before either of us came. Well. It is done.",
+   "how": {
+    "model": "en_US-norman-medium",
+    "length_scale": 1.22,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.38,
+    "pitch": 0.9
+   },
+   "db": -11.87,
+   "seconds": 8.16
+  },
+  "eagle_fed": {
+   "file": "stranger_eagle_fed.wav",
+   "text": "You bound its wing? Good. But it has not eaten for days. Bring it a fish from the lake, or it will never leave the ground.",
+   "how": {
+    "model": "en_US-norman-medium",
+    "length_scale": 1.22,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.38,
+    "pitch": 0.9
+   },
+   "db": -12.04,
+   "seconds": 9.62
+  },
+  "freed": {
+   "file": "stranger_freed.wav",
+   "text": "I saw it rise. Three, again. Then there is nothing more to keep me here. Go down and look at your valley, ranger. It is in good hands.",
+   "how": {
+    "model": "en_US-norman-medium",
+    "length_scale": 1.22,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.38,
+    "pitch": 0.9
+   },
+   "db": -12.91,
+   "seconds": 11.1
+  },
+  "who": {
+   "file": "stranger_who.wav",
+   "text": "A man who waits. Names are for those who mean to be remembered.",
+   "how": {
+    "model": "en_US-norman-medium",
+    "length_scale": 1.22,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.38,
+    "pitch": 0.9
+   },
+   "db": -13.44,
+   "seconds": 3.82
+  },
+  "what": {
+   "file": "stranger_what.wav",
+   "text": "The valley. The tower, the smoke of the hunter's fire, the water, the eagles going home. And lately, you.",
+   "how": {
+    "model": "en_US-norman-medium",
+    "length_scale": 1.22,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.38,
+    "pitch": 0.9
+   },
+   "db": -12.68,
+   "seconds": 8.75
+  },
+  "why": {
+   "file": "stranger_why.wav",
+   "text": "For something to change. It usually does. Ask me what you can do, if you are the kind who asks.",
+   "how": {
+    "model": "en_US-norman-medium",
+    "length_scale": 1.22,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.38,
+    "pitch": 0.9
+   },
+   "db": -11.32,
+   "seconds": 7.02
+  },
+  "task": {
+   "file": "stranger_task.wav",
+   "text": "There is one thing. Three eagles rode the wind over this valley. One has not flown for days. A bandit's arrow, I think: I saw it come down by the spring, where the river starts, high above the fall. I am too old for that slope. It lets nobody near with empty hands. Bind its wing with a healing bandage, and bring it a fish, so that it finds the strength to rise. From the ford on the trail, climb the mountainside along the water: keep to its northern bank where the rocks are too steep.",
+   "how": {
+    "model": "en_US-norman-medium",
+    "length_scale": 1.22,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.38,
+    "pitch": 0.9
+   },
+   "db": -12.79,
+   "seconds": 33.21
+  }
+ },
+ "bandit_1": {
+  "spot_1": {
+   "file": "bandit_1_spot_1.wav",
+   "text": "There! Get him!",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -13.9,
+   "seconds": 1.6
+  },
+  "spot_2": {
+   "file": "bandit_1_spot_2.wav",
+   "text": "Over here! Someone's sneaking about!",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -12.76,
+   "seconds": 2.84
+  },
+  "spot_3": {
+   "file": "bandit_1_spot_3.wav",
+   "text": "A ranger! Cut him down!",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -12.41,
+   "seconds": 2.27
+  },
+  "spot_4": {
+   "file": "bandit_1_spot_4.wav",
+   "text": "Intruder! To me, lads!",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -10.01,
+   "seconds": 2.3
+  },
+  "noise_1": {
+   "file": "bandit_1_noise_1.wav",
+   "text": "What was that?",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -14.4,
+   "seconds": 0.85
+  },
+  "noise_2": {
+   "file": "bandit_1_noise_2.wav",
+   "text": "Who's there? Show yourself!",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -10.22,
+   "seconds": 2.15
+  },
+  "noise_3": {
+   "file": "bandit_1_noise_3.wav",
+   "text": "Did you hear that?",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -13.89,
+   "seconds": 1.06
+  },
+  "lost_1": {
+   "file": "bandit_1_lost_1.wav",
+   "text": "Where did he go?",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -16.16,
+   "seconds": 0.95
+  },
+  "lost_2": {
+   "file": "bandit_1_lost_2.wav",
+   "text": "Spread out! Find him!",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -14.22,
+   "seconds": 2.06
+  },
+  "lost_3": {
+   "file": "bandit_1_lost_3.wav",
+   "text": "He can't have gone far.",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -14.06,
+   "seconds": 1.55
+  },
+  "gave_up_1": {
+   "file": "bandit_1_gave_up_1.wav",
+   "text": "Must have been a fox.",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -11.72,
+   "seconds": 1.42
+  },
+  "gave_up_2": {
+   "file": "bandit_1_gave_up_2.wav",
+   "text": "Nothing. Back to your posts.",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -13.92,
+   "seconds": 2.26
+  },
+  "gave_up_3": {
+   "file": "bandit_1_gave_up_3.wav",
+   "text": "Bah. Jumping at shadows.",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -13.57,
+   "seconds": 2.76
+  },
+  "attack_1": {
+   "file": "bandit_1_attack_1.wav",
+   "text": "Die!",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -13.14,
+   "seconds": 0.66
+  },
+  "attack_2": {
+   "file": "bandit_1_attack_2.wav",
+   "text": "Come here!",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -13.21,
+   "seconds": 0.87
+  },
+  "attack_3": {
+   "file": "bandit_1_attack_3.wav",
+   "text": "Hold still!",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -10.95,
+   "seconds": 1.04
+  },
+  "attack_4": {
+   "file": "bandit_1_attack_4.wav",
+   "text": "Got you now!",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -16.5,
+   "seconds": 1.08
+  },
+  "hurt_1": {
+   "file": "bandit_1_hurt_1.wav",
+   "text": "You'll pay for that!",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -11.05,
+   "seconds": 1.3
+  },
+  "hurt_2": {
+   "file": "bandit_1_hurt_2.wav",
+   "text": "Argh! Curse you!",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -11.97,
+   "seconds": 1.45
+  },
+  "hurt_3": {
+   "file": "bandit_1_hurt_3.wav",
+   "text": "Is that all you've got?",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -12.22,
+   "seconds": 1.75
+  },
+  "wake_1": {
+   "file": "bandit_1_wake_1.wav",
+   "text": "Ugh. My head.",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -13.25,
+   "seconds": 1.37
+  },
+  "wake_2": {
+   "file": "bandit_1_wake_2.wav",
+   "text": "Who hit me? Where is he?",
+   "how": {
+    "model": "en_US-john-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.92
+   },
+   "db": -10.88,
+   "seconds": 1.88
+  }
+ },
+ "bandit_2": {
+  "spot_1": {
+   "file": "bandit_2_spot_1.wav",
+   "text": "There! Get him!",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -10.36,
+   "seconds": 1.53
+  },
+  "spot_2": {
+   "file": "bandit_2_spot_2.wav",
+   "text": "Over here! Someone's sneaking about!",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -11.28,
+   "seconds": 3.07
+  },
+  "spot_3": {
+   "file": "bandit_2_spot_3.wav",
+   "text": "A ranger! Cut him down!",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -13.2,
+   "seconds": 2.1
+  },
+  "spot_4": {
+   "file": "bandit_2_spot_4.wav",
+   "text": "Intruder! To me, lads!",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -9.07,
+   "seconds": 2.35
+  },
+  "noise_1": {
+   "file": "bandit_2_noise_1.wav",
+   "text": "What was that?",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -13.66,
+   "seconds": 1.08
+  },
+  "noise_2": {
+   "file": "bandit_2_noise_2.wav",
+   "text": "Who's there? Show yourself!",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -9.7,
+   "seconds": 2.39
+  },
+  "noise_3": {
+   "file": "bandit_2_noise_3.wav",
+   "text": "Did you hear that?",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -11.8,
+   "seconds": 1.31
+  },
+  "lost_1": {
+   "file": "bandit_2_lost_1.wav",
+   "text": "Where did he go?",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -9.13,
+   "seconds": 1.14
+  },
+  "lost_2": {
+   "file": "bandit_2_lost_2.wav",
+   "text": "Spread out! Find him!",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -11.92,
+   "seconds": 2.19
+  },
+  "lost_3": {
+   "file": "bandit_2_lost_3.wav",
+   "text": "He can't have gone far.",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -9.9,
+   "seconds": 1.55
+  },
+  "gave_up_1": {
+   "file": "bandit_2_gave_up_1.wav",
+   "text": "Must have been a fox.",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -10.93,
+   "seconds": 1.61
+  },
+  "gave_up_2": {
+   "file": "bandit_2_gave_up_2.wav",
+   "text": "Nothing. Back to your posts.",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -12.12,
+   "seconds": 2.29
+  },
+  "gave_up_3": {
+   "file": "bandit_2_gave_up_3.wav",
+   "text": "Bah. Jumping at shadows.",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -11.02,
+   "seconds": 2.35
+  },
+  "attack_1": {
+   "file": "bandit_2_attack_1.wav",
+   "text": "Die!",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -11.99,
+   "seconds": 0.61
+  },
+  "attack_2": {
+   "file": "bandit_2_attack_2.wav",
+   "text": "Come here!",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -11.16,
+   "seconds": 0.99
+  },
+  "attack_3": {
+   "file": "bandit_2_attack_3.wav",
+   "text": "Hold still!",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -8.46,
+   "seconds": 0.99
+  },
+  "attack_4": {
+   "file": "bandit_2_attack_4.wav",
+   "text": "Got you now!",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -12.7,
+   "seconds": 1.05
+  },
+  "hurt_1": {
+   "file": "bandit_2_hurt_1.wav",
+   "text": "You'll pay for that!",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -8.9,
+   "seconds": 1.37
+  },
+  "hurt_2": {
+   "file": "bandit_2_hurt_2.wav",
+   "text": "Argh! Curse you!",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -11.29,
+   "seconds": 1.47
+  },
+  "hurt_3": {
+   "file": "bandit_2_hurt_3.wav",
+   "text": "Is that all you've got?",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -11.7,
+   "seconds": 1.72
+  },
+  "wake_1": {
+   "file": "bandit_2_wake_1.wav",
+   "text": "Ugh. My head.",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -11.05,
+   "seconds": 1.52
+  },
+  "wake_2": {
+   "file": "bandit_2_wake_2.wav",
+   "text": "Who hit me? Where is he?",
+   "how": {
+    "model": "en_US-bryce-medium",
+    "length_scale": 0.95,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.15,
+    "pitch": 0.94
+   },
+   "db": -10.14,
+   "seconds": 2.28
+  }
+ },
+ "brute": {
+  "spot_1": {
+   "file": "brute_spot_1.wav",
+   "text": "There! Get him!",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -9.28,
+   "seconds": 1.14
+  },
+  "spot_2": {
+   "file": "brute_spot_2.wav",
+   "text": "Over here! Someone's sneaking about!",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -10.62,
+   "seconds": 2.62
+  },
+  "spot_3": {
+   "file": "brute_spot_3.wav",
+   "text": "A ranger! Cut him down!",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -9.86,
+   "seconds": 1.8
+  },
+  "spot_4": {
+   "file": "brute_spot_4.wav",
+   "text": "Intruder! To me, lads!",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -10.41,
+   "seconds": 1.92
+  },
+  "noise_1": {
+   "file": "brute_noise_1.wav",
+   "text": "What was that?",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -9.93,
+   "seconds": 0.68
+  },
+  "noise_2": {
+   "file": "brute_noise_2.wav",
+   "text": "Who's there? Show yourself!",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -10.32,
+   "seconds": 1.89
+  },
+  "noise_3": {
+   "file": "brute_noise_3.wav",
+   "text": "Did you hear that?",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -9.24,
+   "seconds": 0.73
+  },
+  "lost_1": {
+   "file": "brute_lost_1.wav",
+   "text": "Where did he go?",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -9.43,
+   "seconds": 0.89
+  },
+  "lost_2": {
+   "file": "brute_lost_2.wav",
+   "text": "Spread out! Find him!",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -8.87,
+   "seconds": 1.79
+  },
+  "lost_3": {
+   "file": "brute_lost_3.wav",
+   "text": "He can't have gone far.",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -10.49,
+   "seconds": 1.49
+  },
+  "gave_up_1": {
+   "file": "brute_gave_up_1.wav",
+   "text": "Must have been a fox.",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -10.54,
+   "seconds": 1.47
+  },
+  "gave_up_2": {
+   "file": "brute_gave_up_2.wav",
+   "text": "Nothing. Back to your posts.",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -10.47,
+   "seconds": 1.89
+  },
+  "gave_up_3": {
+   "file": "brute_gave_up_3.wav",
+   "text": "Bah. Jumping at shadows.",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -10.18,
+   "seconds": 2.04
+  },
+  "attack_1": {
+   "file": "brute_attack_1.wav",
+   "text": "Die!",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -10.99,
+   "seconds": 0.44
+  },
+  "attack_2": {
+   "file": "brute_attack_2.wav",
+   "text": "Come here!",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -10.35,
+   "seconds": 0.77
+  },
+  "attack_3": {
+   "file": "brute_attack_3.wav",
+   "text": "Hold still!",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -9.9,
+   "seconds": 1.04
+  },
+  "attack_4": {
+   "file": "brute_attack_4.wav",
+   "text": "Got you now!",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -10.29,
+   "seconds": 0.8
+  },
+  "hurt_1": {
+   "file": "brute_hurt_1.wav",
+   "text": "You'll pay for that!",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -9.08,
+   "seconds": 1.03
+  },
+  "hurt_2": {
+   "file": "brute_hurt_2.wav",
+   "text": "Argh! Curse you!",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -8.81,
+   "seconds": 1.22
+  },
+  "hurt_3": {
+   "file": "brute_hurt_3.wav",
+   "text": "Is that all you've got?",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -9.71,
+   "seconds": 1.06
+  },
+  "wake_1": {
+   "file": "brute_wake_1.wav",
+   "text": "Ugh. My head.",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -11.08,
+   "seconds": 0.73
+  },
+  "wake_2": {
+   "file": "brute_wake_2.wav",
+   "text": "Who hit me? Where is he?",
+   "how": {
+    "model": "en_US-ryan-high",
+    "length_scale": 1.08,
+    "noise_scale": 0.65,
+    "noise_w_scale": 0.8,
+    "pause": 0.2,
+    "pitch": 0.8
+   },
+   "db": -9.96,
+   "seconds": 1.61
+  }
+ },
+ "cutthroat": {
+  "spot_1": {
+   "file": "cutthroat_spot_1.wav",
+   "text": "There! Get him!",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -12.31,
+   "seconds": 1.09
+  },
+  "spot_2": {
+   "file": "cutthroat_spot_2.wav",
+   "text": "Over here! Someone's sneaking about!",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -13.3,
+   "seconds": 2.03
+  },
+  "spot_3": {
+   "file": "cutthroat_spot_3.wav",
+   "text": "A ranger! Cut him down!",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -13.23,
+   "seconds": 1.59
+  },
+  "spot_4": {
+   "file": "cutthroat_spot_4.wav",
+   "text": "Intruder! To me, lads!",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -11.88,
+   "seconds": 1.95
+  },
+  "noise_1": {
+   "file": "cutthroat_noise_1.wav",
+   "text": "What was that?",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -12.08,
+   "seconds": 0.83
+  },
+  "noise_2": {
+   "file": "cutthroat_noise_2.wav",
+   "text": "Who's there? Show yourself!",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -10.32,
+   "seconds": 1.76
+  },
+  "noise_3": {
+   "file": "cutthroat_noise_3.wav",
+   "text": "Did you hear that?",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -12.32,
+   "seconds": 0.81
+  },
+  "lost_1": {
+   "file": "cutthroat_lost_1.wav",
+   "text": "Where did he go?",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -12.15,
+   "seconds": 0.85
+  },
+  "lost_2": {
+   "file": "cutthroat_lost_2.wav",
+   "text": "Spread out! Find him!",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -13.28,
+   "seconds": 1.45
+  },
+  "lost_3": {
+   "file": "cutthroat_lost_3.wav",
+   "text": "He can't have gone far.",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -13.88,
+   "seconds": 1.21
+  },
+  "gave_up_1": {
+   "file": "cutthroat_gave_up_1.wav",
+   "text": "Must have been a fox.",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -14.01,
+   "seconds": 1.33
+  },
+  "gave_up_2": {
+   "file": "cutthroat_gave_up_2.wav",
+   "text": "Nothing. Back to your posts.",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -13.14,
+   "seconds": 1.9
+  },
+  "gave_up_3": {
+   "file": "cutthroat_gave_up_3.wav",
+   "text": "Bah. Jumping at shadows.",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -11.77,
+   "seconds": 1.81
+  },
+  "attack_1": {
+   "file": "cutthroat_attack_1.wav",
+   "text": "Die!",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -13.62,
+   "seconds": 0.46
+  },
+  "attack_2": {
+   "file": "cutthroat_attack_2.wav",
+   "text": "Come here!",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -15.12,
+   "seconds": 0.62
+  },
+  "attack_3": {
+   "file": "cutthroat_attack_3.wav",
+   "text": "Hold still!",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -12.76,
+   "seconds": 0.81
+  },
+  "attack_4": {
+   "file": "cutthroat_attack_4.wav",
+   "text": "Got you now!",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -13.48,
+   "seconds": 0.83
+  },
+  "hurt_1": {
+   "file": "cutthroat_hurt_1.wav",
+   "text": "You'll pay for that!",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -12.64,
+   "seconds": 0.9
+  },
+  "hurt_2": {
+   "file": "cutthroat_hurt_2.wav",
+   "text": "Argh! Curse you!",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -11.4,
+   "seconds": 1.32
+  },
+  "hurt_3": {
+   "file": "cutthroat_hurt_3.wav",
+   "text": "Is that all you've got?",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -13.68,
+   "seconds": 1.14
+  },
+  "wake_1": {
+   "file": "cutthroat_wake_1.wav",
+   "text": "Ugh. My head.",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -13.33,
+   "seconds": 1.24
+  },
+  "wake_2": {
+   "file": "cutthroat_wake_2.wav",
+   "text": "Who hit me? Where is he?",
+   "how": {
+    "model": "en_US-kusal-medium",
+    "length_scale": 0.9,
+    "noise_scale": 0.7,
+    "noise_w_scale": 0.8,
+    "pause": 0.12,
+    "pitch": 1.02
+   },
+   "db": -9.94,
+   "seconds": 1.52
+  }
+ },
+ "amara": {
+  "met": {
+   "file": "amara_met.wav",
+   "text": "Oh! I did not hear you come in. You gave me a start. We see few strangers out here, past the river. You look like you have walked a long way. Come in, then, sit by the fire if you like.",
+   "how": {
+    "model": "en_US-kristin-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.6,
+    "noise_w_scale": 0.75,
+    "pause": 0.22,
+    "pitch": 0.96
+   },
+   "db": -8.17,
+   "seconds": 12.86
+  },
+  "who": {
+   "file": "amara_who.wav",
+   "text": "I am Amara. This is our farm, mine and Bram's. He is out in the garden with our boy, Tiko, getting the potatoes in before the frost does.",
+   "how": {
+    "model": "en_US-kristin-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.6,
+    "noise_w_scale": 0.75,
+    "pause": 0.22,
+    "pitch": 0.96
+   },
+   "db": -9.71,
+   "seconds": 10.05
+  },
+  "pot": {
+   "file": "amara_pot.wav",
+   "text": "Potatoes and beetroot with a bit of smoked bacon, and sauerkraut beside it. The cabbages out there go into the crock with salt in autumn. By midwinter they are sour and good, and they keep us well all through the cold.",
+   "how": {
+    "model": "en_US-kristin-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.6,
+    "noise_w_scale": 0.75,
+    "pause": 0.22,
+    "pitch": 0.96
+   },
+   "db": -8.55,
+   "seconds": 13.99
+  },
+  "food": {
+   "file": "amara_food.wav",
+   "text": "You are thin as a fence rail. Here: a few potatoes and a loaf. No, don't say no. The garden gave more than three mouths can eat this year.",
+   "how": {
+    "model": "en_US-kristin-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.6,
+    "noise_w_scale": 0.75,
+    "pause": 0.22,
+    "pitch": 0.96
+   },
+   "db": -10.79,
+   "seconds": 9.48
+  },
+  "hair": {
+   "file": "amara_hair.wav",
+   "text": "My mother wore it like this, and hers before her. I tie it up when I bake. Mostly.",
+   "how": {
+    "model": "en_US-kristin-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.6,
+    "noise_w_scale": 0.75,
+    "pause": 0.22,
+    "pitch": 0.96
+   },
+   "db": -10.37,
+   "seconds": 6.33
+  },
+  "back_1": {
+   "file": "amara_back_1.wav",
+   "text": "Welcome back, ranger. Warm your hands.",
+   "how": {
+    "model": "en_US-kristin-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.6,
+    "noise_w_scale": 0.75,
+    "pause": 0.22,
+    "pitch": 0.96
+   },
+   "db": -10.72,
+   "seconds": 3.05
+  },
+  "back_2": {
+   "file": "amara_back_2.wav",
+   "text": "It is you again. Mind the pot, it spits.",
+   "how": {
+    "model": "en_US-kristin-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.6,
+    "noise_w_scale": 0.75,
+    "pause": 0.22,
+    "pitch": 0.96
+   },
+   "db": -9.23,
+   "seconds": 3.34
+  },
+  "back_3": {
+   "file": "amara_back_3.wav",
+   "text": "Come in, come in. Bram will be glad you stopped by, though he won't say so.",
+   "how": {
+    "model": "en_US-kristin-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.6,
+    "noise_w_scale": 0.75,
+    "pause": 0.22,
+    "pitch": 0.96
+   },
+   "db": -11.38,
+   "seconds": 5.04
+  }
+ },
+ "bram": {
+  "met": {
+   "file": "bram_met.wav",
+   "text": "Good day to you. You are not from around here, are you? Not many come over the bridge. I am Bram, and this is my land. If you come in peace, you are welcome to the well and the shade.",
+   "how": {
+    "model": "en_US-ryan-medium",
+    "length_scale": 1.1,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.25,
+    "pitch": 0.9
+   },
+   "db": -9.27,
+   "seconds": 10.95
+  },
+  "farm": {
+   "file": "bram_farm.wav",
+   "text": "My father cleared these fields, and I keep them. Grain on the fields, hemp for rope and cloth, and the garden for our own table. Potatoes, cabbage, beetroot, pumpkins. Hard work, but it feeds us.",
+   "how": {
+    "model": "en_US-ryan-medium",
+    "length_scale": 1.1,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.25,
+    "pitch": 0.9
+   },
+   "db": -9.65,
+   "seconds": 12.73
+  },
+  "hemp": {
+   "file": "bram_hemp.wav",
+   "text": "We cut it in late summer, soak the stalks in the river and beat the fibres out. It makes the best rope there is, and good sacking. The hens get the seed.",
+   "how": {
+    "model": "en_US-ryan-medium",
+    "length_scale": 1.1,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.25,
+    "pitch": 0.9
+   },
+   "db": -9.98,
+   "seconds": 8.99
+  },
+  "orcs": {
+   "file": "bram_orcs.wav",
+   "text": "Orcs? Up on the pass, they say, by the ice. They have never come down this far. Maybe the river keeps them off. Maybe they have no taste for turnips.",
+   "how": {
+    "model": "en_US-ryan-medium",
+    "length_scale": 1.1,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.25,
+    "pitch": 0.9
+   },
+   "db": -9.47,
+   "seconds": 9.52
+  },
+  "diggings": {
+   "file": "bram_diggings.wav",
+   "text": "There is an old digging in the mountains north of the pass, along the glacier. My grandfather said men dug for silver there, long ago, until the roof came down on them. Nobody goes there now.",
+   "how": {
+    "model": "en_US-ryan-medium",
+    "length_scale": 1.1,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.25,
+    "pitch": 0.9
+   },
+   "db": -10.1,
+   "seconds": 11.61
+  },
+  "horses": {
+   "file": "bram_horses.wav",
+   "text": "Two horses in the stable. Bess is the brown mare, she pulls the plough and the cart. Hob is old and grey and stubborn as a stone. Don't stand behind him.",
+   "how": {
+    "model": "en_US-ryan-medium",
+    "length_scale": 1.1,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.25,
+    "pitch": 0.9
+   },
+   "db": -9.1,
+   "seconds": 9.8
+  },
+  "back_1": {
+   "file": "bram_back_1.wav",
+   "text": "Ah, the ranger. Back again.",
+   "how": {
+    "model": "en_US-ryan-medium",
+    "length_scale": 1.1,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.25,
+    "pitch": 0.9
+   },
+   "db": -11.01,
+   "seconds": 1.98
+  },
+  "back_2": {
+   "file": "bram_back_2.wav",
+   "text": "Good to see you. Mind where you step, the rows are dug.",
+   "how": {
+    "model": "en_US-ryan-medium",
+    "length_scale": 1.1,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.25,
+    "pitch": 0.9
+   },
+   "db": -9.93,
+   "seconds": 3.34
+  },
+  "back_3": {
+   "file": "bram_back_3.wav",
+   "text": "You again. Come to dig? No? Well, a man can hope.",
+   "how": {
+    "model": "en_US-ryan-medium",
+    "length_scale": 1.1,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.25,
+    "pitch": 0.9
+   },
+   "db": -9.48,
+   "seconds": 4.11
+  }
+ },
+ "tiko": {
+  "met": {
+   "file": "tiko_met.wav",
+   "text": "Pa! Somebody is here! Oh. Hello. Are you a ranger? Is that a real bow? Have you ever fought a wolf?",
+   "how": {
+    "model": "en_US-joe-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.16,
+    "pitch": 1.1
+   },
+   "db": -10.8,
+   "seconds": 6.87
+  },
+  "who": {
+   "file": "tiko_who.wav",
+   "text": "I am Tiko. I am fourteen. Pa says that next year I can have a bow of my own, if the harvest is good.",
+   "how": {
+    "model": "en_US-joe-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.16,
+    "pitch": 1.1
+   },
+   "db": -10.23,
+   "seconds": 6.18
+  },
+  "wolves": {
+   "file": "tiko_wolves.wav",
+   "text": "There are wolves in the forest over the river. In winter you can hear them at night. Ma won't let me cross the bridge alone.",
+   "how": {
+    "model": "en_US-joe-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.16,
+    "pitch": 1.1
+   },
+   "db": -11.33,
+   "seconds": 5.89
+  },
+  "work": {
+   "file": "tiko_work.wav",
+   "text": "We are getting the potatoes in. Pa digs, and I pick them up. My back hurts. Don't tell Pa I said that.",
+   "how": {
+    "model": "en_US-joe-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.16,
+    "pitch": 1.1
+   },
+   "db": -11.21,
+   "seconds": 6.1
+  },
+  "hat": {
+   "file": "tiko_hat.wav",
+   "text": "I made it myself, from the straw off the long field. Ma says it looks like a bird's nest. It keeps the sun off, though.",
+   "how": {
+    "model": "en_US-joe-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.16,
+    "pitch": 1.1
+   },
+   "db": -10.59,
+   "seconds": 6.97
+  },
+  "back_1": {
+   "file": "tiko_back_1.wav",
+   "text": "You came back! Did you see any wolves?",
+   "how": {
+    "model": "en_US-joe-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.16,
+    "pitch": 1.1
+   },
+   "db": -12.58,
+   "seconds": 2.48
+  },
+  "back_2": {
+   "file": "tiko_back_2.wav",
+   "text": "Hello again, ranger!",
+   "how": {
+    "model": "en_US-joe-medium",
+    "length_scale": 0.98,
+    "noise_scale": 0.62,
+    "noise_w_scale": 0.75,
+    "pause": 0.16,
+    "pitch": 1.1
+   },
+   "db": -11.29,
+   "seconds": 1.31
+  }
+ },
+ "selene": {
+  "met": {
+   "file": "selene_met.wav",
+   "text": "A ranger, this deep in the wood. Few find their way to my fire, and fewer come back. I am Selene. I mend what is torn, I put a little fire into the arms of those who fight, and I brew. Sit, if you like. The wolves keep away from here.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -8.63,
+   "seconds": 15.27
+  },
+  "back_1": {
+   "file": "selene_back_1.wav",
+   "text": "Back again, ranger? The cauldron has not cooled since you left.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -11.03,
+   "seconds": 3.74
+  },
+  "back_2": {
+   "file": "selene_back_2.wav",
+   "text": "The candles told me someone was coming.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -10.62,
+   "seconds": 2.2
+  },
+  "back_3": {
+   "file": "selene_back_3.wav",
+   "text": "Mind the smoke. It is not all wood smoke.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -10.29,
+   "seconds": 2.89
+  },
+  "back_4": {
+   "file": "selene_back_4.wav",
+   "text": "What is it you need? Mending, a hex, or something in a bottle?",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -9.32,
+   "seconds": 3.95
+  },
+  "whole": {
+   "file": "selene_whole.wav",
+   "text": "There is nothing to mend. Come back when something has bitten you.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -9.93,
+   "seconds": 3.44
+  },
+  "heal_cost": {
+   "file": "selene_heal_cost.wav",
+   "text": "Mending costs 12 silver, ranger. Even a witch has to eat.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -9.79,
+   "seconds": 3.99
+  },
+  "healed": {
+   "file": "selene_healed.wav",
+   "text": "There. Whole again.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -9.17,
+   "seconds": 1.56
+  },
+  "hex_cost": {
+   "file": "selene_hex_cost.wav",
+   "text": "A hex costs 18 silver. Blood magic is not cheap.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -11.01,
+   "seconds": 3.52
+  },
+  "hexed": {
+   "file": "selene_hexed.wav",
+   "text": "Whatever you strike now will feel it the more. It wears off, by and by.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -12.35,
+   "seconds": 4.08
+  },
+  "who": {
+   "file": "selene_who.wav",
+   "text": "Who am I? A woman who did not want to live in a village where they count your candles, and ask whom you burn them for. I learned the herbs from my mother, and the rest from the dark. The draughts are honest. The red one heals, the green one draws poison, and the blue ones are moonshine work, and dear. What you buy, I brew again.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -9.43,
+   "seconds": 19.03
+  },
+  "trade_1": {
+   "file": "selene_trade_1.wav",
+   "text": "Look, but do not uncork them here.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -10.98,
+   "seconds": 1.67
+  },
+  "trade_2": {
+   "file": "selene_trade_2.wav",
+   "text": "Everything on the stump is fresh. Well. Fresh enough.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -9.03,
+   "seconds": 3.76
+  },
+  "trade_3": {
+   "file": "selene_trade_3.wav",
+   "text": "Silver for a bottle, and the bottle back when you are done with it.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -9.56,
+   "seconds": 3.09
+  }
+ },
+ "bjorn": {
+  "met": {
+   "file": "bjorn_met.wav",
+   "text": "Ha! A ranger, alone on the road to the pass. I am Bjorn, Halvar's son, from the cold coasts north of the mountains. Do not fear the axe, little hunter. It only bites those who ask for it.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -9.96,
+   "seconds": 12.0
+  },
+  "back_1": {
+   "file": "bjorn_back_1.wav",
+   "text": "Ranger! Still alive? Good. Speak.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -9.84,
+   "seconds": 3.95
+  },
+  "back_2": {
+   "file": "bjorn_back_2.wav",
+   "text": "Ha, the little hunter again. What is it?",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -10.93,
+   "seconds": 2.74
+  },
+  "back_3": {
+   "file": "bjorn_back_3.wav",
+   "text": "Bjorn is listening. Say what you want.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -12.4,
+   "seconds": 2.63
+  },
+  "who": {
+   "file": "bjorn_who.wav",
+   "text": "I sailed south with my brothers to trade, and stayed to fight. My brothers went home. I did not. Now I walk where I please, and my axe works for silver and ale.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -8.09,
+   "seconds": 10.85
+  },
+  "marks": {
+   "file": "bjorn_marks.wav",
+   "text": "Every line is a fight I walked away from. The left side is full. The right side waits for the next one.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -11.52,
+   "seconds": 6.55
+  },
+  "tower": {
+   "file": "bjorn_tower.wav",
+   "text": "The men in the old tower? Cut-throats and cowards. Only the big one is worth the trouble. Mind his shield: he hides behind it like a turtle, and then the axe comes.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -11.31,
+   "seconds": 10.26
+  },
+  "tower_done": {
+   "file": "bjorn_tower_done.wav",
+   "text": "You cleared the tower, alone? Ha! Then you are no little hunter. I will drink to you, when I find ale worth the name.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -9.8,
+   "seconds": 7.15
+  },
+  "pass": {
+   "file": "bjorn_pass.wav",
+   "text": "Beyond the pass the land is hard and the people harder. Orcs hold the trail by the glacier. If you go, go with arrows enough, and do not stop to talk.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -12.23,
+   "seconds": 9.16
+  },
+  "bye": {
+   "file": "bjorn_bye.wav",
+   "text": "Go well, ranger. If you find good ale, you know where I stand.",
+   "how": {
+    "model": "en_GB-northern_english_male-medium",
+    "length_scale": 1.06,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.26,
+    "pitch": 0.78
+   },
+   "db": -12.73,
+   "seconds": 3.91
+  }
  }
 }

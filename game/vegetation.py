@@ -75,6 +75,26 @@ def _leaf_cards(rng, center, radius, count, rect, size_range, canopy_center, can
     return m
 
 
+def _crown_fill(seed, canopy_c, canopy_r, rb, ends, rect, tone, wind, droop=0.0):
+    """Small clumps of leaves on the crown's outer shell, where the clumps at the branch ends leave
+    gaps: the crown reads as one rounded mass instead of a few balls stuck together.
+    (With a generator of their own, so that the forest stands where it stood before them.)"""
+    rng = np.random.default_rng(seed)
+    cc = np.asarray(canopy_c, dtype=np.float64)
+    ends = np.asarray(ends, dtype=np.float64)
+    parts = []
+    tries = 0
+    while len(parts) < 7 and tries < 40:
+        tries += 1
+        d = normalize(rng.normal(size=3) * np.array([1.0, 1.0, 0.7]) + np.array([0.0, 0.0, 0.25]))
+        c = cc + d * (canopy_r - rb) * np.array([1.0, 1.0, 0.8])
+        c[2] -= rb * droop
+        if np.min(np.linalg.norm(ends - c, axis=1)) < rb * 1.1:
+            continue                    # (a clump is there already)
+        parts.append(_leaf_cards(rng, c, rb * 0.8, 3, rect, (1.3, 1.8), canopy_c, canopy_r, tone, wind, 0.25))
+    return parts
+
+
 def _branch(rng, start, direction, length, r0, r1, kind, bend=0.25, segs=5, steps=4):
     """A tapering, slightly bent branch; returns (mesh, end point, end direction)."""
     d = normalize(direction)
@@ -89,6 +109,54 @@ def _branch(rng, start, direction, length, r0, r1, kind, bend=0.25, segs=5, step
     _bark(m, kind)
     end_dir = normalize(pts[-1] - pts[-2])
     return m, pts[-1], end_dir
+
+
+def _roots(seed, trunk, r0, kind, count, reach=3.2, segs=5):
+    """Roots spreading from the foot of a trunk into the ground: the flare a big tree stands on.
+    (With a generator of their own, so that the forest stands where it stood before them.)"""
+    rng = np.random.default_rng(seed)
+    phase = rng.random() * TAU
+    for i in range(count):
+        a = phase + i / count * TAU + rng.normal(0.0, 0.22)
+        ca, sa = math.cos(a), math.sin(a)
+        k = rng.uniform(0.75, 1.15) * reach
+        top = rng.uniform(0.55, 0.85)
+        pts = [(ca * r0 * 0.35, sa * r0 * 0.35, top + r0 * 0.6),
+               (ca * r0 * 0.85, sa * r0 * 0.85, top * 0.45),
+               (ca * r0 * 1.6 * k / 3.2, sa * r0 * 1.6 * k / 3.2, 0.06),
+               (ca * r0 * k, sa * r0 * k, -0.22)]
+        radii = [r0 * 0.50, r0 * 0.42, r0 * 0.26, r0 * 0.07]
+        m = tube(pts, radii, segs=segs, mirror_u=True, v_scale=1.0 / 3.0)
+        _bark(m, kind)
+        trunk.add_mesh(m)
+
+
+_ROCKS = []
+
+
+def _rock_models():
+    """The boulders made in Blender (tools/models/rocks.py): about 2 across and 1.44 high, as blob(1, 1, 0.72)."""
+    if not _ROCKS:
+        from .personfile import read_static
+        for i in range(8):
+            m = read_static("models/rock_%d.glb" % (i + 1))
+            if m is None:
+                break
+            _ROCKS.append(m)
+        if not _ROCKS:
+            _ROCKS.append(None)
+    return [m for m in _ROCKS if m is not None]
+
+
+def boulder(rx, ry, rz, seed=0, uv_scale=0.45, **blob_args):
+    """A rock of half-sizes rx, ry, rz: one of the boulders made in Blender (which one by `seed`), stretched
+    to that size, the rock picture laid over it; the noisy blob of before if their files are missing."""
+    models = _rock_models()
+    if not models:
+        return blob(rx, ry, rz, seed=seed, uv_scale=uv_scale, **blob_args)
+    m = models[seed % len(models)].copy().transform(mat_scale(rx, ry, rz / 0.72))
+    m.box_uv(uv_scale)
+    return m
 
 
 # ====================================================================== tree prototypes
@@ -120,6 +188,8 @@ def make_pine(rng, height, simple=False):
     radii[0] *= 1.45
     trunk = tube(pts, radii, segs=5 if simple else 7, mirror_u=True, v_scale=1.0 / 3.0)
     _bark(trunk, "pine")
+    if not simple:
+        _roots(int(height * 97) + 5, trunk, r0, "pine", 3 + int(height * 7) % 2, 2.6)
 
     def axis(z):
         return np.array([lean[0] * z * z * 0.08, lean[1] * z * z * 0.08, z])
@@ -210,8 +280,10 @@ def _broadleaf(rng, height, kind, simple=False):
                              -0.5 + (trunk_h + 0.5) * t]))
     radii = [r0 * (1.0 - 0.42 * (i / n)) for i in range(n + 1)]
     radii[0] *= 1.5
-    trunk = tube(pts, radii, segs=6 if simple else 8, mirror_u=True, v_scale=1.0 / 3.0)
+    trunk = tube(pts, radii, segs=6 if simple else 10, mirror_u=True, v_scale=1.0 / 3.0)
     _bark(trunk, bark)
+    if oak and not simple:
+        _roots(int(height * 89) + 3, trunk, r0, "oak", 4 + int(height * 5) % 2, 3.4)
     fork = pts[-1]
     rf = radii[-1]
     rect = atlas_rect(LEAF_CELLS, "oak" if oak else "birch")
@@ -231,20 +303,20 @@ def _broadleaf(rng, height, kind, simple=False):
             start = fork - np.array([0, 0, rng.uniform(0.0, trunk_h * 0.35)])
         d = (math.cos(a) * math.cos(el), math.sin(a) * math.cos(el), math.sin(el))
         m, end, ed = _branch(rng, start, d, ln, rf * (0.62 if oak else 0.5), 0.03, bark,
-                             0.3, 4 if simple else 5, 3 if simple else 4)
+                             0.3, 4 if simple else 6, 3 if simple else 6)
         trunk.add_mesh(m)
         ends.append(end)
         if oak and not simple:
             # one side branch
             sd = normalize(ed + normalize(rng.normal(size=3)) * 0.8 + np.array([0, 0, 0.3]))
             mid = start + (end - start) * 0.55
-            m2, end2, _ = _branch(rng, mid, sd, ln * 0.55, rf * 0.3, 0.025, bark, 0.2, 4, 3)
+            m2, end2, _ = _branch(rng, mid, sd, ln * 0.55, rf * 0.3, 0.025, bark, 0.2, 4, 5)
             trunk.add_mesh(m2)
             ends.append(end2)
     # the leader
     ld = (rng.normal(0, 0.12), rng.normal(0, 0.12), 1.0)
     lead_len = height - trunk_h - height * 0.12
-    m, end, _ = _branch(rng, fork, ld, lead_len, rf * 0.8, 0.035, bark, 0.15, 4 if simple else 5, 4)
+    m, end, _ = _branch(rng, fork, ld, lead_len, rf * 0.8, 0.035, bark, 0.15, 4 if simple else 6, 3 if simple else 6)
     trunk.add_mesh(m)
     ends.append(end)
     if oak:
@@ -267,6 +339,9 @@ def _broadleaf(rng, height, kind, simple=False):
     if oak and not simple:
         parts.append(_leaf_cards(rng, canopy_c, canopy_r * 0.55, 8, rect, (1.0, 1.5), canopy_c, canopy_r,
                                  tone * 0.9, (0.2, 0.4), 0.5))
+    if not simple:
+        parts.extend(_crown_fill(int(height * 113) + (1 if oak else 2), canopy_c, canopy_r, rb, ends, rect,
+                                 tone, (0.22, 0.5) if oak else (0.35, 0.7), 0.0 if oak else 0.35))
     leaves = Mesh.merged(parts)
     return TreeProto(kind, trunk, leaves, None, r0 * 1.2, height)
 
@@ -438,7 +513,50 @@ def make_dead_tree(rng, height):
     return TreeProto("dead", trunk, None, None, r0 * 1.2, height * 0.7)
 
 
+_UNDERGROWTH = {}
+_UNDERGROWTH_TURN = {"fern": 0, "bush": 0}
+
+
+def _undergrowth_model(kind, count, size):
+    """One of the ferns or bushes made in Blender (tools/models/undergrowth.py), in turn, at this size;
+    None if the files are not there. The leaves get normals that point out from the middle of the plant
+    and up, so that it shades as one round thing, as the leaf cards of the trees do."""
+    from .personfile import read_static
+    if kind not in _UNDERGROWTH:
+        models = []
+        for i in range(count):
+            m = read_static("models/%s_%d.glb" % (kind, i + 1))
+            if m is None:
+                models = []
+                break
+            p = m.pos
+            if kind == "bush":
+                rel = p - np.array([0.0, 0.0, 0.25])
+                m.nrm[:] = normalize_rows(normalize_rows(rel * np.array([1.0, 1.0, 1.3])) * 0.8 + np.array([0.0, 0.0, 0.42]))
+            else:
+                rel = np.concatenate([p[:, :2], np.zeros((len(p), 1))], axis=1)
+                m.nrm[:] = normalize_rows(rel * 0.9 + np.array([0.0, 0.0, 1.0]))
+            models.append(m)
+        _UNDERGROWTH[kind] = models
+    models = _UNDERGROWTH[kind]
+    if not models:
+        return None
+    i = _UNDERGROWTH_TURN[kind]
+    _UNDERGROWTH_TURN[kind] = i + 1
+    return models[i % len(models)].copy().transform(mat_scale(size))
+
+
 def make_bush(rng, size=1.0):
+    m = _make_bush_cards(rng, size)          # (drawn all the same: the dice of what follows stay as they were)
+    return _undergrowth_model("bush", 3, size) or m
+
+
+def make_fern(rng, size=1.0):
+    m = _make_fern_cards(rng, size)
+    return _undergrowth_model("fern", 4, size) or m
+
+
+def _make_bush_cards(rng, size=1.0):
     rect = atlas_rect(LEAF_CELLS, "bush")
     parts = []
     centers = [np.array([rng.normal(0, 0.3), rng.normal(0, 0.3), rng.uniform(0.45, 0.75)]) * size
@@ -451,8 +569,8 @@ def make_bush(rng, size=1.0):
     return Mesh.merged(parts)
 
 
-def make_fern(rng, size=1.0):
-    """Arching fronds around a centre."""
+def _make_fern_cards(rng, size=1.0):
+    """Arching fronds around a centre (the plain fern, when the model made in Blender is missing)."""
     u0, v0, u1, v1 = atlas_rect(LEAF_CELLS, "fern")
     m = Mesh()
     n = rng.integers(5, 8)
@@ -481,7 +599,49 @@ def make_fern(rng, size=1.0):
     return m
 
 
+_WOOD = {}
+_WOOD_TURN = {"stump": 0, "log": 0}
+LOG_LENGTHS = (2.5, 3.5, 4.5, 5.5)          # the logs made in Blender, 0.28 their radius at the foot
+
+
+def _wood_models(kind, count):
+    """The stumps and logs made in Blender (tools/models/logs.py); [] if the files are missing. Their bare
+    wood (alpha 0.02, the cut faces and where the bark came off) is lightened as the old stump's top was."""
+    if kind not in _WOOD:
+        from .personfile import read_static
+        models = []
+        for i in range(count):
+            m = read_static("models/%s_%d.glb" % (kind, i + 1))
+            if m is None:
+                models = []
+                break
+            wood = m.col[:, 3] > 0.014
+            m.col[wood, :3] *= np.array([1.25, 1.1, 0.85], dtype=np.float32)
+            models.append(m)
+        _WOOD[kind] = models
+    return _WOOD[kind]
+
+
 def make_stump(rng, radius=0.35, height=0.5):
+    m = _make_stump_plain(rng, radius, height)      # (drawn all the same: the dice of what follows stay as they were)
+    models = _wood_models("stump", 4)
+    if not models:
+        return m
+    i = _WOOD_TURN["stump"]
+    _WOOD_TURN["stump"] = i + 1
+    return models[i % len(models)].copy().transform(mat_scale(radius, radius, height))
+
+
+def make_log(rng, length=4.0, radius=0.28):
+    m = _make_log_plain(rng, length, radius)
+    models = _wood_models("log", len(LOG_LENGTHS))
+    if not models:
+        return m
+    k = int(np.argmin([abs(length - L) for L in LOG_LENGTHS]))
+    return models[k].copy().transform(mat_scale(length / LOG_LENGTHS[k], radius / 0.28, radius / 0.28))
+
+
+def _make_stump_plain(rng, radius=0.35, height=0.5):
     side = cylinder(radius * 1.25, radius, height + 0.3, segs=9, cap_top=False, z0=-0.3, mirror_u=True, v_scale=0.4)
     _bark(side, "dead")
     top = disc(radius, 9, height, uv_scale=0.2)
@@ -492,7 +652,7 @@ def make_stump(rng, radius=0.35, height=0.5):
     return side
 
 
-def make_log(rng, length=4.0, radius=0.28):
+def _make_log_plain(rng, length=4.0, radius=0.28):
     pts = [(-length * 0.5, 0, 0), (-length * 0.17, 0, rng.normal(0, 0.03)), (length * 0.17, 0, rng.normal(0, 0.03)),
            (length * 0.5, 0, 0)]
     m = tube(pts, [radius, radius * 0.96, radius * 0.9, radius * 0.84], segs=9, cap_start=True, cap_end=True,
@@ -876,7 +1036,9 @@ class Vegetation:
     def build_rocks(self, parent, tex):
         rng = self.rng
         ter = self.terrain
-        protos = [blob(1.0, 1.0, 0.72, seed=200 + i, subdiv=2, rough=0.30, uv_scale=0.45) for i in range(6)]
+        protos = [boulder(1.0, 1.0, 0.72, seed=200 + i, subdiv=2, rough=0.30, uv_scale=0.45) for i in range(6)]
+        if _rock_models():
+            protos = [boulder(1.0, 1.0, 0.72, seed=i, uv_scale=0.45) for i in range(len(_rock_models()))]
         n = 900
         x = rng.uniform(-150.0, 150.0, n)
         y = rng.uniform(-150.0, 150.0, n)
@@ -897,7 +1059,7 @@ class Vegetation:
             big = rng.random() < 0.18
             s = rng.uniform(1.0, 2.3) if big else rng.uniform(0.3, 0.95)
             sq = rng.uniform(0.6, 1.0)
-            proto = protos[rng.integers(len(protos))]
+            proto = protos[(int(rng.integers(6)) + i) % len(protos)]     # (the dice as they were)
             tone = rng.uniform(0.78, 1.08)
             mat = mat_chain(mat_translate(px, py, pz + s * 0.18 * sq), mat_rot_z(rng.random() * 360.0),
                             mat_rot_x(rng.normal(0, 8)), mat_scale(s * rng.uniform(0.8, 1.25), s, s * sq))
@@ -906,9 +1068,9 @@ class Vegetation:
             m = proto.transformed(mat)
             # moss on top, darker at the base
             up = np.clip(m.nrm[:, 2], 0.0, 1.0)
-            m.col[:, 0] = tone * (0.92 - 0.16 * up)
-            m.col[:, 1] = tone * (0.92 + 0.04 * up)
-            m.col[:, 2] = tone * (0.90 - 0.28 * up)
+            m.col[:, 0] *= tone * (0.92 - 0.10 * up)          # (less than on the round rocks of before: the
+            m.col[:, 1] *= tone * (0.92 + 0.03 * up)          # broken tops are flat, and all of them faced up)
+            m.col[:, 2] *= tone * (0.90 - 0.18 * up)
             key = (min(max(int((px + ter.half) / csize), 0), self.CHUNKS - 1),
                    min(max(int((py + ter.half) / csize), 0), self.CHUNKS - 1))
             buckets.setdefault(key, []).append(m)
@@ -1066,8 +1228,8 @@ class Vegetation:
                 dy = np.sin(a) * width * 0.5
                 lean_x = rng.normal(0, 0.07, m) * height
                 lean_y = rng.normal(0, 0.07, m) * height
-                pos[:, q, 0] = np.stack([x - dx, y - dy, h - 0.05], axis=1)
-                pos[:, q, 1] = np.stack([x + dx, y + dy, h - 0.05], axis=1)
+                pos[:, q, 0] = np.stack([x - dx, y - dy, h - 0.10], axis=1)
+                pos[:, q, 1] = np.stack([x + dx, y + dy, h - 0.10], axis=1)
                 pos[:, q, 2] = np.stack([x + dx + lean_x, y + dy + lean_y, h + height], axis=1)
                 pos[:, q, 3] = np.stack([x - dx + lean_x, y - dy + lean_y, h + height], axis=1)
             uv = np.zeros((m, 2, 4, 2))

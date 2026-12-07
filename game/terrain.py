@@ -911,6 +911,7 @@ class Terrain:
             wet = np_smoothstep(0.40, -0.15, height) * 0.75
             wet = np.maximum(wet, np.clip(tunnels, 0.0, 1.0) * 0.55 * np_smoothstep(121.0, 126.0, r0))
             wet = np.maximum(wet, river_bank * 0.45)
+            wet = np.maximum(wet, river_bed * 0.95)              # the stones under the running water: dark, wet
             rock = np.maximum(rock, ice * 0.9)                   # under the ice lies rock, not grass
             return dirt, rock, sand, wet
 
@@ -948,6 +949,8 @@ class Terrain:
         f = f * np_smoothstep(9.0, 15.0, np.hypot(X - cx, Y - cy))
         tx, ty = cfg.TOWER_POS
         f = f * np_smoothstep(12.0, 19.0, np.hypot(X - tx, Y - ty))
+        wx, wy = cfg.WITCH_POS                  # Selene's glade
+        f = f * np_smoothstep(7.5, 13.0, np.hypot(X - wx, Y - wy))
         # beyond the far meadow: a forest of its own, but for the open meadow and the fields
         wb = np_smoothstep(398.0, 420.0, np.asarray(X, dtype=np.float64))
         if np.any(wb > 0.0):

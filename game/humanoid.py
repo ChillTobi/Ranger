@@ -75,6 +75,15 @@ def gait(v, crouch=0.0):
 
 # where a held item sits in the hand joint's frame (the arm hangs down in the bind pose)
 GRIP_OFFSET = LVecBase3f(0.0, 0.02, -0.075)
+# a shield on the left arm (hold_shield; fitted by numbers): the upper arm, the forearm and the hand ready to
+# fight (the fist before the left side of the chest, the shield before the body), carried at rest (lower, by
+# the hip), and raised against a blow (before the face); and how the shield sits in the fist (its face to +Y,
+# its grip at its origin: see items.build_shield) so that in the guard it faces forward and stands upright
+SHIELD_GUARD = ([-14.5, -4.3, -5.7], [-5.6, 84.0, 0.0], [0.0, 0.0, 0.0])
+SHIELD_REST = ([5.6, -15.4, 0.3], [-11.1, 66.5, 0.0], [0.5, 27.2, -14.6])
+SHIELD_BLOCK = ([-15.0, 12.1, -5.4], [-8.9, 101.6, 0.0], [4.1, -33.0, 6.8])
+SHIELD_GRIP_HPR = (59.87, -67.18, 64.24)
+SHIELD_GRIP_POS = (0.0, 0.0, 0.0)
 # the spear in both hands (see fit_spear.py): left upper arm, forearm, hand, right upper arm, forearm, hand.
 # The guard (its point to the foe), drawn back for a thrust, the thrust, and held across to ward off a blow
 SPEAR_GUARD = ([-9.2, 17.0, -5.0], [4.3, 56.3, 0.0], [52.9, -41.2, 7.3], [50.0, -5.9, 32.0], [-33.4, 88.7, 0.0], [46.7, -58.2, 26.3])
@@ -136,39 +145,55 @@ EAT_A = ([8.4, 55.3, -13.2], [47.1, 86.4, 0.0], [60.4, 17.8, 28.5])
 EAT_B = ([-8.8, 70.7, -4.9], [49.0, 121.9, 0.0], [16.6, -26.6, 7.7])
 
 LOOKS = {
+    # the ranger: a man or a woman (chosen for a new game): a green tunic, the green hood down on the
+    # shoulders, bracers and the quiver; he with short brown hair and a beard, she with her hair in a tail
     "ranger": dict(skin=(0.86, 0.66, 0.52), hair=(0.30, 0.20, 0.12), tunic=(0.24, 0.36, 0.20),
                    sleeves=(0.20, 0.30, 0.17), trousers=(0.33, 0.25, 0.17), boots=(0.20, 0.14, 0.10),
-                   belt=(0.16, 0.11, 0.08), hood=(0.20, 0.31, 0.17), bracers=(0.30, 0.20, 0.13), quiver=True),
+                   belt=(0.16, 0.11, 0.08), hood=(0.20, 0.31, 0.17), hood_down=True, bracers=(0.30, 0.20, 0.13),
+                   quiver=True, stubble=(0.24, 0.19, 0.16), brows=1.75, edgy=True, knife=True, eyes=(0.30, 0.40, 0.26), eye_size=1.25,
+                   file="models/ranger.glb"),
+    "ranger_f": dict(skin=(0.88, 0.68, 0.55), hair=(0.34, 0.21, 0.11), tunic=(0.24, 0.36, 0.20),
+                     sleeves=(0.20, 0.30, 0.17), trousers=(0.33, 0.25, 0.17), boots=(0.20, 0.14, 0.10),
+                     belt=(0.16, 0.11, 0.08), hood=(0.20, 0.31, 0.17), hood_down=True, bracers=(0.30, 0.20, 0.13),
+                     quiver=True, ponytail=True, edgy=True, knife=True, build=0.92, eyes=(0.30, 0.40, 0.26), eye_size=1.25,
+                     file="models/ranger_f.glb"),
     # Garrick: a black beard, a dark green cloak, an axe on his belt and the quiver on his back
     "hunter": dict(skin=(0.82, 0.62, 0.50), hair=(0.11, 0.10, 0.09), tunic=(0.44, 0.32, 0.20),
                    sleeves=(0.52, 0.47, 0.38), trousers=(0.27, 0.26, 0.22), boots=(0.19, 0.14, 0.10),
                    belt=(0.14, 0.10, 0.08), beard=(0.08, 0.07, 0.07), hat=(0.26, 0.34, 0.20),
                    bracers=(0.26, 0.18, 0.12), quiver=True, cloak=(0.15, 0.26, 0.16), belt_axe=True,
-                  eyes=(0.26, 0.18, 0.11), file="models/garrick.glb"),
+                  eyes=(0.26, 0.18, 0.11), eye_size=1.25, file="models/garrick.glb"),
     # Mira: a long light brown skirt, a dark green cloak, black boots, a knife on her belt, a necklace with a
     # violet stone, a bag over her shoulder with herbs looking out of it, long red hair hanging loose
     "herbalist": dict(skin=(0.90, 0.72, 0.60), hair=(0.58, 0.20, 0.08), tunic=(0.78, 0.72, 0.60),
                       sleeves=(0.80, 0.75, 0.64), trousers=(0.64, 0.52, 0.38), boots=(0.07, 0.07, 0.07),
                       belt=(0.36, 0.22, 0.12), robe=True, skirt=(0.66, 0.53, 0.38), hair_loose=True,
                       cloak=(0.15, 0.29, 0.18), knife=True, necklace=(0.52, 0.22, 0.72), bag=(0.50, 0.38, 0.24),
-                      build=0.92, eyes=(0.30, 0.46, 0.28), file="models/mira.glb"),
+                      build=0.92, eyes=(0.30, 0.46, 0.28), eye_size=1.25, file="models/mira.glb"),
     # Lilly, Mira's and Garrick's daughter: brown trousers and boots, a dark red tunic, a fox fur vest, a
     # knife and a pouch on her belt, long red hair bound into a tail
     "lilly": dict(skin=(0.92, 0.75, 0.63), hair=(0.62, 0.22, 0.09), tunic=(0.44, 0.10, 0.10),
                   sleeves=(0.40, 0.09, 0.09), trousers=(0.36, 0.25, 0.15), boots=(0.30, 0.20, 0.12),
                   belt=(0.20, 0.13, 0.08), vest=(0.72, 0.38, 0.15), knife=True, ponytail=True, short_tunic=True,
                   quiver=True, build=0.88,
-                  eyes=(0.28, 0.46, 0.26), file="models/lilly.glb"),
+                  eyes=(0.28, 0.46, 0.26), eye_size=1.25, file="models/lilly.glb"),
     "elder": dict(skin=(0.78, 0.61, 0.50), hair=(0.88, 0.87, 0.85), tunic=(0.33, 0.30, 0.20),
                   sleeves=(0.46, 0.40, 0.29), trousers=(0.26, 0.23, 0.18), boots=(0.20, 0.14, 0.10),
                   belt=(0.16, 0.11, 0.08), beard=(0.90, 0.89, 0.87), bracers=(0.24, 0.17, 0.11), build=1.05,
-                  eyes=(0.40, 0.50, 0.58), file="models/oswin.glb"),
+                  eyes=(0.40, 0.50, 0.58), eye_size=1.25, file="models/oswin.glb"),
     "stranger": dict(skin=(0.80, 0.64, 0.53), hair=(0.60, 0.59, 0.58), tunic=(0.17, 0.16, 0.20),
                      sleeves=(0.15, 0.14, 0.18), trousers=(0.14, 0.13, 0.15), boots=(0.13, 0.11, 0.10),
                      belt=(0.30, 0.22, 0.12), hood=(0.15, 0.14, 0.18), beard=(0.72, 0.71, 0.70), robe=True),
     "orc": dict(skin=(0.42, 0.50, 0.34), hair=(0.08, 0.08, 0.07), tunic=(0.31, 0.32, 0.35),
                 sleeves=(0.42, 0.50, 0.34), trousers=(0.22, 0.19, 0.16), boots=(0.12, 0.10, 0.09),
                 belt=(0.36, 0.24, 0.12), mask=None, bracers=(0.33, 0.34, 0.37), helmet=True, tusks=True, build=1.24),
+    # the orc brute (the user's wish, 2026-12-06): the biggest of them, in heavy iron: a cuirass with a ridge,
+    # great spiked pauldrons, a gorget, a mail skirt and mail sleeves, greaves with knee cops, iron bracers,
+    # and a heavy helmet with cheek guards and a spiked comb (his jagged sword and his shield: see npc.py)
+    "orc_brute": dict(skin=(0.36, 0.44, 0.29), hair=(0.07, 0.07, 0.06), tunic=(0.20, 0.19, 0.20),
+                      sleeves=(0.33, 0.34, 0.36), skirt=(0.31, 0.32, 0.34), trousers=(0.17, 0.15, 0.13),
+                      boots=(0.11, 0.09, 0.08), belt=(0.24, 0.16, 0.09), mask=None, bracers=(0.30, 0.31, 0.33),
+                      armor=(0.29, 0.30, 0.33), plate=(0.29, 0.30, 0.33), helmet=True, tusks=True, build=1.34),
     "orc_archer": dict(skin=(0.46, 0.52, 0.36), hair=(0.08, 0.08, 0.07), tunic=(0.27, 0.24, 0.19),
                        sleeves=(0.30, 0.31, 0.34), trousers=(0.21, 0.19, 0.16), boots=(0.12, 0.10, 0.09),
                        belt=(0.14, 0.11, 0.09), mask=None, bracers=(0.33, 0.34, 0.37), helmet=True, tusks=True,
@@ -192,35 +217,56 @@ LOOKS = {
                    eye_size=1.25,
                    scout_knife=True, scabbard=True, bracers=(0.25, 0.16, 0.10), scarf=(0.20, 0.36, 0.64), detail=True,
                    seed=23, file="models/nareen.glb"),
-    # the farm east of the fields (the user's wish): dark-skinned folk. Amara keeps the kitchen: a long dress
-    # with an apron, black hair loose down to her hips
-    "farmwife": dict(skin=(0.36, 0.24, 0.17), hair=(0.05, 0.045, 0.045), tunic=(0.58, 0.36, 0.20),
-                     sleeves=(0.60, 0.40, 0.24), trousers=(0.40, 0.26, 0.16), boots=(0.20, 0.14, 0.10),
-                     belt=(0.80, 0.76, 0.66), robe=True, skirt=(0.50, 0.30, 0.17), hair_hips=True,
-                     apron=(0.86, 0.83, 0.74), eyes=(0.12, 0.08, 0.06), build=0.92),
+    # the farm east of the fields (the user's wish): brown-skinned folk (a little lighter, the user's wish too).
+    # Amara keeps the kitchen: a long dress of a deep madder red with an apron, black hair loose down to her hips
+    "farmwife": dict(skin=(0.3825, 0.259, 0.183), hair=(0.05, 0.045, 0.045), tunic=(0.56, 0.24, 0.15),
+                     sleeves=(0.58, 0.27, 0.17), trousers=(0.40, 0.26, 0.16), boots=(0.20, 0.14, 0.10),
+                     belt=(0.80, 0.76, 0.66), robe=True, skirt=(0.46, 0.20, 0.13), hair_hips=True,
+                     apron=(0.86, 0.83, 0.74), eyes=(0.30, 0.19, 0.10), build=0.92,
+                     eye_size=1.25, file="models/amara.glb"),
     # Bram, the farmer: bald, a wide-brimmed hat of felt, a linen shirt with rolled sleeves, braces
-    "farmer": dict(skin=(0.33, 0.22, 0.15), hair=(0.06, 0.05, 0.05), tunic=(0.80, 0.76, 0.64),
+    "farmer": dict(skin=(0.361, 0.2465, 0.170), hair=(0.06, 0.05, 0.05), tunic=(0.80, 0.76, 0.64),
                    sleeves=(0.80, 0.76, 0.64), trousers=(0.34, 0.27, 0.18), boots=(0.22, 0.16, 0.11),
                    belt=(0.30, 0.20, 0.12), bald=True, hat=(0.30, 0.24, 0.17), hat_style="brim",
-                   short_tunic=True, braces=(0.28, 0.20, 0.12), eyes=(0.12, 0.08, 0.06), build=1.06),
+                   short_tunic=True, braces=(0.28, 0.20, 0.12), eyes=(0.26, 0.17, 0.09), build=1.06,
+                   eye_size=1.25, file="models/bram.glb"),
     # Tiko, their son: short black hair under a straw hat, a blue-grey shirt
-    "farmboy": dict(skin=(0.35, 0.235, 0.16), hair=(0.04, 0.035, 0.035), tunic=(0.42, 0.50, 0.58),
+    "farmboy": dict(skin=(0.374, 0.255, 0.1785), hair=(0.04, 0.035, 0.035), tunic=(0.42, 0.50, 0.58),
                     sleeves=(0.42, 0.50, 0.58), trousers=(0.36, 0.30, 0.22), boots=(0.24, 0.17, 0.11),
                     belt=(0.30, 0.20, 0.12), hat=(0.88, 0.76, 0.46), hat_style="straw", short_tunic=True,
-                    eyes=(0.12, 0.08, 0.06), build=0.88),
+                    eyes=(0.28, 0.18, 0.10), build=0.88, eye_size=1.25, file="models/tiko.glb"),
+    # Selene, the witch in the wood (in her thirties): long black curly hair, a dark violet dress to the
+    # ankles, black boots, a black belt and a black cloak, a red stone in gold on a golden chain; grey-green eyes
+    "witch": dict(skin=(0.86, 0.66, 0.54), necklace=(0.62, 0.05, 0.07), gold=True, hair=(0.035, 0.03, 0.035), tunic=(0.21, 0.08, 0.27),
+                  sleeves=(0.19, 0.075, 0.25), trousers=(0.17, 0.065, 0.22), boots=(0.045, 0.04, 0.045),
+                  belt=(0.05, 0.045, 0.05), robe=True, skirt=(0.185, 0.07, 0.245), curls=True,
+                  cloak=(0.05, 0.045, 0.055), eyes=(0.36, 0.46, 0.40), build=0.92, eye_size=1.25,
+                  file="models/selene.glb"),
     "bandit": dict(skin=(0.78, 0.60, 0.48), hair=(0.12, 0.10, 0.09), tunic=(0.22, 0.20, 0.19),
                    sleeves=(0.30, 0.24, 0.20), trousers=(0.20, 0.18, 0.16), boots=(0.12, 0.10, 0.09),
                    belt=(0.32, 0.12, 0.10), hood=(0.17, 0.15, 0.15), mask=(0.34, 0.10, 0.09),
-                   bracers=(0.14, 0.12, 0.11)),
-    "bandit_archer": dict(skin=(0.80, 0.62, 0.50), hair=(0.25, 0.16, 0.10), tunic=(0.30, 0.26, 0.20),
+                   bracers=(0.14, 0.12, 0.11), eye_size=1.25, file="models/bandit.glb"),
+    "bandit_archer": dict(skin=(0.45, 0.31, 0.22), hair=(0.07, 0.06, 0.05), tunic=(0.30, 0.26, 0.20),
                           sleeves=(0.24, 0.22, 0.19), trousers=(0.22, 0.20, 0.17), boots=(0.13, 0.10, 0.09),
                           belt=(0.12, 0.10, 0.09), hood=(0.26, 0.22, 0.17), mask=(0.16, 0.16, 0.17),
-                          bracers=(0.14, 0.12, 0.11), quiver=True, build=0.96),
+                          bracers=(0.14, 0.12, 0.11), quiver=True, build=0.96, eye_size=1.25,
+                          file="models/bandit_archer.glb"),
     "bandit_brute": dict(skin=(0.74, 0.56, 0.45), hair=(0.10, 0.09, 0.08), tunic=(0.28, 0.17, 0.13),
                          sleeves=(0.74, 0.56, 0.45), trousers=(0.18, 0.17, 0.16), boots=(0.11, 0.09, 0.08),
                          belt=(0.10, 0.09, 0.08), beard=(0.11, 0.10, 0.09), mask=None, bracers=(0.12, 0.11, 0.10),
                          helmet=True,
-                         build=1.12),
+                         build=1.12, eye_size=1.25, file="models/bandit_brute.glb"),
+    # Bjorn, the barbarian (the user's wish, 2026-12-06): big and muscular, bald, a short black beard, a tattoo
+    # over the left side of his face up on to his scalp and on both arms; a grey tunic with short sleeves to show
+    # his arms, a fur round his waist, a fur vest open over the tunic, leather guards on the forearms, brown
+    # trousers, big brown boots, a knife on his belt (his battle axe and his round shield are added by the game)
+    "barbarian": dict(skin=(0.80, 0.60, 0.47), hair=(0.08, 0.07, 0.07), tunic=(0.40, 0.40, 0.39),
+                      sleeves=(0.40, 0.40, 0.39), trousers=(0.34, 0.23, 0.13), boots=(0.33, 0.20, 0.10),
+                      belt=(0.17, 0.11, 0.07), beard=(0.07, 0.06, 0.06), bracers=(0.24, 0.16, 0.10),
+                      vest=(0.30, 0.22, 0.15), hem=(0.24, 0.18, 0.12), fur_skirt=(0.44, 0.38, 0.30), tattoo=(0.10, 0.14, 0.22),
+                      short_sleeves=True, short_tunic=True, big_boots=True, knife=True, bald=True, edgy=True,
+                      fierce=True, brows=1.6,
+                      build=1.16, eyes=(0.30, 0.48, 0.62), eye_size=1.35, iris=0.87, eye_turn=14.0, file="models/bjorn.glb"),
 }
 
 
@@ -516,6 +562,36 @@ def build_humanoid(look):
         _weight_split(br, PELVIS, CHEST, 1.13, 0.10)
         body.add_mesh(br)
 
+    plate = look.get("plate")
+    if plate:
+        iron, hi = _c(plate), _c(plate, 1.35)
+        for s, thigh, shin in ((-1.0, THIGH_L, SHIN_L), (1.0, THIGH_R, SHIN_R)):
+            x = s * 0.103
+            gr = _limb([(0.475, 0.068, 0.076, -0.002), (0.37, 0.068, 0.080, -0.010), (0.22, 0.060, 0.068, -0.004),
+                        (0.125, 0.056, 0.060, 0.0)], lambda z, x=x: x, [hi, iron, iron, _c(plate, 0.8)], segs=segs(9),
+                       cap_top=False)
+            gr.set_skin(shin)
+            body.add_mesh(gr)
+            cop = ellipsoid(0.052, 0.034, 0.058, 9, 6, hi, (x, 0.050, 0.515))       # the knee cop
+            cop.add_mesh(ellipsoid(0.014, 0.012, 0.014, 6, 4, _c(plate, 0.7), (x, 0.084, 0.515)))
+            cop.skin[:, 0] = shin
+            cop.skin[:, 1] = thigh
+            cop.skin[:, 2] = 0.5
+            body.add_mesh(cop)
+        ridge = tube([(0.0, 0.124, 1.04), (0.0, 0.132, 1.20), (0.0, 0.150, 1.36), (0.0, 0.140, 1.44)],
+                     [0.012, 0.013, 0.013, 0.010], segs=6, color=hi)
+        _weight_split(ridge, PELVIS, CHEST, 1.13, 0.10)
+        body.add_mesh(ridge)
+        for z, rx, ry in ((1.03, 0.178, 0.130), (1.465, 0.180, 0.118)):    # a rolled rim at its hem and its neck
+            rim = tube([(0.0, 0.0, z - 0.012), (0.0, 0.0, z + 0.012)], [(rx + 0.008, ry + 0.008)] * 2, segs=segs(14),
+                       color=_c(plate, 0.75), frame_x=(1.0, 0.0, 0.0))
+            _weight_split(rim, PELVIS, CHEST, 1.13, 0.10)
+            body.add_mesh(rim)
+        gorget = tube([(0.0, 0.004, 1.45), (0.0, 0.006, 1.535)], [(0.112, 0.094), (0.074, 0.070)], segs=segs(12),
+                      color=iron, frame_x=(1.0, 0.0, 0.0))
+        gorget.set_skin(CHEST)
+        body.add_mesh(gorget)
+
     # ---------------- neck
     neck = mat(tube([(0, 0.004, 1.49), (0, 0.006, 1.60)], [0.056, 0.052], segs=segs(8), color=_c(skin, 0.94)), "skin")
     _weight_split(neck, CHEST, HEAD, 1.545, 0.03)
@@ -641,6 +717,16 @@ def build_humanoid(look):
         cap.transform(mat_translate(0.0, 0.0, cz + 0.035))
         head.add_mesh(cap)
         head.add_mesh(box(0.022, 0.012, 0.10, (0.0, 0.116, cz + 0.0), (0.38, 0.39, 0.42, 1.0)))
+        if look.get("plate"):                           # heavy: cheek guards, and a comb with spikes along it
+            for s in (-1.0, 1.0):
+                ch = box(0.012, 0.085, 0.105, (0.0, 0.0, 0.0), (0.40, 0.41, 0.44, 1.0))
+                ch.transform(mat_chain(mat_translate(s * 0.118, 0.040, cz - 0.030), mat_rot_y(s * -10.0)))
+                head.add_mesh(ch)
+            head.add_mesh(box(0.020, 0.26, 0.030, (0.0, 0.0, cz + 0.190), (0.36, 0.37, 0.40, 1.0)))
+            for k, y in enumerate((-0.08, -0.025, 0.03, 0.085)):
+                sp = lathe([(0.013, 0.0), (0.0, 0.045 + 0.012 * (k in (1, 2)))], 6, (0.40, 0.41, 0.44, 1.0))
+                sp.transform(mat_translate(0.0, y, cz + 0.200))
+                head.add_mesh(sp)
     hat = look.get("hat")
     if hat and look.get("hat_style") in ("brim", "straw"):
         # a farmer's hat: a wide brim and a round crown with a band (felt), or wider still and flat (straw)
@@ -749,13 +835,20 @@ def build_humanoid(look):
         arm.skin[sh, 2] = 0.6
         arms.add_mesh(arm)
         if armor:
-            # a guard of hardened leather over the shoulder, in two overlapping plates
-            for k, (z, r) in enumerate(((1.462, 0.094), (1.395, 0.084))):
+            # a guard of hardened leather over the shoulder, in two overlapping plates (of iron, bigger, in
+            # three plates and with a spike on top: plate)
+            plates = ((1.462, 0.094), (1.395, 0.084))
+            if look.get("plate"):
+                plates = ((1.468, 0.124), (1.392, 0.112), (1.318, 0.098))
+            for k, (z, r) in enumerate(plates):
                 pl = lathe([(r, 0.0), (r * 0.97, r * 0.18), (r * 0.80, r * 0.40), (r * 0.45, r * 0.56), (0.0, r * 0.60)],
                            segs(12), _c(armor, 1.0 - 0.14 * k))
                 pl.add_mesh(lathe([(r * 1.01, -0.004), (r * 1.01, 0.006)], segs(12), _c(armor, 0.62)))  # the edge
+                if look.get("plate") and k == 0:
+                    pl.add_mesh(lathe([(r * 0.16, r * 0.52), (0.0, r * 0.52 + 0.085)], 7, _c(armor, 1.3)))
                 mat(pl, "leather")
-                pl.transform(mat_chain(mat_translate(s * (0.212 + 0.016 * k), 0.0, z), mat_rot_y(s * 28.0)))
+                pl.transform(mat_chain(mat_translate(s * (0.212 + 0.016 * k + (0.014 if look.get("plate") else 0.0)), 0.0, z),
+                                       mat_rot_y(s * 28.0)))
                 inner = pl.copy().flip()
                 inner.tint((0.5, 0.5, 0.5))
                 pl.add_mesh(inner)
@@ -852,6 +945,7 @@ class Humanoid:
         self.bones = SKEL.new_bones()
         self.root_shift = LVecBase3f(0, 0, 0)
         self.held = {}                    # "r"/"l"/a place -> (NodePath, LMatrix4f grip, joint)
+        self.shield = False               # a shield on the left arm (hold_shield): the arm is posed for it
 
         # ---- animation inputs
         self.speed = 0.0                  # horizontal speed in m/s
@@ -894,6 +988,8 @@ class Humanoid:
         old = self.held.pop(side, None)
         if old is not None:
             old[0].detachNode()
+        if side == "l":
+            self.shield = False
         if node is None:
             return
         node.reparentTo(self.root)
@@ -906,6 +1002,16 @@ class Humanoid:
         if joint is None:
             joint = HAND_R if side == "r" else HAND_L
         self.held[side] = (node, grip, joint)
+
+    def hold_shield(self, node, ahead=0.0):
+        """A shield on the left arm, gripped behind its middle, its face forward; the arm is then held for it
+        (SHIELD_GUARD with a weapon ready, SHIELD_REST without, SHIELD_BLOCK against a blow). `ahead`: so
+        much further out before the fist (a big hand that would come through the board)."""
+        self.hold("l", node, hpr=SHIELD_GRIP_HPR, pos=SHIELD_GRIP_POS)
+        self.shield = node is not None
+        if node is not None and ahead:
+            n, grip, joint = self.held["l"]
+            self.held["l"] = (n, LMatrix4f.translateMat(0.0, ahead, 0.0) * grip, joint)
 
     def hand_world(self, side):
         return self.world[HAND_R if side == "r" else HAND_L]
@@ -1025,8 +1131,16 @@ class Humanoid:
             sw = 0.35 * a_amp * s
             uar = _mix3(uar, [-6.0, 24.0 + sw, -10.0], w)
             far = _mix3(far, [-12.0, 78.0, 0.0], w)
-            ual = _mix3(ual, [0.0, 10.0 - sw, 8.0], w * 0.6)
-            fal = _mix3(fal, [10.0, 48.0, 0.0], w * 0.6)
+            if not self.shield:
+                ual = _mix3(ual, [0.0, 10.0 - sw, 8.0], w * 0.6)
+                fal = _mix3(fal, [10.0, 48.0, 0.0], w * 0.6)
+        if self.shield:
+            # the shield before him: raised ready with a weapon in the other hand, else carried by the hip
+            g, r = SHIELD_GUARD, SHIELD_REST
+            sw = 0.15 * a_amp * s
+            ual = [lerp(r[0][i], g[0][i], w) - (sw if i == 1 else 0.0) for i in range(3)]
+            fal = [lerp(r[1][i], g[1][i], w) for i in range(3)]
+            hl = [lerp(r[2][i], g[2][i], w) for i in range(3)]
         if self.stance == "bow":
             # bow carried low in the left hand
             ual = _mix3(ual, [0.0, 18.0, 10.0], 0.9)
@@ -1194,8 +1308,11 @@ class Humanoid:
             k = ease_out(self.block)
             uar = _mix3(uar, [26.0, 62.0, 20.0], k)
             far = _mix3(far, [-52.0, 96.0, 0.0], k)
-            ual = _mix3(ual, [-16.0, 48.0, -12.0], k)
-            fal = _mix3(fal, [44.0, 98.0, 0.0], k)
+            if self.shield:                                # (the shield up before the face)
+                ual, fal, hl = _mix3(ual, SHIELD_BLOCK[0], k), _mix3(fal, SHIELD_BLOCK[1], k), _mix3(hl, SHIELD_BLOCK[2], k)
+            else:
+                ual = _mix3(ual, [-16.0, 48.0, -12.0], k)
+                fal = _mix3(fal, [44.0, 98.0, 0.0], k)
             chest_p -= 6.0 * k
         if self.draw > 0.005 or act == "bow_loose":
             d = ease_in_out(self.draw)

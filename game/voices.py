@@ -9,7 +9,7 @@ import json
 import os
 import random
 
-from .stats import CONTEST, TANNING
+from .stats import CONTEST, SELENE, TANNING
 
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "voices")
 
@@ -257,6 +257,60 @@ LINES = {
     },
 }
 
+# the stranger on the lookout: a man who waits, and says little
+LINES["stranger"] = {
+    "met": "So you found the way up. Few do. Warm yourself at the fire, if you are cold. I am only watching.",
+    "back_1": "Still here. And so are you. Good.",
+    "back_2": "You again. The wind is from the west today. The eagles like that.",
+    "back_3": "Sit, if you like. There is nothing to say, and that is fine too.",
+    "tower": "The tower is quiet. I saw the crows leave it. That was your doing, I think.",
+    "bear": "The cave in the cliff is empty now. The old one lived there long before either of us came. Well. "
+            "It is done.",
+    "eagle_fed": "You bound its wing? Good. But it has not eaten for days. Bring it a fish from the lake, or "
+                 "it will never leave the ground.",
+    "freed": "I saw it rise. Three, again. Then there is nothing more to keep me here. Go down and look at "
+             "your valley, ranger. It is in good hands.",
+    "who": "A man who waits. Names are for those who mean to be remembered.",
+    "what": "The valley. The tower, the smoke of the hunter's fire, the water, the eagles going home. And "
+            "lately, you.",
+    "why": "For something to change. It usually does. Ask me what you can do, if you are the kind who asks.",
+    "task": "There is one thing. Three eagles rode the wind over this valley. One has not flown for days. A "
+            "bandit's arrow, I think: I saw it come down by the spring, where the river starts, high above "
+            "the fall. I am too old for that slope. It lets nobody near with empty hands. Bind its wing with "
+            "a healing bandage, and bring it a fish, so that it finds the strength to rise. From the ford on "
+            "the trail, climb the mountainside along the water: keep to its northern bank where the rocks are "
+            "too steep.",
+}
+
+# what the bandits call out (Bandit.bark in npc.py): the same words in four voices; nothing is
+# written on the screen for these
+BARKS = {
+    "spot_1": "There! Get him!",
+    "spot_2": "Over here! Someone's sneaking about!",
+    "spot_3": "A ranger! Cut him down!",
+    "spot_4": "Intruder! To me, lads!",
+    "noise_1": "What was that?",
+    "noise_2": "Who's there? Show yourself!",
+    "noise_3": "Did you hear that?",
+    "lost_1": "Where did he go?",
+    "lost_2": "Spread out! Find him!",
+    "lost_3": "He can't have gone far.",
+    "gave_up_1": "Must have been a fox.",
+    "gave_up_2": "Nothing. Back to your posts.",
+    "gave_up_3": "Bah. Jumping at shadows.",
+    "attack_1": "Die!",
+    "attack_2": "Come here!",
+    "attack_3": "Hold still!",
+    "attack_4": "Got you now!",
+    "hurt_1": "You'll pay for that!",
+    "hurt_2": "Argh! Curse you!",
+    "hurt_3": "Is that all you've got?",
+    "wake_1": "Ugh. My head.",
+    "wake_2": "Who hit me? Where is he?",
+}
+for _who in ("bandit_1", "bandit_2", "brute", "cutthroat"):
+    LINES[_who] = dict(BARKS)
+
 # how each one sounds (for tools/make_voices.py): the Piper voice and how it is spoken
 # the farm east of the fields (the user's wish): Amara at her kitchen fire, Bram and their son Tiko in the
 # garden. Friendly folk, but the ranger is a stranger to them.
@@ -303,7 +357,55 @@ LINES["tiko"] = {
     "back_1": "You came back! Did you see any wolves?",
     "back_2": "Hello again, ranger!",
 }
+# Selene, the witch in the western wood (the user's wish): only the words in quotes of what is shown are
+# spoken (see spoken()); low and unhurried, amused
+LINES["selene"] = {
+    "met": "A ranger, this deep in the wood. Few find their way to my fire, and fewer come back. I am Selene. "
+           "I mend what is torn, I put a little fire into the arms of those who fight, and I brew. Sit, if you "
+           "like. The wolves keep away from here.",
+    "back_1": "Back again, ranger? The cauldron has not cooled since you left.",
+    "back_2": "The candles told me someone was coming.",
+    "back_3": "Mind the smoke. It is not all wood smoke.",
+    "back_4": "What is it you need? Mending, a hex, or something in a bottle?",
+    "whole": "There is nothing to mend. Come back when something has bitten you.",
+    "heal_cost": "Mending costs %d silver, ranger. Even a witch has to eat." % SELENE["heal_price"],
+    "healed": "There. Whole again.",
+    "hex_cost": "A hex costs %d silver. Blood magic is not cheap." % SELENE["hex_price"],
+    "hexed": "Whatever you strike now will feel it the more. It wears off, by and by.",
+    "who": "Who am I? A woman who did not want to live in a village where they count your candles, and ask "
+           "whom you burn them for. I learned the herbs from my mother, and the rest from the dark. The "
+           "draughts are honest. The red one heals, the green one draws poison, and the blue ones are moonshine "
+           "work, and dear. What you buy, I brew again.",
+    "trade_1": "Look, but do not uncork them here.",
+    "trade_2": "Everything on the stump is fresh. Well. Fresh enough.",
+    "trade_3": "Silver for a bottle, and the bottle back when you are done with it.",
+}
+# Bjorn, the barbarian on the pass trail (the user's wish, 2026-12-06)
+LINES["bjorn"] = {
+    "met": "Ha! A ranger, alone on the road to the pass. I am Bjorn, Halvar's son, from the cold coasts north of "
+           "the mountains. Do not fear the axe, little hunter. It only bites those who ask for it.",
+    "back_1": "Ranger! Still alive? Good. Speak.",
+    "back_2": "Ha, the little hunter again. What is it?",
+    "back_3": "Bjorn is listening. Say what you want.",
+    "who": "I sailed south with my brothers to trade, and stayed to fight. My brothers went home. I did not. Now "
+           "I walk where I please, and my axe works for silver and ale.",
+    "marks": "Every line is a fight I walked away from. The left side is full. The right side waits for the next "
+             "one.",
+    "tower": "The men in the old tower? Cut-throats and cowards. Only the big one is worth the trouble. Mind his "
+             "shield: he hides behind it like a turtle, and then the axe comes.",
+    "tower_done": "You cleared the tower, alone? Ha! Then you are no little hunter. I will drink to you, when I find "
+                  "ale worth the name.",
+    "pass": "Beyond the pass the land is hard and the people harder. Orcs hold the trail by the glacier. If you go, "
+            "go with arrows enough, and do not stop to talk.",
+    "bye": "Go well, ranger. If you find good ale, you know where I stand.",
+}
 SPEAKERS = {
+    # Bjorn: deep, slow and heavy, a big man's voice
+    "bjorn": dict(model="en_GB-northern_english_male-medium", length_scale=1.06, noise_scale=0.55,
+                  noise_w_scale=0.70, pause=0.26, pitch=0.78),
+    # Selene: a woman's voice, low and slow, a little amused
+    "selene": dict(model="en_GB-southern_english_female-low", length_scale=1.10, noise_scale=0.55,
+                   noise_w_scale=0.70, pause=0.30, pitch=0.94),
     # (not yet spoken into files: tools/make_voices.py speaks them once their models can be fetched)
     "amara": dict(model="en_US-kristin-medium", length_scale=1.06, noise_scale=0.60, noise_w_scale=0.75,
                   pause=0.22, pitch=0.96),
@@ -311,6 +413,18 @@ SPEAKERS = {
                  pause=0.25, pitch=0.90),
     "tiko": dict(model="en_US-joe-medium", length_scale=0.98, noise_scale=0.62, noise_w_scale=0.75,
                  pause=0.16, pitch=1.10),
+    # the stranger: deep, slow, older than anyone in the valley would guess
+    "stranger": dict(model="en_US-norman-medium", length_scale=1.22, noise_scale=0.55, noise_w_scale=0.70,
+                     pause=0.38, pitch=0.90),
+    # the bandits: rough men; the brute deep and slow, the cut-throat quick and thin
+    "bandit_1": dict(model="en_US-john-medium", length_scale=0.95, noise_scale=0.70, noise_w_scale=0.80,
+                     pause=0.15, pitch=0.92),
+    "bandit_2": dict(model="en_US-bryce-medium", length_scale=0.95, noise_scale=0.70, noise_w_scale=0.80,
+                     pause=0.15, pitch=0.94),
+    "brute": dict(model="en_US-ryan-high", length_scale=1.08, noise_scale=0.65, noise_w_scale=0.80,
+                  pause=0.20, pitch=0.80),
+    "cutthroat": dict(model="en_US-kusal-medium", length_scale=0.90, noise_scale=0.70, noise_w_scale=0.80,
+                      pause=0.12, pitch=1.02),
     "garrick": dict(model="en_GB-northern_english_male-medium", length_scale=1.10, noise_scale=0.62,
                     noise_w_scale=0.75, pause=0.22, pitch=0.94),
     "oswin": dict(model="en_GB-alan-medium", length_scale=1.18, noise_scale=0.70, noise_w_scale=0.85,

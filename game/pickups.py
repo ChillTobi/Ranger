@@ -465,7 +465,8 @@ class Pickup:
         if self.verb:
             return self.verb
         if self.stuck:
-            return "Pull out the arrow" if self.item in ("arrow", "blunt_arrow") else \
+            return "Pull out the arrow" if self.item in ("arrow", "blunt_arrow", "bodkin") else \
+                "Pull out the bolt" if self.item == "bolt" else \
                 "Pull out the %s" % item_name(self.item).lower()
         if self.count > 1:
             return "Pick up %s (%d)" % (item_name(self.item, self.count), self.count)
@@ -1103,11 +1104,7 @@ class Pickups:
             fid = "r%d" % (len(got) - 1)
             out.append((fid, "resin", 1 + (len(got) % 4 == 0), (px + math.cos(a) * rr, py + math.sin(a) * rr, z)))
             self._extra[fid] = dict(model="resin_bark", verb="Scrape off the resin", hpr=(math.degrees(a) - 90.0, 0.0, 0.0))
-        # a blanket somebody sleeps on, under the tower's stair (it can be rolled up and taken)
-        a = tw.STAIR_A0 + 0.52 * (tw.STAIR_A1 - tw.STAIR_A0)
-        x, y, z = tower.point(a, (tw.RS + tw.RI) * 0.5 - 0.05, 0.0)
-        out.append(("tower_blanket", "blanket", 1, (x, y, phys.ground(x, y, z + 0.6) + 0.012)))
-        self._extra["tower_blanket"] = dict(model="blanket_flat", verb="Roll up the blanket", hpr=(a + tw.ANG0, 0.0, 0.0))
+        # (the blanket on the tower's stair is a bed now, only to sleep on: app.TowerBed)
         # ---- on the glacier: what the dead man had with him, and the pack he left beyond the bridge of ice
         finds = world.landmarks.ice_finds
         for fid, item, count, where in (("ice_letter", "letter", 1, "letter"), ("ice_purse", "coin", 46, "purse"),
@@ -1154,9 +1151,42 @@ class Pickups:
             if item in verbs:
                 self._extra["y%d" % k] = dict(verb=verbs[item])
         self._beyond_spawns(out, at, trunks)
+        self._powder_spawns(out, at)
         self._spawns = out
         self._by_id = {e[0]: e for e in out}
         return out
+
+    def _powder_spawns(self, out, at):
+        """What black powder is made of (with ids of its own, after everything else): charcoal in the ashes
+        of the old fire places, sulfur round the steaming vents on the hot rocks, saltpetre at the foot of
+        the farm's dung heap. All of it comes again after a while (REGROW)."""
+        world = self.game.world
+        ter = world.terrain
+        rng = np.random.default_rng(cfg.WORLD_SEED + 977)
+        old = [f for f in world.fires if not getattr(f, "kept", True)]           # the two old fire places
+        for k, f in enumerate(old):
+            a = rng.uniform(0.0, math.tau)
+            x, y = f.pos[0] + math.cos(a) * 0.80, f.pos[1] + math.sin(a) * 0.80
+            at("charcoal", 1 + k % 2, x, y, fid="cc%d" % k)
+            self._extra["cc%d" % k] = dict(verb="Pick charcoal out of the ashes",
+                                           hpr=(float(rng.uniform(0.0, 360.0)), 0.0, 0.0))
+        from .vents import VENTS, VENTS_POS, _seat
+        cx, cy = VENTS_POS
+        k = 0
+        for dx, dy, s, _turn in VENTS:
+            for j in range(2 if s > 0.75 else 1):
+                a = rng.uniform(0.0, math.tau)
+                x, y = cx + dx + math.cos(a) * 0.55 * s, cy + dy + math.sin(a) * 0.55 * s
+                z = _seat(ter, cx + dx, cy + dy, s) + 0.15 * s + 0.01
+                at("sulfur", 1 + (j == 0 and s > 1.0), x, y, z, fid="sf%d" % k)
+                self._extra["sf%d" % k] = dict(verb="Break off sulfur", hpr=(float(rng.uniform(0.0, 360.0)), 0.0, 0.0))
+                k += 1
+        farm = getattr(world, "farm", None)
+        if farm is not None and hasattr(farm, "dung"):
+            dx, dy, L = farm.dung
+            for k, (ox, oy) in enumerate(((-1.0, 0.55), (0.4, 0.95), (-0.3, -0.95))):
+                at("potassium", 1 + (k == 0), dx + ox, dy + oy, L + 0.01, fid="kp%d" % k)
+                self._extra["kp%d" % k] = dict(verb="Scrape off saltpetre", hpr=(float(rng.uniform(0.0, 360.0)), 0.0, 0.0))
 
     def _beyond_spawns(self, out, at, trunks):
         """What lies about beyond the far meadow (after everything else, with ids of its own): plants in
@@ -1374,7 +1404,7 @@ class Pickups:
         for d in data.get("loose", ()):
             pos = d["pos"]
             if d.get("stuck"):
-                item = d.get("item") if d.get("item") in ("blunt_arrow", "javelin", "javelin_worn", "javelin_dull") \
+                item = d.get("item") if d.get("item") in ("blunt_arrow", "bodkin", "bolt", "javelin", "javelin_worn", "javelin_dull") \
                     else "arrow"
                 node = make_item(self.gfx, item, self.root)
                 node.setPos(*pos)

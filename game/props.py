@@ -9,11 +9,11 @@ from .mathutil import mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_scale, mat
 from .meshgen import Mesh, blob, box, card, cylinder, disc, flame_cards, quad, tube
 from .texgen import bark_u
 from .stats import FIRE
-from .tower import make_barrel
+from .tower import make_barrel, store_model
 from .vegetation import Collider, make_log, make_stump
 
 
-_FUR_MODELS = {}                # the furs' model files, read once: "hide", "wolf", "fox", "frame" -> Mesh or None
+_FUR_MODELS = {}                # model files of the camp, read once: furs, frame, tents, bedding -> Mesh or None
 
 
 def _model(key, path):
@@ -22,6 +22,41 @@ def _model(key, path):
         _FUR_MODELS[key] = read_static(path)
     m = _FUR_MODELS[key]
     return m.copy() if m is not None else None
+
+
+WOOL = (0.55, 0.30, 0.22)        # the wool of blanket.glb and bedroll.glb, as made (tools/models/tents.py)
+
+
+def _tinted(m, colour):
+    """Dye the wool of a blanket or bedroll (its colours with alpha 1) from WOOL to `colour`; the stripes, straps
+    and buckles (alpha 0.8) stay as they are."""
+    k = np.array(colour[:3], dtype=np.float32) / np.array(WOOL, dtype=np.float32)
+    wool = m.col[:, 3] > 0.95
+    m.col[wool, :3] *= k
+    m.col[:, 3] = 1.0
+    return m
+
+
+def _blanket(tm, x, y, wide, long, colour):
+    """A blanket spread on a bed in a tent, its pillow fold at the head (-Y), lying on the fur."""
+    m = _model("blanket", "models/blanket.glb")
+    if m is None:
+        return box(wide, long, 0.09, (x, y, 0.045), colour, uv_scale=0.0).transform(tm)
+    _tinted(m, colour)
+    m.transform(mat_chain(tm, mat_translate(x, y, 0.028), mat_rot_z(180.0), mat_scale(wide / 0.86, long / 1.86, 1.0)))
+    return m
+
+
+def _bedroll(tm, x, y, r, colour, turn=0.0):
+    """A rolled blanket tied with straps, across the head of a bed for a pillow."""
+    m = _model("bedroll", "models/bedroll.glb")
+    if m is None:
+        m = cylinder(r, r, r * 5.0, 8, cap_bottom=True, color=colour + (1.0,))
+        m.transform(mat_chain(tm, mat_translate(x - r * 2.5, y, r), mat_rot_y(90.0)))
+        return m
+    _tinted(m, colour)
+    m.transform(mat_chain(tm, mat_translate(x, y, 0.0), mat_rot_z(turn), mat_scale(r / 0.09)))
+    return m
 
 
 def _fur(kind, tm, x, y, turn, wide, long, lift=0.016):
@@ -41,6 +76,18 @@ def _fur(kind, tm, x, y, turn, wide, long, lift=0.016):
     m.col[:, :3] = np.array(mid) * (1.0 - t) + np.array(rim) * t
     m.transform(mat_chain(tm, mat_translate(x, y, lift), mat_rot_z(turn), mat_scale(wide, long, 1.0)))
     return m
+
+
+def _code_poles(hl, hh):
+    """A tent's two uprights and its ridge, built here (when there is no model file of the tent)."""
+    gear = Mesh()
+    for py in (-hl, hl):
+        gear.add_mesh(cylinder(0.035, 0.035, hh + 0.12, 6, z0=-0.05).translate(0, py, 0))
+    ridge = cylinder(0.03, 0.03, hl * 2 + 0.3, 6, cap_bottom=True)
+    ridge.transform(mat_chain(mat_translate(0, -hl - 0.15, hh + 0.02), mat_rot_x(-90.0)))
+    gear.add_mesh(ridge)
+    gear.tint((0.85, 0.75, 0.6))
+    return gear
 
 
 def _stick(p0, p1, r=0.03, kind="dead"):
@@ -124,6 +171,9 @@ class Fire:
         fl.setBin("fixed", 20)
         fl.hide(BitMask32(cfg.MASK_SHADOW))
         self.flames = fl
+        self.flames_pot = None                  # the flames under a pot: they go round it, not through it
+        self.water_np = None                    # the water in the pot, and its bubbles
+        self.bubbles = []
         self.collider = Collider(x, y, 0.62, z - 0.2, z + 0.55, "prop")
         self.update(0.0)
 
@@ -181,12 +231,88 @@ class Fire:
     def set_lit(self, flag):
         self.lit = flag
         if flag:
-            self.flames.show()
-            self.flames.hide(BitMask32(cfg.MASK_SHADOW))
             self.coal_np.hide()
             self.cold_t = 0.0
-        else:
-            self.flames.hide()
+        self._show_flames()
+
+    def _show_flames(self):
+        """The fire's own flames, or with a pot over it the ones that go round the pot; none when it is out."""
+        under_pot = self.pot is not None and self.flames_pot is not None
+        for node, want in ((self.flames, self.lit and not under_pot), (self.flames_pot, self.lit and under_pot)):
+            if node is None:
+                continue
+            if want:
+                node.show()
+                node.hide(BitMask32(cfg.MASK_SHADOW))
+            else:
+                node.hide()
+
+    def _make_flames_pot(self):
+        """Flames for under a pot: a low fire that stops short of its bottom, and tongues that come up past its
+        sides and lick round it. (Turned to the eye like the others, so the tongues are always at its sides.)"""
+        x, y, z = self.pos
+        m = flame_cards(0.80, 0.80, seed=0.31, depth=0.08)
+        for s, seed in ((-1.0, 0.53), (1.0, 0.77)):
+            t = flame_cards(0.26, 0.82, seed=seed, depth=0.03)
+            t.translate(s * 0.22, 0.0, 0.30)
+            m.add_mesh(t)
+            t = flame_cards(0.16, 0.55, seed=seed + 0.2, depth=0.02)
+            t.translate(s * 0.16, -0.02, 0.26)
+            m.add_mesh(t)
+        fl = self.root.attachNewNode(m.to_node("flames_pot"))
+        fl.setPos(x, y, z - 0.02)
+        fl.setBillboardAxis()
+        fl.setShader(self.flames.getShader())
+        fl.setTwoSided(True)
+        fl.setTransparency(TransparencyAttrib.MAlpha)
+        fl.setAttrib(ColorBlendAttrib.make(ColorBlendAttrib.MAdd, ColorBlendAttrib.OIncomingAlpha,
+                                           ColorBlendAttrib.OOne))
+        fl.setDepthWrite(False)
+        fl.setBin("fixed", 20)
+        fl.hide(BitMask32(cfg.MASK_SHADOW))
+        self.flames_pot = fl
+
+    def _make_water(self):
+        """Water in the pot, a little below its rim, and bubbles that rise in it when it is on the fire."""
+        x, y, z = self.pos
+        top = z + 0.60 + 0.122 * 1.5
+        w = Mesh()
+        rings = [(0.0, (0.30, 0.35, 0.37)), (0.10, (0.31, 0.36, 0.38)), (0.152, (0.36, 0.40, 0.41)),
+                 (0.158, (0.38, 0.39, 0.38))]
+        segs = 24
+        pos, col, tri = [], [], []
+        for i, (r, c) in enumerate(rings):
+            for k in range(segs):
+                a = k / segs * math.tau
+                pos.append((x + math.cos(a) * r, y + math.sin(a) * r, top))
+                col.append(c + (1.0,))
+        for i in range(len(rings) - 1):
+            for k in range(segs):
+                a, b = i * segs + k, i * segs + (k + 1) % segs
+                tri += [(a, b, b + segs), (a, b + segs, a + segs)]
+        w.add(pos, (0, 0, 1), None, tri, col)
+        self.water_np = self.pot_np.attachNewNode(w.to_node("pot_water"))
+        self.water_np.setShader(self.gfx.shaders.get("object"))
+        self.water_np.setTexture(self.gfx.tex.white)
+        rng = np.random.default_rng(int(x * 7.0 + y * 3.0) & 0xFFFF)
+        for k in range(7):
+            a, r = rng.uniform(0.0, math.tau), rng.uniform(0.0, 0.12)
+            bub = blob(0.010, 0.010, 0.005, seed=k + 3, subdiv=1, rough=0.0, color=(0.44, 0.49, 0.50, 1.0))
+            node = self.water_np.attachNewNode(bub.to_node("bubble"))
+            node.setPos(x + math.cos(a) * r, y + math.sin(a) * r, top)
+            self.bubbles.append((node, rng.uniform(0.0, 1.0), rng.uniform(0.7, 1.4)))
+
+    def update(self, dt):
+        self.time += dt
+        if self.bubbles and self.pot_np is not None and self.pot is not None:
+            hot = self.lit
+            for node, ph, speed in self.bubbles:
+                if not hot:
+                    node.hide()
+                    continue
+                t = (self.time * speed + ph) % 1.0             # each grows, then bursts and comes again
+                node.show()
+                node.setScale(max(0.05, math.sin(t * math.pi) * (0.6 + 0.8 * t)))
 
     def set_cold(self):
         """Burnt down or put out: nothing but ash and charcoal in the ring of stones."""
@@ -195,9 +321,6 @@ class Fire:
         self.wood_np.hide()
         self.coal_np.show()
         self.cold_t = 0.0
-
-    def update(self, dt):
-        self.time += dt
 
     # ------------------------------------------------------------------ wood
     def add_wood(self, pieces=1):
@@ -242,12 +365,26 @@ class Fire:
         self.pot = None
         self.show_pot(False)
 
+    def steam_at(self):
+        """Where the steam leaves the pot (when it hangs over the burning fire), else None."""
+        if self.pot is None or not self.lit:
+            return None
+        x, y, z = self.pos
+        return (x, y, z + 0.60 + 0.15 * 1.5)
+
     def show_pot(self, flag):
         """Show the pot over the fire on three poles (or not)."""
         if flag and self.pot_np is None:
             from .items import make_item
             x, y, z = self.pos
             self.pot_np = self.root.attachNewNode("pot")
+            # the tripod and its chain: from the model file (tools/models/pot.py), else built here
+            tri = _model("tripod", "models/pot_tripod.glb")
+            if tri is not None:
+                tri.transform(mat_translate(x, y, z))
+                tn = self.pot_np.attachNewNode(tri.to_node("pot_tripod"))
+                tn.setShader(self.gfx.shaders.get("object"))
+                tn.setTexture(self.gfx.tex.white)
             poles = Mesh()
             top = (x, y, z + 1.42)
             for k in range(3):
@@ -256,17 +393,21 @@ class Fire:
                                       (top[0] - math.cos(a) * 0.05, top[1] - math.sin(a) * 0.05, top[2] + 0.12), 0.024))
             poles.add_mesh(tube([(x, y, z + 0.86), top], [0.006, 0.006], segs=4, color=(0.5, 0.5, 0.52, 1.0)))
             poles.set_alpha(0.0)
-            pn = self.pot_np.attachNewNode(poles.to_node("pot_poles"))
-            pn.setShader(self.gfx.shaders.get("object"))
-            pn.setTexture(self.gfx.tex.bark)
+            if tri is None:
+                pn = self.pot_np.attachNewNode(poles.to_node("pot_poles"))
+                pn.setShader(self.gfx.shaders.get("object"))
+                pn.setTexture(self.gfx.tex.bark)
             pot = make_item(self.gfx, "pot", self.pot_np)
             pot.setPos(x, y, z + 0.60)
             pot.setScale(1.5)
+            self._make_water()
+            self._make_flames_pot()
         if self.pot_np is not None:
             if flag:
                 self.pot_np.show()
             else:
                 self.pot_np.hide()
+        self._show_flames()
 
     def destroy(self):
         self.root.removeNode()
@@ -335,36 +476,28 @@ class Camp:
                 pts = [pts[1], pts[0], pts[2]]
             flap.add(pts, (0, 1, 0), [(0, 0), (0.8, 0), (0.4, 1.6)], [(0, 1, 2)], ca)
             canvas.add_mesh(flap)
-        canvas.double_sided()
-        canvas.transform(tm)
-        canvas_np = self.root.attachNewNode(canvas.to_node("tent"))
-        canvas_np.setShader(gfx.shaders.get("object"))
-        canvas_np.setTexture(gfx.tex.detail)
+        made = self._tent(gfx, canvas, tm, 1, "tent", gfx.tex.detail)
 
-        gear = Mesh()
-        for py in (-hl, hl):
-            gear.add_mesh(cylinder(0.035, 0.035, hh + 0.12, 6, z0=-0.05).translate(0, py, 0))
-        ridge = cylinder(0.03, 0.03, hl * 2 + 0.3, 6, cap_bottom=True)
-        ridge.transform(mat_chain(mat_translate(0, -hl - 0.15, hh + 0.02), mat_rot_x(-90.0)))
-        gear.add_mesh(ridge)
-        gear.tint((0.85, 0.75, 0.6))
-        bed = box(0.75, 1.9, 0.10, (0.1, -0.2, 0.05), (0.58, 0.44, 0.30, 1.0), uv_scale=0.8)
-        gear.add_mesh(bed)
-        roll = cylinder(0.14, 0.14, 0.7, 8, cap_bottom=True, color=(0.50, 0.24, 0.18, 1.0))
-        roll.transform(mat_chain(mat_translate(-0.25, -1.1, 0.14), mat_rot_y(90.0)))
-        gear.add_mesh(roll)
+        gear = Mesh() if made else _code_poles(hl, hh)
+        self.bedding = Mesh()                       # the blankets and bedrolls in the tents
+        self.bedding.add_mesh(_blanket(tm, 0.1, -0.2, 0.75, 1.9, (0.58, 0.44, 0.30, 1.0)))
+        self.bedding.add_mesh(_bedroll(tm, 0.1, -1.1, 0.14, (0.50, 0.24, 0.18), 4.0))
         gear.transform(tm)
         bp = tm @ np.array([0.1, 0.45, 0.12, 1.0])
         self.bed_pos = (float(bp[0]), float(bp[1]), float(bp[2]))
-        barrel = make_barrel()
+        # the barrel and the crate: from their model files (tools/models/stores.py), else built here
+        barrel = store_model("barrel")
         bx, by = x - 5.3, y + 1.4
-        barrel.transform(mat_translate(bx, by, z))
-        gear.add_mesh(barrel)
+        (self.bedding if barrel is not None else gear).add_mesh(
+            (barrel if barrel is not None else make_barrel()).transform(mat_chain(mat_translate(bx, by, z), mat_rot_z(40.0))))
         self.colliders.append(Collider(bx, by, 0.42, z, z + 0.95, "prop"))
-        crate = box(0.8, 0.8, 0.7, (0, 0, 0.35), (0.9, 0.84, 0.72, 1.0), uv_scale=1.2)
+        crate = store_model("crate")
         cx2, cy2 = x - 5.0, y + 0.3
-        crate.transform(mat_chain(mat_translate(cx2, cy2, z), mat_rot_z(18.0)))
-        gear.add_mesh(crate)
+        if crate is None:
+            crate = box(0.8, 0.8, 0.7, (0, 0, 0.35), (0.9, 0.84, 0.72, 1.0), uv_scale=1.2)
+            gear.add_mesh(crate.transform(mat_chain(mat_translate(cx2, cy2, z), mat_rot_z(18.0))))
+        else:
+            self.bedding.add_mesh(crate.transform(mat_chain(mat_translate(cx2, cy2, z), mat_rot_z(18.0))))
         self.colliders.append(Collider(cx2, cy2, 0.52, z, z + 0.7, "prop"))
         gear_np = self.root.attachNewNode(gear.to_node("camp_gear"))
         gear_np.setShader(gfx.shaders.get("object"))
@@ -404,20 +537,12 @@ class Camp:
                 pts = [pts[1], pts[0], pts[2]]
             flap.add(pts, (0, 1, 0), [(0, 0), (0.8, 0), (0.4, 1.6)], [(0, 1, 2)], ca)
             canvas.add_mesh(flap)
-        canvas.double_sided()
-        canvas.transform(tm2)
-        canvas_np = self.root.attachNewNode(canvas.to_node("tent2"))
-        canvas_np.setShader(gfx.shaders.get("object"))
-        canvas_np.setTexture(gfx.tex.detail)
-        gear = Mesh()
-        for py in (-hl, hl):
-            gear.add_mesh(cylinder(0.035, 0.035, hh + 0.12, 6, z0=-0.05).translate(0, py, 0))
-        ridge = cylinder(0.03, 0.03, hl * 2 + 0.3, 6, cap_bottom=True)
-        ridge.transform(mat_chain(mat_translate(0, -hl - 0.15, hh + 0.02), mat_rot_x(-90.0)))
-        gear.add_mesh(ridge)
-        gear.tint((0.85, 0.75, 0.6))
-        for bx_, col in ((-0.42, (0.52, 0.42, 0.30, 1.0)), (0.42, (0.46, 0.40, 0.34, 1.0))):
-            gear.add_mesh(box(0.66, 1.8, 0.09, (bx_, -0.2, 0.045), col, uv_scale=0.8))
+        made = self._tent(gfx, canvas, tm2, 2, "tent2", gfx.tex.detail)
+        gear = Mesh() if made else _code_poles(hl, hh)
+        for bx_, col, roll in ((-0.42, (0.52, 0.42, 0.30, 1.0), (0.40, 0.44, 0.34)),
+                               (0.42, (0.46, 0.40, 0.34, 1.0), (0.50, 0.36, 0.28))):
+            self.bedding.add_mesh(_blanket(tm2, bx_, -0.2, 0.66, 1.8, col))
+            self.bedding.add_mesh(_bedroll(tm2, bx_, -1.08, 0.11, roll, -3.0 if bx_ < 0 else 5.0))
         basket = cylinder(0.20, 0.24, 0.26, 9, cap_bottom=True, color=(0.62, 0.50, 0.30, 1.0))
         basket.translate(0.95, 1.75, 0.0)
         gear.add_mesh(basket)
@@ -451,22 +576,10 @@ class Camp:
                 pts = [pts[1], pts[0], pts[2]]
             flap.add(pts, (0, 1, 0), [(0, 0), (0.8, 0), (0.4, 1.6)], [(0, 1, 2)], ca)
             canvas.add_mesh(flap)
-        canvas.double_sided()
-        canvas.transform(tm3)
-        canvas_np = self.root.attachNewNode(canvas.to_node("tent3"))
-        canvas_np.setShader(gfx.shaders.get("object"))
-        canvas_np.setTexture(gfx.tex.detail)
-        gear = Mesh()
-        for py in (-hl, hl):
-            gear.add_mesh(cylinder(0.035, 0.035, hh + 0.12, 6, z0=-0.05).translate(0, py, 0))
-        ridge = cylinder(0.03, 0.03, hl * 2 + 0.3, 6, cap_bottom=True)
-        ridge.transform(mat_chain(mat_translate(0, -hl - 0.15, hh + 0.02), mat_rot_x(-90.0)))
-        gear.add_mesh(ridge)
-        gear.tint((0.85, 0.75, 0.6))
-        gear.add_mesh(box(0.72, 1.85, 0.09, (0.05, -0.2, 0.045), (0.46, 0.33, 0.26, 1.0), uv_scale=0.8))     # his blanket
-        roll = cylinder(0.13, 0.13, 0.62, 8, cap_bottom=True, color=(0.42, 0.30, 0.22, 1.0))
-        roll.transform(mat_chain(mat_translate(-0.26, -1.08, 0.13), mat_rot_y(90.0)))
-        gear.add_mesh(roll)
+        made = self._tent(gfx, canvas, tm3, 3, "tent3", gfx.tex.detail)
+        gear = Mesh() if made else _code_poles(hl, hh)
+        self.bedding.add_mesh(_blanket(tm3, 0.05, -0.2, 0.72, 1.85, (0.46, 0.33, 0.26, 1.0)))     # his blanket
+        self.bedding.add_mesh(_bedroll(tm3, 0.05, -1.08, 0.13, (0.42, 0.30, 0.22), -6.0))
         sack = cylinder(0.17, 0.14, 0.46, 8, cap_bottom=True, color=(0.62, 0.55, 0.40, 1.0))
         sack.translate(0.86, 0.95, 0.0)
         gear.add_mesh(sack)
@@ -499,24 +612,25 @@ class Camp:
                 pts = [pts[1], pts[0], pts[2]]
             flap.add(pts, (0, 1, 0), [(0, 0), (0.8, 0), (0.4, 1.6)], [(0, 1, 2)], ca)
             canvas.add_mesh(flap)
-        canvas.double_sided()
-        canvas.transform(tm4)
-        canvas_np = self.root.attachNewNode(canvas.to_node("tent4"))
-        canvas_np.setShader(gfx.shaders.get("object"))
-        canvas_np.setTexture(gfx.tex.white)
+        made = self._tent(gfx, canvas, tm4, 4, "tent4", gfx.tex.white)
         poles = Mesh()
         for py_ in (-hl, hl):
             poles.add_mesh(tube([(0, py_, 0.0), (0, py_, hh + 0.12)], [0.035, 0.03], segs=6, cap_end=True,
                                 color=(0.42, 0.30, 0.18, 1.0)))
         poles.transform(tm4)
-        pn = self.root.attachNewNode(poles.to_node("tent4_poles"))
-        pn.setShader(gfx.shaders.get("object"))
-        pn.setTexture(gfx.tex.bark)
+        if not made:
+            pn = self.root.attachNewNode(poles.to_node("tent4_poles"))
+            pn.setShader(gfx.shaders.get("object"))
+            pn.setTexture(gfx.tex.bark)
         a4 = math.radians(yaw4)
         for t in (-0.85, 0.0, 0.85):
             self.colliders.append(Collider(t4x - math.sin(a4) * t, t4y + math.cos(a4) * t, 0.8, z - 0.2, z + 1.6, "tent"))
         self.tent4_pos = (t4x, t4y, z)
         self.tent4_door = (t4x - math.sin(a4) * 2.3, t4y + math.cos(a4) * 2.3, z)
+        self.bedding.add_mesh(_bedroll(tm4, 0.05, -1.12, 0.12, (0.30, 0.38, 0.44), 3.0))     # Lilly's, on her fox
+        bn = self.root.attachNewNode(self.bedding.to_node("camp_bedding"))
+        bn.setShader(gfx.shaders.get("object"))
+        bn.setTexture(gfx.tex.white)
         self._frame_and_pit(gfx, terrain, x, y, z, tx, ty)
         # ---------------- furs under the blankets: their edges show round the beds
         furs = Mesh()
@@ -536,6 +650,24 @@ class Camp:
             for along in (-0.80, 0.0, 0.80):
                 self.tent_floors.append((ox - math.sin(a) * along, oy + math.cos(a) * along, 1.55))
         self.tent_floors.append((self.pit_pos[0], self.pit_pos[1], 1.2))     # (and no grass in the tanning pit)
+
+    def _tent(self, gfx, canvas, tm, n, name, tex):
+        """The tent: from its model file (tools/models/tents.py: canvas, poles, pegs and lines), else the canvas
+        built here (and the caller adds its poles). True if it came from the file."""
+        m = _model("tent%d" % n, "models/tent_%d.glb" % n)
+        if m is None:
+            canvas.double_sided()
+            canvas.transform(tm)
+            node = self.root.attachNewNode(canvas.to_node(name))
+            node.setShader(gfx.shaders.get("object"))
+            node.setTexture(tex)
+            return False
+        m.double_sided()                            # (the canvas is seen from inside too)
+        m.transform(tm)
+        node = self.root.attachNewNode(m.to_node(name))
+        node.setShader(gfx.shaders.get("object"))
+        node.setTexture(gfx.tex.white)
+        return True
 
     def _frame_and_pit(self, gfx, terrain, x, y, z, tx, ty):
         """A frame with a hide stretched on it, on the right of the first tent (seen from the fire), where

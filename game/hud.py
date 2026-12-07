@@ -10,7 +10,7 @@ from . import config as cfg
 from .icons import icon_look, icon_pose
 from .inventory import QUICK
 from .items import ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_name
-from .stats import SPEARS, STICKS, stick_left
+from .stats import MONOCULAR, SPEARS, STICKS, stick_left
 from .mathutil import clamp, damp
 from .sky import clock_text, time_name
 from .texgen import make_texture
@@ -26,8 +26,10 @@ HOT = 0.112                 # from one place of the row to the next
 HOT_SIZE = 0.098
 HOT_Y = 0.078
 HOT_GAP = 0.035             # between the three groups
-HOT_ITEM = {"knife": "knife", "axe": "axe", "bow": "bow", "flare": "flare", "striker": "firestriker", "rod": "rod",
-            "pipe": "pipe", "spear": "javelin"}
+HOT_ITEM = {"knife": "knife", "axe": "axe", "bow": "bow", "crossbow": "crossbow", "flare": "flare", "striker": "firestriker", "rod": "rod",
+            "pipe": "pipe", "spear": "javelin", "bomb": "bomb",
+            "firebomb": "firebomb", "musket": "musket", "monocular": "monocular",
+            "launcher": "launcher"}
 
 
 def _disc_image(size=128):
@@ -239,6 +241,44 @@ class Hud:
         self.weapon_changed()
 
     # ------------------------------------------------------------------ visibility
+    def set_scope(self, w):
+        """The round view through the monocular: black round a circle, as strong as w (0 .. 1)."""
+        if getattr(self, "_scope", None) is None:
+            if w <= 0.0:
+                return
+            from panda3d.core import CardMaker, PNMImage, Texture
+            n = 256
+            img = PNMImage(n, n, 4)
+            for y in range(n):
+                for x in range(n):
+                    r = math.hypot((x + 0.5) / n * 2.0 - 1.0, (y + 0.5) / n * 2.0 - 1.0)
+                    a = min(1.0, max(0.0, (r - 0.80) / 0.14))
+                    img.setXelA(x, y, 0.0, 0.0, 0.0, a)
+            tex = Texture("scope")
+            tex.load(img)
+            root = self.game.aspect2d.attachNewNode("scope", -10)
+            cm = CardMaker("scope_round")
+            cm.setFrame(-1.0, 1.0, -1.0, 1.0)
+            card = root.attachNewNode(cm.generate())
+            card.setTexture(tex)
+            for x0, x1 in ((-6.0, -0.999), (0.999, 6.0)):
+                cm = CardMaker("scope_side")
+                cm.setFrame(x0, x1, -1.5, 1.5)
+                side = root.attachNewNode(cm.generate())
+                side.setColor(0.0, 0.0, 0.0, 1.0)
+            for z0, z1 in ((-1.5, -0.999), (0.999, 1.5)):
+                cm = CardMaker("scope_side")
+                cm.setFrame(-1.0, 1.0, z0, z1)
+                side = root.attachNewNode(cm.generate())
+                side.setColor(0.0, 0.0, 0.0, 1.0)
+            root.setTransparency(TransparencyAttrib.MAlpha)
+            self._scope = root
+        if w <= 0.001:
+            self._scope.hide()
+        else:
+            self._scope.show()
+            self._scope.setAlphaScale(w)
+
     def show(self, flag=True):
         if flag == self.visible:
             return
@@ -335,6 +375,14 @@ class Hud:
         self.set_prompt(text or "")
         self.weapon_changed()
 
+    def _crossbow_note(self, p):
+        n = p.inventory.quiver_count("bolt")
+        txt = "%d bolt%s%s" % (n, "" if n == 1 else "s", "" if p.xbow_spanned else ("   (spanning)" if p.wstate == "span" else
+                                                                                   "   (not spanned)"))
+        if txt != self.weapon_note.getText():
+            self.weapon_note.setText(txt)
+            self.weapon_note["fg"] = RED if n == 0 and not p.xbow_spanned else PARCH_DIM
+
     def weapon_changed(self):
         p = getattr(self.game, "player", None)
         if p is None:
@@ -347,6 +395,8 @@ class Hud:
             more = "   (other kinds: %d)" % other if other else ""
             self.weapon_note.setText("%d %s%s" % (n, item_name(kind, n).lower(), more))
             self.weapon_note["fg"] = RED if n == 0 else PARCH_DIM
+        elif p.weapon == "crossbow":
+            self._crossbow_note(p)
         elif p.weapon == "pipe":
             self.weapon_note.setText("left button: a draw")
             self.weapon_note["fg"] = PARCH_DIM
@@ -357,6 +407,26 @@ class Hud:
             word = p.edge_word(p.weapon)
             self.weapon_note.setText("" if word == "keen" else ("its edge is worn" if word == "worn" else "dull"))
             self.weapon_note["fg"] = RED if word == "dull" else PARCH_DIM
+        elif p.weapon == "launcher":
+            n = p.inventory.count("rocket")
+            if p.launch_fuse >= 0.0:
+                self.weapon_note.setText("the fuse burns!  left button: pinch it out")
+                self.weapon_note["fg"] = RED
+            else:
+                self.weapon_note.setText("rockets %d    right button: light and aim" % n)
+                self.weapon_note["fg"] = PARCH_DIM if n else RED
+        elif p.weapon == "monocular":
+            self.weapon_note.setText("left button: to the eye (%dx)" % MONOCULAR["zoom"])
+            self.weapon_note["fg"] = PARCH_DIM
+        elif p.weapon == "musket":
+            inv = p.inventory
+            powder, balls = inv.count("black_powder"), inv.count("bullet")
+            state = "loaded" if p.musket_loaded else ("loading" if p.wstate == "load" else "not loaded")
+            self.weapon_note.setText("%s    powder %d, bullets %d" % (state, powder, balls))
+            self.weapon_note["fg"] = PARCH_DIM if (p.musket_loaded or p.wstate == "load" or (powder and balls)) else RED
+        elif p.weapon in ("bomb", "firebomb"):
+            self.weapon_note.setText("right button: light the %s and throw" % ("fuse" if p.weapon == "bomb" else "rag"))
+            self.weapon_note["fg"] = PARCH_DIM
         elif p.weapon == "stick":
             item = p.stick_item()
             if item is not None:
@@ -393,6 +463,8 @@ class Hud:
                 item = p.spear_item()
                 n = sum(inv.count(s_) for s_ in SPEARS)
                 count = str(n) if n > 1 else ""
+            elif w in ("bomb", "firebomb") and have and inv.count(w) > 1:
+                count = str(inv.count(w))
             elif w == "flare" and have and item == "flare" and inv.count("flare") > 1:
                 count = str(inv.count("flare"))     # (flares stack: how many)
             if w == "stick":                    # the rabbit stick in the hand: the throws left in it, and the others
@@ -405,11 +477,11 @@ class Hud:
                        name="Fists" if w == "fist" else "")
         # the arrows that go on the string (the key changes them for the other kind in the quiver)
         k = len(WEAPON_ORDER)
-        kind = p.nocked()
+        kind = "bolt" if p.weapon == "crossbow" else p.nocked()
         n = inv.quiver_count(kind)
         other = inv.quiver_total() - n
         self._slot(k, game.key_label("arrows"), kind if n else None, count=str(n) if n else "",
-                   more="+%d" % other if other else "", chosen=p.weapon == "bow" and n > 0)
+                   more="+%d" % other if other else "", chosen=p.weapon in ("bow", "crossbow") and n > 0)
         for q in range(QUICK):
             s = inv.quick[q]
             self._slot(k + 1 + q, game.key_label("quick%d" % (q + 1)), s[0] if s else None,
@@ -514,6 +586,8 @@ class Hud:
             self.dial.setR(yaw)
             for holder in self.letters:
                 holder.setR(-yaw)                       # the letters stay upright
+        if p.weapon == "crossbow":
+            self._crossbow_note(p)
         if p.weapon == "bow":
             n = p.arrows()
             txt = "%d arrow%s" % (n, "" if n == 1 else "s")
@@ -523,16 +597,18 @@ class Hud:
 
         # crosshair: opens with the arrow's spread; and while a spear or a rabbit stick is drawn back to be
         # thrown, with how far that may stray (it closes as the aim grows steadier)
-        throwing = p.weapon in ("spear", "stick") and p.wstate == "aim"
+        throwing = p.weapon in ("spear", "stick", "bomb", "firebomb") and p.wstate == "aim"
         if p.weapon == "bow":
             spread = p.aim_spread(max(p.draw, 0.45 if p.wstate != "draw" else p.draw))
             gap = 0.012 + spread * 0.012
+        elif p.weapon == "crossbow":
+            gap = 0.012 + p.xbow_spread() * 0.012
         elif throwing:
             gap = 0.012 + p.throw_spread() * 0.012
         else:
             gap = 0.0
         self.gap = damp(self.gap, gap, 14.0, dt)
-        show_ticks = p.weapon == "bow" or throwing
+        show_ticks = p.weapon in ("bow", "crossbow") or throwing
         for f, dx, dz in self.ticks:
             if show_ticks:
                 f.show()
