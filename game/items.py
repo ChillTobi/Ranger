@@ -1802,7 +1802,7 @@ def _bottle(name, r, h, colour):
     """A bottle, a flask, a mug: from its model file (tools/models/bottles.py), else a plain stand-in."""
     return _from_file(name, lambda: ellipsoid(r, r, h * 0.5, 12, 8, colour, (0.0, 0.0, h * 0.5)))
 ROCKET_NOZZLE = (0.0, 0.0, 0.50)
-LAUNCHER_AXIS_Z = 0.075         # the rocket tube's axis above its grip (tools/models/launcher.py)
+LAUNCHER_AXIS_Z = 0.042         # the rocket tube's axis above its grip (tools/models/launcher.py)
 LAUNCHER_MUZZLE = 0.478         # and its muzzle, ahead of the grip
 
 

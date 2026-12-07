@@ -603,8 +603,8 @@ MONO_VIEW = dict(low=((0.13, 0.36, -0.14), (-16.0, 10.0, 0.0)), eye=((0.0, 0.12,
 MONO_HAND = (0.0, -0.012, -0.030)
 # the rocket tube in the arms' space, its grip and its turn (h, p, r): carried low at the right, the muzzle a
 # little down, and up on the right shoulder, the eye looking past it. One hand only, the right, on the grip.
-LAUNCH_VIEW = dict(low=((0.21, 0.30, -0.27), (6.0, -4.0, -8.0)), aim=((0.085, 0.38, -0.170), (-1.5, 0.6, 0.0)))
-LAUNCH_HAND = (0.0, -0.004, -0.032)
+LAUNCH_VIEW = dict(low=((0.21, 0.30, -0.27), (6.0, -4.0, -8.0)), aim=((0.085, 0.38, -0.137), (-1.5, 0.6, 0.0)))
+LAUNCH_HAND = (0.0, 0.0, -0.012)
 # the rocket in the tube: its stick inside, the fuse just out of the muzzle, the head before it
 LAUNCH_ROCKET_Y = LAUNCHER_MUZZLE - ROCKET_FUSE[2] + 0.03
 
