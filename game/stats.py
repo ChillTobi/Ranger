@@ -816,6 +816,13 @@ ANIMALS = dict(
     duck=dict(health=6.0, loot=(("raw_meat", 1), ("feather", 3))),
 )
 # foxes: shy and quick. By day they lie up near their den a good deal, from dusk to dawn they are about
+# Sammy, the camp's dog (game/dog.py): his paces (m/s); how far from the fire he sniffs about; how long he lies
+# (by day, from `evening` on), sits, sniffs at one place, waits for the next throw, enjoys being petted (s); a
+# moment before he runs after the stick; a breath of panting every so many s; the throw (m/s, up at least / at
+# most so many degrees); after so many s away the ranger is met with a bark when he comes back to the camp
+DOG = dict(walk=1.2, run=6.5, camp=12.0, lie=(25.0, 60.0), lie_evening=(80.0, 180.0), evening=18.0, sit=(8.0, 20.0),
+           sniff=(3.0, 7.0), wait=(8.0, 14.0), petted=4.0, react=0.35, pant_every=2.3, throw_speed=12.0,
+           throw_pitch=(12.0, 45.0), greet_after=60.0)
 FOX = dict(walk=1.3, trot=2.5, run=7.8,
            sense=11.0, sense_speed=3.6,     # metres at which a ranger who stands is noticed, and more for each m/s he moves
            roam=26.0,                       # how far from its den a fox goes
@@ -1274,6 +1281,7 @@ BEAR_MODEL = own_model("bear")
 DOE_MODEL = own_model("doe")
 STAG_MODEL = own_model("stag")
 GOAT_MODEL = own_model("goat")
+DOG_MODEL = own_model("sammy")                 # Sammy, the camp's dog
 BOAR_MODEL = own_model("boar")
 SOW_MODEL = own_model("sow")
 HORSE_MODELS = dict(horse_bay=own_model("horse_bay"), horse_grey=own_model("horse_grey"))     # the farm's horses

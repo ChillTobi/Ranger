@@ -1534,6 +1534,50 @@ def wolf_snarl(rng, i):
     return out * _edge(t / 0.006) * _edge((t[-1] - t) / 0.10)
 
 
+# ---------------------------------------------------------------------- Sammy, the camp's dog
+def bark(rng, i):
+    """A dog's bark: one or two short, open-mouthed shouts, the pitch jumping up and falling away. A
+    medium dog: a shorter throat than a wolf's, a brighter voice."""
+    out = np.zeros(secs(0.75))
+    at = 0.0
+    for k in range(1 if i % 3 == 2 else 2):
+        d = rng.uniform(0.11, 0.16)
+        n = secs(d)
+        t = times(n)
+        u = t / d
+        peak = rng.uniform(430.0, 520.0) * (0.94 if k else 1.0)
+        f = peak * (0.78 + 0.32 * np.clip(u / 0.25, 0.0, 1.0) - 0.30 * np.clip((u - 0.3) / 0.7, 0.0, 1.0))
+        f = f * _wander(rng, n, 40.0, 0.02)
+        loud = np.clip(u / 0.05, 0.0, 1.0) * np.clip((1.0 - u) / 0.55, 0.0, 1.0) ** 1.4
+        src = _folds(f, np.full(n, 0.55)) + rng.standard_normal(n) * 0.08 * loud      # a hoarse, pressed voice
+        src = src * loud
+        shut = _tube(0.15, 0.85, width=110.0)
+        wide = _tube(0.14, 1.55, width=130.0)
+        v = _mouth(src, shut, wide, np.clip(loud * 1.3, 0.0, 1.0))
+        v = v / rms(v)
+        put(out, v, at, 1.0 if k == 0 else 0.8)
+        at += d + rng.uniform(0.12, 0.20)
+    return far(rng, out[:secs(at + 0.05)], wet=0.10, tail=0.25)
+
+
+def pant(rng, i):
+    """A dog panting after a run, or in the warmth: quick breaths through the open mouth, out and in,
+    with a little voice in some of them."""
+    n = secs(2.4)
+    t = times(n)
+    rate = rng.uniform(4.6, 5.6)                    # breaths out (and in) a second
+    p = (t * rate) % 1.0
+    out_b = np.sin(np.pi * np.clip(p / 0.45, 0.0, 1.0)) ** 1.6 * (p < 0.45)
+    in_b = np.sin(np.pi * np.clip((p - 0.5) / 0.4, 0.0, 1.0)) ** 1.6 * ((p >= 0.5) & (p < 0.9)) * 0.55
+    air = spectral(rng.standard_normal(n), lambda f: band_gain(f, 500.0, 5500.0, 0.5, -3.0)
+                   * (0.6 + 1.2 * np.exp(-0.5 * (np.log2(np.maximum(f, 1.0) / 1500.0) / 0.5) ** 2)))
+    air = air / rms(air)
+    air_in = spectral(rng.standard_normal(n), lambda f: band_gain(f, 900.0, 6500.0, 0.5, -2.0))
+    air_in = air_in / rms(air_in)
+    wobble = _wander(rng, n, 2.0, 0.15)
+    return (air * out_b + air_in * in_b) * wobble * _edge(t / 0.05) * _edge((t[-1] - t) / 0.1)
+
+
 # ---------------------------------------------------------------------- the mountain lion
 # Its cry is a voice, not a rattle: a clear note with its overtones under the roughness, which the
 # wolf's eight broad bands would blur into a whisper. So it is measured more finely: a map of how
@@ -1857,7 +1901,7 @@ SOUNDS = (
     ("spell", 2, spell, False),
     ("growl", 2, growl, False), ("eagle", 2, eagle, False), ("howl", 3, howl, False),
     ("wolf_growl", 3, wolf_growl, False), ("wolf_snarl", 2, wolf_snarl, False), ("lion_snarl", 3, lion_snarl, False),
-    ("quack", 3, quack, False), ("flutter", 2, flutter, False), ("song", 3, song, False), ("snore", 3, snore, False),
+    ("quack", 3, quack, False), ("flutter", 2, flutter, False), ("song", 3, song, False), ("snore", 3, snore, False), ("bark", 3, bark, False), ("pant", 2, pant, False),
     ("wind", 1, wind, True), ("crickets", 1, crickets, True), ("lake", 1, lake, True), ("fire", 1, fire, True),
     ("underwater", 1, underwater, True), ("waterfall", 1, waterfall, True), ("brook", 1, brook, True),
 )

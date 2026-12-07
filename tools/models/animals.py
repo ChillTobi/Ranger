@@ -4,7 +4,7 @@
     python tools/models/animals.py wolf bear              # some of them
     python tools/models/animals.py --preview DIR wolf     # ... and pictures of each into DIR
 
-wolf, fox, bear, warg, lion: built on the joints of their bodies in game/beasts.py; doe, stag, goat and the wild pigs
+wolf, fox, bear, warg, lion and Sammy the dog: built on the joints of their bodies in game/beasts.py; doe, stag, goat and the wild pigs
 (boar, sow) on the deer's joints (game/animals.py: DEER_JOINTS, PIG_JOINTS); the squirrel on its own. Each
 model's joints carry the game's joint names and lie where the game's joints lie, so the game moves the
 model as it moved the body it used to build from code (filebody.py, mode "mapped"). The rabbit has a script
@@ -20,7 +20,7 @@ import kit  # noqa: E402
 from kit import blob, cone, curve_horn, tube  # noqa: E402
 
 from game.animals import DEER_JOINTS, PIG_JOINTS, SQUIRREL_JOINTS  # noqa: E402
-from game.beasts import BEAR_BODY, FOX_BODY, LION_BODY, WARG_BODY, WOLF_BODY, beast_joints  # noqa: E402
+from game.beasts import BEAR_BODY, DOG_BODY, FOX_BODY, LION_BODY, WARG_BODY, WOLF_BODY, beast_joints  # noqa: E402
 
 OUT = os.path.join(kit.ROOT, "models")
 
@@ -190,6 +190,31 @@ def fox():
         c.layer((0.70, 0.52, 0.18), c.near(e, 0.0105, 0.0125))
         c.layer((0.04, 0.03, 0.03), c.near(e, 0.0088, 0.0102))
     c.layer((0.05, 0.04, 0.04), c.near(at["nose"], 0.010, 0.015))
+    c.bake()
+    return mesh, rig
+
+
+def sammy():
+    """Sammy, the camp's dog (the user's wish): black, beige from the belly up over the chest and throat to
+    the mouth, his ears standing up, brown eyes."""
+    b = DOG_BODY
+    mesh, rig, at = beast("Sammy", b, 0.0045, 9000, ruff=0.15)
+    c = kit.Coat(mesh, 1024)
+    c.base((0.055, 0.050, 0.048), (0.12, 0.11, 0.10), 280.0, ((0.09, 0.08, 0.07), 14.0, 0.4))
+    c.layer((0.030, 0.028, 0.027), c.nz(0.5, 0.9), 0.6)                             # darkest along the back
+    tan = (0.78, 0.63, 0.43)
+    c.layer(tan, c.nz(-0.15, -0.6))                                                 # the belly
+    hy, hz, hrx, hrz = at["head"]
+    neck = b["neck"]
+    for (y, z, rx, rz) in neck:                                                     # the chest and throat ...
+        c.layer(tan, c.near((0.0, y + rx * 0.5, z - rz * 0.85), rz * 0.55, rz * 1.05), 0.95)
+    c.layer(tan, c.near((0.0, b["trunk"][-1][0], b["trunk"][-1][1] - 0.06), 0.06, 0.11), 0.95)   # ... the breast
+    c.layer(tan, c.both(c.y(hy - 0.01, hy + 0.03), c.nz(0.05, -0.35)), 0.95)       # ... up under the jaw to the mouth
+    c.layer((0.72, 0.58, 0.40), c.both(c.y(hy + 0.05, hy + 0.09), c.nz(0.0, -0.3)), 0.8)   # the lips
+    for e in at["eyes"]:
+        c.layer((0.30, 0.17, 0.07), c.near(e, 0.015, 0.018))
+        c.layer((0.03, 0.02, 0.02), c.near(e, 0.0118, 0.0145))
+    c.layer((0.02, 0.02, 0.02), c.near(at["nose"], 0.015, 0.022))
     c.bake()
     return mesh, rig
 
@@ -507,7 +532,7 @@ def horse_grey():
 
 
 BUILD = dict(wolf=wolf, fox=fox, bear=bear, warg=warg, lion=lion, doe=doe, stag=stag, goat=goat, squirrel=squirrel, boar=boar, sow=sow,
-             horse_bay=horse_bay, horse_grey=horse_grey)
+             horse_bay=horse_bay, horse_grey=horse_grey, sammy=sammy)
 
 
 def main():

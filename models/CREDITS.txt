@@ -3,7 +3,7 @@ Models used by the game
 The animals and the two scouts are made for the game in Blender, by scripts in tools/models/ (pip install bpy):
 
   python tools/models/animals.py      wolf, fox, bear, doe, stag, goat, squirrel, boar, sow,
-                                      horse_bay, horse_grey (the farm's horses)
+                                      horse_bay, horse_grey (the farm's horses), sammy (the camp's dog)
   python tools/models/rabbit.py       rabbit
   python tools/models/people.py       Rayna and Nareen, the scouts; Garrick, Mira, Lilly and Oswin of the camp;
                                       Amara, Bram and Tiko of the farm; Selene, the witch in the western
@@ -18,6 +18,7 @@ The animals and the two scouts are made for the game in Blender, by scripts in t
   python tools/models/launcher.py     the wooden rocket tube with its leather strip
   python tools/models/pick.py         the pick, a lump of iron ore, a cast iron bar and a bronze bar
   python tools/models/smithy.py       the smith's hammer, the anvil on its stump, the forge and its coals, the grindstone
+  python tools/models/dog_stick.py    Sammy's stick: a dry branch, chewed pale at the ends
   python tools/models/ores.py         copper and tin ore, rock salt, gold and silver veins, five gems and their crystals
   python tools/models/bycocket.py     the ranger's bycocket of green wool with a pheasant feather
   python tools/models/armour.py       the iron helmet, the leather armour with iron pauldrons, the greaved boots, the

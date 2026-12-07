@@ -93,6 +93,27 @@ def _warg_body():
 
 
 WARG_BODY = _warg_body()
+
+
+def _dog_body():
+    """Sammy, the camp's dog: a medium dog, a little smaller than a wolf, with a shorter muzzle, a rounder
+    skull, ears that stand up, and a tail carried higher. Black, beige from the belly up to the mouth."""
+    b = _scaled(WOLF_BODY, 0.80)
+    b["trunk"] = [(y, z, rx * 1.05, rz * 1.02) for y, z, rx, rz in b["trunk"]]
+    hy0 = b["head"][1][0]
+    # the muzzle a fifth shorter, the skull a little higher
+    b["head"] = [(hy0 + (y - hy0) * (0.80 if y > hy0 else 1.0), z + (0.01 if i < 2 else 0.0), rx * (1.10 if i < 2 else 1.22),
+                  rz * (1.08 if i < 2 else 1.18)) for i, (y, z, rx, rz) in enumerate(b["head"])]
+    e = b["ear"]                                    # pricked ears, big and broad at the base
+    b["ear"] = dict(e, x=e["x"] * 1.15, z=e["z"] + 0.03, rx=e["rx"] * 2.0, ry=e["ry"] * 1.6, rz=e["rz"] * 1.5, lean=4.0)
+    y0, z0 = b["tail"][0][0], b["tail"][0][1]
+    b["tail"] = [(y0, z0, 0.030, 0.030), (y0 - 0.10, z0 + 0.02, 0.040, 0.040), (y0 - 0.19, z0 - 0.04, 0.036, 0.036),
+                 (y0 - 0.25, z0 - 0.13, 0.014, 0.014)]
+    b.update(coat=(0.07, 0.065, 0.06), back=(0.04, 0.04, 0.04), belly=(0.80, 0.66, 0.46), muzzle=(0.80, 0.66, 0.46))
+    return b
+
+
+DOG_BODY = _dog_body()
 # the mountain lion: long and low, a small round head, short round ears, big paws and a long, thick tail
 LION_BODY = dict(
     z=0.58,
@@ -236,6 +257,7 @@ BEAR_SKEL = Skeleton(beast_joints(BEAR_BODY))
 FOX_SKEL = Skeleton(beast_joints(FOX_BODY))
 WARG_SKEL = Skeleton(beast_joints(WARG_BODY))
 LION_SKEL = Skeleton(beast_joints(LION_BODY))
+DOG_SKEL = Skeleton(beast_joints(DOG_BODY))
 animals.MODELS["wolf"] = lambda: build_beast(WOLF_BODY, WOLF_SKEL)
 animals.MODELS["bear"] = lambda: build_beast(BEAR_BODY, BEAR_SKEL)
 animals.MODELS["fox"] = build_fox
@@ -244,6 +266,11 @@ animals.MODELS["lion"] = lambda: build_beast(LION_BODY, LION_SKEL)
 
 
 # ====================================================================== the body in motion
+SIT_TIP = 30.0                  # sitting: degrees the body tips up,
+SIT_HIND = (44.0, 30.0)         # the hind legs' upper and lower joints,
+SIT_SHIFT = (0.02, 0.12)        # and how far it goes back and down (for a body 0.6 m high)
+
+
 class Beast(Animal):
     """Walks, trots, runs, lowers its head, lies down, rears up and falls: wolves and bears."""
     body = WOLF_BODY
@@ -262,6 +289,9 @@ class Beast(Animal):
         self._lie = 0.0
         self.rear = 0.0             # 0 on four legs .. 1 reared up
         self._rear = 0.0
+        self.sit = 0.0              # 0 standing .. 1 sitting on its haunches (the dog)
+        self._sit = 0.0
+        self.wag = 0.0              # 0 .. 1: how hard it wags its tail (the dog)
         self.strike = 0.0           # 0 .. 1 through a blow of the paw
         self.alert = 0.0
         self.death_side = 1.0
@@ -289,8 +319,9 @@ class Beast(Animal):
             self._low = damp(self._low, self.head_low, 3.0, dt)
             self._lie = damp(self._lie, self.lie, 2.2, dt)
             self._rear = damp(self._rear, self.rear, 7.0, dt)
+            self._sit = damp(self._sit, self.sit, 3.0, dt)
         else:
-            self._low, self._lie, self._rear = self.head_low, self.lie, self.rear
+            self._low, self._lie, self._rear, self._sit = self.head_low, self.lie, self.rear, self.sit
         low = ease_in_out(self._low)
         lie = ease_in_out(self._lie)
         rear = ease_in_out(self._rear)
@@ -329,6 +360,18 @@ class Beast(Animal):
         fr2 = lerp(fr2, 118.0, lie) + rear * 18.0
         hl2 = lerp(hl2, 112.0, lie)
         hr2 = lerp(hr2, 112.0, lie)
+        sit = ease_in_out(self._sit) * (1.0 - lie)
+        if sit > 0.0:
+            # sitting: the body tips up about its middle, the fore legs stay straight under the chest, the hind
+            # legs fold forward along the ground
+            fl = lerp(fl, -SIT_TIP, sit)
+            fr = lerp(fr, -SIT_TIP, sit)
+            fl2 = lerp(fl2, 0.0, sit)
+            fr2 = lerp(fr2, 0.0, sit)
+            hl = lerp(hl, SIT_HIND[0], sit)
+            hr = lerp(hr, SIT_HIND[0], sit)
+            hl2 = lerp(hl2, SIT_HIND[1], sit)
+            hr2 = lerp(hr2, SIT_HIND[1], sit)
         _set(pose, J["fl_u"], 0, fl, 0)
         _set(pose, J["fr_u"], 0, fr, 0)
         _set(pose, J["fl_l"], 0, -fl2, 0)
@@ -340,18 +383,21 @@ class Beast(Animal):
         size = b["z"] / 0.6
         bounce = (0.07 * run * abs(math.sin(ph + 0.6)) + 0.010 * walk * math.cos(2.0 * ph)) * size
         belly = b["z"] - max(r[3] for r in b["trunk"])          # how far the belly is above the ground
-        body_p = 4.5 * run * math.sin(ph + 1.1) + 40.0 * rear - 4.0 * low
-        self.root_shift.set(0.0, -0.14 * rear * size, bounce - (belly - 0.03) * lie + 0.265 * rear * size)
+        body_p = 4.5 * run * math.sin(ph + 1.1) + 40.0 * rear - 4.0 * low + SIT_TIP * sit
+        self.root_shift.set(0.0, -0.14 * rear * size - SIT_SHIFT[0] * sit * size,
+                            bounce - (belly - 0.03) * lie + 0.265 * rear * size - SIT_SHIFT[1] * sit * size)
         breath = math.sin(t * 1.3) * 0.6
         _set(pose, J["body"], 0.0, body_p + breath * lie, 2.0 * walk * c)
         a = self.alert
         neck_p = -58.0 * low + 8.0 * a * (1.0 - low) - 10.0 * run - 26.0 * rear + 2.5 * math.sin(t * 0.8) * (1.0 - run)
-        _set(pose, J["neck"], 0.0, neck_p - 14.0 * lie, 0.0)
+        _set(pose, J["neck"], 0.0, neck_p - 14.0 * lie - 12.0 * sit, 0.0)
         _set(pose, J["head"], 10.0 * math.sin(t * 0.5) * (1.0 - a) * (1.0 - run), -26.0 * low - body_p * 0.4 - 10.0 * lie, 0.0)
         twitch = max(0.0, math.sin(t * 2.1 + self.seed % 5) - 0.92) * 160.0
         _set(pose, J["ear_l"], 0.0, -14.0 * a + twitch, 10.0 * (1.0 - a))
         _set(pose, J["ear_r"], 0.0, -14.0 * a + twitch * 0.5, -10.0 * (1.0 - a))
-        _set(pose, J["tail"], 12.0 * math.sin(t * 1.6) * walk, 28.0 * run + 10.0 * a - 12.0 * lie, 0.0)
+        wag = self.wag
+        _set(pose, J["tail"], 12.0 * math.sin(t * 1.6) * walk + 34.0 * wag * math.sin(t * 15.0),
+             28.0 * run + 10.0 * a - 12.0 * lie + 18.0 * wag - SIT_TIP * sit * 0.8, 0.0)
         if not self.alive:
             k = ease_in_out(self.death_anim)
             side = self.death_side

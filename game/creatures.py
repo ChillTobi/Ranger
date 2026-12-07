@@ -273,6 +273,9 @@ class Creatures:
         self.add(Lion(game, "lion_0", *LION_HOME, 200.0))
         from .beyond import spawn_wargs
         spawn_wargs(self)
+        # ---- Sammy, the camp's dog, by Oswin's stump (the user's wish; last: the older ones keep their ids)
+        from .dog import spawn as spawn_dog
+        spawn_dog(self)
 
     def clear(self):
         for c in self.all:
@@ -409,6 +412,8 @@ class Creatures:
             if c.alive:
                 if c.friendly:
                     yield c
+                    if c.kind == "dog":
+                        yield c.stick            # (his stick, wherever it lies)
             elif not c.looted:
                 yield c
 
