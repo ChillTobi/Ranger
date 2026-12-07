@@ -174,6 +174,25 @@ check("the wolf's voice is rebuilt from measurements: three growls, a snarl and 
 check("a wolf's growl is slow, uneven knocks of the throat, as in recordings of wolves",
       all(45.0 < v < 65.0 for v in med) and all(0.25 < v < 0.50 for v in jit),
       "gaps %s ms, jitter %s" % ([round(v) for v in med], [round(v, 2) for v in jit]))
+lion = sg.lion_voice()
+cry = [mono(data[("lion_snarl", k)]) for k in range(3)]
+ll = [len(x) / sg.SR for x in cry]
+check("the mountain lion has its own cry, measured as a map of strength: two cries, and both in a row",
+      lion["map"].dtype == np.uint8 and lion["map"].shape[1] == int(sg.MAP_TOP * sg.MAP_WINDOW / sg.SR) + 1
+      and len(lion["cuts"]) == 3 and 0.6 < ll[0] < 1.2 and 0.6 < ll[1] < 1.2 and abs(ll[2] - ll[0] - ll[1]) < 0.1,
+      "map %s, %s s" % (lion["map"].shape, [round(v, 2) for v in ll]))
+third = len(cry[0]) // 3
+check("it is a hoarse voice in the middle pitches, that opens high in the mouth and sinks",
+      all(share(x, 400.0, 3200.0) > 0.85 for x in cry) and centre(cry[0][:third]) > 1.5 * centre(cry[0][-third:])
+      and centre(cry[0]) > 2.0 * centre(data[("wolf_growl", 0)]),
+      "%.0f Hz, then %.0f Hz; the wolf's growl %.0f Hz" % (centre(cry[0][:third]), centre(cry[0][-third:]),
+                                                           centre(data[("wolf_growl", 0)])))
+a, b = lion["cuts"][0]
+want = lion["map"][a:b].astype(float)
+got = sg.strength_map(sg.from_map(np.random.default_rng(5), lion["map"][a:b])).astype(float)
+loud = want > 128                           # (the upper 30 dB of the map)
+off = float(np.mean(np.abs(got - want)[loud]) * sg.MAP_DB / 255.0)
+check("the sound built from the map has the strength the map says", off < 2.0, "off by %.1f dB where it is loud" % off)
 fd, fk, fl, ft = (pitch(data[(n, 0)], 100.0, 4000.0) for n in ("owl_deep", "owl_kewick", "owl_little", "owl_tawny"))
 check("the other owls: a deep one, a whistler, the tawny owl's clear song and the hen's sharp call",
       fd < 300.0 < f < 600.0 < fl < 800.0 < ft < 950.0 < fk < 1200.0, "%.0f, %.0f, %.0f, %.0f Hz" % (fd, fl, ft, fk))
