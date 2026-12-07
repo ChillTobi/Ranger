@@ -464,6 +464,8 @@ class Game(ShowBase):
         for c in self.chests:
             world.physics.add(Collider(c.collider_xy[0], c.collider_xy[1], 0.46, c.bottom, c.top, "prop"))
         self.fires = [CampFire(f) for f in world.fires]
+        from .anvil import Anvil
+        self.anvil = Anvil(self)
         self.bed = Bedroll(world.camp)
         self.stranger_bed = StrangerBed(self)
         self.tower_bed = TowerBed(self)
@@ -1992,6 +1994,7 @@ class Game(ShowBase):
         for c in self.chests:
             consider(c)
         consider(self.pit)
+        consider(self.anvil)
         consider(self.bed)
         consider(self.stranger_bed)
         consider(self.tower_bed)

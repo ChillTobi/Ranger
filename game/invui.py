@@ -336,7 +336,7 @@ class InventoryScreen:
         if on_belt and i < QUICK0:
             stats.append("What is on the belt cannot be dropped")
         self.d_stats.setText("     ".join(stats))
-        can_use = (kind in ("weapon", "food", "tool", "bottle", "blanket", "wood", "remedy", "trap", "rocket") and item != "pot") \
+        can_use = (kind in ("weapon", "food", "tool", "bottle", "blanket", "wood", "remedy", "trap", "rocket") and item not in ("pot", "hammer")) \
             or kind in WEARABLE or (kind == "ammo" and not (in_quiver and item == p.nocked())) \
             or (kind == "bullet" and not in_quiver)
         text = {"weapon": "Wield" if held != g.player.weapon else "Put away",

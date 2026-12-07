@@ -212,8 +212,11 @@ number, and the two things in the belt pouch.
   It is swung like the axe (one slow downward blow). **Iron ore** shows as rusty red-brown lumps on
   the rocks round the old mine, and low in the walls at the back of the mine. It sits fast in the rock:
   strike a lump with the pick two to four times and it comes free into your pack (1 or 2 ore). It comes
-  again after a while. With 3 ore, 2 charcoal and a fire close by you cast a **cast iron bar**; a bar
-  forged at a fire gives 6 **bodkin arrowheads** (iron tips), for bodkin arrows. One pick is in the camp
+  again after a while. With 3 ore, 2 charcoal and a fire close by you cast a **cast iron bar**.
+- **The anvil** stands on an oak stump at the camp, two steps from the camp fire. With a **hammer** in
+  your pack (one is in the camp chest, Garrick sells it for 14), a bar is forged on it, hot from the
+  fire: into 6 **bodkin arrowheads** (iron tips, for bodkin arrows) or 4 lengths of **iron wire**. Press
+  `E` at the anvil to open the crafting list; the hammer is not used up. One pick is in the camp
   chest, and Garrick sells it for 24.
 - **More in the rocks**, all broken out with the pick the same way (each comes again after a while,
   the rarer ones after longer): *copper ore* (green and blue crusts) on the rocks near the old mine;
@@ -478,7 +481,8 @@ number, and the two things in the belt pouch.
   | Axe: a bound shaft | 2 leather (deer or goat hides), 2 ropes | the axe strikes 10 % harder and its edge wears down half as fast; the cord binding under the head and the leather grip show on the axe |
   | Blunt arrows | 1 firewood, 1 feather, 1 pine resin, 1 antler | 2 blunt arrows |
   | Cast iron bar | 3 iron ore, 2 charcoal, a burning fire close by | 1 cast iron bar: the ore smelted with the charcoal and cast in a sand mould |
-  | Bodkin arrowheads | 1 cast iron bar, a burning fire close by | 6 iron tips |
+  | Bodkin arrowheads | 1 cast iron bar, a hammer and the anvil at the camp, a burning fire close by | 6 iron tips |
+  | Iron wire | 1 cast iron bar, a hammer and the anvil at the camp, a burning fire close by | 4 wire |
   | Bodkin arrow | 1 iron tip (forged from a cast iron bar, or bought from Garrick), 1 firewood, 1 feather, 1 pine resin | 1 bodkin arrow: a narrow steel point that goes through armour (15 % harder, and armour takes only 30 % of what it takes from a plain arrow); a shot to a helmeted head pierces the helmet 3 times in 10, a headshot that kills. As sturdy as a plain arrow; blue and white rings under the feathers |
   | Rabbit stick | 1 firewood, and a burning fire close by to harden it | 1 rabbit stick (four throws) |
   | Rabbit stick bound with hide | 1 rabbit stick (a worn one is whole again), 1 hide | 1 bound rabbit stick (ten throws) |
@@ -892,6 +896,7 @@ rate* for what each brings).
 | `tools/models/armour.py` | builds the war gear in Blender: the plate armour (`models/plate_armour.glb`), mail and leather (`models/chain_jerkin.glb`), the heavy leather trousers (`models/heavy_trousers.glb`), the plated leather trousers (`models/plated_trousers.glb`: cuisses of three lames and knee caps), the iron helmet (`models/iron_helm.glb`: four plates on a brow band and ribs, rivets, a nasal guard), the leather armour (`models/plate_jerkin.glb`: boiled leather, laced and belted, a pauldron of three iron lames over each shoulder) and the greaved boots (`models/greave_boots.glb`: high leather boots with strapped iron shin guards): `python tools/models/armour.py` |
 | `tools/models/bycocket.py` | builds the ranger's bycocket (`models/bycocket.glb`: a hat of green felted wool with a ridged crown, the brim pointed in front, turned up and split at the back, a brown wool cord and a barred pheasant tail feather) in Blender: `python tools/models/bycocket.py`. The hat he wears is seen on his body in the shadows and the lake |
 | `tools/models/pick.py` | builds the pick (`models/pick.glb`: an ash haft with a leather grip and an iron head with a long point and a chisel, an iron collar and wedge), a lump of iron ore (`models/iron_ore.glb`) and a cast iron bar (`models/iron_bar.glb`) in Blender: `python tools/models/pick.py` |
+| `tools/models/smithy.py` | builds the smith's hammer (`models/hammer.glb`) and the anvil on its oak stump with an iron band (`models/anvil.glb`: horn, face, heel with hardy and pritchel holes, waist and feet) in Blender: `python tools/models/smithy.py` |
 | `tools/models/ores.py` | builds what the pick breaks out of the rocks besides iron in Blender: copper ore, tin ore, rock salt, gold and silver veins in quartz, five cut gems (ruby, sapphire, emerald, amethyst, topaz) and a crystal cluster of each colour on a piece of rock (`models/copper_ore.glb`, `tin_ore`, `rock_salt`, `vein_gold`, `vein_silver`, `gem_*`, `crystals_*`): `python tools/models/ores.py` |
 | `tools/models/launcher.py` | builds the rocket tube (`models/launcher.glb`: a bored wooden pipe with a leather strip wound round its middle and rawhide lashings at the ends) in Blender: `python tools/models/launcher.py` |
 | `tools/models/monocular.py` | builds the monocular (`models/monocular.glb`: a brass spyglass with an objective and an eyepiece lens, raised rings, a flared dew shade and a stitched leather wrap) in Blender: `python tools/models/monocular.py` |

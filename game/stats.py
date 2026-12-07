@@ -219,6 +219,9 @@ ITEMS = {
                           desc="A long brown pinion on a leather thong. Worn, your arrows find their mark "
                                "more often."),
     # ---- tools and supplies
+    "hammer": dict(name="Hammer", plural="Hammers", kind="tool", stack=1, value=14,
+                   desc="A smith's hammer: an ash handle and an iron head, a flat face and a peen. At the anvil by "
+                        "the camp fire it forges a cast iron bar into bodkin arrowheads or iron wire."),
     "whetstone": dict(name="Whetstone", plural="Whetstones", kind="tool", stack=1, value=8,
                       desc="A flat grey stone. Use it and the knife, the axe and the throwing spears are keen "
                            "again."),
@@ -299,7 +302,7 @@ ITEMS = {
     # ---- the bodkin
     "iron_tip": dict(name="Iron tip", plural="Iron tips", kind="stuff", stack=40, value=3,
                      desc="A slender, four-sided arrowhead of hardened steel on a socket: a bodkin point. Forged "
-                          "from a cast iron bar at a fire, or bought from Garrick."),
+                          "from a cast iron bar at the anvil, or bought from Garrick."),
     "iron_ore": dict(name="Iron ore", plural="Iron ore", kind="stuff", stack=20, value=3,
                      desc="Red-brown, rusty stone, heavy for its size, with dark specks that shine. It shows on the "
                           "rocks round the old mine; a pick breaks it out. Three lumps and charcoal cast an iron bar."),
@@ -324,7 +327,8 @@ ITEMS = {
                   desc="A cut stone, golden yellow."),
     "iron_bar": dict(name="Cast iron bar", plural="Cast iron bars", kind="stuff", stack=10, value=14,
                      desc="A grey ingot of iron, smelted from ore with charcoal in the fire and cast in a sand "
-                          "mould. Forged at a fire it gives bodkin arrowheads."),
+                          "mould. Forged with a hammer on the anvil at the camp, hot from the "
+                          "fire, it gives bodkin arrowheads or iron wire."),
     "bodkin": dict(name="Bodkin arrow", plural="Bodkin arrows", kind="ammo", stack=99, value=4,
                    desc="An arrow with a narrow steel point that goes through mail and plate where a broadhead "
                         "stops: it strikes harder at men in armour, and a shot at the head pierces a helmet "
@@ -1009,8 +1013,11 @@ RECIPES = dict(
     # iron: ore from the rocks smelted with charcoal and cast into a bar, the bar forged into bodkin points
     iron_bar=dict(name="Cast iron bar", needs=dict(iron_ore=3, charcoal=2, fire=1), gives=("iron_bar", 1),
                   where="craft", known=True),
-    iron_tip=dict(name="Bodkin arrowheads", needs=dict(iron_bar=1, fire=1), gives=("iron_tip", 6),
+    # (forged at the anvil by the camp fire, with a hammer: "anvil" and "hammer" are not used up)
+    iron_tip=dict(name="Bodkin arrowheads", needs=dict(iron_bar=1, fire=1, anvil=1, hammer=1), gives=("iron_tip", 6),
                   where="craft", known=True),
+    iron_wire=dict(name="Iron wire", needs=dict(iron_bar=1, fire=1, anvil=1, hammer=1), gives=("wire", 4),
+                   where="craft", known=True),
     # (Mira teaches these two when she is shown a blue moonshine)
     moon_draught=dict(name="Moonlight draught", needs=dict(moonshine=1, potion=1, water=1), gives=("moon_draught", 1),
                       where="pot", teacher="mira"),
@@ -1335,7 +1342,7 @@ TRADERS = dict(
                  stock=(("arrow", 40, 1), ("flare", 3, 6), ("roast_meat", 5, 5), ("armor", 1, 60), ("plate_jerkin", 1, 140),
                         ("iron_helm", 1, 70), ("greave_boots", 1, 60),
                         ("plate_armour", 1, 260), ("chain_jerkin", 1, 190), ("heavy_trousers", 1, 40),
-                        ("plated_trousers", 1, 95), ("launcher", 1, 120), ("pick", 1, 24), ("blanket", 1, 20),
+                        ("plated_trousers", 1, 95), ("launcher", 1, 120), ("pick", 1, 24), ("hammer", 1, 14), ("blanket", 1, 20),
                         ("pot", 1, 25), ("rod", 1, 15), ("potato", 10, 2), ("oat", 8, 2), ("carrot", 8, 2),
                         ("black_powder", 10, 5), ("bullet", 10, 3), ("whetstone", 1, 12), ("shield_buckler", 1, 35), ("shield_round", 1, 55),
                         ("shield_kite", 1, 85), ("boots", 1, 30), ("cloak", 1, 28), ("feather", 12, 1), ("wire", 6, 3),
@@ -1358,7 +1365,7 @@ CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1)
 # what lies in the ranger's own chest at the camp at the start
 CAMP_CHEST = (("bomb", 3), ("bodkin", 10), ("fire_arrow", 5), ("rocket", 5), ("firebomb", 5), ("shield_round", 1),
               ("crossbow", 1), ("bolt", 20), ("musket", 1), ("black_powder", 20), ("bullet", 20),
-              ("launcher", 1), ("pick", 1))
+              ("launcher", 1), ("pick", 1), ("hammer", 1))
 
 # ====================================================================== Mira's day
 # (hours of the day; the sun rises at 6 and sets at 20)
