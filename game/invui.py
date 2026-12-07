@@ -424,7 +424,7 @@ class InventoryScreen:
                 self._fill_quiver(i)
         elif kind == "bullet" and i < QUIVER0:
             self._fill_quiver(i)
-        elif kind == "weapon" or item in ("firestriker", "rod", "pipe"):
+        elif kind == "weapon" or item in ("firestriker", "rod", "pipe", "monocular"):
             w = HELD_AS.get(item, item)
             p.select("fist" if p.weapon == w else w)
         elif kind in ("food", "tool", "bottle", "blanket", "wood", "remedy", "trap"):

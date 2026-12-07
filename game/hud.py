@@ -10,7 +10,7 @@ from . import config as cfg
 from .icons import icon_look, icon_pose
 from .inventory import QUICK
 from .items import ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_name
-from .stats import SPEARS, STICKS, stick_left
+from .stats import MONOCULAR, SPEARS, STICKS, stick_left
 from .mathutil import clamp, damp
 from .sky import clock_text, time_name
 from .texgen import make_texture
@@ -27,7 +27,8 @@ HOT_SIZE = 0.098
 HOT_Y = 0.078
 HOT_GAP = 0.035             # between the three groups
 HOT_ITEM = {"knife": "knife", "axe": "axe", "bow": "bow", "flare": "flare", "striker": "firestriker", "rod": "rod",
-            "pipe": "pipe", "spear": "javelin", "bomb": "bomb", "musket": "musket"}
+            "pipe": "pipe", "spear": "javelin", "bomb": "bomb", "musket": "musket",
+            "monocular": "monocular"}
 
 
 def _disc_image(size=128):
@@ -239,6 +240,44 @@ class Hud:
         self.weapon_changed()
 
     # ------------------------------------------------------------------ visibility
+    def set_scope(self, w):
+        """The round view through the monocular: black round a circle, as strong as w (0 .. 1)."""
+        if getattr(self, "_scope", None) is None:
+            if w <= 0.0:
+                return
+            from panda3d.core import CardMaker, PNMImage, Texture
+            n = 256
+            img = PNMImage(n, n, 4)
+            for y in range(n):
+                for x in range(n):
+                    r = math.hypot((x + 0.5) / n * 2.0 - 1.0, (y + 0.5) / n * 2.0 - 1.0)
+                    a = min(1.0, max(0.0, (r - 0.80) / 0.14))
+                    img.setXelA(x, y, 0.0, 0.0, 0.0, a)
+            tex = Texture("scope")
+            tex.load(img)
+            root = self.game.aspect2d.attachNewNode("scope", -10)
+            cm = CardMaker("scope_round")
+            cm.setFrame(-1.0, 1.0, -1.0, 1.0)
+            card = root.attachNewNode(cm.generate())
+            card.setTexture(tex)
+            for x0, x1 in ((-6.0, -0.999), (0.999, 6.0)):
+                cm = CardMaker("scope_side")
+                cm.setFrame(x0, x1, -1.5, 1.5)
+                side = root.attachNewNode(cm.generate())
+                side.setColor(0.0, 0.0, 0.0, 1.0)
+            for z0, z1 in ((-1.5, -0.999), (0.999, 1.5)):
+                cm = CardMaker("scope_side")
+                cm.setFrame(-1.0, 1.0, z0, z1)
+                side = root.attachNewNode(cm.generate())
+                side.setColor(0.0, 0.0, 0.0, 1.0)
+            root.setTransparency(TransparencyAttrib.MAlpha)
+            self._scope = root
+        if w <= 0.001:
+            self._scope.hide()
+        else:
+            self._scope.show()
+            self._scope.setAlphaScale(w)
+
     def show(self, flag=True):
         if flag == self.visible:
             return
@@ -357,6 +396,9 @@ class Hud:
             word = p.edge_word(p.weapon)
             self.weapon_note.setText("" if word == "keen" else ("its edge is worn" if word == "worn" else "dull"))
             self.weapon_note["fg"] = RED if word == "dull" else PARCH_DIM
+        elif p.weapon == "monocular":
+            self.weapon_note.setText("left button: to the eye (%dx)" % MONOCULAR["zoom"])
+            self.weapon_note["fg"] = PARCH_DIM
         elif p.weapon == "musket":
             inv = p.inventory
             powder, balls = inv.count("blackpowder"), inv.count("bullet")

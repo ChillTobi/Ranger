@@ -9,7 +9,7 @@ from .collision import MAX_SLOPE, segment_capsule
 from .humanoid import Humanoid
 from .inventory import Inventory
 from .items import BOW_DRAW_BODY, BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
-from .stats import (MUSKET, SHIELDS, SHIELD_HANDS, BLUNT, BOMB, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
+from .stats import (MONOCULAR, MUSKET, SHIELDS, SHIELD_HANDS, BLUNT, BOMB, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
                     START_PACK, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
@@ -153,6 +153,8 @@ class Player:
         self.arrow_kind = "arrow"       # what goes on the string: "arrow" or "fire_arrow"
         self.musket_loaded = False      # the musket has powder and a ball in it
         self.musket_aim = 0.0           # 0 at the hip .. 1 at the shoulder, the eye on the sights
+        self.mono_want = False          # the monocular is wanted at the eye (the left button toggles it)
+        self.mono_up = 0.0              # 0 held low .. 1 at the eye
         self.arrow_lit = False          # a fire arrow on the string burns once the bow is drawn
         self.bow_ups = set()            # what was done to his bow: "backing", "string" (see BOW_UPGRADES)
         self.axe_ups = set()            # and to his axe: "shafting" (see AXE_UPGRADES)
@@ -771,6 +773,8 @@ class Player:
         sens = 0.085 * self.game.settings["mouse_sensitivity"]
         if self.draw > 0.3:
             sens *= 0.8
+        if self.mono_up > 0.0:              # through the glass the view turns as much more slowly as it is nearer
+            sens /= 1.0 + (MONOCULAR["zoom"] - 1.0) * self.mono_up
         self.look_dx = inp.look_dx
         self.look_dy = inp.look_dy
         self.yaw = (self.yaw - inp.look_dx * sens) % 360.0
@@ -1111,6 +1115,11 @@ class Player:
             self._musket(dt, inp, ready)
             return
         self.musket_aim = 0.0
+        if w == "monocular":
+            self._monocular(dt, inp, ready)
+            return
+        self.mono_want = False
+        self.mono_up = 0.0
         if w == "rod":
             self._rod(dt, inp, ready)
             return
@@ -1716,6 +1725,15 @@ class Player:
         game.sound.play("pickup", 0.7, pitch=0.7)
         game.message("You load the musket: powder down the barrel, the ball, the ramrod, powder in the pan.")
 
+    def _monocular(self, dt, inp, ready):
+        """The left button brings the monocular to the eye, and takes it down again."""
+        if not ready or self.sprinting:
+            self.mono_want = False
+        elif inp.lmb:
+            self.mono_want = not self.mono_want
+        step = dt / MONOCULAR["raise_time"]
+        self.mono_up = min(1.0, self.mono_up + step) if self.mono_want else max(0.0, self.mono_up - step)
+
     def _musket(self, dt, inp, ready):
         game = self.game
         M = MUSKET
@@ -2028,7 +2046,15 @@ class Player:
             fov_off = 5.0
         if self.weapon == "bow" and self.draw > 0.0:
             fov_off = -11.0 * smoothstep(0.1, 1.0, self.draw)
-        game.gfx.set_fov(offset=damp(game.gfx.fov_offset, fov_off, 9.0, dt))
+        up = smoothstep(0.55, 1.0, self.mono_up) if self.weapon == "monocular" else 0.0
+        if up > 0.0:
+            # through the glass: the angle of view `zoom` times narrower (the same on the vertical)
+            fov = game.gfx.fov
+            near = 2.0 * math.degrees(math.atan(math.tan(math.radians(fov) * 0.5) / MONOCULAR["zoom"]))
+            game.gfx.set_fov(offset=(near - fov) * up)
+        else:
+            game.gfx.set_fov(offset=damp(game.gfx.fov_offset, fov_off, 9.0, dt))
+        game.hud.set_scope(up)
         # the arms
         st = self.wstate
         t = 0.0
@@ -2075,6 +2101,7 @@ class Player:
         self.view.arrow_kind = self.nocked()
         self.view.shield = self.shield()
         self.view.musket_aim = self.musket_aim
+        self.view.mono_up = self.mono_up
         self.view.musket_load = clamp(self.wt / MUSKET["reload"], 0.0, 1.0) if (self.weapon == "musket" and self.wstate == "load") else -1.0
         self.view.arrow_lit = self.arrow_lit and self.weapon == "bow"
         if self.weapon == "pipe" and self.wstate == "slash":

@@ -56,6 +56,8 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Musket: bring it to the shoulder and aim | hold the right mouse button |
 | Musket: fire (loaded) or load it (empty) | left mouse button |
 | Musket: load it | `R` |
+| Monocular: take it in hand | `V` |
+| Monocular: to the eye (8x) and down again | left mouse button |
 | Use, pick up, talk, search, sleep | `E` |
 | Pack (inventory) | `I` |
 | Map | `M` |
@@ -203,6 +205,10 @@ number, and the two things in the belt pouch.
   less, down to 55 % of that at 150 m; it goes through armour (an orc's iron takes nothing off) and
   through any helmet, so a hit to the head is deadly. The bang is heard by people 70 m away and the
   beasts flee within 60 m. The kick throws the muzzle up.
+- **The monocular** (key `V`) is in your pack from the start: a brass spyglass with two lenses
+  and a leather wrap round its middle. A left click brings it to your eye (0.3 s): the view goes
+  round and dark at the edges, what is far off is seen 8 times nearer, and the mouse turns the view
+  8 times more slowly. Click again (or sprint, or put it away) to lower it.
 - **Black powder**: *charcoal* is left in the ashes when a fire burns down or is put out (one or
   two lumps) and lies at the two old fire places; *sulfur* grows in yellow crusts round the
   steaming vents of the hot rocks, south of the glacier trail beyond the top of the pass;
@@ -842,6 +848,7 @@ rate* for what each brings).
 | `tools/models/animals.py`, `tools/models/kit.py` | build the wolf, fox, bear, doe, stag, goat, squirrel, boar, sow and the farm's two horses (`models/*.glb`) in Blender on the game's own joints: `pip install bpy`, then `python tools/models/animals.py [names]` (add `--preview DIR` for pictures) |
 | `tools/models/rabbit.py` | builds the rabbit (`models/rabbit.glb`) in Blender: `python tools/models/rabbit.py` (add `--preview DIR` for pictures of it) |
 | `tools/models/knife.py` | builds the hunting knife (`models/knife.glb`) in Blender: a plain working knife without a guard, one edge, a dark patina on the steel and a bright honed edge, wooden scales with brass pins: `python tools/models/knife.py` |
+| `tools/models/monocular.py` | builds the monocular (`models/monocular.glb`: a brass spyglass with an objective and an eyepiece lens, raised rings, a flared dew shade and a stitched leather wrap) in Blender: `python tools/models/monocular.py` |
 | `tools/models/musket.py` | builds the musket (`models/musket.glb`: a flintlock with a walnut stock, iron barrel and bands, brass trigger guard, butt plate and ramrod pipes), the powder horn (`models/powder_horn.glb`) and a heap of lead bullets (`models/bullets.glb`) in Blender: `python tools/models/musket.py` |
 | `tools/models/shield.py` | builds the three shields (`models/shield_buckler.glb`, `shield_round.glb`, `shield_kite.glb`) in Blender: oak planks with an iron rim; the buckler with an iron boss and four iron plates, the round shield with a boss and two riveted bands, the kite shield with an iron cross and iron corners, leather straps behind: `python tools/models/shield.py` |
 | `tools/models/axe.py` | builds the woodsman's axe (`models/axe_ranger.glb`) in Blender: a slim head with a modest beard and a bright edge on an ash haft with a leather grip: `python tools/models/axe.py` |

@@ -300,6 +300,10 @@ ITEMS = {
                        cures=("bleeding",), buff=("clot", 0.0, 300.0),
                        desc="Acorns boiled until the water is black. It closes a bleeding wound, and for a "
                             "while no blow opens a new one."),
+    "monocular": dict(name="Monocular", plural="Monoculars", kind="tool", stack=1, value=40,
+                      desc="A brass spyglass with two lenses, a leather wrap round its middle. Take it in your hand "
+                           "and click: it goes to your eye and brings what is far off eight times nearer. Click "
+                           "again to lower it."),
     "pipe": dict(name="Pipe", plural="Pipes", kind="tool", stack=1, value=6,
                  desc="A short briar pipe, and a pouch of leaf that never seems to empty. A quiet smoke here "
                       "and there does a man good."),
@@ -505,6 +509,11 @@ WEAPONS = {
     # flint and steel: the "blow" is the strike that throws the sparks
     "striker": dict(reach=0.0, block=1.0, slash=dict(dur=0.40, hit=0.48, dmg=0.0, stam=0.0, arc=0.0)),
 }
+# ====================================================================== the monocular
+# the left button brings it to the eye (in `raise_time` seconds) and takes it down again; at the eye what is
+# seen is `zoom` times as large, and the mouse turns the view that much more slowly
+MONOCULAR = dict(zoom=8.0, raise_time=0.30)
+
 # ====================================================================== the musket
 # Right button held: it comes to the shoulder (in `aim` seconds) and the shot goes where the sights are
 # (`spread` degrees aimed; from the hip `hip_spread`). The left button fires it if it is loaded; if it
@@ -1126,7 +1135,7 @@ WATER = dict(
 )
 
 # ====================================================================== what the ranger sets out with
-START_PACK = (("knife", 1), ("axe", 1), ("bow", 1), ("arrow", 14), ("apple", 2), ("bread", 1), ("bottle", 1),
+START_PACK = (("knife", 1), ("axe", 1), ("bow", 1), ("monocular", 1), ("arrow", 14), ("apple", 2), ("bread", 1), ("bottle", 1),
               ("firestriker", 1), ("flare", 1), ("pipe", 1))
 
 # items that were renamed: a saved game that still knows them by the old name gets the new one
