@@ -11,7 +11,7 @@ from panda3d.core import (BitMask32, ColorBlendAttrib, NodePath, TransparencyAtt
                           LMatrix3f, LMatrix4f, LPoint3f, LQuaternionf, LVecBase3f, LVector3f,
                           OmniBoundingVolume, composeMatrix)
 
-from .items import ARROW_LENGTH, BOMB_FUSE, FIREBOMB_RAG, BOW_NOCK_Z, BowModel, CrossbowModel, ROD_LENGTH, bow_nock_y, make_item
+from .items import ARROW_LENGTH, BOMB_FUSE, LAUNCHER_AXIS_Z, LAUNCHER_MUZZLE, ROCKET_FUSE, FIREBOMB_RAG, BOW_NOCK_Z, BowModel, CrossbowModel, ROD_LENGTH, bow_nock_y, make_item
 from . import config as cfg
 from .mathutil import clamp, damp, ease_in, ease_in_out, ease_out, mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_translate, smoothstep
 from .meshgen import Mesh, card, ellipsoid, flame_cards, tube
@@ -500,6 +500,7 @@ POSES["stick"]["aim"] = POSES["axe"]["slash_a"]
 POSES["stick"]["idle"] = POSES["knife"]["idle"]       # (carried forward, not raised like the axe)
 POSES["stick"]["sprint"] = POSES["knife"]["sprint"]
 POSES["musket"] = dict(POSES["knife"])                 # (the hands go where the musket is: see MUSKET_VIEW)
+POSES["launcher"] = dict(POSES["knife"])               # (the right hand goes where the tube is: see LAUNCH_VIEW)
 POSES["monocular"] = dict(POSES["knife"])              # (the hand goes where the monocular is: see MONO_VIEW)
 # the bomb: carried in the hand like the rabbit stick and thrown the same way
 POSES["bomb"] = dict(POSES["stick"])
@@ -600,6 +601,12 @@ MUSKET_HANDS = dict(right=(0.0, -0.025, -0.020), left=(0.0, 0.40, -0.005), load_
 # at the eye (its eyepiece just before it). The hand holds it round the wrap, a little behind and below.
 MONO_VIEW = dict(low=((0.13, 0.36, -0.14), (-16.0, 10.0, 0.0)), eye=((0.0, 0.12, 0.0), (0.0, 0.0, 0.0)))
 MONO_HAND = (0.0, -0.012, -0.030)
+# the rocket tube in the arms' space, its grip and its turn (h, p, r): carried low at the right, the muzzle a
+# little down, and up on the right shoulder, the eye looking past it. One hand only, the right, on the grip.
+LAUNCH_VIEW = dict(low=((0.21, 0.30, -0.27), (6.0, -4.0, -8.0)), aim=((0.085, 0.38, -0.137), (-1.5, 0.6, 0.0)))
+LAUNCH_HAND = (0.0, 0.0, -0.012)
+# the rocket in the tube: its stick inside, the fuse just out of the muzzle, the head before it
+LAUNCH_ROCKET_Y = LAUNCHER_MUZZLE - ROCKET_FUSE[2] + 0.03
 
 
 class ViewModel:
@@ -622,6 +629,12 @@ class ViewModel:
         self.shields = {k: make_item(gfx, k, self.root) for k in SHIELDS_SEEN}
         self.musket = make_item(gfx, "musket", self.root)
         self.mono = make_item(gfx, "monocular", self.root)
+        self.launcher = make_item(gfx, "launcher", self.root)
+        self.launch_rocket = make_item(gfx, "rocket", self.launcher)
+        self.launch_rocket.setPosHpr(0.0, LAUNCH_ROCKET_Y, LAUNCHER_AXIS_Z, 0.0, -90.0, 0.0)
+        self.launch_aim = 0.0               # 0 carried .. 1 at the shoulder (set by the player)
+        self.launch_lit = False             # the fuse of the rocket in it burns
+        self.launch_loaded = False          # a rocket sits in it
         self.mono_up = 0.0                  # 0 held low .. 1 at the eye
         self.musket_aim = 0.0               # 0 at the hip .. 1 at the shoulder
         self.musket_load = -1.0             # how far the loading is (0 .. 1), -1 when he does not load
@@ -742,7 +755,25 @@ class ViewModel:
             n.setDepthWrite(False)
             n.setBin("fixed", 21)
         self.rag_at.hide()
-        for n in list(self.models.values()) + list(self.shields.values()) + [self.bow.node, self.musket, self.mono]:
+        # the fuse of the rocket in the tube: the same small flame as the bomb's
+        self.lfuse_at = self.launch_rocket.attachNewNode("lfuse_at")
+        self.lfuse_at.setPos(*ROCKET_FUSE)
+        self.lfuse_flame = self.lfuse_at.attachNewNode(fl.to_node("lfuse_flame"))
+        self.lfuse_flame.setShader(gfx.shaders.get("flame"))
+        glow = card(0.06, 0.06, (1.0, 0.62, 0.20, 0.55), pivot_bottom=False)
+        self.lfuse_glow = self.lfuse_at.attachNewNode(glow.to_node("lfuse_glow"))
+        self.lfuse_glow.setShader(gfx.shaders.get("sprite_glow"))
+        self.lfuse_glow.setTexture(gfx.tex.dot, 1)
+        for n in (self.lfuse_flame, self.lfuse_glow):
+            n.setTwoSided(True)
+            n.setTransparency(TransparencyAttrib.MAlpha)
+            n.setAttrib(ColorBlendAttrib.make(ColorBlendAttrib.MAdd, ColorBlendAttrib.OIncomingAlpha,
+                                              ColorBlendAttrib.OOne))
+            n.setDepthWrite(False)
+            n.setBin("fixed", 21)
+        self.lfuse_at.hide()
+        for n in (list(self.models.values()) + list(self.shields.values()) +
+                  [self.bow.node, self.musket, self.mono, self.launcher]):
             n.node().setBounds(OmniBoundingVolume())
             n.node().setFinal(True)
             n.hide()
@@ -786,6 +817,10 @@ class ViewModel:
             self.musket.show()
         else:
             self.musket.hide()
+        if weapon == "launcher":
+            self.launcher.show()
+        else:
+            self.launcher.hide()
         if weapon == "monocular":
             self.mono.show()
         else:
@@ -968,6 +1003,31 @@ class ViewModel:
             pos = LVector3f(*[x0 + (x1 - x0) * a for x0, x1 in zip(p0, p1)]) + off * (1.0 - a)
             self.mono.setPosHpr(pos, LVector3f(*[x0 + (x1 - x0) * a for x0, x1 in zip(h0, h1)]))
             pr.pos = LVector3f(self.root.getRelativePoint(self.mono, LPoint3f(*MONO_HAND)))
+        # ---- the rocket tube: placed first, the right hand on its grip, the left hand at rest
+        if wpn == "launcher":
+            a = ease_in_out(clamp(self.launch_aim, 0.0, 1.0))
+            (p0, h0), (p1, h1) = LAUNCH_VIEW["low"], LAUNCH_VIEW["aim"]
+            pos = LVector3f(*[x0 + (x1 - x0) * a for x0, x1 in zip(p0, p1)]) + off * (1.0 - 0.7 * a)
+            hpr = [x0 + (x1 - x0) * a for x0, x1 in zip(h0, h1)]
+            hpr[1] += self.kick * 12.0                      # (the tube jumps at the shot)
+            if self.launch_lit:                             # (and trembles a little while the fuse spits)
+                hpr[0] += 0.25 * math.sin(self.time * 31.0)
+                hpr[1] += 0.25 * math.sin(self.time * 27.0 + 1.0)
+            self.launcher.setPosHpr(pos, LVector3f(*hpr))
+            pr.pos = LVector3f(self.root.getRelativePoint(self.launcher, LPoint3f(*LAUNCH_HAND)))
+            if self.launch_loaded:
+                self.launch_rocket.show()
+            else:
+                self.launch_rocket.hide()
+            if self.launch_lit and self.launch_loaded:
+                self.lfuse_at.show()
+                self.face_flame(self.lfuse_flame, dt, 2.5)
+                spit = 0.8 + 0.5 * abs(math.sin(self.time * 37.0) * math.sin(self.time * 23.0 + 1.0))
+                self.lfuse_flame.setScale(self.lfuse_flame.getScale() * spit)
+                self.lfuse_glow.setHpr(NodePath(), self.gfx.vm_root.getH(), self.gfx.vm_root.getP(), 0.0)
+                self.lfuse_glow.setScale(0.8 + 0.4 * spit)
+            else:
+                self.lfuse_at.hide()
         hide = wpn == "monocular" and self.mono_up > 0.85
         if hide or not self.visible:
             self.root.hide()

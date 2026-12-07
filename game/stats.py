@@ -346,6 +346,12 @@ ITEMS = {
                           "light the rag, let go to throw: it shatters where it strikes and the oil burns there "
                           "for eight seconds; on a wall it runs down burning. Whoever it strikes is set alight."),
     # ---- fireworks (the user's wish, 2026-12-06)
+    "launcher": dict(name="Rocket tube", plural="Rocket tubes", kind="weapon", stack=1, value=120,
+                     desc="An iron tube with a wooden grip and a butt to rest on the shoulder. A fireworks rocket "
+                          "from your pack is slid into it, its head out of the muzzle. The right mouse button lights "
+                          "the fuse and brings the tube up to aim; three seconds later the rocket goes, whether you "
+                          "aim or not. The left button pinches the fuse out. It flies far and bursts where it strikes, "
+                          "but where it goes is a matter of luck."),
     "black_powder": dict(name="Black powder", plural="Black powder", kind="stuff", stack=20, value=5,
                          desc="Charcoal, sulfur and saltpetre, ground fine and mixed: a grey-black powder that "
                               "smells of rotten eggs. A measure of it loads the musket; three make a "
@@ -482,6 +488,16 @@ ROCKET = dict(sink=0.12, tilt=5.0, fuse=2.5, burn=1.1, thrust=42.0, wobble=2.0, 
               stars=150, star_speed=18.0, star_drag=1.3, star_grav=2.5, star_life=(1.8, 2.6), crackle=1.25,
               radius=6.0, damage=40.0, edge=0.25, strike=25.0,
               light=4.0, light_radius=200.0, light_fade=0.7, fear=90.0, noise=140.0)
+
+
+# The rocket tube (the user's wish, 2026-12-07): a fireworks rocket from the pack goes in; the right button
+# lights its fuse and raises the tube to the shoulder (`aim` seconds); after `fuse` seconds it goes (aimed or
+# not: only the left button puts the fuse out). It leaves the tube at `speed` and burns on as a rocket does
+# (ROCKET), but it is far from true: `spread` degrees aimed, `hip_spread` from the hip, and it wobbles on its
+# way (`wobble`, against a standing rocket's ROCKET["wobble"]); it bursts where it strikes, or after `burst`
+# seconds of flight.
+LAUNCHER = dict(fuse=3.0, aim=0.45, speed=24.0, spread=5.0, hip_spread=12.0, wobble=7.0, burst=(3.0, 3.6),
+                recoil=3.0, noise=60.0)
 
 
 # The throwing spear, thrown: the right button held draws the arm back (`aim_time` to the steadiest aim);
@@ -1251,7 +1267,7 @@ TRADERS = dict(
                  stock=(("arrow", 40, 1), ("flare", 3, 6), ("roast_meat", 5, 5), ("armor", 1, 60), ("plate_jerkin", 1, 140),
                         ("iron_helm", 1, 70), ("greave_boots", 1, 60),
                         ("plate_armour", 1, 260), ("chain_jerkin", 1, 190), ("heavy_trousers", 1, 40),
-                        ("plated_trousers", 1, 95), ("blanket", 1, 20),
+                        ("plated_trousers", 1, 95), ("launcher", 1, 120), ("blanket", 1, 20),
                         ("pot", 1, 25), ("rod", 1, 15), ("potato", 10, 2), ("oat", 8, 2), ("carrot", 8, 2),
                         ("black_powder", 10, 5), ("bullet", 10, 3), ("whetstone", 1, 12), ("shield_buckler", 1, 35), ("shield_round", 1, 55),
                         ("shield_kite", 1, 85), ("boots", 1, 30), ("cloak", 1, 28), ("feather", 12, 1), ("wire", 6, 3),
@@ -1273,7 +1289,8 @@ CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1)
          ("ale_bottle", 2), ("oil", 2))
 # what lies in the ranger's own chest at the camp at the start
 CAMP_CHEST = (("bomb", 3), ("bodkin", 10), ("fire_arrow", 5), ("rocket", 5), ("firebomb", 5), ("shield_round", 1),
-              ("crossbow", 1), ("bolt", 20), ("musket", 1), ("black_powder", 20), ("bullet", 20))
+              ("crossbow", 1), ("bolt", 20), ("musket", 1), ("black_powder", 20), ("bullet", 20),
+              ("launcher", 1))
 
 # ====================================================================== Mira's day
 # (hours of the day; the sun rises at 6 and sets at 20)

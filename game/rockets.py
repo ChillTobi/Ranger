@@ -43,6 +43,7 @@ class Rocket:
         self.burst_at = 0.0
         self.p = None                   # in flight: the foot of the stick, and its pace
         self.v = None
+        self.wobble = ROCKET["wobble"]  # (one shot from the rocket tube wobbles more)
         self.root = game.rockets.root.attachNewNode("rocket")
         s = ROCKET["sink"]
         self.root.setPos(x - axis[0] * s, y - axis[1] * s, z - axis[2] * s)
@@ -121,7 +122,7 @@ class Rocket:
         a = [0.0, 0.0, -GRAVITY]
         if burning:
             th = ROCKET["thrust"]
-            w = ROCKET["wobble"]
+            w = self.wobble
             a = [a[0] + d[0] * th + rng.gauss(0.0, w), a[1] + d[1] * th + rng.gauss(0.0, w), a[2] + d[2] * th]
         drag = 1.0 - ROCKET["drag"] * dt
         for i in range(3):
@@ -186,7 +187,7 @@ class Rocket:
                     game.on_player_hit(c, killed, None)
                 return True
         p = game.player
-        if p.alive and math.hypot(p.x - x, p.y - y) < 0.45 and p.z - 0.1 < z < p.z + 1.85:
+        if p.alive and self.owner is not p and math.hypot(p.x - x, p.y - y) < 0.45 and p.z - 0.1 < z < p.z + 1.85:
             p.take_hit(ROCKET["strike"], None, kind="blast")
             return True
         return False
@@ -295,6 +296,22 @@ class Rockets:
                          % game.key_label("use"))
         p.pack_changed()
         return True
+
+    def fire(self, foot, axis, speed, owner, wobble, burst):
+        """A rocket shot from the rocket tube: already flying from `foot` (the foot of its stick) along `axis`."""
+        game = self.game
+        r = Rocket(game, foot[0], foot[1], foot[2], axis)
+        r.state = "flying"
+        r.t = 0.0
+        r.owner = owner
+        r.colour = game.rng.choice(tuple(COLOURS))
+        r.burst_at = game.rng.uniform(*burst)
+        r.wobble = wobble
+        r.p = list(foot)
+        r.v = [axis[0] * speed, axis[1] * speed, axis[2] * speed]
+        r.root.setPos(*foot)
+        self.all.append(r)
+        return r
 
     # ------------------------------------------------------------------ the burst
     def burst(self, pos, colour, owner):

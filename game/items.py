@@ -17,12 +17,13 @@ from .skeleton import Skeleton
 from .stats import ITEMS, STICKS, stick_left
 
 WEAPON_ORDER = ("fist", "knife", "axe", "bow", "crossbow", "flare", "striker", "rod", "pipe", "stick", "spear", "bomb",
-                "firebomb", "musket", "monocular")
+                "firebomb", "musket", "monocular", "launcher")
 WEAPON_NAMES = {"fist": "Fists", "knife": "Hunting knife", "axe": "Woodsman's axe", "bow": "Yew longbow",
                 "crossbow": "Crossbow",
                 "flare": "Flare", "striker": "Flint and steel", "rod": "Fishing rod", "pipe": "Pipe",
                 "stick": "Rabbit stick", "spear": "Throwing spear", "bomb": "Bomb",
-                "firebomb": "Incendiary bomb", "musket": "Musket", "monocular": "Monocular"}
+                "firebomb": "Incendiary bomb", "musket": "Musket", "monocular": "Monocular",
+                "launcher": "Rocket tube"}
 # what lies in the pack for each thing that can be taken in the hands (where the names differ)
 HELD_AS = {"flare": "flare", "burnt_stick": "flare", "firestriker": "striker", "rod": "rod", "pipe": "pipe",
            "javelin": "spear", "javelin_worn": "spear", "javelin_dull": "spear", "bomb": "bomb", "firebomb": "firebomb",
@@ -1801,6 +1802,8 @@ def _bottle(name, r, h, colour):
     """A bottle, a flask, a mug: from its model file (tools/models/bottles.py), else a plain stand-in."""
     return _from_file(name, lambda: ellipsoid(r, r, h * 0.5, 12, 8, colour, (0.0, 0.0, h * 0.5)))
 ROCKET_NOZZLE = (0.0, 0.0, 0.50)
+LAUNCHER_AXIS_Z = 0.042         # the rocket tube's axis above its grip (tools/models/launcher.py)
+LAUNCHER_MUZZLE = 0.478         # and its muzzle, ahead of the grip
 
 
 def build_black_powder():
@@ -1884,6 +1887,7 @@ BUILDERS = {
     "iron_helm": lambda: build_from_file("iron_helm", 0.11, (0.46, 0.47, 0.50, 1.0)),
     "plate_jerkin": lambda: build_from_file("plate_jerkin", 0.16, (0.30, 0.19, 0.11, 1.0)),
     "greave_boots": lambda: build_from_file("greave_boots", 0.08, (0.30, 0.19, 0.11, 1.0)),
+    "launcher": lambda: build_from_file("launcher", 0.04, (0.36, 0.37, 0.40, 1.0)),
     "plate_armour": lambda: build_from_file("plate_armour", 0.17, (0.46, 0.47, 0.50, 1.0)),
     "chain_jerkin": lambda: build_from_file("chain_jerkin", 0.16, (0.44, 0.45, 0.48, 1.0)),
     "heavy_trousers": lambda: build_from_file("heavy_trousers", 0.12, (0.19, 0.12, 0.07, 1.0)),
@@ -1951,7 +1955,7 @@ GROUND_POSE = {
     "nail_boots": ((20, 0, 0), 0.006), "letter": ((35, 0, 0), 0.0),
     "blunt_arrow": ((15, 0, 0), 0.012), "fur_hat": ((0, 0, 0), 0.0), "bycocket": ((0, 0, 0), 0.0), "iron_helm": ((0, 0, 0), 0.0),
     "plate_jerkin": ((0, 0, 0), 0.0), "greave_boots": ((20, 0, 0), 0.006),
-    "plate_armour": ((0, 0, 0), 0.0), "chain_jerkin": ((0, 0, 0), 0.0),
+    "plate_armour": ((0, 0, 0), 0.0), "chain_jerkin": ((0, 0, 0), 0.0), "launcher": ((20, 0, 0), 0.045),
     "heavy_trousers": ((20, -90, 0), 0.075), "plated_trousers": ((20, -90, 0), 0.085),
     "watcher_cloak": ((15, 0, 0), 0.0), "eagle_feather": ((40, 0, 0), 0.0), "herb_bag": ((0, 0, 0), 0.0),
     "resin": ((0, 0, 0), 0.0), "feather": ((40, 0, 0), 0.0), "wire": ((0, 0, 0), 0.0),
@@ -2008,6 +2012,7 @@ ICON_POSE = {
     "blunt_arrow": ((-90, 0, 0), -42, 0.92), "fur_hat": ((0, 18, 0), 0, 0.84), "bycocket": ((-30, 18, 0), 0, 0.90), "iron_helm": ((-20, 18, 0), 0, 0.84),
     "plate_jerkin": ((180, 4, 0), 0, 0.84), "greave_boots": ((-150, 6, 0), 0, 0.82),
     "plate_armour": ((180, 4, 0), 0, 0.84), "chain_jerkin": ((180, 4, 0), 0, 0.84),
+    "launcher": ((90, 0, 0), -30, 0.96),
     "heavy_trousers": ((180, 4, 0), 0, 0.90), "plated_trousers": ((180, 4, 0), 0, 0.90),
     "watcher_cloak": ((0, 44, 0), 0, 0.88), "eagle_feather": ((0, 86, 0), -38, 0.92), "herb_bag": ((0, 12, 0), 0, 0.80),
     "resin": ((0, 40, 0), 0, 0.62), "feather": ((0, 86, 0), -40, 0.92), "wire": ((0, 50, 0), 0, 0.74),

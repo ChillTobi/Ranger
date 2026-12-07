@@ -9,7 +9,7 @@ from .collision import MAX_SLOPE, segment_capsule
 from .humanoid import HEAD as HEAD_JOINT, Humanoid
 from .inventory import Inventory
 from .items import BOW_DRAW_BODY, BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
-from .stats import (MONOCULAR, MUSKET, SHIELDS, SHIELD_HANDS, BLUNT, BOMB, CROSSBOW, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
+from .stats import (LAUNCHER, MONOCULAR, MUSKET, ROCKET, SHIELDS, SHIELD_HANDS, BLUNT, BOMB, CROSSBOW, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
                     START_PACK, START_WORN, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
@@ -159,6 +159,8 @@ class Player:
         self.arrow_kind = "arrow"       # what goes on the string: "arrow" or "fire_arrow"
         self.musket_loaded = False      # the musket has powder and a ball in it
         self.musket_aim = 0.0           # 0 at the hip .. 1 at the shoulder, the eye on the sights
+        self.launch_fuse = -1.0         # the rocket tube: how long its fuse has burnt (-1: not lit)
+        self.launch_aim = 0.0           # 0 carried .. 1 at the shoulder
         self.mono_want = False          # the monocular is wanted at the eye (the left button toggles it)
         self.mono_up = 0.0              # 0 held low .. 1 at the eye
         self.arrow_lit = False          # a fire arrow on the string burns once the bow is drawn
@@ -885,6 +887,8 @@ class Player:
             top *= MUSKET["reload_walk"]                                 # (loading a musket on the move)
         elif self.weapon == "musket" and self.musket_aim > 0.05:
             top *= 0.6
+        elif self.weapon == "launcher" and self.launch_aim > 0.05:
+            top *= 0.7
         if not self.swimming and 0.25 < depth:
             top *= 1.0 - 0.45 * clamp(depth / SWIM_DEPTH, 0.0, 1.0)      # wading
         if "dazed" in self.buffs:
@@ -1142,6 +1146,12 @@ class Player:
         if self.swimming and st != "idle":
             self.wstate = st = "idle"
             self.draw = 0.0
+        if w != "launcher" and self.launch_fuse >= 0.0:
+            self._launch_out("You put the rocket tube away and pinch out the fuse.")
+        if w == "launcher":
+            self._launcher(dt, inp, ready)
+            return
+        self.launch_aim = 0.0
         if w == "bow":
             self._bow(dt, inp, ready)
             return
@@ -1764,6 +1774,77 @@ class Player:
         game.sound.play("pickup", 0.7, pitch=0.7)
         game.message("You load the musket: powder down the barrel, the ball, the ramrod, powder in the pan.")
 
+    # ------------------------------------------------------------------ the rocket tube
+    def _launcher(self, dt, inp, ready):
+        """The right button lights the fuse of the rocket in the tube and raises it to aim; after LAUNCHER["fuse"]
+        seconds the rocket goes, aimed or not. Only the left button puts the fuse out."""
+        game = self.game
+        L = LAUNCHER
+        if self.launch_fuse >= 0.0:
+            self.launch_fuse += dt
+            if self.swimming:
+                self._launch_out("The water puts out the fuse.")
+            elif inp.lmb:
+                self._launch_out("You pinch out the fuse.")
+            elif self.launch_fuse >= L["fuse"]:
+                self._fire_rocket()
+        want = inp.rmb_held and ready and not self.sprinting
+        self.launch_aim = approach(self.launch_aim, 1.0 if want else 0.0, dt / (L["aim"] if want else 0.25))
+        if inp.rmb and ready and self.launch_fuse < 0.0 and self.loose_t <= 0.0 and not self.sprinting:
+            if not self.inventory.has("rocket"):
+                game.message("You have no fireworks rocket for the tube.")
+                return
+            self.launch_fuse = 0.0
+            game.sound.play("rocket_fuse", 1.0)
+            if not game.flags.get("launcher_lit"):
+                game.flags["launcher_lit"] = True
+                game.message("The fuse hisses: in three seconds the rocket goes. The left button pinches it out.")
+            game.hud.weapon_changed()
+
+    def _launch_out(self, text):
+        self.launch_fuse = -1.0
+        self.game.sound.play("sizzle", 0.4)
+        self.game.message(text)
+        self.game.hud.weapon_changed()
+
+    def _fire_rocket(self):
+        game = self.game
+        L = LAUNCHER
+        self.launch_fuse = -1.0
+        if not self.inventory.has("rocket"):
+            game.hud.weapon_changed()
+            return
+        self.inventory.remove("rocket", 1)
+        k = self.launch_aim
+        ex, ey, ez = self.eye_pos()
+        fx, fy, fz = self.forward()
+        hx, hy = heading_vec(self.yaw)
+        rx, ry = hy, -hx
+        # far from true: a wide cone, wider from the hip and on the move
+        spread = math.radians(L["spread"] + (L["hip_spread"] - L["spread"]) * (1.0 - k) + min(self.speed, 7.0) * 0.4)
+        a = self.rng.uniform(0.0, math.tau)
+        r = spread * math.sqrt(self.rng.random())
+        dx, dy, dz = fx + rx * math.cos(a) * r, fy + ry * math.cos(a) * r, fz + math.sin(a) * r
+        n = math.sqrt(dx * dx + dy * dy + dz * dz)
+        d = (dx / n, dy / n, dz / n)
+        side, drop = 0.10 + 0.12 * (1.0 - k), 0.06 + 0.18 * (1.0 - k)
+        mx, my, mz = ex + fx * 0.75 + rx * side, ey + fy * 0.75 + ry * side, ez + fz * 0.75 - drop
+        foot = (mx - d[0] * 0.5, my - d[1] * 0.5, mz - d[2] * 0.5)
+        game.rockets.fire(foot, d, L["speed"], self, L["wobble"], L["burst"])
+        # the blast out of the back of the tube, the hiss, a shove against the shoulder
+        bx, by, bz = ex - fx * 0.5 + rx * side, ey - fy * 0.5 + ry * side, ez - fz * 0.5 - drop
+        game.effects.burst("spark", (bx, by, bz), (-fx, -fy, -fz), 1.4)
+        for i in range(3):
+            game.effects.burst("puff", (bx - fx * 0.3 * i, by - fy * 0.3 * i, bz), (-fx, -fy, 0.3), 1.4)
+        game.effects.burst("spark", (mx, my, mz), (fx, fy, fz), 0.8)
+        game.sound.play("rocket_launch", 1.0)
+        self.view.punch(1.0)
+        self.shake = max(self.shake, 0.25)
+        self.pitch = min(89.0, self.pitch + L["recoil"] * (0.6 + 0.4 * self.rng.random()))
+        self.loose_t = 0.6
+        game.creatures.hear_noise(self.x, self.y, self.z, L["noise"])
+        game.hud.weapon_changed()
+
     def _monocular(self, dt, inp, ready):
         """The left button brings the monocular to the eye, and takes it down again."""
         if not ready or self.sprinting:
@@ -2245,6 +2326,9 @@ class Player:
         self.view.arrow_kind = self.nocked()
         self.view.shield = self.shield()
         self.view.musket_aim = self.musket_aim
+        self.view.launch_aim = self.launch_aim
+        self.view.launch_lit = self.launch_fuse >= 0.0
+        self.view.launch_loaded = self.weapon == "launcher" and self.inventory.has("rocket")
         self.view.mono_up = self.mono_up
         self.view.musket_load = clamp(self.wt / MUSKET["reload"], 0.0, 1.0) if (self.weapon == "musket" and self.wstate == "load") else -1.0
         self.view.arrow_lit = self.arrow_lit and self.weapon == "bow"
