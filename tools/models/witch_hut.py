@@ -650,12 +650,29 @@ def wall_shelf():
     obs.append(lathe("jar", [(0.0, 0.0), (0.055, 0.0), (0.06, 0.12), (0.04, 0.15), (0.045, 0.17), (0.0, 0.17)], (xs - 0.13, -0.42, 1.25),
                      mono((0.24, 0.30, 0.22), 0.15, 40.0), 12))
     obs.append(lathe("lid", [(0.0, 0.0), (0.05, 0.0), (0.05, 0.02), (0.0, 0.03)], (xs - 0.13, -0.42, 1.42), mono((0.40, 0.30, 0.20), 0.1), 12))
-    for i, (y, c, h) in enumerate(((-0.45, (0.36, 0.18, 0.20), 0.16), (-0.28, (0.62, 0.52, 0.36), 0.12), (0.30, (0.20, 0.22, 0.40), 0.10))):
+    for i, (y, c, h) in enumerate(((-0.56, (0.36, 0.18, 0.20), 0.16), (-0.44, (0.62, 0.52, 0.36), 0.12), (0.56, (0.20, 0.22, 0.40), 0.10))):
         obs.append(lathe("pot", [(0.0, 0.0), (0.045, 0.0), (0.05, h * 0.7), (0.025, h * 0.85), (0.02, h), (0.0, h)], (xs - 0.13, y, 1.65),
                          mono(c, 0.15, 40.0, i), 12))
-    obs.append(box("blackbook", xs - 0.24, xs - 0.05, -0.08, 0.10, 1.65, 1.69, mono((0.08, 0.07, 0.08), 0.1)))
-    obs.append(box("blackbook2", xs - 0.22, xs - 0.07, -0.06, 0.08, 1.69, 1.72, mono((0.30, 0.10, 0.10), 0.1)))
-    obs.append(lathe("stub", [(0.0, 0.0), (0.025, 0.0), (0.025, 0.06), (0.0, 0.065)], (xs - 0.16, 0.12, 1.72), mono((0.86, 0.80, 0.62), 0.05), 10))
+    # a row of old books on the upper shelf, the last leaning on the others; a black one lying on the lower
+    rnd = random.Random(41)
+    y = -0.36
+    while y < 0.22:
+        th = rnd.uniform(0.03, 0.06)
+        h = rnd.uniform(0.17, 0.26)
+        dp = rnd.uniform(0.15, 0.21)
+        c = rnd.choice(BOOKS)
+        obs.append(box("book", xs - 0.02 - dp, xs - 0.02, y, y + th, 1.65, 1.65 + h, mono(c, 0.15, 50.0, y)))
+        y += th + 0.003
+    lb = box("leaning", xs - 0.20, xs - 0.02, y + 0.004, y + 0.044, 1.65, 1.87, mono((0.30, 0.10, 0.10), 0.12))
+    a = math.radians(22.0)                                  # turned about its foot's outer edge, against the row
+    for v in lb.data.vertices:
+        dy, dz = v.co.y - (y + 0.044), v.co.z - 1.65
+        v.co.y, v.co.z = y + 0.044 + dy * math.cos(a) - dz * math.sin(a) * -1.0, 1.65 + dy * math.sin(a) * -1.0 + dz * math.cos(a)
+    obs.append(lb)
+    for k, (c, w) in enumerate((((0.08, 0.07, 0.08), 0.20), ((0.42, 0.14, 0.10), 0.17), ((0.24, 0.16, 0.26), 0.15))):
+        obs.append(box("stack", xs - 0.05 - w, xs - 0.05, 0.13, 0.28 - k * 0.01, 1.25 + k * 0.04, 1.25 + k * 0.04 + 0.038,
+                       mono(c, 0.12, 40.0, k)))
+    obs.append(lathe("stub", [(0.0, 0.0), (0.025, 0.0), (0.025, 0.06), (0.0, 0.065)], (xs - 0.13, 0.20, 1.37), mono((0.86, 0.80, 0.62), 0.05), 10))
     bm = bmesh.new()
     for k in range(3):
         a = 0.4 + k * 0.25
