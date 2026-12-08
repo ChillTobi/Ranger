@@ -599,6 +599,14 @@ class Terrain:
         w = 1.0 - np_smoothstep(0.0, 6.0, pad)
         h[:] = h + (zf - h) * w
         self.farm_level = zf
+        # ---- Selene's glade: level ground under her hut and its garden
+        wx, wy = cfg.WITCH_POS
+        hx, hy = wx + cfg.WITCH_HUT[0], wy + cfg.WITCH_HUT[1]
+        zw = float(sample(h, hx, hy - 2.0))
+        pad = np.maximum(np.maximum(hx - 3.8 - X, X - hx - 3.8), np.maximum(hy - 5.6 - Y, Y - hy - 2.9))
+        w = 1.0 - np_smoothstep(0.0, 5.0, pad)
+        h[:] = h + (zw - h) * w
+        self.witch_level = zw
         tz0 = float(e_[2][-1])
         self.farm_samples = self._bench(X, Y, h, sample, cfg.FARM_TRACK, z0=tz0, z1=zf, steep=0.30, blend=3.0,
                                         half=1.5, level_end=4.0)
@@ -949,8 +957,9 @@ class Terrain:
         f = f * np_smoothstep(9.0, 15.0, np.hypot(X - cx, Y - cy))
         tx, ty = cfg.TOWER_POS
         f = f * np_smoothstep(12.0, 19.0, np.hypot(X - tx, Y - ty))
-        wx, wy = cfg.WITCH_POS                  # Selene's glade
+        wx, wy = cfg.WITCH_POS                  # Selene's glade, and her hut at its north side
         f = f * np_smoothstep(7.5, 13.0, np.hypot(X - wx, Y - wy))
+        f = f * np_smoothstep(6.0, 10.0, np.hypot((X - wx - cfg.WITCH_HUT[0]) * 0.8, Y - wy - cfg.WITCH_HUT[1]))
         # beyond the far meadow: a forest of its own, but for the open meadow and the fields
         wb = np_smoothstep(398.0, 420.0, np.asarray(X, dtype=np.float64))
         if np.any(wb > 0.0):

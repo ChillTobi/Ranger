@@ -175,6 +175,7 @@ class Fire:
         self.water_np = None                    # the water in the pot, and its bubbles
         self.bubbles = []
         self.collider = Collider(x, y, 0.62, z - 0.2, z + 0.55, "prop")
+        self.hook = False           # the pot hangs from a chain of the fireplace's own (no tripod)
         self.update(0.0)
 
     def _code_stones(self, gfx, rng, x, y, z):
@@ -378,8 +379,9 @@ class Fire:
             from .items import make_item
             x, y, z = self.pos
             self.pot_np = self.root.attachNewNode("pot")
-            # the tripod and its chain: from the model file (tools/models/pot.py), else built here
-            tri = _model("tripod", "models/pot_tripod.glb")
+            # the tripod and its chain: from the model file (tools/models/pot.py), else built here (a fire in
+            # a fireplace with a pole and chain of its own, `hook`, has none)
+            tri = None if self.hook else _model("tripod", "models/pot_tripod.glb")
             if tri is not None:
                 tri.transform(mat_translate(x, y, z))
                 tn = self.pot_np.attachNewNode(tri.to_node("pot_tripod"))
@@ -393,7 +395,7 @@ class Fire:
                                       (top[0] - math.cos(a) * 0.05, top[1] - math.sin(a) * 0.05, top[2] + 0.12), 0.024))
             poles.add_mesh(tube([(x, y, z + 0.86), top], [0.006, 0.006], segs=4, color=(0.5, 0.5, 0.52, 1.0)))
             poles.set_alpha(0.0)
-            if tri is None:
+            if tri is None and not self.hook:
                 pn = self.pot_np.attachNewNode(poles.to_node("pot_poles"))
                 pn.setShader(self.gfx.shaders.get("object"))
                 pn.setTexture(self.gfx.tex.bark)

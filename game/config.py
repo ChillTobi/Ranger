@@ -26,6 +26,7 @@ LAKE_CENTER = (28.0, 18.0)
 TOWER_POS = (-38.0, 48.0)
 CAMP_POS = (-22.0, -62.0)
 WITCH_POS = (-90.0, 20.0)   # Selene's glade in the western wood
+WITCH_HUT = (0.0, 5.2)      # her hut's middle from the glade's (models/witch_hut.glb: its garden lies before it, to -Y)
 MEADOW_POS = (64.0, -40.0)
 START_POS = (-27.0, -78.0)
 START_YAW = -10.0           # degrees, 0 = north (+Y), positive = turn left
