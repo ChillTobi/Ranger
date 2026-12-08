@@ -409,6 +409,11 @@ ITEMS = {
     "walnut": dict(name="Walnuts", plural="Walnuts", kind="food", stack=40, value=2, heal=6, time=6, stamina=10,
                    desc="A handful of walnuts from under the walnut trees, cracked open with the back of the knife. "
                         "Rich and filling."),
+    "cattail_root": dict(name="Cattail root", plural="Cattail roots", kind="food", stack=20, value=2, heal=6, time=7,
+                         stamina=6, desc="The white rootstock of the reed mace, pulled from the swamp's mud. "
+                                         "Starchy and a little sweet; eaten raw it is tough, roasted at a fire it is soft."),
+    "roast_cattail": dict(name="Roasted cattail root", plural="Roasted cattail roots", kind="food", stack=20, value=3,
+                          heal=12, time=8, stamina=10, desc="Roasted in the embers: soft and floury, like a potato."),
     "roast_acorn": dict(name="Roasted acorns", plural="Roasted acorns", kind="food", stack=40, value=1, heal=8,
                         time=8, stamina=6, desc="Brown and nutty. Not much, but they fill the belly."),
     "acorn_brew": dict(name="Oak brew", plural="Oak brew", kind="remedy", stack=10, value=8,
@@ -600,7 +605,7 @@ for _item in STICKS:
 
 # the herb bag: so many extra places, for these things only
 HERB_BAG = dict(places=6, holds=("herb", "yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "berries",
-                                 "rose_hip", "porcini", "chanterelle", "fly_amanita", "duckweed", "hemp", "moonshine"))
+                                 "rose_hip", "porcini", "chanterelle", "fly_amanita", "duckweed", "hemp", "moonshine", "cattail_root"))
 
 # Where a recipe says "a hide" or "a fur", any of these will do (the first is used up first, so that
 # deer hides are kept for what needs them; a bear's hide is too good for it and is never taken).
@@ -980,6 +985,8 @@ RECIPES = dict(
     potion=dict(name="Healing draught", needs=dict(mushroom=4, water=1), gives=("potion", 1), where="pot",
                 teacher="mira"),
     # ---- round five
+    roast_cattail=dict(name="Roasted cattail root", needs=dict(cattail_root=1), gives=("roast_cattail", 1), where="fire",
+                       known=True),
     roast_acorn=dict(name="Roasted acorns", needs=dict(acorn=2), gives=("roast_acorn", 2), where="fire", known=True),
     acorn_brew=dict(name="Oak brew", needs=dict(acorn=3, water=1), gives=("acorn_brew", 1), where="pot",
                     teacher="mira"),
@@ -1331,7 +1338,7 @@ FISHING = dict(
 REGROW = dict(seconds=480.0, far=35.0,
               items=("yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "herb", "wood", "worm", "carrot",
                      "acorn", "walnut", "feather", "honey", "porcini", "chanterelle", "fly_amanita", "hemp", "duckweed",
-                     "moonshine", "charcoal", "sulfur", "potassium"),
+                     "moonshine", "charcoal", "sulfur", "potassium", "cattail_root"),
               apples=True)          # the apples of the apple trees grow again too (not the ones lying elsewhere)
 
 # ====================================================================== blue moonshine

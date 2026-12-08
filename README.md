@@ -712,7 +712,9 @@ number, and the two things in the belt pouch.
   have met her, the glade is written on the map. Her words are spoken (see *Voices*).
 - **The swamp.** South of Selene's glade, west of the camp, the wood opens into a swamp: brown, still
   pools with duckweed on them, reed mace at their rims, sedge tussocks on the hummocks between them,
-  dead trees and fallen trunks. Its soft mud holds your feet (up to half your pace where it is deepest)
+  dead trees and fallen trunks. Here and there a single reed mace plant can be pulled up: its white
+  root is food (eat it raw, or roast it at a fire: *Roasted cattail root*), and the plant grows again
+  after a while. Its soft mud holds your feet (up to half your pace where it is deepest)
   and squelches as you go. Frogs sit at the water's edge and croak, most at dusk and at night; come
   near and they leap into the water. Mosquitoes dance over the pools and gather about your head with
   their whine. Adders lie on the hummocks (they bite as those of the far meadow do). At night the fen
@@ -964,7 +966,7 @@ rate* for what each brings).
 | `tools/models/quiver.py` | builds the quiver the archers carry (`models/quiver.glb`) in Blender: stitched leather with a rawhide rim, tooled bands and a loop for the strap, six fletched arrows standing in it: `python tools/models/quiver.py` |
 | `tools/models/arms.py` | builds the ranger's own arm as he sees it (`models/ranger_arm.glb`) in Blender on the joints of `viewmodel.py`: a smooth hand with knuckles, nails and a padded thumb, the bracer and the sleeve (the game mirrors it for the left arm): `python tools/models/arms.py` |
 | `tools/models/witch_hut.py` | builds Selene's hut with all that is in it and its herb garden (`models/witch_hut.glb`) in Blender: `python tools/models/witch_hut.py` (add `--preview DIR` for pictures) |
-| `tools/models/swamp.py` | builds the swamp's frog, reed mace, sedge tussock, dead tree and fallen trunk (`models/frog.glb`, `cattails.glb`, `tussock.glb`, `snag.glb`, `swamp_log.glb`) in Blender: `python tools/models/swamp.py` (add `--preview DIR` for pictures) |
+| `tools/models/swamp.py` | builds the swamp's frog, reed mace (a clump, a single plant and its root), sedge tussock, dead tree and fallen trunk (`models/frog.glb`, `cattails.glb`, `cattail_plant.glb`, `cattail_root.glb`, `tussock.glb`, `snag.glb`, `swamp_log.glb`) in Blender: `python tools/models/swamp.py` (add `--preview DIR` for pictures) |
 | `tools/models/people.py` | builds the people (the scouts Rayna and Nareen, the camp's Garrick, Mira, Lilly and Oswin, the farm's Amara, Bram and Tiko, Selene the witch, the ranger as a man and as a woman, and the bandits: `models/bandit.glb`, `bandit_archer.glb`, `bandit_brute.glb` and `models/<name>.glb`) in Blender on the game's people's joints, with a jaw, eyelids and brows: `python tools/models/people.py` (add `--preview DIR` for pictures) |
 | `settings.json` | your settings |
 | `tests/` | scripted test sessions (see below) |

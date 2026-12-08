@@ -20,7 +20,7 @@ CELL = 40.0             # metres: the things of the world hang in cells of the m
 # plants are grown larger than their models, so that they stand clear of the grass
 PLANT_SIZE = {"yarrow": 1.75, "dandelion": 1.7, "thistle": 1.55, "wild_garlic": 1.9, "herb": 1.25, "carrot": 1.6,
               "porcini": 1.35, "chanterelle": 1.4, "fly_amanita": 1.3, "hemp": 1.0, "duckweed": 1.0, "moonshine": 1.7,
-              "walnut": 1.5}
+              "walnut": 1.5, "cattail_root": 1.0}
 PLANTS = ("yarrow", "dandelion", "thistle", "wild_garlic")
 FOREST_WOOD = 60          # more dry branches in the forest (see Pickups._forest_wood)
 
@@ -1138,6 +1138,11 @@ class Pickups:
         for k, (x, y) in enumerate(duckweed_spots(ter)):
             at("duckweed", 1, x, y, cfg.WATER_LEVEL + 0.012, fid="k%d" % k)
             self._extra["k%d" % k] = dict(verb="Skim off duckweed")
+        # ---- in the swamp: reed mace whose root can be pulled up and eaten
+        from .swamp import cattail_spots
+        for k, (x, y) in enumerate(cattail_spots(ter)):
+            at("cattail_root", 1, x, y, ter.height(x, y), fid="ct%d" % k)
+            self._extra["ct%d" % k] = dict(model="cattail_plant", verb="Pull up the cattail root")
         # ---- blue moonshine, by the mountain trails
         for k, (x, y) in enumerate(moonshine_spots(ter)):
             at("moonshine", 1, x, y, fid="z%d" % k)

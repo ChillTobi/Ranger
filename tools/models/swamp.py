@@ -6,6 +6,10 @@
                              a dark patch behind the eye, a pale belly, golden eyes; its hind legs folded
                              beside it. The origin under its belly on the ground, its nose towards +Y.
     models/cattails.glb      a clump of reed mace: long arching leaves and a few stems with brown cattails.
+    models/cattail_plant.glb one reed mace plant that can be pulled up: a fan of fresh leaves, two stems with
+                             their brown maces; the origin at its foot.
+    models/cattail_root.glb  what is pulled up: the white, starchy rootstock, 22 cm along X, with its rings, a
+                             pale shoot at one end and brown rootlets.
     models/tussock.glb       a tussock of sedge on its hummock: green blades and dead straw among them.
     models/snag.glb          a dead tree, broken off at 2.7 m: silver grey, its bark fallen away in places,
                              two broken branches.
@@ -109,6 +113,55 @@ def cattails():
     return finish(obs, "cattails")
 
 
+def cattail_plant():
+    """One plant, fresher than those of the clumps, so the eye finds it among them."""
+    rnd = random.Random(14)
+    bm = bmesh.new()
+    for k in range(9):
+        a = k * 0.70 + rnd.uniform(-0.2, 0.2)
+        blade(bm, (0.0, 0.0, -0.03), a, rnd.uniform(1.0, 1.45), 0.020, rnd.uniform(0.04, 0.12), rnd.uniform(0.15, 0.55))
+    leaves = _mesh(bm, "cattail_leaves")
+    paint(leaves, lambda p, n: [c * (0.85 + 0.3 * noise(p, 6.0, 2.0)) for c in (0.30, 0.48, 0.16)])
+    obs = [leaves]
+    for x, y, top in ((0.02, 0.01, 1.62), (-0.02, -0.015, 1.45)):
+        obs.append(rod("stem", [(x, y, -0.03), (x * 2.5, y * 2.5, top)], 0.0055, 5, mono((0.36, 0.46, 0.20), 0.1)))
+        c = Vector((x * 2.4, y * 2.4, top - 0.22))
+        obs.append(rod("mace", [c, c + Vector((0, 0, 0.19))], [0.018, 0.019], 8, mono((0.38, 0.22, 0.11), 0.15, 60.0)))
+        obs.append(rod("spike", [c + Vector((0, 0, 0.19)), c + Vector((0, 0, 0.30))], [0.004, 0.001], 4,
+                       mono((0.52, 0.44, 0.28), 0.1)))
+    obs.append(ell("crown", (0.0, 0.0, 0.0), (0.035, 0.035, 0.04), mono((0.44, 0.48, 0.30), 0.15), 10, 5))
+    return finish(obs, "cattail_plant")
+
+
+def cattail_root():
+    """The rootstock: a thick white rope of starch, ringed every few centimetres, a shoot at its end."""
+    pts, radii = [], []
+    for i in range(12):
+        t = i / 11.0
+        pts.append((-0.11 + 0.22 * t, 0.008 * math.sin(t * 5.0), 0.016 + 0.004 * math.sin(t * 3.0)))
+        radii.append(0.013 * (0.75 + 0.25 * math.sin(math.pi * min(1.0, t * 1.6))) * (0.92 if i % 3 == 0 else 1.0))
+
+    def skin(p, n):
+        k = 0.85 + 0.25 * noise(p, 90.0, 3.0)
+        ring = abs(((p.x + 0.11) / 0.055) % 1.0 - 0.5) < 0.05
+        c = (0.55, 0.42, 0.28) if ring else (0.86, 0.80, 0.66)
+        if p.x < -0.09:
+            c = (0.62, 0.50, 0.36)                          # the broken end, brown with mud
+        return [c[0] * k, c[1] * k, c[2] * k]
+    obs = [rod("rootstock", pts, radii, 10, skin)]
+    obs.append(rod("shoot", [(0.105, 0.0, 0.020), (0.135, 0.004, 0.034), (0.155, 0.006, 0.052)], [0.008, 0.006, 0.001], 6,
+                   mono((0.78, 0.82, 0.58), 0.1)))
+    rnd = random.Random(3)
+    for k in range(14):
+        x = rnd.uniform(-0.09, 0.09)
+        a = rnd.uniform(math.pi * 1.1, math.pi * 1.9)
+        L = rnd.uniform(0.03, 0.06)
+        base = Vector((x, 0.0, 0.010))
+        obs.append(rod("rootlet", [base, base + Vector((rnd.uniform(-0.01, 0.01), math.cos(a) * L * 0.6, math.sin(a) * L * 0.25 - 0.004))],
+                       [0.0015, 0.0007], 4, mono((0.40, 0.30, 0.20), 0.15)))
+    return finish(obs, "cattail_root")
+
+
 def tussock():
     rnd = random.Random(9)
     obs = [ell("hummock", (0.0, 0.0, -0.02), (0.30, 0.28, 0.12), mono((0.22, 0.20, 0.12), 0.2, 12.0), 12, 6)]
@@ -204,6 +257,7 @@ def preview(folder, obs):
     for ob in obs:
         preview_material(ob)
     views = {"frog": ((0.0, 0.03, 0.03), (0.17, 0.17, 0.12)),
+             "cattail_plant": ((0, 0, 0.8), (2.0, -2.0, 1.3)), "cattail_root": ((0.01, 0, 0.015), (0.16, -0.20, 0.16)),
              "cattails": ((0, 0, 0.9), (2.4, -2.4, 1.6)), "tussock": ((0, 0, 0.25), (1.0, -1.0, 0.8)),
              "snag": ((0, 0, 1.4), (3.8, -3.8, 2.0)), "swamp_log": ((0, 0, 0.1), (2.8, -2.8, 1.6))}
     for ob in obs:
@@ -221,7 +275,7 @@ def main():
     args = sys.argv[1:]
     kit.clear()
     obs = []
-    for build in (frog, cattails, tussock, snag, swamp_log):
+    for build in (frog, cattails, cattail_plant, cattail_root, tussock, snag, swamp_log):
         ob = build()
         export(ob, ob.name)
         obs.append(ob)

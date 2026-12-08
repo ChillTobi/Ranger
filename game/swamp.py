@@ -47,6 +47,27 @@ def _rot(yaw, s=1.0, tilt=(0.0, 0.0)):
     return m
 
 
+def cattail_spots(ter, count=22):
+    """The reed mace that can be pulled up (its root is food): single plants at the pools' rims,
+    in shallow water or on the wet edge, a few metres apart. [(x, y)]"""
+    if getattr(ter, "_cattail_spots", None) is not None:
+        return ter._cattail_spots
+    rng = random.Random(cfg.WORLD_SEED + 811)
+    x0, x1, y0, y1 = bbox(1.2)
+    out = []
+    for _ in range(20000):
+        if len(out) >= count:
+            break
+        x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+        if ter.swamp(x, y)[0] < 0.6 or not -0.22 < ter.height(x, y) < 0.06:
+            continue
+        if any((x - qx) ** 2 + (y - qy) ** 2 < 4.5 ** 2 for qx, qy in out):
+            continue
+        out.append((x, y))
+    ter._cattail_spots = out
+    return out
+
+
 class Swamp:
     def __init__(self, gfx, ter, parent, veg):
         self.ter = ter
@@ -80,7 +101,7 @@ class Swamp:
         x0, x1, y0, y1 = bbox(1.25)
         models = {n: read_static("models/%s.glb" % n) for n in ("cattails", "tussock", "snag", "swamp_log")}
         parts = []
-        taken = []
+        taken = [(x, y, 0.9) for x, y in cattail_spots(ter)]      # (room for the plants that can be pulled up)
 
         def free(x, y, r):
             return all((x - qx) ** 2 + (y - qy) ** 2 > (r + qr) ** 2 for qx, qy, qr in taken)
