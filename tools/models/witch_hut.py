@@ -39,14 +39,14 @@ from smithy import _mesh, export, finish, loft, paint  # noqa: E402
 
 HX, HY = 2.8, 2.0           # half the hut's outer size (the walls' outer faces)
 R = 0.11                    # the logs of the walls
-E = 2.0                     # the top of the walls (the eaves)
-RIDGE = 3.75
+E = 2.25                    # the top of the walls (the eaves)
+RIDGE = 4.0
 FLOOR = 0.12                # the top of the floor boards
 OVER = 0.5                  # the roof over the long walls
 OVER_G = 0.30               # and over the gables (the west: only so far as the chimney lets it)
 THICK = 0.32                # the reed
 IN_X, IN_Y = HX - 2 * R, HY - 2 * R        # the walls' inner faces
-DOOR = (-0.75, 0.15, 1.85)                 # x from, x to, height
+DOOR = (-0.75, 0.15, 2.02)                 # x from, x to, height
 WINDOWS = (("S", 1.30, 1.90, 1.00, 1.50), ("N", 1.30, 1.85, 1.05, 1.50))
 HEARTH = (-IN_X, -IN_X + 1.10, -0.95, 0.95, 0.32)      # x0, x1, y0, y1, its top
 FIRE = (-IN_X + 0.58, 0.0, HEARTH[4])                  # where the game lights the fire (the pot below the chain)

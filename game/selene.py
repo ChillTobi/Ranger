@@ -5,6 +5,10 @@ tools/models/people.py). She lives in a glade west of the lake (cfg.WITCH_POS): 
 side (models/witch_hut.glb, tools/models/witch_hut.py), her cauldron over the fire in its fireplace, a herb
 garden before its door; candles on a stump and a flat stone out in the glade.
 
+Her day (the user's wish): by day she is out in the glade a while, then goes into her hut to stir the pot
+with a ladle, or out to gather herbs in her garden and round the glade's edge (down on her knees; she
+carries a handful back and it goes into the pot); at night she sleeps in her bed, on her side.
+
 She knows spells: for silver she heals the ranger (all his health, the poison out of his blood, his
 wounds closed), or lays a hex on his weapons (harder blows for a while). And she brews potions, which she
 sells; what is sold she brews again, one a few hours (SELENE in stats.py)."""
@@ -15,6 +19,7 @@ from panda3d.core import BitMask32
 from . import config as cfg
 from . import voices
 from .items import make_item
+from .mathutil import damp, heading_to, heading_vec, turn_towards
 from .meshgen import Mesh, ellipsoid, tube
 from .farm import Building
 from .npc import Friend
@@ -34,8 +39,9 @@ class Hut(Building):
     chimney, the furniture inside, under the roof. Sizes as in tools/models/witch_hut.py."""
 
     def __init__(self, x, y, z):
-        hx, hy, e, ridge = 2.8, 2.0, 2.0, 3.75
-        super().__init__("witch_hut", x - hx, x + hx, y - hy, y + hy, dict(eave=z + e, ridge=z + ridge, over=0.5, thick=0.32))
+        hx, hy, e, ridge = 2.8, 2.0, 2.25, 4.0
+        # (the reed hangs out over the walls, but only so low as a head at the eaves: it stops no one there)
+        super().__init__("witch_hut", x - hx, x + hx, y - hy, y + hy, dict(eave=z + e, ridge=z + ridge, over=0.05, thick=0.32))
         w = 0.22
         ix, iy = hx - w, hy - w
 
@@ -43,7 +49,7 @@ class Hut(Building):
             self.add(x + x0, x + x1, y + y0, y + y1, z + z0, z + z1)
         put(-hx, -0.75, -hy, -iy, -0.2, e)                  # the front wall, the door between -0.75 and 0.15
         put(0.15, hx, -hy, -iy, -0.2, e)
-        put(-0.75, 0.15, -hy, -iy, 1.85, e)
+        put(-0.75, 0.15, -hy, -iy, 2.02, e)
         put(-hx, hx, iy, hy, -0.2, e)
         for s in (-1.0, 1.0):
             put(min(s * ix, s * hx), max(s * ix, s * hx), -hy, hy, -0.2, ridge)     # the ends with their gables
@@ -58,6 +64,42 @@ class Hut(Building):
         put(ix - 0.28, ix, -0.65, 0.65, 1.0, 1.72)           # the shelves with the skull
         self.fire = (x - ix + 0.58, y, z + 0.32)             # where the fire burns, the pot over it
         self.door = (x - 0.30, y - hy - 0.8, z)
+        # the places of Selene's day: through the door and the garden's gate; at the pot (facing the fire);
+        # in the bed (her head to the pillow at its east end); on the garden path by the beds
+        self.door_in = (x - 0.30, y - 1.30)
+        self.door_out = (x - 0.30, y - 2.60)
+        self.gate = (x - 0.30, y - 5.45)
+        self.stir = (x - 1.12, y + 0.02, z + 0.12, 90.0)
+        self.bedside = (x + 0.95, y + 0.52)
+        self.bed = (x + 0.90, y + 1.30, z + 0.66, 90.0)
+        self.garden_spots = [(x - 0.30, y - 3.15, 90.0), (x - 0.30, y - 3.85, -90.0), (x - 0.30, y - 4.35, 90.0),
+                             (x - 0.30, y - 3.40, -90.0)]
+        self.floor = z + 0.12
+
+    def zone(self, px, py):
+        """'in' the hut, in the 'garden' (inside its fence), or 'out' in the glade."""
+        if self.inside(px, py):
+            return "in"
+        if self.x0 + 0.05 < px < self.x1 - 0.05 and self.y0 - 2.9 < py < self.y0:
+            return "garden"
+        return "out"
+
+    def route(self, frm, to, tx, ty):
+        """The way from one zone to (tx, ty) in another: through the door and the garden's gate."""
+        if frm == to:
+            return [(tx, ty)]
+        out = []
+        if frm == "in":
+            out += [self.door_in, self.door_out]
+            if to == "out":
+                out.append(self.gate)
+        elif frm == "garden":
+            out += [self.door_out, self.door_in] if to == "in" else [self.gate]
+        else:
+            out.append(self.gate)
+            if to == "in":
+                out += [self.door_out, self.door_in]
+        return out + [(tx, ty)]
 
 
 class Glade:
@@ -163,6 +205,13 @@ def spell_motes(game, pos, colour=VIOLET, n=36, spread=0.45, rise=1.2):
 
 
 # ====================================================================== Selene
+# her day: asleep from `sleep` to `wake`; by day out in the glade, at the pot in her hut, or gathering herbs
+# (in her garden and round the glade), each for so many seconds (and so many places to gather at)
+DAY = dict(wake=6.5, sleep=22.0, glade=(50.0, 110.0), stir=(35.0, 70.0), gather=(7.0, 13.0), places=(2, 4),
+           choose=(("glade", 0.40), ("stir", 0.35), ("gather", 0.25)))
+SIDE = dict(roll=-88.0, lift=0.20, off=0.0)       # asleep on her side: turned about her length, lifted, moved
+
+
 class Selene(Friend):
     walk_speed = 1.05
 
@@ -172,6 +221,193 @@ class Selene(Friend):
         self.cast_on = None
         self.brew_at = None                 # the game hour at which she has brewed the next potion
         self.stir_t = self.rng.uniform(4.0, 9.0)
+        self.doing = None                   # glade, stir, gather, bed
+        self.path = []
+        self.left = 0.0                     # seconds left of what she is doing
+        self.spots = []                     # the places still to gather at: (x, y, yaw)
+        self.asleep = False
+        self.work_t = 0.0
+        self.in_hand = {"r": None, "l": None}
+        self._snap = True
+        x0, y0 = cfg.WITCH_POS
+        self.wild = []                      # herbs round the glade's edge
+        for dx, dy in ((5.6, -2.4), (-5.4, -2.8), (4.0, -5.6), (-3.2, -5.9), (6.2, 1.2), (-6.1, 0.8), (1.2, -6.6)):
+            if game.world.terrain.height(x0 + dx, y0 + dy) > 0.5:
+                self.wild.append((x0 + dx, y0 + dy, heading_to(-dx, -dy) + 180.0))
+
+    # ------------------------------------------------------------------ what she holds
+    def _hold(self, side, what):
+        if self.in_hand[side] == what:
+            return
+        self.in_hand[side] = what
+        self.body.hold(side, make_item(self.game.gfx, what) if what else None)
+
+    def prompt(self, game):
+        return None if self.asleep else super().prompt(game)
+
+    def place(self, dt=None):
+        super().place(dt)
+        if self.node is None:
+            return
+        if getattr(self, "asleep", False):
+            fx, fy = heading_vec(self.yaw)
+            self.node.setPos(self.x + fy * SIDE["off"], self.y - fx * SIDE["off"], self.draw_z + SIDE["lift"])
+            self.node.setR(SIDE["roll"])
+        else:
+            self.node.setR(0.0)
+
+    def from_save(self, d):
+        super().from_save(d)
+        self._snap = True
+
+    # ------------------------------------------------------------------ her day
+    def due(self):
+        h = self.game.world.sky.hour
+        return "bed" if (h >= DAY["sleep"] or h < DAY["wake"]) else None
+
+    def snap(self):
+        """Where she should be now (a new game, a loaded one): in her bed at night, else in the glade."""
+        self._snap = False
+        self.path = []
+        self.spots = []
+        self._wake()
+        if self.due() == "bed":
+            self._lie_down()
+        else:
+            self.doing = "glade"
+            self.left = self.rng.uniform(*DAY["glade"])
+
+    def _wake(self):
+        b = self.body
+        self.asleep = False
+        b.lie = b.curl = b.crouch = 0.0
+        b.action = None
+        self.state = "idle"
+
+    def _lie_down(self):
+        hut = self.game.world.glade.hut
+        self.x, self.y, self.z, self.yaw = hut.bed
+        self.draw_z = self.z
+        self.doing = "bed"
+        self.asleep = True
+        b = self.body
+        b.lie = b.curl = 1.0
+        b.crouch = 0.0
+        b.action = None
+        self._hold("r", None)
+        self._hold("l", None)
+        self.place()
+
+    def _next(self):
+        """What she does next by day, and the way there."""
+        hut = self.game.world.glade.hut
+        r = self.rng.random()
+        what = "glade"
+        for name, w in DAY["choose"]:
+            if r < w:
+                what = name
+                break
+            r -= w
+        self.doing = what
+        if what == "stir":
+            tx, ty, _z, _yaw = hut.stir
+        elif what == "gather":
+            pool = list(hut.garden_spots) + list(self.wild)
+            self.rng.shuffle(pool)
+            self.spots = pool[:self.rng.randint(*DAY["places"])]
+            tx, ty, _yaw = self.spots[0]
+        else:
+            tx, ty = self.home
+        self.path = hut.route(hut.zone(self.x, self.y), hut.zone(tx, ty), tx, ty)
+        self.left = self.rng.uniform(*DAY[what])
+
+    def _go(self, dt, tx, ty):
+        """A step towards (tx, ty); the distance that was left. (Stuck a good while: she is put there.)"""
+        far = math.hypot(tx - self.x, ty - self.y)
+        if far < 0.2:
+            self.settle(dt)
+            return far
+        self.yaw = turn_towards(self.yaw, heading_to(tx - self.x, ty - self.y), 220.0 * dt)
+        x0, y0 = self.x, self.y
+        self.walk(dt, self.yaw, self.walk_speed if far > 0.5 else min(self.walk_speed, 0.6))
+        moved = math.hypot(self.x - x0, self.y - y0)
+        st = getattr(self, "stuck_t", 0.0)
+        st = st + dt if moved < 0.3 * self.walk_speed * dt else max(0.0, st - dt * 0.5)
+        if st > 4.0:
+            self.x, self.y = tx, ty
+            self.z = self.game.world.physics.ground(tx, ty, self.z + 0.5)
+            st = 0.0
+        self.stuck_t = st
+        return far
+
+    def _day(self, dt):
+        b = self.body
+        hut = self.game.world.glade.hut
+        if self.asleep:
+            if self.due() != "bed":                         # morning: up, out of bed, to the bedside
+                self._wake()
+                self.x, self.y = hut.bedside
+                self.z = hut.floor
+                self.place()
+                self._next()
+            return
+        if self.due() == "bed" and self.doing != "bed":
+            self.doing = "bed"
+            self.spots = []
+            tx, ty = hut.bedside
+            self.path = hut.route(hut.zone(self.x, self.y), "in", tx, ty)
+            b.action = None
+            b.crouch = 0.0
+        if self.path:
+            b.action = None
+            b.crouch = damp(b.crouch, 0.0, 6.0, dt)
+            self._hold("r", None)
+            tx, ty = self.path[0]
+            if self._go(dt, tx, ty) < 0.35:
+                self.path.pop(0)
+            return
+        if self.doing == "bed":
+            self._lie_down()
+            return
+        if self.doing is None:
+            self._next()
+            return
+        self.left -= dt
+        self.work_t += dt
+        if self.doing == "stir":
+            x, y, _z, yaw = hut.stir
+            self.x, self.y = x, y
+            self.settle(dt)
+            self.yaw = turn_towards(self.yaw, yaw, 200.0 * dt)
+            self._hold("r", "ladle")
+            self._hold("l", None)                           # (the herbs she brought go into the pot)
+            b.action = "cook"
+            b.action_t = (self.work_t * 0.42) % 1.0
+        elif self.doing == "gather":
+            x, y, yaw = self.spots[0]
+            self.settle(dt)
+            self.yaw = turn_towards(self.yaw, yaw, 200.0 * dt)
+            b.crouch = damp(b.crouch, 1.0, 4.0, dt)
+            b.action = "gather"
+            b.action_t = (self.work_t / 2.6) % 1.0
+            if self.left <= 0.0:
+                self._hold("l", "herb")                     # a handful of herbs
+                self.spots.pop(0)
+                b.action = None
+                if self.spots:
+                    tx, ty, _yaw = self.spots[0]
+                    self.path = hut.route(hut.zone(self.x, self.y), hut.zone(tx, ty), tx, ty)
+                    self.left = self.rng.uniform(*DAY["gather"])
+                    return
+        else:                                               # out in the glade: about her fire's old place
+            b.action = None
+            b.crouch = damp(b.crouch, 0.0, 6.0, dt)
+            self._hold("r", None)
+            Friend.think(self, dt)
+        if self.left <= 0.0:
+            b.action = None
+            b.crouch = 0.0
+            self._next()
 
     # ------------------------------------------------------------------ her day
     def think(self, dt):
@@ -195,9 +431,15 @@ class Selene(Friend):
                     fxs.glow.spawn((hx + fxs.rng.uniform(-0.25, 0.25), hy + fxs.rng.uniform(-0.25, 0.25), hz + fxs.rng.uniform(0.0, 0.5)),
                                    (0.0, 0.0, 0.6), 0.05, (VIOLET[0], VIOLET[1], VIOLET[2], 0.5), 0.6, 0.0, 1.0)
             return
-        super().think(dt)
-        # (a wisp of violet over the cauldron now and then)
-        self.stir_t -= dt
+        if self._snap:
+            self.snap()
+        if self.talking:
+            self.body.crouch = damp(self.body.crouch, 0.0, 6.0, dt)
+            Friend.think(self, dt)
+        else:
+            self._day(dt)
+        # (a wisp of violet over the cauldron now and then, more while she stirs it)
+        self.stir_t -= dt * (3.0 if self.doing == "stir" and not self.path else 1.0)
         if self.stir_t <= 0.0:
             self.stir_t = self.rng.uniform(1.5, 4.0)
             f = game.world.witch_fire
