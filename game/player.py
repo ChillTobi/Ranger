@@ -1989,6 +1989,7 @@ class Player:
         self.xbow_aim = approach(self.xbow_aim, up, dt / 0.22)
         if st == "span":
             self.wt += dt
+            self.use_stamina(CROSSBOW["stamina"] * dt / CROSSBOW["span"])     # (the pull on the string)
             if self.wt >= CROSSBOW["span"]:
                 self.wstate = "idle"
                 self.xbow_spanned = True
@@ -2002,14 +2003,13 @@ class Player:
                 if inp.lmb:
                     self.no_bolts()
                 return
-            if self.exhausted or self.stamina < CROSSBOW["stamina"] * 0.5:
+            if self.exhausted or self.stamina < CROSSBOW["stamina"] * 0.6:
                 if inp.lmb:
                     self.spent()
                 return
             self.wstate = "span"
             self.wt = 0.0
             self.xbow_aim = 0.0
-            self.use_stamina(CROSSBOW["stamina"])
             game.sound.play("bow_draw", 0.9, pitch=0.62)
             game.hud.weapon_changed()
             return
@@ -2052,12 +2052,13 @@ class Player:
         drop = 0.07 * (1.0 - self.xbow_aim) + 0.05
         ox, oy, oz = ex + fx * 0.55 + rx * 0.06 * (1.0 - self.xbow_aim), ey + fy * 0.55 + ry * 0.06 * (1.0 - self.xbow_aim), ez + fz * 0.55 - drop
         dx, dy, dz = fx, fy, fz
-        if far < reach - 0.01:
-            far = max(2.0, far)
-            tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
-            lx, ly, lz = lob(tx - ox, ty - oy, tz - oz, speed, CROSSBOW["fall"])
-            if lx * fx + ly * fy + lz * fz > math.cos(math.radians(15.0)):
-                dx, dy, dz = lx, ly, lz
+        # the sight is set for CROSSBOW["zero"] m: the bolt crosses the line of the look there (or strikes
+        # what is looked at nearer); beyond, it falls below the mark
+        far = max(2.0, min(far, CROSSBOW["zero"]))
+        tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
+        lx, ly, lz = lob(tx - ox, ty - oy, tz - oz, speed, CROSSBOW["fall"])
+        if lx * fx + ly * fy + lz * fz > math.cos(math.radians(15.0)):
+            dx, dy, dz = lx, ly, lz
         a = self.rng.uniform(0.0, math.tau)
         r = spread * math.sqrt(self.rng.random())
         dx += (rx * math.cos(a)) * r

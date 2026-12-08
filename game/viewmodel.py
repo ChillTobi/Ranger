@@ -555,7 +555,9 @@ def _xbow_hands(m):
     k = k - t * k.dot(t)
     k.normalize()
     p = LVector3f(m.xformPoint(LPoint3f(*XBOW_LEFT)))
-    pos = p - k * 0.064 - t.cross(k) * 0.031
+    # (the fist round the fore-stock, its knuckles down and out: it holds it from below. It was put 6 cm
+    # against the knuckles, which set it on top of the stock and laid the forearm over it)
+    pos = p + k * 0.012
     return right, hand(L, pos, t, k, 0.85, 0.7)
 
 

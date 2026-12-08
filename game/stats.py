@@ -764,12 +764,15 @@ BOW = dict(
                                 # nothing there (the sky) the arrow leaves along the crosshair and drops under it
 )
 # The crossbow (the user's wish, 2026-12-06): it shoots bolts from the quiver. After a shot it is spanned
-# again by itself (`span` seconds, the foot in the stirrup; it costs `stamina`), while there are bolts.
-# A bolt leaves at `speed` m/s, strikes for `damage`; it drops less than an arrow (`fall`, of gravity).
+# again by itself (`span` seconds, the foot in the stirrup; it costs `stamina`, drawn off all through the
+# spanning, and none comes back meanwhile), while there are bolts.
+# A bolt leaves at `speed` m/s, strikes for `damage`; it drops less than an arrow (`fall`, of gravity). Its
+# sight is set for `zero` m: nearer it strikes where it is aimed, further off it falls below the mark
+# (some 1.2 m at 50 m: the user's wish, it flew too straight).
 # Of what armour takes off it takes only `armor` (a bodkin: BODKIN["armor"]), and a shot at a helmeted
 # head goes through `pierce` of the time. The right button takes aim: the view closes in (`aim_fov`
 # degrees) and the bolt strays less (`spread`: half angles in degrees, aimed and from the hip).
-CROSSBOW = dict(span=2.3, stamina=9.0, speed=64.0, damage=70.0, fall=0.55, armor=0.15, pierce=0.55,
+CROSSBOW = dict(span=2.3, stamina=24.0, speed=64.0, damage=70.0, fall=0.70, zero=20.0, armor=0.15, pierce=0.55,
                 aim_fov=-18.0, spread=(0.20, 1.6))
 
 # What can be done to the bow, once each (see the recipes "bow_backing" and "bow_string"): a hide
