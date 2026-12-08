@@ -67,10 +67,11 @@ def eye_frame_at(centre, look, r, s, tilt=12.0):
     return dict(at=front, axes=(long, short, w), size=r, side=s)
 
 
-def paint_eyes(c, at, iris, pupil=(0.42, 0.42), width=1.0):
+def paint_eyes(c, at, iris, pupil=(0.42, 0.42), width=1.0, ahead=0.0):
     """Eyes that look alive: an almond-shaped opening with a dark rim (the lids), the iris filling it, darker
     under the upper lid, a pupil in the middle (round, or a slit: pupil = its half width and half height as
-    parts of the almond's height), and a small bright catchlight. width: the almond longer (> 1) or rounder."""
+    parts of the almond's height), and a small bright catchlight. width: the almond longer (> 1) or rounder; ahead:
+    the iris and the pupil a little towards the front corner and down (the eyes of a hunter look ahead)."""
     rim = (0.035, 0.028, 0.024)
     for f in at["eye_frames"]:
         e, (lo, sh, w), r = f["at"], f["axes"], f["size"]
@@ -78,6 +79,7 @@ def paint_eyes(c, at, iris, pupil=(0.42, 0.42), width=1.0):
         deep = r * 3.0                                  # (the curve of the eye does not matter)
         c.layer(rim, c.ellipse(e, (lo, sh, w), (a * 1.22, b * 1.38, deep), 0.82, 1.0))
         c.layer(iris, c.ellipse(e, (lo, sh, w), (a, b, deep), 0.86, 1.0))
+        e = tuple(e[k] - lo[k] * a * ahead - sh[k] * b * ahead * 0.5 for k in range(3))     # (where it looks)
         dark = tuple(v * 0.55 for v in iris)
         top = tuple(e[k] + sh[k] * b * 0.85 for k in range(3))
         c.layer(dark, c.both(c.ellipse(top, (lo, sh, w), (a * 0.9, b * 0.55, deep), 0.5, 1.0),
@@ -88,7 +90,7 @@ def paint_eyes(c, at, iris, pupil=(0.42, 0.42), width=1.0):
 
 
 # ====================================================================== wolf, fox, bear: the beasts
-def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0, eye_turn=38.0, eye_up=22.0, eye_r=0.2, eye_tilt=12.0):
+def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0, eye_turn=38.0, eye_up=6.0, eye_r=0.2, eye_tilt=10.0):
     """A beast on the body of game/beasts.py: trunk, neck, head, ears, tail and legs as the game has them,
     fused into one skin, with eyes, a nose and (ruff) a thicker coat about the neck and shoulders. The eyes sit on
     the skull eye_turn degrees to the side of straight ahead and eye_up degrees above the middle of the head."""
@@ -111,7 +113,7 @@ def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0
     def eye(s):
         """Out from the middle of the skull, forward and a little to the side, to the skin; the eyeball sunk
         half into it."""
-        o = (0.0, hy, hz + hrz * 0.1)
+        o = (0.0, hy, hz + hrz * 0.25)
         a, u = math.radians(eye_turn), math.radians(eye_up)
         d = (s * math.sin(a) * math.cos(u), math.cos(a) * math.cos(u), math.sin(u))
         t = 0.0
@@ -187,7 +189,7 @@ def wolf():
     c.layer((0.82, 0.79, 0.74), c.near((0.0, 0.44, 0.66), 0.05, 0.12), 0.7)         # the throat
     c.layer((0.20, 0.19, 0.18), c.both(c.near((0.0, -0.67, 0.22), 0.06, 0.14)), 0.9)    # the tail's tip
     c.layer((0.25, 0.24, 0.23), c.both(c.z(0.85, 0.89)), 0.8)                        # the ears' tips
-    paint_eyes(c, at, (0.66, 0.50, 0.20), width=1.1)                               # amber
+    paint_eyes(c, at, (0.66, 0.50, 0.20), width=1.1, ahead=0.16)                               # amber
     c.layer((0.05, 0.05, 0.05), c.near(at["nose"], 0.018, 0.026))
     c.bake()
     return mesh, rig
@@ -204,7 +206,7 @@ def warg():
     hy, hz, hrx, hrz = at["head"]
     c.layer((0.36, 0.33, 0.30), c.both(c.y(hy + 0.09, hy + 0.17), c.nz(0.2, -0.4)), 0.7)   # the muzzle's underside
     c.layer((0.05, 0.05, 0.05), c.both(c.near((0.0, b["tail"][-1][0], b["tail"][-1][1]), 0.08, 0.2)), 0.9)
-    paint_eyes(c, at, (0.88, 0.64, 0.10), width=1.1)                               # yellow
+    paint_eyes(c, at, (0.88, 0.64, 0.10), width=1.1, ahead=0.16)                               # yellow
     c.layer((0.03, 0.03, 0.03), c.near(at["nose"], 0.026, 0.038))
     c.bake()
     return mesh, rig
@@ -224,7 +226,7 @@ def lion():
     c.layer((0.10, 0.08, 0.06), c.near((hrx * 0.62, hy + 0.105, hz - 0.012), 0.010, 0.022, mirror=True), 0.85)
     c.layer((0.12, 0.09, 0.07), c.both(c.z(0.83, 0.855), c.ny(-0.2, -0.7)), 0.85)                              # the backs of the ears
     c.layer((0.10, 0.08, 0.06), c.near((0.0, -0.885, 0.10), 0.05, 0.11), 0.95)      # the tail's black tip
-    paint_eyes(c, at, (0.70, 0.60, 0.26), pupil=(0.40, 0.55), width=0.95)          # golden, a round cat's eye
+    paint_eyes(c, at, (0.70, 0.60, 0.26), pupil=(0.40, 0.55), width=0.95, ahead=0.16)          # golden, a round cat's eye
     c.layer((0.62, 0.42, 0.38), c.near(at["nose"], 0.014, 0.022))                   # a pink-brown nose
     c.bake()
     return mesh, rig
@@ -243,7 +245,7 @@ def fox():
     c.layer((0.10, 0.07, 0.06), c.z(0.17, 0.12))                                    # black stockings
     c.layer((0.96, 0.95, 0.92), c.near((0.0, -0.66, 0.205), 0.04, 0.07))            # the white tip of the brush
     c.layer((0.10, 0.07, 0.06), c.z(0.505, 0.52), 0.9)                              # the backs of the ears
-    paint_eyes(c, at, (0.76, 0.54, 0.16), pupil=(0.16, 0.80), width=1.15)          # amber, the fox's slit pupil
+    paint_eyes(c, at, (0.76, 0.54, 0.16), pupil=(0.16, 0.80), width=1.15, ahead=0.16)          # amber, the fox's slit pupil
     c.layer((0.05, 0.04, 0.04), c.near(at["nose"], 0.010, 0.015))
     c.bake()
     return mesh, rig
@@ -266,7 +268,7 @@ def sammy():
     c.layer(tan, c.near((0.0, b["trunk"][-1][0], b["trunk"][-1][1] - 0.06), 0.06, 0.11), 0.95)   # ... the breast
     c.layer(tan, c.both(c.y(hy - 0.01, hy + 0.03), c.nz(0.05, -0.35)), 0.95)       # ... up under the jaw to the mouth
     c.layer((0.72, 0.58, 0.40), c.both(c.y(hy + 0.05, hy + 0.09), c.nz(0.0, -0.3)), 0.8)   # the lips
-    paint_eyes(c, at, (0.36, 0.20, 0.08), pupil=(0.48, 0.48))                     # warm brown
+    paint_eyes(c, at, (0.36, 0.20, 0.08), pupil=(0.48, 0.48), ahead=0.16)                     # warm brown
     c.layer((0.02, 0.02, 0.02), c.near(at["nose"], 0.015, 0.022))
     c.bake()
     return mesh, rig
@@ -281,7 +283,7 @@ def bear():
     c.layer((0.15, 0.10, 0.06), c.z(0.45, 0.20), 0.8)                               # darker legs
     hy, hz, hrx, hrz = at["head"]
     c.layer((0.52, 0.40, 0.27), c.y(hy + 0.12, hy + 0.22), 0.9)                     # the pale muzzle
-    paint_eyes(c, at, (0.22, 0.12, 0.06), pupil=(0.50, 0.50), width=0.9)          # small and dark brown
+    paint_eyes(c, at, (0.22, 0.12, 0.06), pupil=(0.50, 0.50), width=0.9, ahead=0.16)          # small and dark brown
     c.layer((0.05, 0.04, 0.03), c.near(at["nose"], 0.04, 0.06))
     c.bake()
     return mesh, rig
