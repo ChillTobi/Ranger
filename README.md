@@ -702,7 +702,8 @@ number, and the two things in the belt pouch.
   shelf with a skull, violet crystals and jars, and bundles of herbs drying under the roof. Before the door
   lies a small herb garden (lavender, sage, chamomile, mint, marigold, rosemary, foxgloves) inside a
   wattle fence; out in the glade candles burn on a stump and on a flat stone, and herbs dry on a pole.
-  Selene lives there: a woman in her thirties with long black curly hair, a red stone in gold on a golden chain, a
+  By day she goes in to stir the pot, kneels to gather herbs in the garden and at the glade's edge, or
+  stands about the glade; at night she sleeps in her bed, on her side. Selene lives there: a woman in her thirties with long black curly hair, a red stone in gold on a golden chain, a
   dark violet dress, a black cloak, belt and boots. The wolves keep away from her glade. She knows
   spells: for 12 silver she heals you (all your health, the poison out of your blood, your wounds
   closed), and for 18 silver she lays a hex on your weapons (blows 40 % harder for 5 minutes). She

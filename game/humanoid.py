@@ -912,6 +912,11 @@ def humanoid_whole(look_name):
 
 
 # ====================================================================== animation
+# asleep on the side (Body.curl): the knees drawn up, the arms bent before the chest
+CURL = dict(thigh_l=(0, 52, 6), thigh_r=(0, 40, -4), shin_l=(0, -78, 0), shin_r=(0, -64, 0), chest=10.0, head=(0, 14, 0),
+            uarm_l=(0, 0, -60), uarm_r=(0, 0, 60), farm_l=(0, 90, 0), farm_r=(0, 90, 0))
+
+
 def _set(pose, j, h, p, r):
     v = pose[j]
     v.set(h, p, r)
@@ -957,6 +962,8 @@ class Humanoid:
         self.move_dir = 0.0               # which way he goes, against the way he faces (degrees, + to his right)
         self._spear_w = 0.0
         self.lie = 0.0                    # 0 up .. 1 lying on the back, asleep
+        self.curl = 0.0                   # 0 .. 1 lying curled, the knees drawn up and the arms before her
+                                          # (asleep on her side: the owner turns the body over, see selene.py)
         self.action_t = 0.0               # 0 .. 1 progress of the action
         self.block = 0.0                  # 0 .. 1 how far the guard is raised
         self.draw = 0.0                   # 0 .. 1 bow draw
@@ -1380,6 +1387,14 @@ class Humanoid:
                            (HAND_L, (0, 0, 0)), (HAND_R, (0, 0, 0))):
                 v = pose[j]
                 v.set(lerp(v[0], tgt[0], k), lerp(v[1], tgt[1], k), lerp(v[2], tgt[2], k))
+            c = self.curl * k
+            if c > 0.0:
+                for j, tgt in ((THIGH_L, CURL["thigh_l"]), (THIGH_R, CURL["thigh_r"]), (SHIN_L, CURL["shin_l"]), (SHIN_R, CURL["shin_r"]),
+                               (FOOT_L, (0, 18, 0)), (FOOT_R, (0, 18, 0)), (CHEST, (0, CURL["chest"] + breath_, 0)),
+                               (HEAD, CURL["head"]), (UARM_L, CURL["uarm_l"]), (UARM_R, CURL["uarm_r"]), (FARM_L, CURL["farm_l"]),
+                               (FARM_R, CURL["farm_r"])):
+                    v = pose[j]
+                    v.set(lerp(v[0], tgt[0], c), lerp(v[1], tgt[1], c), lerp(v[2], tgt[2], c))
 
         self._face(pose, dt)
         SKEL.solve(pose, self.world, self.root_shift)
