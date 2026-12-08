@@ -108,7 +108,12 @@ def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0
         parts.append(blob((0.0, y1, z1 - rz1 * 0.25), (rx1 * (1.0 + ruff * 0.8), rx1 * 0.9, rz1 * (1.0 + ruff * 0.6))))
     hy, hz, hrx, hrz = head[1]
     cheek = lambda s: ((s * hrx * 0.45, hy + hrx * 0.5, hz - hrz * 0.25), (hrx * 0.55, hrx * 0.6, hrz * 0.5))
-    shapes = [(tuple(o.location), tuple(o.scale)) for o in skull] + [cheek(1.0), cheek(-1.0)]
+    # the skull, not a tube: a domed cranium behind the eyes that stands up over the muzzle (the stop), and
+    # cheekbones that make the head broad below and behind the eyes
+    cranium = ((0.0, hy - hrx * 0.40, hz + hrz * 0.30), (hrx * 1.12, hrx * 1.0, hrz * 0.92))
+    bone = lambda s: ((s * hrx * 0.82, hy - hrx * 0.05, hz - hrz * 0.12), (hrx * 0.48, hrx * 0.62, hrz * 0.46))
+    parts += [blob(*cranium), blob(*bone(1.0)), blob(*bone(-1.0))]
+    shapes = [(tuple(o.location), tuple(o.scale)) for o in skull] + [cheek(1.0), cheek(-1.0), cranium, bone(1.0), bone(-1.0)]
 
     def eye(s):
         """Out from the middle of the skull, forward and a little to the side, to the skin; the eyeball sunk
@@ -147,6 +152,9 @@ def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0
                               (r, max(e["ry"] * 1.5 * (1.0 - 0.5 * t), voxel * 1.2), r * 0.9), (-e["lean"], 0.0, s * -8.0)))
         # eyes in their sockets, cheeks
         p.append(blob(eye(s), (hrx * eye_r,) * 3))
+        ex, ey, ez = eye(s)                     # the brow over it
+        r = hrx * eye_r
+        p.append(blob((ex - s * r * 0.15, ey - r * 0.45, ez + r * 1.0), (r * 1.3, r * 1.0, r * 0.55)))
         p.append(blob(*cheek(s)))
         # the legs: shoulder to elbow-knee to the foot, and the paw
         x = s * f["x"]
