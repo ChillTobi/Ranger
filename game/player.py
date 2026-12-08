@@ -20,6 +20,7 @@ QUICK_DRAW = BOW["quick_draw"]  # how far a snap shot is drawn
 QUICK_TIME = BOW["quick_time"]
 PARRY_WINDOW = 0.28             # seconds after raising the guard in which a blow is turned completely
 SWIM_DEPTH = 1.38               # water deeper than this carries the ranger
+MUD_SLOW = 0.5                  # how much of his pace the swamp's deepest mud takes (terrain.swamp)
 
 
 def arrow_speed(power):
@@ -110,6 +111,7 @@ class Player:
         self.ducked = False
         self.crouch = 0.0
         self.swimming = False
+        self.mud = 0.0                  # how soft the mud is under his feet (0 .. 1)
         self.sprinting = False
         self.exhausted = False
         self.speed = 0.0
@@ -923,6 +925,10 @@ class Player:
             top *= 1.0 - 0.45 * clamp(depth / SWIM_DEPTH, 0.0, 1.0)      # wading
         if "dazed" in self.buffs:
             top *= self.buffs["dazed"][0]                                # (run down by a boar: a moment slow)
+        self.mud = 0.0
+        if not self.swimming and self.z < ground_h + 0.15:
+            self.mud = ter.swamp(self.x, self.y)[1]
+            top *= 1.0 - MUD_SLOW * self.mud                             # the swamp's soft mud holds the feet
 
         # ---- too steep to stand on: slide down
         steep = False

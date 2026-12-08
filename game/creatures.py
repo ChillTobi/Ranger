@@ -96,6 +96,25 @@ class Creatures:
             out.append((x, y, rng.uniform(0.0, 360.0)))
         return out
 
+    def _swamp_snake_places(self, count=5):
+        """Where the swamp's adders lie: dry hummocks in the swamp, away from each other. [(x, y, yaw)]"""
+        ter = self.game.world.terrain
+        rng = random.Random(cfg.WORLD_SEED + 619)
+        cx, cy = cfg.SWAMP["centre"]
+        rx, ry = cfg.SWAMP["size"]
+        out = []
+        for _ in range(4000):
+            if len(out) >= count:
+                break
+            x, y = cx + rng.uniform(-rx, rx) * 1.2, cy + rng.uniform(-ry, ry) * 1.2
+            s, mud = ter.swamp(x, y)
+            if s < 0.6 or mud > 0.3 or not 0.12 < ter.height(x, y) < 0.7:
+                continue
+            if any(math.hypot(x - qx, y - qy) < 12.0 for qx, qy, _a in out):
+                continue
+            out.append((x, y, rng.uniform(0.0, 360.0)))
+        return out
+
     def _squirrel_trees(self):
         """The trees the squirrels live at: (x, y, radius of the trunk). Every walnut tree, and three oaks far
         from each other (and from the camp and the tower)."""
@@ -189,6 +208,9 @@ class Creatures:
         # ---- adders: in the warm grass by the rocks
         for i, (x, y, yaw) in enumerate(self._adder_places()):
             self.add(Snake(game, "adder_%d" % i, x, y, yaw))
+        # ---- and in the swamp: on its hummocks, between the pools
+        for i, (x, y, yaw) in enumerate(self._swamp_snake_places()):
+            self.add(Snake(game, "swamp_adder_%d" % i, x, y, yaw))
         # ---- squirrels: one at each walnut tree, and a few at oaks across the valley, each keeping to its tree
         for i, (tx, ty, tr) in enumerate(self._squirrel_trees()):
             a = 1.3 + i * 2.1

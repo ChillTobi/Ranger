@@ -201,7 +201,8 @@ class MapScreen:
         self.tex = None
         # names of the places, in ink
         for text, (wx, wy), dz in (("Watchtower", cfg.TOWER_POS, 0.050), ("Camp", cfg.CAMP_POS, 0.040),
-                                   ("Lake", cfg.LAKE_CENTER, -0.01), ("Meadow", cfg.MEADOW_POS, -0.01)):
+                                   ("Lake", cfg.LAKE_CENTER, -0.01), ("Meadow", cfg.MEADOW_POS, -0.01),
+                                   ("Swamp", cfg.SWAMP["centre"], -0.01)):
             sx, sz = to_map(wx, wy)
             th.label(self.root, text, (sx, sz + dz), 0.036, INK, "center", shadow=False)
         # places the ranger has to find, or hear of, before they are written on his map
