@@ -159,6 +159,7 @@ class Dog(FileBody, Beast):
         self.timer = 2.0
         self.goal = None                # (x, y) he is going to
         self.pant_t = 0.0
+        self.sniff_t = 0.0
         self.panting = 0.0              # seconds he still pants
         self.bark_t = self.rng.uniform(30.0, 90.0)
         self.away_t = 0.0               # how long the ranger has been away from the camp
@@ -274,7 +275,29 @@ class Dog(FileBody, Beast):
         x, y = self._near_free(sx - hx * 1.0, sy - hy * 1.0)
         return x, y, yaw
 
+    def smells(self):
+        """The places in the camp that smell of something: round the fire, where the food is cooked, the
+        tents' doors, the log and the stump people sit on, the ranger's bed. (x, y)"""
+        camp = self.game.world.camp
+        fx, fy, _ = camp.fire_pos
+        out = [(fx + math.cos(a) * 1.6, fy + math.sin(a) * 1.6) for a in (0.4, 2.5, 4.4)]
+        for name in ("cook_spot", "log_seat", "stump_seat", "tent2_door", "tent3_door", "bed_pos"):
+            p = getattr(camp, name, None)
+            if p is not None:
+                out.append((p[0], p[1]))
+        return out
+
     def sniff_spot(self):
+        """Most often one of the camp's smells (a step or so beside it), else anywhere about the camp."""
+        if self.rng.random() < 0.65:
+            spots = self.smells()
+            far = [p for p in spots if math.hypot(p[0] - self.x, p[1] - self.y) > 2.0] or spots
+            for _ in range(4):
+                x, y = far[int(self.rng.integers(len(far)))]
+                a = self.rng.uniform(0.0, math.tau)
+                x, y = self._near_free(x + math.cos(a) * 0.7, y + math.sin(a) * 0.7)
+                if not self.blocked(x, y) and not self._solid(x, y):
+                    return x, y
         cx, cy, _ = self.game.world.camp.fire_pos
         for _ in range(10):
             a = self.rng.uniform(0.0, math.tau)
@@ -412,7 +435,9 @@ class Dog(FileBody, Beast):
         self.alert = 0.0
         if st == "sniff_go":
             self.lie = self.sit = 0.0
-            self.head_low = 0.6 if self.rng.random() < 0.02 else self.head_low * 0.98
+            # trotting on with his nose down now and then, as a smell takes him
+            self.head_low = 0.55 if math.sin(self.anim_time * 0.9) > 0.35 else 0.0
+            self.wag = damp(self.wag, 0.3, 1.0, dt)
             x, y = self.goal
             if self.go_to(dt, x, y, self.walk_speed, 0.5) or self.timer <= 0.0:
                 self.state = "sniff"
@@ -421,6 +446,12 @@ class Dog(FileBody, Beast):
         if st == "sniff":
             self.head_low = 1.0
             self.lie = self.sit = 0.0
+            self.wag = damp(self.wag, 0.45, 1.0, dt)
+            self.sniff_t -= dt
+            if self.sniff_t <= 0.0:
+                self.sniff_t = self.rng.uniform(1.0, 2.2)
+                fx, fy = heading_vec(self.yaw)
+                self.game.sound.play("sniff", 1.0, (self.x + fx * 0.6, self.y + fy * 0.6, self.z + 0.2))
             # nose on the ground, a slow step now and then
             if int(self.timer * 1.3) % 3 == 0:
                 self.walk(dt, self.yaw + 25.0 * math.sin(self.anim_time * 0.7), 0.35)
@@ -428,11 +459,13 @@ class Dog(FileBody, Beast):
                 self.settle(dt)
             if self.timer <= 0.0:
                 self.head_low = 0.0
-                if self.rng.random() < 0.4:     # on to the next smell
+                if self.rng.random() < 0.75:    # on to the next smell: close by, or across the camp
                     self.state = "sniff_go"
                     a = self.rng.uniform(0.0, math.tau)
-                    gx, gy = self.x + math.cos(a) * 2.5, self.y + math.sin(a) * 2.5
-                    self.goal = (gx, gy) if not self.blocked(gx, gy) and not self._solid(gx, gy) else self.sniff_spot()
+                    r = self.rng.uniform(1.2, 3.5)
+                    gx, gy = self.x + math.cos(a) * r, self.y + math.sin(a) * r
+                    near = self.rng.random() < 0.5 and not self.blocked(gx, gy) and not self._solid(gx, gy)
+                    self.goal = (gx, gy) if near else self.sniff_spot()
                     self.timer = 15.0
                 else:
                     self.state = "idle"
@@ -459,7 +492,7 @@ class Dog(FileBody, Beast):
         elif self.evening():
             want = "lie" if r < 0.6 else ("sit" if r < 0.78 else "sniff")
         else:
-            want = "lie" if r < 0.18 else ("sit" if r < 0.42 else "sniff")
+            want = "lie" if r < 0.15 else ("sit" if r < 0.33 else "sniff")
         if want == "lie":
             self.state = "to_lie"
             self.timer = 40.0
@@ -471,6 +504,7 @@ class Dog(FileBody, Beast):
             self.state = "sniff_go"
             self.goal = self.sniff_spot()
             self.timer = 30.0
+            self.sniff_t = 0.3
 
     def _night(self):
         oswin = self.game.creatures.by_id.get("oswin")
