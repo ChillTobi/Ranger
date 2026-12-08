@@ -293,7 +293,7 @@ class Dog(FileBody, Beast):
             spots = self.smells()
             far = [p for p in spots if math.hypot(p[0] - self.x, p[1] - self.y) > 2.0] or spots
             for _ in range(4):
-                x, y = far[int(self.rng.integers(len(far)))]
+                x, y = far[self.rng.randrange(len(far))]
                 a = self.rng.uniform(0.0, math.tau)
                 x, y = self._near_free(x + math.cos(a) * 0.7, y + math.sin(a) * 0.7)
                 if not self.blocked(x, y) and not self._solid(x, y):
@@ -546,7 +546,7 @@ class Dog(FileBody, Beast):
         ny, nz = b["head"][-1][0], b["head"][-1][1]
         mouth = (0.0, ny - 0.035, nz - 0.03)
         if fm is not None and getattr(self, "_mats", None) is not None:
-            hj = fm.map["head"][0]
+            hj = fm.map["head"][1]              # the head joint itself ([0] is every joint below it)
             m = self._mats[hj]
             x = m[0, 0] * mouth[0] + m[0, 1] * mouth[1] + m[0, 2] * mouth[2] + m[0, 3]
             y = m[1, 0] * mouth[0] + m[1, 1] * mouth[1] + m[1, 2] * mouth[2] + m[1, 3]
