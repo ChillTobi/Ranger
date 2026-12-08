@@ -49,8 +49,46 @@ def head_box(joints, b=None):
     return lambda co: co.y > hy + 0.01
 
 
+def eye_frame_at(centre, look, r, s, tilt=12.0):
+    """Where an eyeball of radius r at centre, looking along `look`, shows on the skin, and its almond: the long
+    way (its outer corner back and `tilt` degrees up), the short way, and out."""
+    n = math.sqrt(sum(v * v for v in look))
+    w = tuple(v / n for v in look)
+    front = tuple(centre[k] + w[k] * r for k in range(3))
+    up = (-w[2] * w[0], -w[2] * w[1], 1.0 - w[2] * w[2])
+    n = math.sqrt(sum(v * v for v in up))
+    up = tuple(v / n for v in up)
+    out = (s * w[1], -s * w[0], 0.0)                    # (towards the back of the head, on this side)
+    n = math.sqrt(sum(v * v for v in out))
+    out = tuple(v / n for v in out)
+    t = math.radians(tilt)
+    long = tuple(out[k] * math.cos(t) + up[k] * math.sin(t) for k in range(3))
+    short = tuple(up[k] * math.cos(t) - out[k] * math.sin(t) for k in range(3))
+    return dict(at=front, axes=(long, short, w), size=r, side=s)
+
+
+def paint_eyes(c, at, iris, pupil=(0.42, 0.42), width=1.0):
+    """Eyes that look alive: an almond-shaped opening with a dark rim (the lids), the iris filling it, darker
+    under the upper lid, a pupil in the middle (round, or a slit: pupil = its half width and half height as
+    parts of the almond's height), and a small bright catchlight. width: the almond longer (> 1) or rounder."""
+    rim = (0.035, 0.028, 0.024)
+    for f in at["eye_frames"]:
+        e, (lo, sh, w), r = f["at"], f["axes"], f["size"]
+        a, b = r * 1.05 * width, r * 0.66
+        deep = r * 3.0                                  # (the curve of the eye does not matter)
+        c.layer(rim, c.ellipse(e, (lo, sh, w), (a * 1.22, b * 1.38, deep), 0.82, 1.0))
+        c.layer(iris, c.ellipse(e, (lo, sh, w), (a, b, deep), 0.86, 1.0))
+        dark = tuple(v * 0.55 for v in iris)
+        top = tuple(e[k] + sh[k] * b * 0.85 for k in range(3))
+        c.layer(dark, c.both(c.ellipse(top, (lo, sh, w), (a * 0.9, b * 0.55, deep), 0.5, 1.0),
+                             c.ellipse(e, (lo, sh, w), (a, b, deep), 0.86, 1.0)), 0.8)
+        c.layer((0.02, 0.015, 0.015), c.ellipse(e, (lo, sh, w), (b * pupil[0], b * pupil[1], deep), 0.75, 1.0))
+        hi = tuple(e[k] + sh[k] * b * 0.30 - lo[k] * a * 0.22 for k in range(3))
+        c.layer((0.92, 0.92, 0.90), c.ellipse(hi, (lo, sh, w), (b * 0.16, b * 0.16, deep), 0.5, 1.0), 0.9)
+
+
 # ====================================================================== wolf, fox, bear: the beasts
-def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0, eye_turn=38.0, eye_up=22.0, eye_r=0.2):
+def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0, eye_turn=38.0, eye_up=22.0, eye_r=0.2, eye_tilt=12.0):
     """A beast on the body of game/beasts.py: trunk, neck, head, ears, tail and legs as the game has them,
     fused into one skin, with eyes, a nose and (ruff) a thicker coat about the neck and shoulders. The eyes sit on
     the skull eye_turn degrees to the side of straight ahead and eye_up degrees above the middle of the head."""
@@ -83,8 +121,13 @@ def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0
             if not any(sum(((p[k] - c[k]) / r[k]) ** 2 for k in range(3)) <= 1.0 for c, r in shapes):
                 break
             t += step
-        t -= hrx * eye_r * 0.45
+        t -= hrx * eye_r * 0.70                         # (set deep: a little of it shows, not a button)
         return tuple(o[k] + d[k] * t for k in range(3))
+
+    def eye_frame(s):
+        a, u = math.radians(eye_turn), math.radians(eye_up)
+        return eye_frame_at(eye(s), (s * math.sin(a) * math.cos(u), math.cos(a) * math.cos(u), math.sin(u)),
+                            hrx * eye_r, s, eye_tilt)
     fl = dict(f, r_top=f["r_top"] * 1.25, r_knee=f["r_knee"] * 1.45, r_foot=f["r_foot"] * 1.4, paw=f["paw"] * 1.15)
     hl = dict(h, r_top=h["r_top"] * 1.2, r_knee=h["r_knee"] * 1.45, r_foot=h["r_foot"] * 1.4, paw=h["paw"] * 1.15)
 
@@ -125,9 +168,10 @@ def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0
                  fl_l=(-f["x"], f["y"] + 0.01, 0.0), fr_l=(f["x"], f["y"] + 0.01, 0.0),
                  hl_l=(-h["x"], h["y_knee"] + 0.02, 0.0), hr_l=(h["x"], h["y_knee"] + 0.02, 0.0))
     eyes = [eye(s) for s in (1.0, -1.0)]
+    frames = [eye_frame(s) for s in (1.0, -1.0)]
     rig = kit.rig(mesh, kit.bones_from_joints(joints, tails),
                   force=[("head", lambda co: co.y > hy - hrx * 0.3 and co.z > hz - hrz * 1.2)])
-    return mesh, rig, dict(eyes=eyes, nose=(0.0, ny + nrx * 1.1, nz + nrz * 0.3), head=(hy, hz, hrx, hrz))
+    return mesh, rig, dict(eyes=eyes, eye_frames=frames, nose=(0.0, ny + nrx * 1.1, nz + nrz * 0.3), head=(hy, hz, hrx, hrz))
 
 
 def wolf():
@@ -143,9 +187,7 @@ def wolf():
     c.layer((0.82, 0.79, 0.74), c.near((0.0, 0.44, 0.66), 0.05, 0.12), 0.7)         # the throat
     c.layer((0.20, 0.19, 0.18), c.both(c.near((0.0, -0.67, 0.22), 0.06, 0.14)), 0.9)    # the tail's tip
     c.layer((0.25, 0.24, 0.23), c.both(c.z(0.85, 0.89)), 0.8)                        # the ears' tips
-    for e in at["eyes"]:
-        c.layer((0.62, 0.48, 0.20), c.near(e, 0.019, 0.022))
-        c.layer((0.05, 0.04, 0.04), c.near(e, 0.0165, 0.0185))
+    paint_eyes(c, at, (0.66, 0.50, 0.20), width=1.1)                               # amber
     c.layer((0.05, 0.05, 0.05), c.near(at["nose"], 0.018, 0.026))
     c.bake()
     return mesh, rig
@@ -162,9 +204,7 @@ def warg():
     hy, hz, hrx, hrz = at["head"]
     c.layer((0.36, 0.33, 0.30), c.both(c.y(hy + 0.09, hy + 0.17), c.nz(0.2, -0.4)), 0.7)   # the muzzle's underside
     c.layer((0.05, 0.05, 0.05), c.both(c.near((0.0, b["tail"][-1][0], b["tail"][-1][1]), 0.08, 0.2)), 0.9)
-    for e in at["eyes"]:
-        c.layer((0.86, 0.62, 0.10), c.near(e, 0.026, 0.031))
-        c.layer((0.04, 0.03, 0.03), c.near(e, 0.019, 0.024))
+    paint_eyes(c, at, (0.88, 0.64, 0.10), width=1.1)                               # yellow
     c.layer((0.03, 0.03, 0.03), c.near(at["nose"], 0.026, 0.038))
     c.bake()
     return mesh, rig
@@ -184,9 +224,7 @@ def lion():
     c.layer((0.10, 0.08, 0.06), c.near((hrx * 0.62, hy + 0.105, hz - 0.012), 0.010, 0.022, mirror=True), 0.85)
     c.layer((0.12, 0.09, 0.07), c.both(c.z(0.83, 0.855), c.ny(-0.2, -0.7)), 0.85)                              # the backs of the ears
     c.layer((0.10, 0.08, 0.06), c.near((0.0, -0.885, 0.10), 0.05, 0.11), 0.95)      # the tail's black tip
-    for e in at["eyes"]:
-        c.layer((0.66, 0.58, 0.24), c.near(e, 0.016, 0.019))
-        c.layer((0.04, 0.03, 0.03), c.near(e, 0.0105, 0.0135))
+    paint_eyes(c, at, (0.70, 0.60, 0.26), pupil=(0.40, 0.55), width=0.95)          # golden, a round cat's eye
     c.layer((0.62, 0.42, 0.38), c.near(at["nose"], 0.014, 0.022))                   # a pink-brown nose
     c.bake()
     return mesh, rig
@@ -205,9 +243,7 @@ def fox():
     c.layer((0.10, 0.07, 0.06), c.z(0.17, 0.12))                                    # black stockings
     c.layer((0.96, 0.95, 0.92), c.near((0.0, -0.66, 0.205), 0.04, 0.07))            # the white tip of the brush
     c.layer((0.10, 0.07, 0.06), c.z(0.505, 0.52), 0.9)                              # the backs of the ears
-    for e in at["eyes"]:
-        c.layer((0.70, 0.52, 0.18), c.near(e, 0.0105, 0.0125))
-        c.layer((0.04, 0.03, 0.03), c.near(e, 0.0088, 0.0102))
+    paint_eyes(c, at, (0.76, 0.54, 0.16), pupil=(0.16, 0.80), width=1.15)          # amber, the fox's slit pupil
     c.layer((0.05, 0.04, 0.04), c.near(at["nose"], 0.010, 0.015))
     c.bake()
     return mesh, rig
@@ -230,9 +266,7 @@ def sammy():
     c.layer(tan, c.near((0.0, b["trunk"][-1][0], b["trunk"][-1][1] - 0.06), 0.06, 0.11), 0.95)   # ... the breast
     c.layer(tan, c.both(c.y(hy - 0.01, hy + 0.03), c.nz(0.05, -0.35)), 0.95)       # ... up under the jaw to the mouth
     c.layer((0.72, 0.58, 0.40), c.both(c.y(hy + 0.05, hy + 0.09), c.nz(0.0, -0.3)), 0.8)   # the lips
-    for e in at["eyes"]:
-        c.layer((0.30, 0.17, 0.07), c.near(e, 0.015, 0.018))
-        c.layer((0.03, 0.02, 0.02), c.near(e, 0.0118, 0.0145))
+    paint_eyes(c, at, (0.36, 0.20, 0.08), pupil=(0.48, 0.48))                     # warm brown
     c.layer((0.02, 0.02, 0.02), c.near(at["nose"], 0.015, 0.022))
     c.bake()
     return mesh, rig
@@ -247,8 +281,7 @@ def bear():
     c.layer((0.15, 0.10, 0.06), c.z(0.45, 0.20), 0.8)                               # darker legs
     hy, hz, hrx, hrz = at["head"]
     c.layer((0.52, 0.40, 0.27), c.y(hy + 0.12, hy + 0.22), 0.9)                     # the pale muzzle
-    for e in at["eyes"]:
-        c.layer((0.04, 0.03, 0.02), c.near(e, 0.034, 0.040))
+    paint_eyes(c, at, (0.22, 0.12, 0.06), pupil=(0.50, 0.50), width=0.9)          # small and dark brown
     c.layer((0.05, 0.04, 0.03), c.near(at["nose"], 0.04, 0.06))
     c.bake()
     return mesh, rig
@@ -288,6 +321,10 @@ def deer_parts(k=1.0, legs=1.0):
     return parts + mirror(side)
 
 
+# the eyes of the deer and the goat: on the sides of the head, looking out and a little forward
+DEER_EYES = [eye_frame_at((s * 0.068, 0.675, 1.515), (s * 0.85, 0.45, 0.12), 0.018, s, 6.0) for s in (1.0, -1.0)]
+
+
 def deer_coat(mesh, stag):
     c = kit.Coat(mesh, 1024)
     c.base((0.44, 0.29, 0.17), (0.60, 0.42, 0.26), 280.0, ((0.52, 0.36, 0.22), 10.0, 0.35))
@@ -301,8 +338,8 @@ def deer_coat(mesh, stag):
     c.layer((0.10, 0.08, 0.07), c.z(0.07, 0.05))                                    # the hooves
     c.layer((0.88, 0.84, 0.76), c.both(c.y(0.80, 0.86), c.nz(0.0, -0.5)), 0.9)      # pale chin
     for s in (1.0, -1.0):
-        c.layer((0.82, 0.76, 0.66), c.near((s * 0.068, 0.675, 1.515), 0.020, 0.028))
-        c.layer((0.04, 0.03, 0.03), c.near((s * 0.068, 0.675, 1.515), 0.016, 0.019))
+        c.layer((0.82, 0.76, 0.66), c.near((s * 0.068, 0.675, 1.515), 0.020, 0.030))     # the pale ring about the eye
+    paint_eyes(c, dict(eye_frames=DEER_EYES), (0.28, 0.16, 0.08), pupil=(0.80, 0.34), width=1.15)   # dark, a wide pupil
     c.layer((0.06, 0.05, 0.05), c.near((0.0, 0.89, 1.425), 0.022, 0.032))
     if stag:                                        # the antlers: bone, darker and rougher at the base
         c.layer((0.80, 0.74, 0.62), c.rigid())
@@ -359,9 +396,7 @@ def goat():
     c.layer((0.10, 0.09, 0.08), c.z(0.07, 0.05))                                    # the hooves
     c.layer((0.34, 0.30, 0.24), c.both(c.rigid(), c.z(1.50, 1.56)))                # the horns
     c.layer((0.72, 0.70, 0.64), c.near((0.0, 0.815, 1.32), 0.05, 0.08), 0.8)       # the beard, a little grey
-    for s in (1.0, -1.0):
-        c.layer((0.55, 0.42, 0.16), c.near((s * 0.068, 0.675, 1.515), 0.016, 0.020))
-        c.layer((0.04, 0.03, 0.03), c.near((s * 0.068, 0.675, 1.515), 0.008, 0.011))
+    paint_eyes(c, dict(eye_frames=DEER_EYES), (0.62, 0.48, 0.18), pupil=(0.95, 0.24), width=1.1)   # amber, the bar
     c.layer((0.18, 0.16, 0.15), c.near((0.0, 0.89, 1.425), 0.022, 0.032))
     c.bake()
     return mesh, rig
@@ -463,8 +498,8 @@ def pig(name, boar):
     c.layer((0.34, 0.25, 0.24), c.y(0.712, 0.728))                                  # the snout's disc
     c.layer((0.50, 0.44, 0.38), c.skin_only(c.noise(900.0, 0.62, 0.75, 2.0, 7.7)), 0.5)   # grizzled bristle tips
     c.layer((0.88, 0.85, 0.76), c.both(c.rigid(), c.y(0.0, 0.1)))                  # the tusks
-    for s in (1.0, -1.0):
-        c.layer((0.05, 0.04, 0.03), c.near((s * 0.080, 0.525, 0.665), 0.014, 0.017))
+    paint_eyes(c, dict(eye_frames=[eye_frame_at((s * 0.080, 0.525, 0.665), (s * 0.80, 0.55, 0.22), 0.014, s, 8.0)
+                                   for s in (1.0, -1.0)]), (0.30, 0.18, 0.08), pupil=(0.50, 0.50), width=0.95)   # small, brown
     c.bake()
     return mesh, rig
 
@@ -536,8 +571,8 @@ def horse(name, coat):
     c.layer((0.06, 0.05, 0.05), c.z(0.05, 0.03))                                        # the hooves' rims
     c.layer((0.20, 0.17, 0.15), c.both(c.z(0.10, 0.07), c.z(0.0, 0.02)), 0.8)            # the hooves
     c.layer((0.16, 0.13, 0.12), c.y(0.885, 0.915), 0.8)                                 # the dark muzzle
-    for e in eyes:
-        c.layer((0.04, 0.03, 0.03), c.near(e, 0.017, 0.020))
+    paint_eyes(c, dict(eye_frames=[eye_frame_at(e, (math.copysign(0.85, e[0]), 0.45, 0.18), 0.016, math.copysign(1.0, e[0]), 6.0)
+                                   for e in eyes]), (0.26, 0.15, 0.08), pupil=(0.80, 0.34), width=1.2)   # dark, a wide pupil
     c.bake()
     return mesh, rig
 
