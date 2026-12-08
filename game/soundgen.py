@@ -1562,6 +1562,28 @@ def pant(rng, i):
     return (air * out_b + air_in * in_b) * wobble * _edge(t / 0.05) * _edge((t[-1] - t) / 0.1)
 
 
+def sniff(rng, i):
+    """A dog with his nose to the ground: a quick run of short sniffs in through the nose (three to six),
+    and a little snort out at the end."""
+    out = np.zeros(secs(1.4))
+    at = 0.02
+    for k in range(int(rng.integers(3, 7))):
+        d = rng.uniform(0.06, 0.10)
+        n = secs(d)
+        t = times(n)
+        x = spectral(rng.standard_normal(n), lambda f: band_gain(f, 1800.0, 7500.0, 0.5, -2.0))
+        x = x / rms(x) * np.sin(np.pi * t / d) ** 1.2
+        put(out, x, at, rng.uniform(0.7, 1.0))
+        at += d + rng.uniform(0.03, 0.07)
+    d = rng.uniform(0.12, 0.18)                 # out through the nose
+    n = secs(d)
+    t = times(n)
+    x = spectral(rng.standard_normal(n), lambda f: band_gain(f, 600.0, 4000.0, 0.6, -3.0))
+    x = x / rms(x) * np.exp(-t / (d * 0.35)) * _edge(t / 0.01)
+    put(out, x, at + 0.06, 0.55)
+    return out[:secs(at + 0.06 + d + 0.02)]
+
+
 # ---------------------------------------------------------------------- the mountain lion and the bear
 # Their cries are voices, not rattles: a clear note with its overtones under the roughness, which the
 # wolf's eight broad bands would blur into a whisper. So they are measured more finely: a map of how
@@ -1909,7 +1931,7 @@ SOUNDS = (
     ("growl", 2, growl, False), ("eagle", 2, eagle, False), ("howl", 3, howl, False),
     ("wolf_growl", 3, wolf_growl, False), ("wolf_snarl", 2, wolf_snarl, False), ("lion_snarl", 3, lion_snarl, False),
     ("bear_grunt", 3, bear_grunt, False),
-    ("quack", 3, quack, False), ("flutter", 2, flutter, False), ("song", 3, song, False), ("snore", 3, snore, False), ("bark", 3, bark, False), ("pant", 2, pant, False),
+    ("quack", 3, quack, False), ("flutter", 2, flutter, False), ("song", 3, song, False), ("snore", 3, snore, False), ("bark", 3, bark, False), ("pant", 2, pant, False), ("sniff", 3, sniff, False),
     ("wind", 1, wind, True), ("crickets", 1, crickets, True), ("lake", 1, lake, True), ("fire", 1, fire, True),
     ("underwater", 1, underwater, True), ("waterfall", 1, waterfall, True), ("brook", 1, brook, True),
 )
