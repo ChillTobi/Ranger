@@ -18,8 +18,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import kit  # noqa: E402
 from kit import blob, cone, curve_horn, tube  # noqa: E402
+import bpy  # noqa: E402
 
 from game.animals import DEER_JOINTS, PIG_JOINTS, SQUIRREL_JOINTS  # noqa: E402
+from game.beasts import jaw_hinge  # noqa: E402
 from game.beasts import BEAR_BODY, DOG_BODY, FOX_BODY, LION_BODY, WARG_BODY, WOLF_BODY, beast_joints  # noqa: E402
 
 OUT = os.path.join(kit.ROOT, "models")
@@ -89,8 +91,143 @@ def paint_eyes(c, at, iris, pupil=(0.42, 0.42), width=1.0, ahead=0.0):
         c.layer((0.92, 0.92, 0.90), c.ellipse(hi, (lo, sh, w), (b * 0.16, b * 0.16, deep), 0.5, 1.0), 0.9)
 
 
+# ====================================================================== the mouth
+# what the parts of the mouth are (the colour attribute "part": R the kind, G 1 if it goes with the lower jaw)
+FUR, LINING, TONGUE, TOOTH = 0.2, 0.4, 0.6, 0.8
+
+
+def _mark(ob, kind, jaw):
+    a = ob.data.color_attributes.new("part", "FLOAT_COLOR", "POINT")
+    for d in a.data:
+        d.color = (kind, 1.0 if jaw else 0.0, 0.0, 1.0)
+    return ob
+
+
+def _mouth_line(head, hinge, hrx, hrz):
+    """The line where the jaws meet: [(y, z of the line, half width of the jaw, depth of the lower jaw)], from
+    the hinge to the chin."""
+    pts = [(hinge[1], hinge[2], hrx * 0.55, hrz * 0.42)]
+    for y, z, rx, rz in head[2:]:
+        pts.append((y, z - rz * 0.70, rx * 0.64, rz * 1.05))
+    y, z, w, d = pts[-1]
+    pts[-1] = (y - w * 0.25, z, w * 0.75, d * 0.8)
+    return pts
+
+
+def _at(line, t):
+    """The line at t (0 the hinge .. 1 the chin)."""
+    n = len(line) - 1
+    k = min(int(t * n), n - 1)
+    u = t * n - k
+    return tuple(a + (b - a) * u for a, b in zip(line[k], line[k + 1]))
+
+
+def mouth_lips(head, hinge, hrx, hrz):
+    """Points along the lips on each side (for the dark lips of the coat)."""
+    line = _mouth_line(head, hinge, hrx, hrz)
+    out = []
+    for s in (1.0, -1.0):
+        out.append([(s * _at(line, t)[2] * 0.98, _at(line, t)[0], _at(line, t)[1]) for t in (0.15, 0.4, 0.65, 0.85, 1.0)])
+    return out
+
+
+def mouth_parts(head, hinge, hrx, hrz):
+    """The lower jaw (a rounded trough of fur, the tongue in it, its teeth), the lining of the upper jaw with its
+    teeth, and the corners of the mouth (they stretch when it opens). Returns the parts and the chin."""
+    import bmesh
+    line = _mouth_line(head, hinge, hrx, hrz)
+    parts = []
+    # the lower jaw: rings along the line, each a U below it (the top is the floor of the mouth)
+    bm = bmesh.new()
+    rings_ = []
+    n, seg = 14, 10
+    for i in range(n + 1):
+        t = i / n
+        y, z, w, d = _at(line, t)
+        k = 1.0 if t < 0.9 else 1.0 - (t - 0.9) / 0.1 * 0.55       # (rounded at the chin)
+        rings_.append([bm.verts.new((w * k * math.cos(math.pi * j / seg), y + (0.0 if t < 1.0 else w * 0.15),
+                                     z - 0.002 - d * k * math.sin(math.pi * j / seg))) for j in range(seg + 1)])
+    for a, b_ in zip(rings_[:-1], rings_[1:]):
+        for j in range(seg):
+            bm.faces.new((a[j], a[j + 1], b_[j + 1], b_[j]))
+        bm.faces.new((a[seg], a[0], b_[0], b_[seg]))                # the floor
+    bm.faces.new(rings_[0][::-1])
+    bm.faces.new(rings_[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("jaw")
+    bm.to_mesh(me)
+    bm.free()
+    jaw = bpy.data.objects.new("jaw", me)
+    bpy.context.scene.collection.objects.link(jaw)
+    parts.append(_mark(jaw, FUR, True))
+    y0, z0, w0, d0 = _at(line, 0.25)
+    y1, z1, w1, d1 = _at(line, 0.95)
+    # the tongue on the floor of the lower jaw; the lining under the upper jaw
+    parts.append(_mark(blob((0.0, (y0 + y1) * 0.5, (z0 + z1) * 0.5 - d1 * 0.12), (w1 * 0.95, (y1 - y0) * 0.5, d1 * 0.22)), TONGUE, True))
+    parts.append(_mark(blob((0.0, (y0 + y1) * 0.5, (z0 + z1) * 0.5 + d1 * 0.22), (w1 * 0.95, (y1 - y0) * 0.55, d1 * 0.18)), LINING, False))
+    # the teeth: incisors in front, a long canine behind them, small cheek teeth; above and below
+    for upper in (False, True):
+        for s in (1.0, -1.0):
+            for t, xk, length, r in ((0.99, 0.25, 0.12, 0.10), (0.985, 0.55, 0.14, 0.11), (0.92, 0.80, 0.55, 0.16),
+                                     (0.72, 0.84, 0.13, 0.14), (0.55, 0.86, 0.15, 0.16), (0.38, 0.88, 0.17, 0.18)):
+                y, z, w, d = _at(line, t)
+                x = s * w * xk * (1.0 if upper else 0.94)
+                dd = _at(line, 0.9)[3]
+                L = dd * length * (0.8 if upper else 0.55)
+                base = (x, y, z + (0.003 if upper else -0.003))
+                tip = (x * (0.97 if upper else 1.0), y, z - L if upper else z + L)
+                parts.append(_mark(cone(base, tip, dd * r, dd * r * 0.12, 6), TOOTH, not upper))
+    # the corners of the mouth: a strip on each side, its upper edge with the head, its lower with the jaw
+    for s in (1.0, -1.0):
+        bm = bmesh.new()
+        top, bot = [], []
+        for i in range(6):
+            y, z, w, d = _at(line, i / 5 * 0.55)
+            top.append(bm.verts.new((s * w * 0.97, y, z + d * 0.12)))     # (closed, both edges lie hidden: in
+            bot.append(bm.verts.new((s * w * 0.97, y, z - d * 0.12)))     # the head above, in the jaw below)
+        for i in range(5):
+            bm.faces.new((top[i], top[i + 1], bot[i + 1], bot[i]))
+        me = bpy.data.meshes.new("cheek")
+        bm.to_mesh(me)
+        bm.free()
+        ob = bpy.data.objects.new("cheek", me)
+        bpy.context.scene.collection.objects.link(ob)
+        a = ob.data.color_attributes.new("part", "FLOAT_COLOR", "POINT")
+        for v, d in zip(ob.data.vertices, a.data):
+            d.color = (LINING, 1.0 if v.index % 2 == 1 else 0.0, 0.0, 1.0)      # (top, bottom, top, bottom ...)
+        parts.append(ob)
+    y, z, w, d = _at(line, 1.0)
+    return parts, (0.0, y, z - d * 0.5)
+
+
+def jaw_to_bones(mesh):
+    """The parts of the mouth wholly with the head or the jaw, as marked."""
+    a = mesh.data.color_attributes.get("part")
+    if a is None:
+        return
+    lo, hi = mesh.get("rigid", (0, 0))
+    groups = {g.name: g for g in mesh.vertex_groups}
+    for i in range(lo, hi):
+        c = a.data[i].color
+        bone = "jaw" if c[1] > 0.5 else "head"
+        for g in groups.values():
+            if g.name != bone:
+                g.remove([i])
+        groups[bone].add([i], 1.0, "REPLACE")
+
+
+def paint_mouth(c, at, lips=(0.06, 0.05, 0.05), tongue=(0.78, 0.40, 0.42)):
+    """The inside of the mouth dark, the tongue pink, the teeth ivory, the lips dark."""
+    for side in at["lips"]:
+        c.layer(lips, c.along(side, 0.0015, 0.0045), 0.9)
+    kind = c.part()
+    c.layer((0.20, 0.07, 0.08), c.both(c.ramp(kind, 0.33, 0.38), c.ramp(kind, 0.47, 0.42)))
+    c.layer(tongue, c.both(c.ramp(kind, 0.53, 0.58), c.ramp(kind, 0.67, 0.62)))
+    c.layer((0.92, 0.89, 0.80), c.ramp(kind, 0.72, 0.77))
+
+
 # ====================================================================== wolf, fox, bear: the beasts
-def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0, eye_turn=38.0, eye_up=6.0, eye_r=0.2, eye_tilt=10.0):
+def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0, eye_turn=38.0, eye_up=6.0, eye_r=0.2, eye_tilt=10.0, snout=0.72):
     """A beast on the body of game/beasts.py: trunk, neck, head, ears, tail and legs as the game has them,
     fused into one skin, with eyes, a nose and (ruff) a thicker coat about the neck and shoulders. The eyes sit on
     the skull eye_turn degrees to the side of straight ahead and eye_up degrees above the middle of the head."""
@@ -98,6 +235,10 @@ def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0
     e = dict(e, rx=e["rx"] * ear_k, ry=e["ry"] * ear_k, rz=e["rz"] * ear_k)
     # (the code's head is a slim wedge: the skull a little broader, the muzzle fuller)
     head = [(y, z, rx * (1.15 if i < 2 else 1.35), rz * (1.1 if i < 2 else 1.3)) for i, (y, z, rx, rz) in enumerate(b["head"])]
+    # a shorter muzzle than the measures (snout: so much of its length), and the skin's muzzle only the upper
+    # jaw: the lower jaw is a part of its own that opens (mouth_parts)
+    y1 = head[1][0]
+    head = head[:2] + [(y1 + (y - y1) * snout, z + rz * 0.24, rx, rz * 0.70) for y, z, rx, rz in head[2:]]
     skull = rings(head, voxel * 1.5)
     parts = rings(b["trunk"], voxel * 2.0) + rings(b["neck"], voxel * 2.0) + skull
     parts += rings([(y, z, rx * brush, rz * brush) for y, z, rx, rz in b["tail"]], voxel * 2.0)
@@ -170,18 +311,21 @@ def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0
     parts += mirror(side)
     ny, nz, nrx, nrz = head[-1]
     parts.append(blob((0.0, ny + nrx * 0.4, nz + nrz * 0.2), (nrx * 0.9, nrx * 0.8, nrz * 0.8)))   # the nose
-    mesh = kit.skin(parts, name, voxel, tris)
     joints = beast_joints(b)
+    hinge = dict((n, p) for n, _q, p in joints)["jaw"]
+    mouth, chin = mouth_parts(head, hinge, hrx, hrz)
+    mesh = kit.skin(parts, name, voxel, tris, extra=mouth)
     tails = dict(body="neck", neck="head", head=(0.0, ny + nrx, nz), ear_l=(-e["x"], e["y"], e["z"] + e["rz"]),
                  ear_r=(e["x"], e["y"], e["z"] + e["rz"]), tail=(0.0, b["tail"][-1][0], b["tail"][-1][1]),
                  fl_u="fl_l", fr_u="fr_l", hl_u="hl_l", hr_u="hr_l",
                  fl_l=(-f["x"], f["y"] + 0.01, 0.0), fr_l=(f["x"], f["y"] + 0.01, 0.0),
-                 hl_l=(-h["x"], h["y_knee"] + 0.02, 0.0), hr_l=(h["x"], h["y_knee"] + 0.02, 0.0))
+                 hl_l=(-h["x"], h["y_knee"] + 0.02, 0.0), hr_l=(h["x"], h["y_knee"] + 0.02, 0.0), jaw=chin)
     eyes = [eye(s) for s in (1.0, -1.0)]
     frames = [eye_frame(s) for s in (1.0, -1.0)]
     rig = kit.rig(mesh, kit.bones_from_joints(joints, tails),
                   force=[("head", lambda co: co.y > hy - hrx * 0.3 and co.z > hz - hrz * 1.2)])
-    return mesh, rig, dict(eyes=eyes, eye_frames=frames, nose=(0.0, ny + nrx * 1.1, nz + nrz * 0.3), head=(hy, hz, hrx, hrz))
+    jaw_to_bones(mesh)
+    return mesh, rig, dict(lips=mouth_lips(head, hinge, hrx, hrz), eyes=eyes, eye_frames=frames, nose=(0.0, ny + nrx * 1.1, nz + nrz * 0.3), head=(hy, hz, hrx, hrz))
 
 
 def wolf():
@@ -198,6 +342,7 @@ def wolf():
     c.layer((0.20, 0.19, 0.18), c.both(c.near((0.0, -0.67, 0.22), 0.06, 0.14)), 0.9)    # the tail's tip
     c.layer((0.25, 0.24, 0.23), c.both(c.z(0.85, 0.89)), 0.8)                        # the ears' tips
     paint_eyes(c, at, (0.66, 0.50, 0.20), width=1.1, ahead=0.16)                               # amber
+    paint_mouth(c, at)
     c.layer((0.05, 0.05, 0.05), c.near(at["nose"], 0.018, 0.026))
     c.bake()
     return mesh, rig
@@ -215,6 +360,7 @@ def warg():
     c.layer((0.36, 0.33, 0.30), c.both(c.y(hy + 0.09, hy + 0.17), c.nz(0.2, -0.4)), 0.7)   # the muzzle's underside
     c.layer((0.05, 0.05, 0.05), c.both(c.near((0.0, b["tail"][-1][0], b["tail"][-1][1]), 0.08, 0.2)), 0.9)
     paint_eyes(c, at, (0.88, 0.64, 0.10), width=1.1, ahead=0.16)                               # yellow
+    paint_mouth(c, at)
     c.layer((0.03, 0.03, 0.03), c.near(at["nose"], 0.026, 0.038))
     c.bake()
     return mesh, rig
@@ -235,6 +381,7 @@ def lion():
     c.layer((0.12, 0.09, 0.07), c.both(c.z(0.83, 0.855), c.ny(-0.2, -0.7)), 0.85)                              # the backs of the ears
     c.layer((0.10, 0.08, 0.06), c.near((0.0, -0.885, 0.10), 0.05, 0.11), 0.95)      # the tail's black tip
     paint_eyes(c, at, (0.70, 0.60, 0.26), pupil=(0.40, 0.55), width=0.95, ahead=0.16)          # golden, a round cat's eye
+    paint_mouth(c, at, lips=(0.10, 0.07, 0.06))
     c.layer((0.62, 0.42, 0.38), c.near(at["nose"], 0.014, 0.022))                   # a pink-brown nose
     c.bake()
     return mesh, rig
@@ -254,6 +401,7 @@ def fox():
     c.layer((0.96, 0.95, 0.92), c.near((0.0, -0.66, 0.205), 0.04, 0.07))            # the white tip of the brush
     c.layer((0.10, 0.07, 0.06), c.z(0.505, 0.52), 0.9)                              # the backs of the ears
     paint_eyes(c, at, (0.76, 0.54, 0.16), pupil=(0.16, 0.80), width=1.15, ahead=0.16)          # amber, the fox's slit pupil
+    paint_mouth(c, at)
     c.layer((0.05, 0.04, 0.04), c.near(at["nose"], 0.010, 0.015))
     c.bake()
     return mesh, rig
@@ -263,7 +411,7 @@ def sammy():
     """Sammy, the camp's dog (the user's wish): black, beige from the belly up over the chest and throat to
     the mouth, his ears standing up, brown eyes."""
     b = DOG_BODY
-    mesh, rig, at = beast("Sammy", b, 0.0045, 9000, ruff=0.15)
+    mesh, rig, at = beast("Sammy", b, 0.0045, 9000, ruff=0.15, snout=0.88)
     c = kit.Coat(mesh, 1024)
     c.base((0.055, 0.050, 0.048), (0.12, 0.11, 0.10), 280.0, ((0.09, 0.08, 0.07), 14.0, 0.4))
     c.layer((0.030, 0.028, 0.027), c.nz(0.5, 0.9), 0.6)                             # darkest along the back
@@ -277,6 +425,7 @@ def sammy():
     c.layer(tan, c.both(c.y(hy - 0.01, hy + 0.03), c.nz(0.05, -0.35)), 0.95)       # ... up under the jaw to the mouth
     c.layer((0.72, 0.58, 0.40), c.both(c.y(hy + 0.05, hy + 0.09), c.nz(0.0, -0.3)), 0.8)   # the lips
     paint_eyes(c, at, (0.36, 0.20, 0.08), pupil=(0.48, 0.48), ahead=0.16)                     # warm brown
+    paint_mouth(c, at)
     c.layer((0.02, 0.02, 0.02), c.near(at["nose"], 0.015, 0.022))
     c.bake()
     return mesh, rig
@@ -284,7 +433,7 @@ def sammy():
 
 def bear():
     b = BEAR_BODY
-    mesh, rig, at = beast("Bear", b, 0.011, 10000, ruff=0.25, ear_shape="round", eye_turn=30.0, eye_r=0.115)
+    mesh, rig, at = beast("Bear", b, 0.011, 10000, ruff=0.25, ear_shape="round", eye_turn=30.0, eye_r=0.115, snout=0.85)
     c = kit.Coat(mesh, 1024)
     c.base((0.20, 0.13, 0.08), (0.34, 0.23, 0.14), 160.0, ((0.30, 0.20, 0.12), 8.0, 0.5))
     c.layer((0.42, 0.30, 0.18), c.nz(0.6, 0.98), 0.45)                              # sun-faded on the back
@@ -292,6 +441,7 @@ def bear():
     hy, hz, hrx, hrz = at["head"]
     c.layer((0.52, 0.40, 0.27), c.y(hy + 0.12, hy + 0.22), 0.9)                     # the pale muzzle
     paint_eyes(c, at, (0.22, 0.12, 0.06), pupil=(0.50, 0.50), width=0.9, ahead=0.16)          # small and dark brown
+    paint_mouth(c, at, lips=(0.10, 0.07, 0.05))
     c.layer((0.05, 0.04, 0.03), c.near(at["nose"], 0.04, 0.06))
     c.bake()
     return mesh, rig

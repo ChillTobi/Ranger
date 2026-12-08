@@ -333,6 +333,14 @@ class Coat:
             self.L(self.tc.outputs["Object"], n.inputs["Vector"])
         return self.ramp(n.outputs["Fac"], a, b)
 
+    def part(self):
+        """The kind of a part of the mouth (the colour attribute "part", see animals.mouth_parts); 0 on the skin."""
+        at = self.N("ShaderNodeAttribute")
+        at.attribute_name = "part"
+        sep = self.N("ShaderNodeSeparateColor")
+        self.L(at.outputs["Color"], sep.inputs[0])
+        return sep.outputs[0]
+
     def rigid(self):
         """1 on the extra parts (horns, antlers, tusks, tufts), 0 on the skin."""
         vc = self.N("ShaderNodeVertexColor")
