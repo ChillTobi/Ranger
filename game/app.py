@@ -914,9 +914,11 @@ class Game(ShowBase):
         self.recipes = set()
         for fire in self.world.fires:
             fire.set_lit(fire.kept)             # the camp's, the tower's and the stranger's burn, the piles do not
+        music = not self.in_game and self.sound.music_heard()       # the title's music is still sounding ...
         self._enter_play(fresh=True)
         self.hud.banner("Ranger", 4.0)
-        self.sound.play("lute_intro", delay=0.7)
+        if not music:                                               # ... and dies away now: no lute over it
+            self.sound.play("lute_intro", delay=0.7)
         keys = [self.key_label(a) for a in ("forward", "left", "back", "right")]
         self.message("%s move, mouse look. %s opens your pack, Esc the menu." % (
             "".join(keys) if all(len(k) == 1 for k in keys) else ", ".join(keys), self.key_label("pack")))
@@ -2204,7 +2206,7 @@ def main(argv=None):
     if bench or wintest:
         settings["vsync"] = False              # measure the real speed, do not keep the change
         settings["fullscreen"] = False
-        settings["volume"] = settings["ambience"] = settings["voices"] = 0.0     # these two runs are silent
+        settings["volume"] = settings["ambience"] = settings["voices"] = settings["music"] = 0.0     # these two runs are silent
         settings.save = lambda: None
         for a in argv:                         # e.g. shadows=0 grass=1
             if "=" in a and not a.startswith("-"):

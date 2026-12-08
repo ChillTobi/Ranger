@@ -137,6 +137,7 @@ class Menu:
         slider("Sound", "volume", "Sounds", 0.0, 1.0, "%d %%", 100.0)
         slider("Sound", "ambience", "Forest, wind and water", 0.0, 1.0, "%d %%", 100.0)
         slider("Sound", "voices", "Voices", 0.0, 1.0, "%d %%", 100.0)
+        slider("Sound", "music", "Music", 0.0, 1.0, "%d %%", 100.0)
 
         # the key page: two columns of actions
         kp = self.pages["Keys"]

@@ -14,6 +14,24 @@ from .mathutil import clamp
 
 FX = "volume"           # ruled by the setting "Sounds"
 AIR = "ambience"        # ruled by the setting "Forest, wind and water"
+MUSIC = "music"         # ruled by the setting "Music"
+
+# The music behind the title: the one thing here that is played from a file as it is (music/CREDITS.txt
+# says whose it is). The first of music/title.ogg, .wav, .flac, .mp3 that is there is played.
+MUSIC_FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "music")
+MUSIC_TYPES = (".ogg", ".wav", ".flac", ".mp3")
+MUSIC_GAIN = 0.9        # how loud it is played with the setting at 100 %
+MUSIC_RISE = 2.5        # seconds in which it comes up behind the title ...
+MUSIC_FALL = 7.0        # ... and in which it dies away when a game begins
+
+
+def title_music():
+    """The file that is played behind the title, or None."""
+    for ext in MUSIC_TYPES:
+        path = os.path.join(MUSIC_FOLDER, "title" + ext)
+        if os.path.isfile(path):
+            return path
+    return None
 
 # name: how loud it is played (dB on the scale of soundgen.loudness: a sharp blow at full strength
 # reads about -16, a whistle about -5), how far it carries in metres (0 = only ever played at the
@@ -103,6 +121,9 @@ class Sound:
         self.voices = {}                # (name, take, placed in the world) -> [AudioSound, ...]
         self.last_take = {}
         self.loops = {}                 # key -> [AudioSound, strength now]
+        self.music = None               # the music behind the title: AudioSound ...
+        self.music_now = 0.0            # ... and how far it is faded in (0 .. 1)
+        self.music_file = title_music()
         self.speech = None              # the line someone is speaking: AudioSound
         self.shouts = []                # bandits' shouts still sounding
         self.speech_who = None          # ... who speaks it, and how loud it is, moment by moment (see voice_level)
@@ -357,6 +378,39 @@ class Sound:
         if self.mgr is not None:
             self.mgr.setVolume(1.0 if flag else 0.0)
 
+    # ------------------------------------------------------------------ music
+    def music_heard(self):
+        """Is the title's music sounding right now (so that the lute need not greet a new game)?"""
+        return bool(self.active and self.music is not None and self.music_now > 0.0
+                    and self.game.settings[MUSIC] > 0.0)
+
+    def _music(self, dt):
+        """The music plays behind the title, from the start of the game until a game begins; then it
+        dies away. (A game's own menus are quiet: only the first title has it.)"""
+        game = self.game
+        want = 1.0 if (game.state == "menu" and not game.in_game) else 0.0
+        self.levels["music"] = want
+        if not self.active or self.music_file is None:
+            return
+        if self.music is None:
+            if want <= 0.0:
+                return
+            self.music = self.mgr.getSound(Filename.fromOsSpecific(self.music_file), False)
+            self.music.setLoop(True)
+            self.music_now = 0.0
+        if want > self.music_now:
+            self.music_now = min(want, self.music_now + dt / MUSIC_RISE)
+        else:
+            self.music_now = max(want, self.music_now - dt / MUSIC_FALL)
+        playing = self.music.status() == AudioSound.PLAYING
+        if self.music_now <= 0.0:
+            if playing:
+                self.music.stop()
+            return
+        self.music.setVolume(self.music_now ** 2 * MUSIC_GAIN * game.settings[MUSIC])    # (squared: even to the ear)
+        if not playing:
+            self.music.play()
+
     # ------------------------------------------------------------------ loops
     def _loop(self, key, name, level, dt, pos=None):
         self.levels[key] = level
@@ -407,6 +461,7 @@ class Sound:
         if world is None:
             return
         self.time += dt
+        self._music(dt)
         cam = game.camera
         p = cam.getPos(game.render)
         ex, ey, ez = p[0], p[1], p[2]
