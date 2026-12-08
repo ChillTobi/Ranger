@@ -125,8 +125,6 @@ class Menu:
 
         slider("Game", "mouse_sensitivity", "Mouse sensitivity", 0.2, 3.0, "%.2f")
         choice("Game", "invert_y", "Invert mouse up / down")
-        slider("Game", "fov", "Field of view", 60.0, 100.0, "%.0f")
-        choice("Game", "day_length", "A whole day lasts")
         choice("Game", "show_fps", "Show frame rate")
         choice("Graphics", "shadows", "Shadows")
         choice("Graphics", "grass", "Grass")
@@ -139,16 +137,17 @@ class Menu:
         slider("Sound", "voices", "Voices", 0.0, 1.0, "%d %%", 100.0)
         slider("Sound", "music", "Music", 0.0, 1.0, "%d %%", 100.0)
 
-        # the key page: two columns of actions
+        # the key page: three columns of actions (two ran down over the buttons below them)
         kp = self.pages["Keys"]
         self.key_buttons = {}
-        half = (len(cfg.ACTIONS) + 1) // 2
+        cols = 3
+        per = (len(cfg.ACTIONS) + cols - 1) // cols
         for i, (action, label, _default) in enumerate(cfg.ACTIONS):
-            col = i // half
-            y = 0.250 - (i % half) * 0.0485
-            x = -1.02 + col * 1.06
+            col = i // per
+            y = 0.250 - (i % per) * 0.0485
+            x = -1.48 + col * 1.0
             th.label(kp, label, (x, y - 0.012), 0.035, PARCH)
-            b = th.button(kp, "", (x + 0.76, y), self._bind, width=0.40, scale=0.033, extra=[action], height=0.043)
+            b = th.button(kp, "", (x + 0.68, y), self._bind, width=0.32, scale=0.033, extra=[action], height=0.043)
             self.key_buttons[action] = b
         self.reset_button = th.button(kp, "Reset the keys", (0.0, -0.505), self._reset_keys, width=0.52, scale=0.040,
                                       height=0.064)
@@ -315,8 +314,6 @@ class Menu:
             return cfg.GRASS_NAMES[v]
         if key == "antialias":
             return "Off" if v < 2 else "%d x" % v
-        if key == "day_length":
-            return "Time stands still" if v <= 0 else "%d minutes" % v
         return "On" if v else "Off"
 
     def _refresh_settings(self):
@@ -369,9 +366,6 @@ class Menu:
         elif key == "antialias":
             steps = cfg.ANTIALIAS_STEPS
             st[key] = steps[(steps.index(st[key]) + 1) % len(steps)] if st[key] in steps else 4
-        elif key == "day_length":
-            steps = cfg.DAY_LENGTHS
-            st[key] = steps[(steps.index(st[key]) + 1) % len(steps)] if st[key] in steps else 24
         elif key == "fullscreen":
             st[key] = not st[key]
             g.apply_fullscreen()

@@ -131,7 +131,7 @@ def mouth_lips(head, hinge, hrx, hrz):
     return out
 
 
-def mouth_parts(head, hinge, hrx, hrz):
+def mouth_parts(head, hinge, hrx, hrz, teeth=1.0):
     """The lower jaw (a rounded trough of fur, the tongue in it, its teeth), the lining of the upper jaw with its
     teeth, and the corners of the mouth (they stretch when it opens). Returns the parts and the chin."""
     import bmesh
@@ -173,7 +173,7 @@ def mouth_parts(head, hinge, hrx, hrz):
                 y, z, w, d = _at(line, t)
                 x = s * w * xk * (1.0 if upper else 0.94)
                 dd = _at(line, 0.9)[3]
-                L = dd * length * (0.8 if upper else 0.55)
+                L = dd * length * (0.8 if upper else 0.55) * teeth
                 base = (x, y, z + (0.003 if upper else -0.003))
                 tip = (x * (0.97 if upper else 1.0), y, z - L if upper else z + L)
                 parts.append(_mark(cone(base, tip, dd * r, dd * r * 0.12, 6), TOOTH, not upper))
@@ -227,10 +227,13 @@ def paint_mouth(c, at, lips=(0.06, 0.05, 0.05), tongue=(0.78, 0.40, 0.42)):
 
 
 # ====================================================================== wolf, fox, bear: the beasts
-def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0, eye_turn=38.0, eye_up=6.0, eye_r=0.2, eye_tilt=10.0, snout=0.72):
+def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0, eye_turn=38.0, eye_up=6.0, eye_r=0.2, eye_tilt=10.0, snout=0.72,
+          brow=1.0, muzzle=1.0, teeth=1.0):
     """A beast on the body of game/beasts.py: trunk, neck, head, ears, tail and legs as the game has them,
     fused into one skin, with eyes, a nose and (ruff) a thicker coat about the neck and shoulders. The eyes sit on
-    the skull eye_turn degrees to the side of straight ahead and eye_up degrees above the middle of the head."""
+    the skull eye_turn degrees to the side of straight ahead and eye_up degrees above the middle of the head.
+    brow: how heavy the brow over each eye (less: a softer, friendlier face); muzzle: the muzzle so much broader;
+    teeth: the teeth so much longer."""
     f, h, e = b["front"], b["hind"], b["ear"]
     e = dict(e, rx=e["rx"] * ear_k, ry=e["ry"] * ear_k, rz=e["rz"] * ear_k)
     # (the code's head is a slim wedge: the skull a little broader, the muzzle fuller)
@@ -238,7 +241,7 @@ def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0
     # a shorter muzzle than the measures (snout: so much of its length), and the skin's muzzle only the upper
     # jaw: the lower jaw is a part of its own that opens (mouth_parts)
     y1 = head[1][0]
-    head = head[:2] + [(y1 + (y - y1) * snout, z + rz * 0.24, rx, rz * 0.70) for y, z, rx, rz in head[2:]]
+    head = head[:2] + [(y1 + (y - y1) * snout, z + rz * 0.24, rx * muzzle, rz * 0.70) for y, z, rx, rz in head[2:]]
     skull = rings(head, voxel * 1.5)
     parts = rings(b["trunk"], voxel * 2.0) + rings(b["neck"], voxel * 2.0) + skull
     parts += rings([(y, z, rx * brush, rz * brush) for y, z, rx, rz in b["tail"]], voxel * 2.0)
@@ -295,7 +298,7 @@ def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0
         p.append(blob(eye(s), (hrx * eye_r,) * 3))
         ex, ey, ez = eye(s)                     # the brow over it
         r = hrx * eye_r
-        p.append(blob((ex - s * r * 0.15, ey - r * 0.45, ez + r * 1.0), (r * 1.3, r * 1.0, r * 0.55)))
+        p.append(blob((ex - s * r * 0.15, ey - r * 0.45 * brow, ez + r * (0.55 + 0.45 * brow)), (r * 1.3, r * (0.5 + 0.5 * brow), r * 0.55 * brow)))
         p.append(blob(*cheek(s)))
         # the legs: shoulder to elbow-knee to the foot, and the paw
         x = s * f["x"]
@@ -313,7 +316,7 @@ def beast(name, b, voxel, tris, ruff=0.0, ear_shape="wolf", brush=1.0, ear_k=1.0
     parts.append(blob((0.0, ny + nrx * 0.4, nz + nrz * 0.2), (nrx * 0.9, nrx * 0.8, nrz * 0.8)))   # the nose
     joints = beast_joints(b)
     hinge = dict((n, p) for n, _q, p in joints)["jaw"]
-    mouth, chin = mouth_parts(head, hinge, hrx, hrz)
+    mouth, chin = mouth_parts(head, hinge, hrx, hrz, teeth)
     mesh = kit.skin(parts, name, voxel, tris, extra=mouth)
     tails = dict(body="neck", neck="head", head=(0.0, ny + nrx, nz), ear_l=(-e["x"], e["y"], e["z"] + e["rz"]),
                  ear_r=(e["x"], e["y"], e["z"] + e["rz"]), tail=(0.0, b["tail"][-1][0], b["tail"][-1][1]),
@@ -409,9 +412,12 @@ def fox():
 
 def sammy():
     """Sammy, the camp's dog (the user's wish): black, beige from the belly up over the chest and throat to
-    the mouth, his ears standing up, brown eyes."""
+    the mouth, his ears standing up, brown eyes. A friendly face, not a wolf's (the user's wish): round, dark eyes
+    set level and more to the front, with big pupils, a soft brow with tan spots over it, a shorter and broader
+    muzzle, small teeth."""
     b = DOG_BODY
-    mesh, rig, at = beast("Sammy", b, 0.0045, 9000, ruff=0.15, snout=0.88)
+    mesh, rig, at = beast("Sammy", b, 0.0045, 9000, ruff=0.15, snout=0.76, eye_turn=30.0, eye_r=0.24, eye_tilt=0.0,
+                          brow=0.35, muzzle=1.18, teeth=0.45)
     c = kit.Coat(mesh, 1024)
     c.base((0.055, 0.050, 0.048), (0.12, 0.11, 0.10), 280.0, ((0.09, 0.08, 0.07), 14.0, 0.4))
     c.layer((0.030, 0.028, 0.027), c.nz(0.5, 0.9), 0.6)                             # darkest along the back
@@ -424,7 +430,10 @@ def sammy():
     c.layer(tan, c.near((0.0, b["trunk"][-1][0], b["trunk"][-1][1] - 0.06), 0.06, 0.11), 0.95)   # ... the breast
     c.layer(tan, c.both(c.y(hy - 0.01, hy + 0.03), c.nz(0.05, -0.35)), 0.95)       # ... up under the jaw to the mouth
     c.layer((0.72, 0.58, 0.40), c.both(c.y(hy + 0.05, hy + 0.09), c.nz(0.0, -0.3)), 0.8)   # the lips
-    paint_eyes(c, at, (0.36, 0.20, 0.08), pupil=(0.48, 0.48), ahead=0.16)                     # warm brown
+    for f in at["eye_frames"]:                                                      # tan spots over the eyes
+        (ex, ey, ez), r = f["at"], f["size"]
+        c.layer(tan, c.near((ex - f["side"] * r * 0.2, ey - r * 0.9, ez + r * 1.9), r * 0.55, r * 0.95), 0.9)
+    paint_eyes(c, at, (0.30, 0.16, 0.06), pupil=(0.62, 0.62), width=0.86, ahead=0.04)        # warm brown, soft
     paint_mouth(c, at)
     c.layer((0.02, 0.02, 0.02), c.near(at["nose"], 0.015, 0.022))
     c.bake()
