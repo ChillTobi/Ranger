@@ -272,6 +272,7 @@ DEFAULT_SETTINGS = {
     "volume": 0.8,
     "ambience": 0.6,
     "voices": 0.9,
+    "music": 0.7,
     "window_size": [1600, 900],
     "keys": dict(DEFAULT_KEYS),
 }
@@ -329,6 +330,7 @@ class Settings:
         v["volume"] = min(max(v["volume"], 0.0), 1.0)
         v["ambience"] = min(max(v["ambience"], 0.0), 1.0)
         v["voices"] = min(max(v["voices"], 0.0), 1.0)
+        v["music"] = min(max(v["music"], 0.0), 1.0)
 
     def save(self):
         try:

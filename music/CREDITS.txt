@@ -1,0 +1,12 @@
+Music used by the game
+
+  title.ogg     "Medieval: Exploration" by RandomMind
+                https://opengameart.org/content/medieval-exploration
+                Licence: CC0 1.0 (public domain dedication; no credit is required, it is given gladly)
+                Played behind the title; it dies away when a game begins.
+                Here as Ogg Vorbis, made from the author's MP3 file:
+                ffmpeg -i Exploration_0.mp3 -map_metadata -1 -c:a libvorbis -q:a 3 title.ogg
+
+To play something else behind the title, put it here as title.ogg (or title.wav, title.flac,
+title.mp3; the first of these that is there is played) and name it in this file. Without such a
+file the title is silent but for the valley, and a new game begins with the lute as it used to.
