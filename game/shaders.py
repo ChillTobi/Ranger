@@ -589,6 +589,9 @@ void main() {
     float gust = texture(u_noise_tex, uv * 0.0061 + u_time * vec2(0.0042, 0.0027)).b;
     gust = smoothstep(0.30, 0.78, gust);
     float wstr = mix(0.22, 0.10, clamp(wdist / 120.0, 0.0, 1.0)) * (0.55 + 0.85 * gust);
+#ifdef SWAMP
+    wstr *= 0.22;                       // (the swamp's water lies still)
+#endif
     vec3 n = normalize(vec3((n1.xy + n2.xy) * wstr + n3.xy * 0.07 * near * (0.5 + gust), 1.0));
     vec3 v = normalize(u_cam_pos - v_wpos);
     bool under = u_cam_pos.z < u_water.x;
@@ -602,6 +605,9 @@ void main() {
     float sh = shadow_factor(v_wpos, vec3(0.0, 0.0, 1.0)) * cloud_shadow(v_wpos);
     vec3 light = u_sun_color * max(u_sun_dir.z, 0.0) * sh + u_amb_sky;
     vec3 body = mix(vec3(0.10, 0.26, 0.22), vec3(0.012, 0.055, 0.07), smoothstep(0.0, 3.2, depth)) * light * 0.5;
+#ifdef SWAMP
+    body = mix(vec3(0.075, 0.07, 0.035), vec3(0.025, 0.028, 0.015), smoothstep(0.0, 0.6, depth)) * light * 0.55;
+#endif
 
     vec3 r = reflect(-v, n);
     r.z = abs(r.z);
@@ -640,6 +646,9 @@ void main() {
     float c1 = texture(u_noise_tex, uv * 0.83 + n.xy * 0.35 + u_time * vec2(0.031, 0.018)).g;
     float c2 = texture(u_noise_tex, uv * 1.37 - n.xy * 0.25 + u_time * vec2(-0.022, 0.027)).r;
     float caus = smoothstep(0.62, 0.92, 1.0 - abs(c1 - c2) * 2.2) * (1.0 - smoothstep(0.15, 1.3, depth));
+#ifdef SWAMP
+    caus = 0.0;
+#endif
     col += tonemap(u_sun_color * max(u_sun_dir.z, 0.0)) * caus * sh * 0.10 * (1.0 - fres);
     alpha = clamp(smoothstep(0.0, 0.45, shallow) * 0.5 + smoothstep(0.0, 2.2, depth) * 0.42 + fres, 0.0, 1.0);
     // a soft line of foam where the water meets the shore
@@ -647,6 +656,16 @@ void main() {
     float foam = (1.0 - smoothstep(0.0, 0.16, shallow)) * smoothstep(0.35, 0.7, fn + 0.25 * sin(u_time * 0.8 + uv.x * 0.6));
     col = mix(col, vec3(0.9, 0.93, 0.92) * (0.55 + 0.45 * sh), foam * 0.55);
     alpha = max(alpha, foam * 0.6) * smoothstep(0.0, 0.03, shallow);
+#ifdef SWAMP
+    // black, still water, a scum of duckweed over much of it, thickest at the edges
+    col = mix(body_c, refl_c, fres * 0.6) + u_sun_color * spec * 0.25;
+    float dw = texture(u_noise_tex, uv * 0.11).g * 0.85 + texture(u_noise_tex, uv * 0.9).r * 0.15;
+    dw = smoothstep(0.60, 0.68, dw + (1.0 - smoothstep(0.0, 0.30, shallow)) * 0.22);
+    dw *= 0.55 + 0.45 * smoothstep(0.25, 0.6, texture(u_noise_tex, uv * 3.1).b);     // (specks of open water in it)
+    vec3 weed = vec3(0.10, 0.15, 0.035) * (u_sun_color * max(u_sun_dir.z, 0.0) * sh + u_amb_sky) * (0.8 + 0.4 * texture(u_noise_tex, uv * 6.0).b);
+    col = mix(col, tonemap(apply_fog(weed, v_wpos)), dw);
+    alpha = clamp(smoothstep(0.0, 0.10, shallow) * 0.92 + fres * 0.3, 0.0, 1.0);
+#endif
     frag_color = vec4(col, alpha);
 }
 """
@@ -880,6 +899,8 @@ class ShaderLib:
             return _build(MAIN_VS, TERRAIN_FS, [], fs_extra=LIGHTING)
         if name == "water":
             return _build(WATER_VS, WATER_FS, [], fs_extra=LIGHTING)
+        if name == "swamp_water":
+            return _build(WATER_VS, WATER_FS, ["SWAMP"], fs_extra=LIGHTING)
         if name == "stream":
             return _build(STREAM_VS, STREAM_FS, [], fs_extra=LIGHTING)
         if name == "sky":

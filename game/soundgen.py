@@ -1584,6 +1584,44 @@ def sniff(rng, i):
     return out[:secs(at + 0.06 + d + 0.02)]
 
 
+def croak(rng, i):
+    """A frog: two or three throaty \"rib-bit\"s, each a fast rattle of pulses (some 28 a second) on a low,
+    nasal note with its overtones, the second part of it a little higher."""
+    out = np.zeros(secs(1.6))
+    f0 = rng.uniform(260.0, 420.0)
+    rate = rng.uniform(22.0, 32.0)
+    at = 0.02
+    for k in range(int(rng.integers(1, 4))):
+        for part, (d, up) in enumerate(((rng.uniform(0.10, 0.16), 1.0), (rng.uniform(0.07, 0.11), 1.18))):
+            n = secs(d)
+            t = times(n)
+            f = f0 * up * (1.0 + 0.06 * t / d)
+            ph = np.cumsum(2.0 * np.pi * f / 44100.0)
+            tone = np.sin(ph) + 0.7 * np.sin(2 * ph) + 0.45 * np.sin(3 * ph + 0.4) + 0.25 * np.sin(5 * ph)
+            pulse = np.clip(np.sin(2.0 * np.pi * rate * t), 0.0, 1.0) ** 2
+            x = tone * pulse * np.sin(np.pi * t / d) ** 0.6
+            x = spectral(x, lambda q: band_gain(q, 200.0, 2600.0, 0.6, -2.0))
+            put(out, x / (rms(x) + 1e-9), at, 0.9 if part == 0 else 0.75)
+            at += d + 0.035
+        at += rng.uniform(0.18, 0.30)
+    return out[:secs(min(at, 1.6))]
+
+
+def buzz(rng, i):
+    """Mosquitoes about the ears: a thin whine near 600 Hz that wavers and swells as they come and go."""
+    d = rng.uniform(1.6, 2.4)
+    n = secs(d)
+    t = times(n)
+    f = rng.uniform(540.0, 680.0) * (1.0 + 0.025 * np.sin(2 * np.pi * rng.uniform(3.0, 6.0) * t)
+                                      + 0.04 * np.sin(2 * np.pi * 0.7 * t + rng.uniform(0, 6)))
+    ph = np.cumsum(2.0 * np.pi * f / 44100.0)
+    x = sum(np.sin(k * ph) / k ** 1.1 for k in range(1, 7))
+    x += 0.6 * sum(np.sin(k * ph * 1.013 + 1.0) / k ** 1.1 for k in range(1, 7))   # a second one, a hair apart
+    env = swell(n, rng.uniform(0.35, 0.65), 1.4) * (0.7 + 0.3 * np.sin(2 * np.pi * rng.uniform(0.8, 1.6) * t) ** 2)
+    x = x * env
+    return x / (rms(x) + 1e-9)
+
+
 # ---------------------------------------------------------------------- the mountain lion and the bear
 # Their cries are voices, not rattles: a clear note with its overtones under the roughness, which the
 # wolf's eight broad bands would blur into a whisper. So they are measured more finely: a map of how
@@ -1932,6 +1970,7 @@ SOUNDS = (
     ("wolf_growl", 3, wolf_growl, False), ("wolf_snarl", 2, wolf_snarl, False), ("lion_snarl", 3, lion_snarl, False),
     ("bear_grunt", 3, bear_grunt, False),
     ("quack", 3, quack, False), ("flutter", 2, flutter, False), ("song", 3, song, False), ("snore", 3, snore, False), ("bark", 3, bark, False), ("pant", 2, pant, False), ("sniff", 3, sniff, False),
+    ("croak", 4, croak, False), ("buzz", 3, buzz, False),
     ("wind", 1, wind, True), ("crickets", 1, crickets, True), ("lake", 1, lake, True), ("fire", 1, fire, True),
     ("underwater", 1, underwater, True), ("waterfall", 1, waterfall, True), ("brook", 1, brook, True),
 )

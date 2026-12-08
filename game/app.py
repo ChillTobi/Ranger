@@ -533,6 +533,8 @@ class Game(ShowBase):
         self.tabs = TabBar(self)
         from .wildlife import Wildlife
         self.wildlife = Wildlife(self)
+        from .swamp import SwampLife
+        self.swamp_life = SwampLife(self)       # frogs, mosquitoes and the fen fire of the swamp
         from .beyond import Birds
         self.birds = Birds(self)                # small birds on the meadows beyond the far meadow
         from .skybirds import SkyBirds
@@ -953,6 +955,7 @@ class Game(ShowBase):
                 fire.cold_t = 0.0
         self.sound.reset()
         self.wildlife.reset()
+        self.swamp_life.reset()
         self.torches = []
         self.torch_light = None
         self.projectiles.clear()
@@ -1768,6 +1771,7 @@ class Game(ShowBase):
         """Menus: the world keeps breathing but nothing happens."""
         self.world.update(dt)
         self.wildlife.update(dt)
+        self.swamp_life.update(dt)
         self.effects.update(dt, self.camera)
         self.hud.update(dt)
         if not self.in_game:
@@ -1792,6 +1796,7 @@ class Game(ShowBase):
         player.update(dt, inp)
         self.creatures.update(dt)
         self.wildlife.update(dt)
+        self.swamp_life.update(dt)
         self.birds.update(dt)
         self.skybirds.update(dt)
         self.projectiles.update(dt)

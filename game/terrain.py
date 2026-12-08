@@ -340,6 +340,19 @@ class Terrain:
         h = h + amp * (t2 * t2 * (3.0 - 2.0 * t2) - cliff)
         del self._cliff
 
+        # ---- the swamp: the hollow south of Selene's glade sinks to the water's level; low hummocks of
+        # sedge and moss stand in it, pools of black water lie between them, and soft mud round the pools
+        s = self.swamp_mask(X, Y)
+        hum = 0.22 + 0.20 * nz.fbm(X / 4.5 + 13.0, Y / 4.5 - 7.0, 3) + 0.10 * nz.fbm(X / 1.7, Y / 1.7 + 3.0, 2)
+        pool = np_smoothstep(0.02, 0.30, nz.fbm(X / 8.5 - 21.0, Y / 8.5 + 17.0, 3) + 0.10 * nz.fbm(X / 2.5, Y / 2.5, 2))
+        floor = hum - pool * 0.85
+        h = h * (1.0 - s) + floor * s
+        # the mud: soft where the ground lies a hand above the water, in patches, all through the swamp
+        mud = np_smoothstep(0.24, 0.06, floor) * np_smoothstep(-0.16, 0.0, floor)
+        mud = np.maximum(mud, np_smoothstep(0.28, 0.48, nz.fbm(X / 5.5 + 40.0, Y / 5.5 - 9.0, 2)) * 0.85)
+        self.swamp_map = s.astype(np.float32)
+        self.mud_map = (mud * np_smoothstep(0.35, 0.75, s)).astype(np.float32)
+
         # ---- the high country east of the valley: before anything is cut into it, the mountains
         # fall away in the far east to a high meadow (and to what lies beyond it, for later)
         mx, my = cfg.FAR_MEADOW
@@ -920,6 +933,11 @@ class Terrain:
             wet = np.maximum(wet, np.clip(tunnels, 0.0, 1.0) * 0.55 * np_smoothstep(121.0, 126.0, r0))
             wet = np.maximum(wet, river_bank * 0.45)
             wet = np.maximum(wet, river_bed * 0.95)              # the stones under the running water: dark, wet
+            # the swamp: dark wet earth and black mud between the hummocks' green
+            sw_ = fit(self.swamp_map)
+            mud_ = fit(self.mud_map)
+            dirt = np.maximum(dirt, sw_ * np.clip(0.35 + mud_ * 0.65 + n_fine * 0.15, 0.0, 1.0))
+            wet = np.maximum(wet, sw_ * (0.45 + 0.5 * mud_))
             rock = np.maximum(rock, ice * 0.9)                   # under the ice lies rock, not grass
             return dirt, rock, sand, wet
 
@@ -947,10 +965,24 @@ class Terrain:
         dx, dy = dx / dn, dy / dn
         return [(tx + dx * 13.0, ty + dy * 13.0), (tx + dx * dn * 0.55 - dy * 3.0, ty + dy * dn * 0.55 + dx * 3.0), (gx, gy)]
 
+    def swamp_mask(self, X, Y):
+        """0 outside the swamp .. 1 inside it, its rim ragged. Works on arrays."""
+        cx, cy = cfg.SWAMP["centre"]
+        rx, ry = cfg.SWAMP["size"]
+        d = np.hypot((np.asarray(X) - cx) / rx, (np.asarray(Y) - cy) / ry)
+        d = d + 0.16 * self.noise.fbm(np.asarray(X) / 13.0 + 5.0, np.asarray(Y) / 13.0 - 2.0, 3)
+        return np_smoothstep(1.0, 0.72, d)
+
+    def swamp(self, x, y):
+        """How far into the swamp a place lies (0 .. 1), and how soft its mud is there (0 .. 1)."""
+        ix, iy = self._cell(x, y)
+        return float(self.swamp_map[iy, ix]), float(self.mud_map[iy, ix])
+
     def forest_density(self, X, Y):
         """0 = open ground, 1 = dense forest. Works on arrays."""
         nz = self.noise
         f = 0.56 + 0.95 * nz.fbm(np.asarray(X) / 58.0 + 100.0, np.asarray(Y) / 58.0 + 100.0, 3)
+        f = f * (1.0 - 0.92 * self.swamp_mask(X, Y))             # (few trees in the swamp: see swamp.py)
         mx, my = cfg.MEADOW_POS
         f = f * np_smoothstep(15.0, 36.0, np.hypot(X - mx, Y - my))
         cx, cy = cfg.CAMP_POS

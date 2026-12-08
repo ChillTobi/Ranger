@@ -154,6 +154,10 @@ class World:
         for _kind, pts in beyond_patches(ter):
             veg.grass_gaps.append((sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts), 1.9))
         veg.grass_gaps.extend((x, y, 1.1) for x, y in beyond_worms(ter))
+        # the swamp in the south-western wood: its brown water, reeds, tussocks and dead wood (swamp.py)
+        from .swamp import Swamp
+        self.swamp = Swamp(gfx, self.terrain, self.root, veg)
+        veg.colliders.extend(self.swamp.colliders)
         veg.build_highland()
         veg.build_beyond()
         veg.build_undergrowth()
