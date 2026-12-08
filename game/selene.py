@@ -1,8 +1,9 @@
 """Selene, the witch in the western wood (the user's wish): a woman in her thirties with long black
 curly hair, a dark violet dress, a black cloak, belt and boots, a red stone in gold at her throat
 (models/selene.glb, made in Blender by
-tools/models/people.py). She lives in a glade west of the lake (cfg.WITCH_POS), by a fire with a cauldron
-over it, among candles on a stump and a flat stone.
+tools/models/people.py). She lives in a glade west of the lake (cfg.WITCH_POS): a hut of logs under a reed roof at its north
+side (models/witch_hut.glb, tools/models/witch_hut.py), her cauldron over the fire in its fireplace, a herb
+garden before its door; candles on a stump and a flat stone out in the glade.
 
 She knows spells: for silver she heals the ranger (all his health, the poison out of his blood, his
 wounds closed), or lays a hex on his weapons (harder blows for a while). And she brews potions, which she
@@ -15,9 +16,11 @@ from . import config as cfg
 from . import voices
 from .items import make_item
 from .meshgen import Mesh, ellipsoid, tube
+from .farm import Building
 from .npc import Friend
 from .personfile import read_static
 from .stats import SELENE, TRADERS
+from .vegetation import Collider
 
 VIOLET = (0.62, 0.30, 0.95)
 BARK = (0.30, 0.22, 0.15, 1.0)
@@ -26,9 +29,40 @@ STONE = (0.46, 0.45, 0.43, 1.0)
 
 
 # ====================================================================== the glade
+class Hut(Building):
+    """Her hut for the collision code: the log walls (a gap for the door), the floor, the hearth and the
+    chimney, the furniture inside, under the roof. Sizes as in tools/models/witch_hut.py."""
+
+    def __init__(self, x, y, z):
+        hx, hy, e, ridge = 2.8, 2.0, 2.0, 3.75
+        super().__init__("witch_hut", x - hx, x + hx, y - hy, y + hy, dict(eave=z + e, ridge=z + ridge, over=0.5, thick=0.32))
+        w = 0.22
+        ix, iy = hx - w, hy - w
+
+        def put(x0, x1, y0, y1, z0, z1):
+            self.add(x + x0, x + x1, y + y0, y + y1, z + z0, z + z1)
+        put(-hx, -0.75, -hy, -iy, -0.2, e)                  # the front wall, the door between -0.75 and 0.15
+        put(0.15, hx, -hy, -iy, -0.2, e)
+        put(-0.75, 0.15, -hy, -iy, 1.85, e)
+        put(-hx, hx, iy, hy, -0.2, e)
+        for s in (-1.0, 1.0):
+            put(min(s * ix, s * hx), max(s * ix, s * hx), -hy, hy, -0.2, ridge)     # the ends with their gables
+        put(-ix, ix, -iy, iy, -0.3, 0.12)                    # the floor
+        put(-ix, -ix + 1.10, -0.95, 0.95, 0.0, 0.32)         # the hearth, its stone back, the hood
+        put(-ix, -ix + 0.26, -0.80, 0.80, 0.32, 1.80)
+        put(-ix, -ix + 1.02, -0.92, 0.92, 1.78, 3.30)
+        put(-hx - 0.74, -hx, -0.55, 0.55, -0.2, ridge + 0.88)                       # the chimney
+        put(0.50, 2.52, iy - 0.96, iy - 0.02, 0.0, 0.62)     # the bed
+        put(1.00, 2.25, -iy + 0.08, -iy + 0.78, 0.0, 0.79)   # the table
+        put(-1.32, -0.12, iy - 0.34, iy, 0.0, 1.95)          # the bookshelf
+        put(ix - 0.28, ix, -0.65, 0.65, 1.0, 1.72)           # the shelves with the skull
+        self.fire = (x - ix + 0.58, y, z + 0.32)             # where the fire burns, the pot over it
+        self.door = (x - 0.30, y - hy - 0.8, z)
+
+
 class Glade:
-    """What stands in her glade besides the fire: a stump with candles and her potions on it, a flat stone
-    with candles, a log to sit on, bundles of herbs hanging from a pole."""
+    """What stands in her glade besides the hut: a stump with candles and her potions on it, a flat stone
+    with candles, a log to sit on, bundles of herbs hanging from a pole; the herb garden's fence."""
 
     def __init__(self, gfx, ter, parent):
         x0, y0 = cfg.WITCH_POS
@@ -36,21 +70,42 @@ class Glade:
         self.root.setShader(gfx.shaders.get("object"))
         self.root.setTexture(gfx.tex.white)
         self.colliders = []
-        from .vegetation import Collider
         m = Mesh()
 
         def ground(dx, dy):
             return ter.height(x0 + dx, y0 + dy)
 
+        # her hut, its garden before it (the land is level under them: terrain.witch_level)
+        hx, hy = x0 + cfg.WITCH_HUT[0], y0 + cfg.WITCH_HUT[1]
+        L = ter.witch_level
+        hut = read_static("models/witch_hut.glb")
+        if hut is not None:
+            hn = self.root.attachNewNode(hut.to_node("witch_hut"))
+            hn.setPos(hx, hy, L)
+        self.hut = Hut(hx, hy, L)
+        self.hearth = self.hut.fire
+        # the garden's wattle fence (a gap in its front for the path), and the beds one can step up on
+        px = hx - 0.30
+        for (ax, ay), (bx, by) in (((-2.75, -4.85), (-0.78, -4.85)), ((0.18, -4.85), (2.75, -4.85)), ((-2.75, -4.85), (-2.75, -2.25)),
+                                   ((2.75, -4.85), (2.75, -2.25))):
+            n = int(math.hypot(bx - ax, by - ay) / 0.3) + 1
+            for i in range(n + 1):
+                t = i / n
+                self.colliders.append(Collider(hx + ax + (bx - ax) * t, hy + ay + (by - ay) * t, 0.12, L - 0.2, L + 0.62, "rail"))
+        for bx0, bx1 in ((-2.55, -0.75), (0.15, 2.55)):
+            for gx in (bx0 + 0.45, (bx0 + bx1) * 0.5, bx1 - 0.45):
+                for gy in (-4.0, -3.1):
+                    self.colliders.append(Collider(hx + gx, hy + gy, 0.5, L - 0.2, L + 0.22, "prop"))
+        self.garden = (hx - 2.75, hx + 2.75, hy - 4.85, hy - 2.25)
         # the stump: candles and three bottles on it
-        sx, sy = 2.3, 1.1
+        sx, sy = 3.6, -0.6
         sz = ground(sx, sy)
         top = sz + 0.52
         m.add_mesh(tube([(sx, sy, sz - 0.15), (sx, sy, top)], [0.30, 0.26], segs=12, cap_end=True, color=BARK))
         m.add_mesh(tube([(sx, sy, top - 0.005), (sx, sy, top + 0.002)], [0.245, 0.245], segs=12, cap_end=True, color=WOOD))
         self.colliders.append(Collider(x0 + sx, y0 + sy, 0.32, sz - 0.2, top, "prop"))
         # the flat stone
-        fx, fy = -2.0, 1.7
+        fx, fy = -3.4, -0.9
         fz = ground(fx, fy)
         m.add_mesh(ellipsoid(0.42, 0.34, 0.16, 10, 6, STONE, (fx, fy, fz + 0.04)))
         self.colliders.append(Collider(x0 + fx, y0 + fy, 0.40, fz - 0.1, fz + 0.18, "prop"))

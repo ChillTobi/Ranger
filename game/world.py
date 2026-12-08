@@ -55,6 +55,9 @@ class World:
         self.vegetation = veg
         veg.keep_clear(cfg.CAMP_POS[0], cfg.CAMP_POS[1], 10.5)
         veg.keep_clear(cfg.TOWER_POS[0], cfg.TOWER_POS[1], 15.0)
+        hx_, hy_ = cfg.WITCH_POS[0] + cfg.WITCH_HUT[0], cfg.WITCH_POS[1] + cfg.WITCH_HUT[1]
+        veg.keep_clear(hx_, hy_ + 0.5, 6.0)                 # Selene's hut and its herb garden
+        veg.keep_clear(hx_, hy_ - 3.6, 4.5)
         veg.build_trees()
         # Two old fire places with wood laid ready, waiting for a spark: on the beach west of the lake
         # and at the edge of the meadow. They take the nearest spot that no tree stands on, and
@@ -167,6 +170,9 @@ class World:
         rects = [fm["garden"], fm["hemp"]]
         for (cx_, cy_), (w_, d_) in ((fm["house"], fm["house_size"]), (fm["stable"], fm["stable_size"])):
             rects.append((cx_ - w_ * 0.5 - 0.6, cx_ + w_ * 0.5 + 0.6, cy_ - d_ * 0.5 - 0.6, cy_ + d_ * 0.5 + 0.6))
+        wx_, wy_ = cfg.WITCH_POS                # and none in Selene's hut and her herb garden
+        hx_, hy_ = wx_ + cfg.WITCH_HUT[0], wy_ + cfg.WITCH_HUT[1]
+        rects.append((hx_ - 3.7, hx_ + 3.1, hy_ - 5.0, hy_ + 2.6))
         for x0_, x1_, y0_, y1_ in rects:
             gx_ = x0_ + 0.8
             while gx_ < x1_:
@@ -194,12 +200,14 @@ class World:
         self.farm_fire.hang_pot("camp")
         self.fires.append(self.farm_fire)
         veg.colliders.append(self.farm_fire.collider)
-        # Selene's glade in the western wood: her fire with the cauldron over it, candles, her potions
+        # Selene's glade in the western wood: her hut, the fire in its fireplace with her cauldron hanging over
+        # it from a pole, candles, her potions
         from .selene import Glade
         self.glade = Glade(gfx, ter, self.root)
         veg.colliders.extend(self.glade.colliders)
-        wx, wy = cfg.WITCH_POS
-        self.witch_fire = Fire(gfx, self.root, wx, wy, ter.height(wx, wy), light=0, radius=8.0, seed=13, size=0.8)
+        wx, wy, wz = self.glade.hearth
+        self.witch_fire = Fire(gfx, self.root, wx, wy, wz, light=0, radius=6.0, seed=13, size=0.6)
+        self.witch_fire.hook = True
         self.witch_fire.hang_pot("camp")
         self.fires.append(self.witch_fire)
         veg.colliders.append(self.witch_fire.collider)
@@ -218,7 +226,7 @@ class World:
         self.cave_roofs = [CaveRoof(ter, c) for c in ter.caves]
         self.cave_roof = self.cave_roofs[0]
         self.physics = Physics(self.terrain, veg.colliders, [self.tower] + self.cave_roofs + [lm.ice_bridge, self.bridge]
-                               + self.farm.structures)
+                               + self.farm.structures + [self.glade.hut])
         # the bear's cave lies beyond the valley's ring: animals may go there all the same
         self.physics.dens = [(ux * r, uy * r, 6.0) for r in range(int(ter.cave["gate_r"]) - 4, int(cfg.CAVE_BACK_R) + 4, 4)]
 
