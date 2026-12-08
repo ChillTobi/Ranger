@@ -115,6 +115,18 @@ class Shore:
     def focus(self):
         p = self.game.player
         ter = self.game.world.terrain
+        # where the ranger's look meets the water (a pool of the swamp lies right at his feet, below the
+        # point found straight ahead, so that the look missed it unless he stared down at his boots)
+        ex, ey, ez = p.eye_pos()
+        vx, vy, vz = p.forward()
+        if vz < -0.05:
+            wl = ter.water_level(p.x, p.y)
+            for _ in range(2):
+                t = (wl - ez) / vz
+                x, y = ex + vx * t, ey + vy * t
+                wl = ter.water_level(x, y)
+            if t < self.reach and ter.height(x, y) < wl - 0.03:
+                return x, y, wl
         fx, fy = heading_vec(p.yaw)
         for d in (0.0, 0.7, 1.4, 2.1):
             x, y = p.x + fx * d, p.y + fy * d
