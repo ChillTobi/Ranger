@@ -183,7 +183,8 @@ SHADOW_SIZES = (0, 1024, 2048, 4096)
 SHADOW_NAMES = ("Off", "Low", "Medium", "High")
 GRASS_NAMES = ("Off", "Low", "High")
 ANTIALIAS_STEPS = (0, 2, 4, 8)
-DAY_LENGTHS = (0, 12, 24, 48)         # minutes for a whole day; 0 = the time stands still
+DAY_MINUTES = 180                     # a whole day lasts three hours (no setting: the user's wish)
+FOV = 100.0                           # the field of view (no setting: the user's wish)
 
 # what the player can do, the label in the key settings, and the key it has at first
 ACTIONS = (
@@ -260,12 +261,12 @@ def normal_key(key):
 DEFAULT_SETTINGS = {
     "mouse_sensitivity": 1.0,
     "invert_y": False,
-    "fov": 75.0,
+    "fov": FOV,
     "shadows": 3,
     "grass": 2,
     "antialias": 4,
     "reflections": True,
-    "day_length": 24,
+    "day_length": DAY_MINUTES,
     "fullscreen": False,
     "vsync": True,
     "show_fps": False,
@@ -320,13 +321,12 @@ class Settings:
             self.values[key] = value
         v = self.values
         v["mouse_sensitivity"] = min(max(v["mouse_sensitivity"], 0.1), 4.0)
-        v["fov"] = min(max(v["fov"], 55.0), 105.0)
+        v["fov"] = FOV                          # (fixed: an old settings.json may hold another)
         v["shadows"] = min(max(v["shadows"], 0), len(SHADOW_SIZES) - 1)
         v["grass"] = min(max(v["grass"], 0), len(GRASS_NAMES) - 1)
         if v["antialias"] not in ANTIALIAS_STEPS:
             v["antialias"] = 4
-        if v["day_length"] not in DAY_LENGTHS:
-            v["day_length"] = 24
+        v["day_length"] = DAY_MINUTES
         v["volume"] = min(max(v["volume"], 0.0), 1.0)
         v["ambience"] = min(max(v["ambience"], 0.0), 1.0)
         v["voices"] = min(max(v["voices"], 0.0), 1.0)

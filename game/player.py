@@ -1184,6 +1184,12 @@ class Player:
             self.draw = 0.0
         if w != "launcher" and self.launch_fuse >= 0.0:
             self._launch_out("You put the rocket tube away and pinch out the fuse.")
+        # (whatever is not in the hand is not aimed: a monocular or musket put away no longer slows the view)
+        if w != "monocular":
+            self.mono_want = False
+            self.mono_up = 0.0
+        if w != "musket":
+            self.musket_aim = 0.0
         if w == "launcher":
             self._launcher(dt, inp, ready)
             return
@@ -1197,12 +1203,9 @@ class Player:
         if w == "musket":
             self._musket(dt, inp, ready)
             return
-        self.musket_aim = 0.0
         if w == "monocular":
             self._monocular(dt, inp, ready)
             return
-        self.mono_want = False
-        self.mono_up = 0.0
         if w == "rod":
             self._rod(dt, inp, ready)
             return

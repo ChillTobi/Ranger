@@ -243,6 +243,33 @@ class InventoryScreen:
                 b.hide()
 
     def _show_details(self):
+        self._details()
+        self._fit_details()
+
+    # where the text of the details may go: from the description's first line down to above the buttons
+    TEXT_TOP, TEXT_BOTTOM, STATS_Y = 0.22, -0.215, -0.08
+
+    def _fit_details(self):
+        """The description, and the stats below it (where they were, or lower when the description is long),
+        made smaller step by step until both end above the buttons: a long text never runs over them."""
+        def rows(lab):
+            return lab.textNode.getNumRows() if lab.textNode.getText() else 0
+
+        for k in (1.0, 0.92, 0.85, 0.78, 0.72, 0.66, 0.60):
+            self.d_text.setScale(0.042 * k)
+            self.d_text.setWordwrap(18.5 / k)
+            self.d_stats.setScale(0.040 * k)
+            self.d_stats.setWordwrap(27.0 / k)
+            lh_d = self.d_text.textNode.getLineHeight() * 0.042 * k
+            lh_s = self.d_stats.textNode.getLineHeight() * 0.040 * k
+            end = self.TEXT_TOP - (rows(self.d_text) - 1) * lh_d     # the description's last line
+            y = min(self.STATS_Y, end - lh_d * 1.25) if rows(self.d_text) else self.STATS_Y
+            bottom = y - max(rows(self.d_stats) - 1, 0) * lh_s - lh_s * 0.3
+            if bottom >= self.TEXT_BOTTOM:
+                break
+        self.d_stats.setPos(self.d_stats.getPos()[0], y)
+
+    def _details(self):
         g = self.game
         th = g.theme
         inv = g.player.inventory

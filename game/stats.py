@@ -827,7 +827,8 @@ ANIMALS = dict(
 # most so many degrees); after so many s away the ranger is met with a bark when he comes back to the camp
 DOG = dict(walk=1.2, run=6.5, camp=12.0, lie=(25.0, 60.0), lie_evening=(80.0, 180.0), evening=18.0, sit=(8.0, 20.0),
            sniff=(4.0, 10.0), wait=(8.0, 14.0), petted=4.0, react=0.35, pant_every=2.3, throw_speed=12.0,
-           throw_pitch=(12.0, 45.0), greet_after=60.0)
+           throw_pitch=(12.0, 45.0), greet_after=60.0,
+           give=0.75)                      # how near the ranger (m) he comes to lay the stick at his feet
 FOX = dict(walk=1.3, trot=2.5, run=7.8,
            sense=11.0, sense_speed=3.6,     # metres at which a ranger who stands is noticed, and more for each m/s he moves
            roam=26.0,                       # how far from its den a fox goes

@@ -384,10 +384,23 @@ class Dog(FileBody, Beast):
                 self.state = "idle"
                 self.timer = 2.0
                 return
-            hx, hy = heading_vec(p.yaw)
-            if self.go_to(dt, px + hx * 1.1, py + hy * 1.1, DOG["run"] * 0.75, 0.35) or d < 1.2:
-                fx, fy = heading_vec(self.yaw)
-                self.stick.drop(self.x + fx * 0.45, self.y + fy * 0.45, self.yaw + 90.0)
+            # right up to the ranger (the user's wish): from the side he comes from to just before his feet,
+            # then he turns his face up to him and lays the stick down at his feet
+            ux, uy = self.x - px, self.y - py
+            n = math.hypot(ux, uy) or 1.0
+            ux, uy = ux / n, uy / n
+            if getattr(self, "give_t", 0.0) <= 0.0 and d > DOG["give"] * 0.8:
+                if not self.go_to(dt, px + ux * DOG["give"], py + uy * DOG["give"], DOG["run"] * 0.75, 0.2):
+                    return
+            elif d > DOG["give"] + 0.6:                     # (the ranger stepped away: after him again)
+                self.give_t = 0.0
+                return
+            self.settle(dt)
+            self.face(px, py, dt, 400.0)
+            self.give_t = getattr(self, "give_t", 0.0) + dt
+            if self.give_t >= 0.35:
+                self.stick.drop(px + ux * 0.38, py + uy * 0.38, self.yaw + 90.0)
+                self.give_t = 0.0
                 self.state = "wait"
                 self.timer = self.rng.uniform(*DOG["wait"])
                 self.panting = self.timer
