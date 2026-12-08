@@ -1400,7 +1400,8 @@ CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1)
 # what lies in the ranger's own chest at the camp at the start
 CAMP_CHEST = (("bomb", 3), ("bodkin", 10), ("fire_arrow", 5), ("rocket", 5), ("firebomb", 5), ("shield_round", 1),
               ("crossbow", 1), ("bolt", 20), ("musket", 1), ("black_powder", 20), ("bullet", 20),
-              ("launcher", 1), ("pick", 1), ("hammer", 1))
+              ("launcher", 1), ("pick", 1), ("hammer", 1),
+              ("charcoal", 10), ("iron_bar", 5), ("iron_ore", 5))     # (for the forge: the user's wish)
 
 # ====================================================================== Mira's day
 # (hours of the day; the sun rises at 6 and sets at 20)
