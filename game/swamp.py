@@ -101,7 +101,7 @@ class Swamp:
         x0, x1, y0, y1 = bbox(1.25)
         models = {n: read_static("models/%s.glb" % n) for n in ("cattails", "tussock", "snag", "swamp_log")}
         parts = []
-        taken = [(x, y, 0.9) for x, y in cattail_spots(ter)]      # (room for the plants that can be pulled up)
+        taken = [(x, y, 2.4) for x, y in cattail_spots(ter)]      # (room for the plants that can be pulled up)
 
         def free(x, y, r):
             return all((x - qx) ** 2 + (y - qy) ** 2 > (r + qr) ** 2 for qx, qy, qr in taken)

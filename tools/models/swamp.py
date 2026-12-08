@@ -114,22 +114,27 @@ def cattails():
 
 
 def cattail_plant():
-    """One plant, fresher than those of the clumps, so the eye finds it among them."""
+    """One plant that stands out from the clumps: bright yellow-green leaves, three thick dark maces, and a
+    pale root crown showing at its foot."""
     rnd = random.Random(14)
     bm = bmesh.new()
     for k in range(9):
         a = k * 0.70 + rnd.uniform(-0.2, 0.2)
         blade(bm, (0.0, 0.0, -0.03), a, rnd.uniform(1.0, 1.45), 0.020, rnd.uniform(0.04, 0.12), rnd.uniform(0.15, 0.55))
     leaves = _mesh(bm, "cattail_leaves")
-    paint(leaves, lambda p, n: [c * (0.85 + 0.3 * noise(p, 6.0, 2.0)) for c in (0.30, 0.48, 0.16)])
+    paint(leaves, lambda p, n: [c * (0.85 + 0.3 * noise(p, 6.0, 2.0)) for c in (0.42, 0.62, 0.18)])
     obs = [leaves]
-    for x, y, top in ((0.02, 0.01, 1.62), (-0.02, -0.015, 1.45)):
+    for x, y, top in ((0.02, 0.01, 1.70), (-0.02, -0.015, 1.52), (0.0, 0.025, 1.38)):
         obs.append(rod("stem", [(x, y, -0.03), (x * 2.5, y * 2.5, top)], 0.0055, 5, mono((0.36, 0.46, 0.20), 0.1)))
         c = Vector((x * 2.4, y * 2.4, top - 0.22))
-        obs.append(rod("mace", [c, c + Vector((0, 0, 0.19))], [0.018, 0.019], 8, mono((0.38, 0.22, 0.11), 0.15, 60.0)))
+        obs.append(rod("mace", [c, c + Vector((0, 0, 0.21))], [0.026, 0.027], 10, mono((0.30, 0.15, 0.07), 0.15, 60.0)))
         obs.append(rod("spike", [c + Vector((0, 0, 0.19)), c + Vector((0, 0, 0.30))], [0.004, 0.001], 4,
                        mono((0.52, 0.44, 0.28), 0.1)))
-    obs.append(ell("crown", (0.0, 0.0, 0.0), (0.035, 0.035, 0.04), mono((0.44, 0.48, 0.30), 0.15), 10, 5))
+    obs.append(ell("crown", (0.0, 0.0, 0.0), (0.06, 0.06, 0.05), mono((0.86, 0.80, 0.64), 0.12), 12, 6))
+    for k in range(3):                                      # the white root showing above the mud
+        a = k * 2.1 + 0.4
+        obs.append(rod("root", [(0.0, 0.0, 0.01), (math.cos(a) * 0.14, math.sin(a) * 0.14, -0.01)], [0.016, 0.011], 8,
+                       mono((0.86, 0.80, 0.64), 0.12)))
     return finish(obs, "cattail_plant")
 
 

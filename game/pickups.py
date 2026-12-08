@@ -20,7 +20,7 @@ CELL = 40.0             # metres: the things of the world hang in cells of the m
 # plants are grown larger than their models, so that they stand clear of the grass
 PLANT_SIZE = {"yarrow": 1.75, "dandelion": 1.7, "thistle": 1.55, "wild_garlic": 1.9, "herb": 1.25, "carrot": 1.6,
               "porcini": 1.35, "chanterelle": 1.4, "fly_amanita": 1.3, "hemp": 1.0, "duckweed": 1.0, "moonshine": 1.7,
-              "walnut": 1.5, "cattail_root": 1.0}
+              "walnut": 1.5, "cattail_root": 1.15}
 PLANTS = ("yarrow", "dandelion", "thistle", "wild_garlic")
 FOREST_WOOD = 60          # more dry branches in the forest (see Pickups._forest_wood)
 
