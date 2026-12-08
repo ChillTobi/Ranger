@@ -1266,6 +1266,9 @@ QUAD_JOINTS = ("body", "neck", "head", "ear_l", "ear_r", "tail", "fl_u", "fl_l",
                "hr_u", "hr_l")
 
 
+BEAST_JOINTS = QUAD_JOINTS + ("jaw",)            # the wolves, the fox, the lion, the bear and the dog open their mouths
+
+
 def own_model(name, joints=QUAD_JOINTS, pins=("body", "neck", "head", "fl_u", "fr_u", "hl_u", "hr_u", "tail")):
     """The spec of a model made for the game (models/<name>.glb). Without the file the animal is built from
     code, as before."""
@@ -1273,15 +1276,15 @@ def own_model(name, joints=QUAD_JOINTS, pins=("body", "neck", "head", "fl_u", "f
                 map={j: j for j in joints}, pins=pins)
 
 
-WOLF_MODEL = own_model("wolf")
-WARG_MODEL = own_model("warg")
-LION_MODEL = own_model("lion")
-FOX_MODEL = own_model("fox")
-BEAR_MODEL = own_model("bear")
+WOLF_MODEL = own_model("wolf", BEAST_JOINTS)
+WARG_MODEL = own_model("warg", BEAST_JOINTS)
+LION_MODEL = own_model("lion", BEAST_JOINTS)
+FOX_MODEL = own_model("fox", BEAST_JOINTS)
+BEAR_MODEL = own_model("bear", BEAST_JOINTS)
 DOE_MODEL = own_model("doe")
 STAG_MODEL = own_model("stag")
 GOAT_MODEL = own_model("goat")
-DOG_MODEL = own_model("sammy")                 # Sammy, the camp's dog
+DOG_MODEL = own_model("sammy", BEAST_JOINTS)                 # Sammy, the camp's dog
 BOAR_MODEL = own_model("boar")
 SOW_MODEL = own_model("sow")
 HORSE_MODELS = dict(horse_bay=own_model("horse_bay"), horse_grey=own_model("horse_grey"))     # the farm's horses

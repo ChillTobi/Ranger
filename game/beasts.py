@@ -131,6 +131,13 @@ LION_BODY = dict(
 )
 
 
+def jaw_hinge(b):
+    """Where the lower jaw turns: below and behind the eye, at the back of the mouth (the model of the beast
+    has its skull this much fuller than the measures: see tools/models/animals.py)."""
+    y, z, rx, rz = b["head"][1]
+    return 0.0, y + rx * 1.15 * 0.15, z - rz * 1.1 * 0.45
+
+
 def beast_joints(b):
     f, h, e = b["front"], b["hind"], b["ear"]
     return [
@@ -148,6 +155,7 @@ def beast_joints(b):
         ("hl_l", "hl_u", (-h["x"], h["y_knee"], h["knee"])),
         ("hr_u", "body", (h["x"], h["y"], h["top"])),
         ("hr_l", "hr_u", (h["x"], h["y_knee"], h["knee"])),
+        ("jaw", "head", jaw_hinge(b)),             # (last: the older joints keep their numbers)
     ]
 
 
@@ -266,6 +274,7 @@ animals.MODELS["lion"] = lambda: build_beast(LION_BODY, LION_SKEL)
 
 
 # ====================================================================== the body in motion
+JAW_OPEN = 34.0                 # degrees the lower jaw drops, wide open
 SIT_TIP = 30.0                  # sitting: degrees the body tips up,
 SIT_HIND = (44.0, 30.0)         # the hind legs' upper and lower joints,
 SIT_SHIFT = (0.02, 0.12)        # and how far it goes back and down (for a body 0.6 m high)
@@ -292,6 +301,8 @@ class Beast(Animal):
         self.sit = 0.0              # 0 standing .. 1 sitting on its haunches (the dog)
         self._sit = 0.0
         self.wag = 0.0              # 0 .. 1: how hard it wags its tail (the dog)
+        self.gape = 0.0             # 0 .. 1: how far it opens its mouth (besides a bite: see animate)
+        self._gape = 0.0
         self.strike = 0.0           # 0 .. 1 through a blow of the paw
         self.alert = 0.0
         self.death_side = 1.0
@@ -392,6 +403,13 @@ class Beast(Animal):
         neck_p = -58.0 * low + 8.0 * a * (1.0 - low) - 10.0 * run - 26.0 * rear + 2.5 * math.sin(t * 0.8) * (1.0 - run)
         _set(pose, J["neck"], 0.0, neck_p - 14.0 * lie - 12.0 * sit, 0.0)
         _set(pose, J["head"], 10.0 * math.sin(t * 0.5) * (1.0 - a) * (1.0 - run), -26.0 * low - body_p * 0.4 - 10.0 * lie, 0.0)
+        # the mouth: open in a bite and a blow, bared in a snarl, and as the mind asks (panting, barking)
+        gape = max(self.gape, blow, 0.45 + 0.08 * math.sin(t * 11.0) if getattr(self, "state", "") == "warn" else 0.0)
+        if dt > 0.0:
+            self._gape = damp(self._gape, gape, 14.0, dt)
+        else:
+            self._gape = gape
+        _set(pose, J["jaw"], 0.0, -JAW_OPEN * self._gape, 0.0)
         twitch = max(0.0, math.sin(t * 2.1 + self.seed % 5) - 0.92) * 160.0
         _set(pose, J["ear_l"], 0.0, -14.0 * a + twitch, 10.0 * (1.0 - a))
         _set(pose, J["ear_r"], 0.0, -14.0 * a + twitch * 0.5, -10.0 * (1.0 - a))

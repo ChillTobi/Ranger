@@ -266,6 +266,25 @@ class Coat:
             out = r if out is None else self.op("MAXIMUM", out, r)
         return out
 
+    def ellipse(self, centre, axes, sizes, r0=0.85, r1=1.0):
+        """1 inside an ellipsoid (its half sizes along three axes at right angles, as parts of its size: 1 within
+        r0 of the edge's way out, 0 beyond r1): an almond-shaped eye, an iris, a pupil."""
+        q = self.N("ShaderNodeVectorMath")
+        q.operation = "SUBTRACT"
+        self.L(self.tc.outputs["Object"], q.inputs[0])
+        q.inputs[1].default_value = tuple(centre)
+        comb = self.N("ShaderNodeCombineXYZ")
+        for k, (ax, size) in enumerate(zip(axes, sizes)):
+            dot = self.N("ShaderNodeVectorMath")
+            dot.operation = "DOT_PRODUCT"
+            self.L(q.outputs[0], dot.inputs[0])
+            dot.inputs[1].default_value = tuple(a / size for a in ax)
+            self.L(dot.outputs["Value"], comb.inputs[k])
+        ln = self.N("ShaderNodeVectorMath")
+        ln.operation = "LENGTH"
+        self.L(comb.outputs[0], ln.inputs[0])
+        return self.ramp(ln.outputs["Value"], r1, r0)
+
     def along(self, pts, r0, r1):
         """1 within r0 of a line through points, 0 beyond r1 (the distance to the nearest of its pieces)."""
         best = None
@@ -313,6 +332,14 @@ class Coat:
         else:
             self.L(self.tc.outputs["Object"], n.inputs["Vector"])
         return self.ramp(n.outputs["Fac"], a, b)
+
+    def part(self):
+        """The kind of a part of the mouth (the colour attribute "part", see animals.mouth_parts); 0 on the skin."""
+        at = self.N("ShaderNodeAttribute")
+        at.attribute_name = "part"
+        sep = self.N("ShaderNodeSeparateColor")
+        self.L(at.outputs["Color"], sep.inputs[0])
+        return sep.outputs[0]
 
     def rigid(self):
         """1 on the extra parts (horns, antlers, tusks, tufts), 0 on the skin."""

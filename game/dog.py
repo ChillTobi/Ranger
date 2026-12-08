@@ -232,6 +232,7 @@ class Dog(FileBody, Beast):
         fx, fy = heading_vec(self.yaw)
         self.game.sound.play("bark", 1.0, (self.x + fx * 0.5, self.y + fy * 0.5, self.z + 0.6))
         self.bark_t = self.rng.uniform(40.0, 120.0)
+        self.bark_open = 0.45                   # (the mouth opens with the bark)
 
     # ------------------------------------------------------------------ places
     def _near_free(self, x, y):
@@ -483,6 +484,16 @@ class Dog(FileBody, Beast):
         """Panting: quick breaths with his mouth open (after a run, sitting in the warmth)."""
         self.panting = max(0.0, self.panting - dt)
         self.bark_t -= dt
+        # the mouth: wide for a bark, half open while he pants (and the stick in it: shut on it)
+        self.bark_open = max(0.0, getattr(self, "bark_open", 0.0) - dt)
+        if self.stick.state == "mouth":
+            self.gape = 0.12
+        elif self.bark_open > 0.0:
+            self.gape = 0.85 * math.sin(math.pi * (0.45 - self.bark_open) / 0.45)
+        elif self.panting > 0.0 and self._lie < 0.5:
+            self.gape = 0.50 + 0.10 * math.sin(self.anim_time * math.tau * 2.4)
+        else:
+            self.gape = 0.0
         if self.panting > 0.0 and self._lie < 0.5:
             self.pant_t -= dt
             if self.pant_t <= 0.0:
