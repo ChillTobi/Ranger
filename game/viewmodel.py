@@ -338,6 +338,7 @@ PIPE_AT = (-0.030, 0.095, -0.036)       # where the bowl sits, in the hand's fra
 PIPE_CURL = 0.60                        # how far the fingers close round it
 # the bomb lies in the hand: its pot on the fingers, a little forward of the grip, the fuse up
 GRIP_BOMB = LMatrix4f.scaleMat(0.72) * LMatrix4f.translateMat(0.0, 0.030, 0.022) * GRIP_R
+GRIP_STONE = LMatrix4f.scaleMat(0.82) * LMatrix4f.translateMat(0.0, 0.028, 0.012) * GRIP_R
 GRIP_PIPE = LMatrix4f(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, PIPE_AT[0], PIPE_AT[1], PIPE_AT[2], 1)
 # (the hand holds the bow below its middle, the grip's upper end at the top of the fist, so that the arrow,
 # on the rest above the grip, lies on the fist (on the index finger and the thumb) and not above it)
@@ -508,6 +509,8 @@ POSES["bomb"] = dict(POSES["stick"])
 # ... but held up at the right, well in view, while its fuse burns and the throw is aimed
 POSES["bomb"]["aim"] = _p(hand(R, (0.235, 0.38, -0.085), (-0.15, 0.35, 0.92), (-0.20, 0.90, -0.35)), REST_L)
 POSES["firebomb"] = POSES["bomb"]          # (the incendiary bomb: the same)
+# the stone: held and thrown like the bomb; the left button smashes with it as the rabbit stick strikes
+POSES["stone"] = dict(POSES["bomb"])
 
 # the throwing spear: carried low at the right side, its point forward; the left button thrusts it straight
 # out; the guard holds it across. For a throw it is drawn back over the shoulder, the point forward and a
@@ -627,7 +630,7 @@ class ViewModel:
                        "rabbit_stick": make_item(gfx, "rabbit_stick", self.root),
                        "hide_stick": make_item(gfx, "hide_stick", self.root),
                        "javelin": make_item(gfx, "javelin", self.root), "bomb": make_item(gfx, "bomb", self.root),
-                       "firebomb": make_item(gfx, "firebomb", self.root)}
+                       "firebomb": make_item(gfx, "firebomb", self.root), "stone": make_item(gfx, "stone", self.root)}
         self.shields = {k: make_item(gfx, k, self.root) for k in SHIELDS_SEEN}
         self.musket = make_item(gfx, "musket", self.root)
         self.mono = make_item(gfx, "monocular", self.root)
@@ -652,6 +655,7 @@ class ViewModel:
         self.stick_out = False              # it has left the hand (thrown) and the next is not there yet
         self.spear_out = False              # (the same for the throwing spear)
         self.bomb_out = False               # (and for the bomb)
+        self.stone_out = False              # (and for the stone)
         self.bomb_lit = False               # the fuse of the bomb in the hand burns
         # the fishing line: a thread from the tip of the rod to the float
         self.line = self.root.attachNewNode(tube([(0, 0, 0), (0, 1, 0)], [0.0011, 0.0011], segs=4,
@@ -1128,6 +1132,11 @@ class ViewModel:
             self.fuse_at.hide()
         if wpn != "firebomb":
             self.rag_at.hide()
+        if wpn == "stone":
+            if self.stone_out:
+                self.models["stone"].hide()
+            else:
+                self.models["stone"].show()
         if wpn == "spear":
             if self.spear_out:
                 self.models["javelin"].hide()
@@ -1136,7 +1145,7 @@ class ViewModel:
         node = self.models.get({"flare": self.flare_key, "striker": "steel", "stick": self.stick_key,
                                 "spear": "javelin"}.get(wpn, wpn))
         if node is not None:
-            node.setMat({"pipe": GRIP_PIPE, "bomb": GRIP_BOMB, "firebomb": GRIP_BOMB}.get(wpn, GRIP_R) * self.right.hand_mat())
+            node.setMat({"pipe": GRIP_PIPE, "bomb": GRIP_BOMB, "firebomb": GRIP_BOMB, "stone": GRIP_STONE}.get(wpn, GRIP_R) * self.right.hand_mat())
             if wpn == "bomb":
                 # a round pot: it goes where the hand goes, but always stands upright, its fuse up and
                 # bending off to the right, a little turned to the eye

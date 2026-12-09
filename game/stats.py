@@ -397,6 +397,10 @@ ITEMS = {
                    desc="A tube of red paper packed with black powder, a cone of stars on top, bound to a long "
                         "guide stick. Set it into the ground, light the fuse and stand back: it goes up high and "
                         "bursts in red, green, blue, yellow or violet. Too near the burst, it hurts."),
+    "stone": dict(name="Stone", plural="Stones", kind="weapon", stack=10, value=0,
+                  desc="A water-worn stone that fits the hand. The left button smashes with it, the right one "
+                       "throws it (hold the button to aim better). It may crack and fall apart when it strikes, "
+                       "on bone or on rock most often."),
     "bomb": dict(name="Bomb", plural="Bombs", kind="weapon", stack=5, value=18,
                  desc="A clay pot full of black powder, sealed with resin, with a fuse of waxed cord. Hold the "
                       "right mouse button to light the fuse, let go to throw it: it bursts three seconds after "
@@ -481,7 +485,7 @@ SHIELDS = {
     "shield_round": dict(arc=90.0, arrow=0.70, cost=0.65, speed=0.96),
     "shield_kite": dict(arc=100.0, arrow=0.92, cost=0.55, speed=0.91),
 }
-SHIELD_HANDS = ("fist", "knife", "axe", "flare", "stick", "spear")
+SHIELD_HANDS = ("fist", "knife", "axe", "flare", "stick", "spear", "stone")
 
 # ====================================================================== the rabbit stick
 # A short club of fire-hardened wood with a light bend, made to be thrown (left button: a blow with it;
@@ -495,6 +499,16 @@ STICK = dict(throws=4, bound=10, fire_reach=3.0, aim_time=0.7, speed=(17.0, 25.0
              dmg_animal=(1, 5), dmg_people=5.0, throw_time=0.5, release=0.28,
              fall=0.5,              # it falls at this part of the pace a stone falls (it spins flat: some lift)
              aim_at=12.0)           # its arc passes through the point under the crosshair this far off
+
+
+# The stone: the left button smashes with it (WEAPONS["stone"]), the right one held draws the arm back
+# and lets it fly (as the rabbit stick is thrown, but a stone falls as stones fall). Thrown it does
+# `dmg_animal` to a beast (a rabbit, a squirrel or a duck it kills) and `dmg_people` to a person (it holds
+# him up a moment). Each time it strikes it may break, and is gone: `break_throw` when thrown (on rock
+# `break_rock`), `break_smash` for each blow that lands (on rock `break_rock`).
+STONE = dict(aim_time=0.6, speed=(13.0, 20.0), spread=(5.0, 1.0), stam=5.0, throw_time=0.45, release=0.28,
+             fall=1.0, aim_at=12.0, dmg_animal=(6, 14), dmg_people=12.0,
+             break_throw=0.25, break_smash=0.12, break_rock=0.45, world=60)
 
 
 # The bomb: the right button held lights the fuse and raises the arm (the aim grows steadier over
@@ -664,6 +678,9 @@ WEAPONS = {
     # the rabbit stick: the left button is a blow with it (the right one throws it, see STICK)
     "stick": dict(reach=1.90, block=0.40,
                   slash=dict(dur=0.50, hit=0.52, dmg=11.0, stam=7.0, arc=34.0)),
+    # the stone: a heavy smash with the fist that holds it (the right button throws it, see STONE)
+    "stone": dict(reach=1.70, block=0.45,
+                  slash=dict(dur=0.50, hit=0.52, dmg=16.0, stam=7.0, arc=30.0)),
     # the throwing spear in the hand: the left button thrusts with it (it reaches far); the right one
     # throws it (see SPEAR)
     "spear": dict(reach=2.45, block=0.45,
@@ -703,6 +720,7 @@ CRIT = dict(
     pick=dict(chance=0.10, factor=1.7),
     flare=dict(chance=0.05, factor=1.5),
     stick=dict(chance=0.06, factor=1.5),
+    stone=dict(chance=0.08, factor=1.6),
     spear=dict(chance=0.15, factor=1.8),
     bow=dict(near=0.40, far=0.05, near_dist=8.0, far_dist=45.0, factor=1.8),
 )
@@ -1338,7 +1356,7 @@ FISHING = dict(
 REGROW = dict(seconds=480.0, far=35.0,
               items=("yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "herb", "wood", "worm", "carrot",
                      "acorn", "walnut", "feather", "honey", "porcini", "chanterelle", "fly_amanita", "hemp", "duckweed",
-                     "moonshine", "charcoal", "sulfur", "potassium", "cattail_root"),
+                     "moonshine", "charcoal", "sulfur", "potassium", "cattail_root", "stone"),
               apples=True)          # the apples of the apple trees grow again too (not the ones lying elsewhere)
 
 # ====================================================================== blue moonshine

@@ -1,6 +1,7 @@
 """Things lying in the world that can be picked up with E, and the chests (in the tower, and the ranger's
 own at the camp)."""
 import math
+import random
 
 import numpy as np
 from panda3d.core import BitMask32, LODNode
@@ -430,6 +431,39 @@ def beyond_worms(ter):
                 out.append((x, cy))
                 break
     ter._beyond_worms = out
+    return out
+
+
+def stone_spots(ter, count=None):
+    """Stones that fit the hand, to pick up and throw: on the lake's shore, beside the paths and a few at
+    the camp. [(x, y)], the same in every game."""
+    if getattr(ter, "_stone_spots", None) is not None:
+        return ter._stone_spots
+    from .stats import STONE
+    count = count or STONE["world"]
+    rng = random.Random(cfg.WORLD_SEED + 977)
+    lx, ly = cfg.LAKE_CENTER
+    cx, cy = cfg.CAMP_POS
+    out = [(cx - 3.0, cy - 2.6), (cx - 2.4, cy - 3.1), (cx + 3.6, cy + 2.2)]          # by the camp
+    tries = 0
+    while len(out) < count and tries < 40000:
+        tries += 1
+        if rng.random() < 0.5:                      # the lake shore, where the water has worn them round
+            a = rng.uniform(0.0, math.tau)
+            r = rng.uniform(30.0, 75.0)
+            x, y = lx + math.cos(a) * r * 1.25, ly + math.sin(a) * r
+            h = ter.height(x, y)
+            if not 0.08 < h < 0.7:
+                continue
+        else:                                       # along the paths
+            x, y = rng.uniform(-150.0, 150.0), rng.uniform(-150.0, 150.0)
+            pd = ter.mask_at(ter.path_dist, x, y)
+            if not 1.2 < pd < 3.5 or ter.height(x, y) < 0.3:
+                continue
+        if any((x - qx) ** 2 + (y - qy) ** 2 < 6.0 ** 2 for qx, qy in out):
+            continue
+        out.append((x, y))
+    ter._stone_spots = out
     return out
 
 
@@ -1138,6 +1172,10 @@ class Pickups:
         for k, (x, y) in enumerate(duckweed_spots(ter)):
             at("duckweed", 1, x, y, cfg.WATER_LEVEL + 0.012, fid="k%d" % k)
             self._extra["k%d" % k] = dict(verb="Skim off duckweed")
+        # ---- stones to throw: by the lake, beside the paths, at the camp
+        for k, (x, y) in enumerate(stone_spots(ter)):
+            at("stone", 1 if k % 3 else 2, x, y, fid="sn%d" % k)
+            self._extra["sn%d" % k] = dict(hpr=(float(hash_of("sn%d" % k) % 360), 0.0, 0.0), scale=1.35)
         # ---- in the swamp: reed mace whose root can be pulled up and eaten
         from .swamp import cattail_spots
         for k, (x, y) in enumerate(cattail_spots(ter)):
