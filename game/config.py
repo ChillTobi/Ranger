@@ -215,6 +215,7 @@ ACTIONS = (
     ("pipe", "Pipe", "8"),
     ("stick", "Rabbit stick", "g"),
     ("spear", "Throwing spear", "h"),
+    ("stone", "Stone", "t"),
     ("bomb", "Bomb", "b"),
     ("firebomb", "Incendiary bomb", "n"),
     ("musket", "Musket", "j"),

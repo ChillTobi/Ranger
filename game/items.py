@@ -16,18 +16,18 @@ from .skeleton import Skeleton
 # ---------------------------------------------------------------------------- definitions
 from .stats import ITEMS, STICKS, stick_left
 
-WEAPON_ORDER = ("fist", "knife", "axe", "pick", "bow", "crossbow", "flare", "striker", "rod", "pipe", "stick", "spear", "bomb",
+WEAPON_ORDER = ("fist", "knife", "axe", "pick", "bow", "crossbow", "flare", "striker", "rod", "pipe", "stick", "spear", "stone", "bomb",
                 "firebomb", "musket", "monocular", "launcher")
 WEAPON_NAMES = {"fist": "Fists", "knife": "Hunting knife", "axe": "Woodsman's axe", "pick": "Pick", "bow": "Yew longbow",
                 "crossbow": "Crossbow",
                 "flare": "Flare", "striker": "Flint and steel", "rod": "Fishing rod", "pipe": "Pipe",
-                "stick": "Rabbit stick", "spear": "Throwing spear", "bomb": "Bomb",
+                "stick": "Rabbit stick", "spear": "Throwing spear", "stone": "Stone", "bomb": "Bomb",
                 "firebomb": "Incendiary bomb", "musket": "Musket", "monocular": "Monocular",
                 "launcher": "Rocket tube"}
 # what lies in the pack for each thing that can be taken in the hands (where the names differ)
 HELD_AS = {"flare": "flare", "burnt_stick": "flare", "firestriker": "striker", "rod": "rod", "pipe": "pipe",
            "javelin": "spear", "javelin_worn": "spear", "javelin_dull": "spear", "bomb": "bomb", "firebomb": "firebomb",
-           "monocular": "monocular"}
+           "monocular": "monocular", "stone": "stone"}
 ROD_LENGTH = 1.75
 
 STEEL = (0.74, 0.76, 0.80, 1.0)
@@ -1874,6 +1874,7 @@ BUILDERS = {
     "ale_mug": lambda: _bottle("ale_mug", 0.05, 0.14, (0.50, 0.34, 0.18, 1.0)),
     "firebomb": lambda: _from_file("firebomb", lambda: ellipsoid(0.04, 0.04, 0.13, 12, 8, (0.2, 0.4, 0.2, 1.0),
                                                                  (0.0, 0.0, 0.0))),
+    "stone": lambda: build_from_file("stone", 0.03, (0.38, 0.37, 0.34, 1.0)),
     "bomb": build_bomb, "charcoal": build_charcoal, "sulfur": build_sulfur, "potassium": build_potassium,
     "vent": build_vent, "bodkin": build_bodkin, "iron_tip": build_iron_tip,
     "pick": lambda: build_from_file("pick", 0.02), "iron_ore": lambda: build_from_file("iron_ore", 0.05, (0.44, 0.22, 0.13, 1.0)),
@@ -1958,7 +1959,7 @@ GROUND_POSE = {
     "rocket": ((0, 90, 0), 0.023), "black_powder": ((0, 0, 0), 0.0),
     "oil": ((0, 0, 0), 0.0), "ale_mug": ((0, 0, 0), 0.0), "bottle_empty": ((20, 90, 0), 0.040),
     "wine": ((20, 90, 0), 0.041), "ale_bottle": ((20, 90, 0), 0.047), "firebomb": ((20, 90, 0), 0.040),
-    "bomb": ((0, 0, 0), 0.052), "charcoal": ((0, 0, 0), 0.0), "sulfur": ((0, 0, 0), 0.0), "potassium": ((0, 0, 0), 0.0),
+    "bomb": ((0, 0, 0), 0.052), "stone": ((0, 0, 0), 0.022), "charcoal": ((0, 0, 0), 0.0), "sulfur": ((0, 0, 0), 0.0), "potassium": ((0, 0, 0), 0.0),
     "rope": ((0, 0, 0), 0.0), "trap": ((0, 0, 0), 0.0), "trap3": ((0, 0, 0), 0.0), "trap2": ((0, 0, 0), 0.0),
     "trap1": ((0, 0, 0), 0.0), "trap_fallen": ((0, 0, 0), 0.0), "meat_bait": ((0, 0, 0), 0.0),
     "fox_pelt": ((25, 0, 0), 0.012), "flute": ((30, 0, 0), 0.012), "squirrel_pelt": ((25, 0, 0), 0.01),
@@ -2018,7 +2019,7 @@ ICON_POSE = {
     "rocket": ((0, 0, 0), -40, 0.96), "black_powder": ((0, 40, 0), 0, 0.70),
     "oil": ((0, 12, 0), 0, 0.80), "bottle_empty": ((0, 10, 0), 0, 0.92), "wine": ((0, 10, 0), 0, 0.92),
     "ale_bottle": ((0, 10, 0), 0, 0.84), "ale_mug": ((30, 12, 0), 0, 0.84), "firebomb": ((0, 10, 0), -18, 0.94),
-    "bomb": ((0, 16, 0), 0, 0.82), "charcoal": ((0, 40, 0), 0, 0.72), "sulfur": ((0, 40, 0), 0, 0.70),
+    "bomb": ((0, 16, 0), 0, 0.82), "stone": ((0, 30, 0), 20, 0.70), "charcoal": ((0, 40, 0), 0, 0.72), "sulfur": ((0, 40, 0), 0, 0.70),
     "potassium": ((0, 20, 0), 0, 0.74),
     "horn": ((0, 70, 0), -30, 0.84), "goat_hide": ((0, 74, 0), 0, 0.84), "silver_ore": ((0, 46, 0), 0, 0.60),
     "gold_nugget": ((0, 46, 0), 0, 0.60),

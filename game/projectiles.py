@@ -6,7 +6,7 @@ from panda3d.core import LPoint3f, LQuaternionf, LVector3f
 from . import config as cfg
 from .items import ARROW_LENGTH, BOMB_FUSE, FIREBOMB_RAG, make_item
 from .mathutil import heading_vec
-from .stats import ARROW_KEEP, BLOOD, BLUNT, BODKIN, BOMB, CRIT, CROSSBOW, FIRE_ARROW, MUSKET, KNOCK, NOISE, SNEAK_HIT, STICK, spear_after
+from .stats import ARROW_KEEP, BLOOD, BLUNT, BODKIN, BOMB, CRIT, CROSSBOW, FIRE_ARROW, MUSKET, KNOCK, NOISE, SNEAK_HIT, STICK, STONE, spear_after
 
 GRAVITY = 9.81
 
@@ -360,6 +360,87 @@ class Projectiles:
         self.flying.append(a)
         return a
 
+    def throw_stone(self, origin, direction, speed, owner):
+        """A stone, thrown: it tumbles as it flies and falls as a stone falls."""
+        dx, dy, dz = direction
+        ln = math.sqrt(dx * dx + dy * dy + dz * dz) or 1.0
+        a = Arrow()
+        a.x, a.y, a.z = origin
+        a.vx, a.vy, a.vz = dx / ln * speed, dy / ln * speed, dz / ln * speed
+        a.owner = owner
+        a.damage = STONE["dmg_people"]
+        a.age = 0.0
+        a.origin = tuple(origin)
+        a.passed = True
+        a.fire = False
+        a.kind = "stone"
+        a.item = "stone"
+        a.spin = 0.0
+        a.grav = STONE["fall"]
+        a.node = self.root.attachNewNode("thrown_stone")
+        make_item(self.game.gfx, "stone", a.node)
+        a.node.setPos(a.x, a.y, a.z)
+        self.flying.append(a)
+        return a
+
+    def _stone_hit(self, a, what, pos, d):
+        """A thrown stone has struck. It hurts whom it strikes; then it falls there, or breaks (STONE)."""
+        game = self.game
+        fx = game.effects
+        kind, target, zone = what
+        by_player = a.owner is game.player
+        back = (-d[0], -d[1], -d[2])
+        a.node.removeNode()
+        hl = math.hypot(d[0], d[1]) or 1.0
+        ux, uy = d[0] / hl, d[1] / hl
+        x, y = pos[0] - ux * 0.25, pos[1] - uy * 0.25
+        chance = STONE["break_throw"]
+        if kind == "creature":
+            c = target
+            if c.alive:
+                k = c.kind
+                if k in ("rabbit", "squirrel", "duck"):
+                    killed, note = c.take_damage(c.health + 1.0, a.owner, a.origin, "blunt", zone), "deadly"
+                elif k == "person":
+                    killed, note = c.take_damage(STONE["dmg_people"], a.owner, a.origin, "blunt", zone), None
+                    if not killed and c.alive and hasattr(c, "stagger"):
+                        c.stagger(KNOCK["slow"])            # it holds him up a moment
+                else:
+                    lo, hi = STONE["dmg_animal"]
+                    killed, note = c.take_damage(float(game.rng.randint(lo, hi)), a.owner, a.origin, "blunt", zone), None
+                if by_player:
+                    game.on_player_hit(c, killed, note)
+            game.sound.play("punch", 1.0, pos, 0.75)
+            x, y = c.x - ux * (c.radius + 0.3), c.y - uy * (c.radius + 0.3)
+        elif kind == "player":
+            game.player.take_hit(a.damage, a.owner, kind="arrow", foe=getattr(a.owner, "foe", None))
+        elif target == "water":
+            fx.burst("splash", pos, (0.0, 0.0, 1.0), 0.5)
+            game.sound.play("splash", 0.45, pos, 1.5)
+            x, y = pos[0], pos[1]
+            chance = 0.0
+            if game.world.terrain.height(x, y) < cfg.WATER_LEVEL - 1.2:
+                return                                  # sunk in deep water: gone
+        else:
+            hard = target in ("stone", "rock")
+            if hard:
+                chance = STONE["break_rock"]
+            game.sound.play({"stone": "hit_stone", "rock": "hit_stone", "tree": "hit_wood"}.get(target, "hit_ground"),
+                            0.9, pos, 1.0)
+            fx.burst({"stone": "spark", "rock": "spark", "tree": "wood"}.get(target, "dust"), pos, back, 0.6)
+            game.creatures.alarm_animals(pos[0], pos[1], NOISE["arrow_animals"], a.origin[0], a.origin[1], None)
+            if by_player:
+                game.creatures.hear_noise(pos[0], pos[1], pos[2], NOISE["arrow_people"])
+        if game.rng.random() < chance:                  # it cracks apart
+            fx.burst("dust", pos, back, 0.9)
+            fx.burst("spark", pos, back, 0.4)
+            game.sound.play("hit_stone", 0.8, pos, 0.7)
+            if by_player:
+                game.message("The stone breaks apart.")
+            return
+        z = game.world.physics.ground(x, y, pos[2] + 0.4)
+        game.pickups.add("stone", 1, (x, y, z), hpr=(game.rng.uniform(0.0, 360.0), 0.0, 0.0))
+
     def _spin(self, a, dt):
         a.spin = (a.spin - dt * 1500.0) % 360.0
         a.node.setPos(a.x, a.y, a.z)
@@ -449,6 +530,11 @@ class Projectiles:
                 continue
             if a.kind == "stick":
                 self._spin(a, dt)
+                continue
+            if a.kind == "stone":
+                a.spin = (a.spin + dt * 700.0) % 360.0
+                a.node.setPos(a.x, a.y, a.z)
+                a.node.setHpr(a.spin * 0.4, a.spin, 0.0)
                 continue
             if a.fire:                                  # it burns as it flies: a spot of light with a tail of sparks
                 game.effects.glow.spawn((a.x, a.y, a.z), (0.0, 0.0, 0.0), 0.16, (1.0, 0.55, 0.15, 0.9), max(dt, 0.001) * 1.5)
@@ -587,7 +673,7 @@ class Projectiles:
         game.effects.burst("wood", pos, back, 0.7)
         game.sound.play("arrow_wood", 1.1, pos, 0.85)
         game.sound.play("clang", 0.35, pos, 1.4)
-        if a.kind in ("javelin", "stick") and getattr(a, "item", None):
+        if a.kind in ("javelin", "stick", "stone") and getattr(a, "item", None):
             hl = math.hypot(d[0], d[1]) or 1.0
             r = c.radius + 0.5
             game.pickups.drop(a.item, 1, (c.x - d[0] / hl * r, c.y - d[1] / hl * r, c.z))
@@ -792,6 +878,9 @@ class Projectiles:
             return
         if a.kind == "stick":
             self._stick_hit(a, what, pos, d)
+            return
+        if a.kind == "stone":
+            self._stone_hit(a, what, pos, d)
             return
         if a.kind == "blunt_arrow":
             self._blunt_hit(a, what, pos, d)

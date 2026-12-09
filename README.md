@@ -48,7 +48,7 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Duck (hold); swimming: dive (hold) | `Ctrl` |
 | Sprint (hold) | `Shift` |
 | Slash; with the throwing spear: thrust (and while aiming it: lower it again) | left mouse button |
-| Stab (knife, fists, flare); with the axe: hold to draw it back, release to strike; with the rabbit stick, the throwing spear or a bomb: hold to aim (a bomb's fuse is lit), release to throw | right mouse button |
+| Stab (knife, fists, flare); with the axe: hold to draw it back, release to strike; with the rabbit stick, the throwing spear, a stone or a bomb: hold to aim (a bomb's fuse is lit), release to throw | right mouse button |
 | Parry and block with a melee weapon or the fists (hold) | middle mouse button |
 | Bow: draw and shoot | hold the right mouse button (the *Stab* key), release to shoot |
 | Bow: fast, weak, less accurate shot | left mouse button (the *Slash* key) |
@@ -68,7 +68,7 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Quest book | `Q` |
 | Cook (next to a burning fire); craft (anywhere else) | `C` |
 | Use what is in the belt pouch (two places) | `9`, `0` |
-| Choose a weapon | `1` fists, `2` knife, `3` axe, `P` pick, `4` bow, `5` flare, `6` flint and steel, `7` fishing rod, `8` pipe, `G` rabbit stick, `H` throwing spear, `B` bomb |
+| Choose a weapon | `1` fists, `2` knife, `3` axe, `P` pick, `4` bow, `5` flare, `6` flint and steel, `7` fishing rod, `8` pipe, `G` rabbit stick, `H` throwing spear, `T` stone, `B` bomb |
 | Fishing rod: cast the line; pull when the float goes under | left mouse button |
 | Fishing rod: reel the line in | right mouse button |
 | Pipe: draw at it | left mouse button |
@@ -191,6 +191,14 @@ number, and the two things in the belt pouch.
   fell into the water) and can be picked up; with empty hands it goes into your hand at once. It
   stands four throws, bound with hide ten; then it breaks. The row at the bottom shows how many
   throws are left in the one in your hand.
+- **Stones** (key `T`) lie by the lake, beside the paths and at the camp, and new ones turn up where
+  you took them, as plants grow again. They stack ten to a place. The left button smashes with the
+  stone in your fist (16). The right button throws it: hold to aim (steadier in 0.6 seconds), let go
+  and it flies at 13 to 20 m/s, falling as a stone falls. A rabbit, a squirrel or a duck it kills;
+  other beasts it hurts for 6 to 14, a person for 12, and it holds him up a moment. A stone may
+  break when it strikes: a thrown one one time in four, a blow that lands one time in eight, and on
+  rock nearly every other time; then it is gone. One that does not break falls where it struck and
+  can be picked up again (in deep water it sinks).
 - **The bomb** (key `B`) is a clay pot of black powder with a fuse (see *Crafting*). Hold the right
   button: the fuse is lit and sputters in your raised hand while you aim (it does not count down
   yet); let go and it is thrown as the rabbit stick is, 15 m at the most. It bursts three seconds
@@ -974,6 +982,7 @@ rate* for what each brings).
 | `tools/models/arms.py` | builds the ranger's own arm as he sees it (`models/ranger_arm.glb`) in Blender on the joints of `viewmodel.py`: a smooth hand with knuckles, nails and a padded thumb, the bracer and the sleeve (the game mirrors it for the left arm): `python tools/models/arms.py` |
 | `tools/models/witch_hut.py` | builds Selene's hut with all that is in it and its herb garden (`models/witch_hut.glb`) in Blender: `python tools/models/witch_hut.py` (add `--preview DIR` for pictures) |
 | `tools/models/swamp.py` | builds the swamp's frog, reed mace (a clump, a single plant and its root), sedge tussock, dead tree and fallen trunk (`models/frog.glb`, `cattails.glb`, `cattail_plant.glb`, `cattail_root.glb`, `tussock.glb`, `snag.glb`, `swamp_log.glb`) in Blender: `python tools/models/swamp.py` (add `--preview DIR` for pictures) |
+| `tools/models/stone.py` | builds the throwing stone (`models/stone.glb`) in Blender: `python tools/models/stone.py` (add `--preview DIR` for a picture) |
 | `tools/models/people.py` | builds the people (the scouts Rayna and Nareen, the camp's Garrick, Mira, Lilly and Oswin, the farm's Amara, Bram and Tiko, Selene the witch, the ranger as a man and as a woman, and the bandits: `models/bandit.glb`, `bandit_archer.glb`, `bandit_brute.glb` and `models/<name>.glb`) in Blender on the game's people's joints, with a jaw, eyelids and brows: `python tools/models/people.py` (add `--preview DIR` for pictures) |
 | `settings.json` | your settings |
 | `tests/` | scripted test sessions (see below) |

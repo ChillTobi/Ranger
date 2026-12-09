@@ -9,7 +9,7 @@ from .collision import MAX_SLOPE, segment_capsule
 from .humanoid import HEAD as HEAD_JOINT, Humanoid
 from .inventory import Inventory
 from .items import BOW_DRAW_BODY, BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
-from .stats import (GRIND, LAUNCHER, MONOCULAR, MUSKET, ROCKET, SHIELDS, SHIELD_HANDS, BLUNT, BOMB, CROSSBOW, SPEAR, SPEARS, STICK, STICKS, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
+from .stats import (GRIND, LAUNCHER, MONOCULAR, MUSKET, ROCKET, SHIELDS, SHIELD_HANDS, BLUNT, BOMB, CROSSBOW, SPEAR, SPEARS, STICK, STICKS, STONE, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
                     START_PACK, START_WORN, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
@@ -63,7 +63,8 @@ class Player:
         self.body_items = {"knife": make_item(gfx, "knife"), "axe": make_item(gfx, "axe"), "pick": make_item(gfx, "pick"),
                            "crossbow": make_item(gfx, "crossbow"),
                            "stick": make_item(gfx, "rabbit_stick"), "spear": make_item(gfx, "javelin"),
-                           "bomb": make_item(gfx, "bomb"), "firebomb": make_item(gfx, "firebomb")}
+                           "bomb": make_item(gfx, "bomb"), "firebomb": make_item(gfx, "firebomb"),
+                           "stone": make_item(gfx, "stone")}
         self.body_bow = BowModel(gfx, length=BOW_DRAW_BODY)
         for n in list(self.body_items.values()) + [self.body_bow.node]:
             n.hide(hide)
@@ -1213,6 +1214,8 @@ class Player:
             return
         if w == "spear" and self._spear(dt, inp, ready):
             return
+        if w == "stone" and self._stone(dt, inp, ready):
+            return
         if w in ("bomb", "firebomb"):
             self._bomb(dt, inp, ready)
             return
@@ -1485,6 +1488,96 @@ class Player:
         self.stamina_delay = max(self.stamina_delay, 0.4)
         game.hud.weapon_changed()
 
+    def _stone(self, dt, inp, ready):
+        """The stone's right button: held, the arm is drawn back and the aim grows steadier; let go, the
+        stone is thrown. (The left button smashes with it, see WEAPONS["stone"].) Returns True if this took
+        care of the frame."""
+        st = self.wstate
+        game = self.game
+        if not inp.rmb_held:
+            self.draw_off = False
+        if st == "aim":
+            if inp.lmb or inp.mmb_held or self.swimming:
+                self.wstate = "idle"            # called off
+                self.draw_off = True
+                return True
+            if inp.rmb_held:
+                self.aim = min(1.0, self.aim + dt / STONE["aim_time"])
+                return True
+            self.wstate = "throw"
+            self.wt = 0.0
+            self.thrown = False
+            game.sound.play("swing_light", 0.9, pitch=0.9)
+            return True
+        if st == "throw":
+            self.wt += dt
+            if not self.thrown and self.wt >= STONE["throw_time"] * STONE["release"]:
+                self.thrown = True
+                self._throw_stone(self.aim)
+            if self.wt >= STONE["throw_time"]:
+                self.wstate = "idle"
+                self.view.stone_out = False
+                self.body_items["stone"].show()
+                if self.has_weapon("stone"):
+                    self.view.raise_t = min(self.view.raise_t, 0.3)     # the next one comes to hand
+                else:
+                    self.check_weapon()
+                game.hud.weapon_changed()
+            return True
+        if st == "idle" and ready and inp.rmb_held and not self.draw_off and not inp.mmb_held:
+            if self.spent():
+                return True
+            self.wstate = "aim"
+            self.aim = 0.0
+            return True
+        return False
+
+    def _throw_stone(self, aim):
+        """The stone leaves the hand, on to the point under the crosshair."""
+        game = self.game
+        if not self.inventory.has("stone"):
+            return
+        self.inventory.remove("stone", 1)
+        self.use_stamina(STONE["stam"])
+        spread = math.radians(self.throw_spread(aim, "stone"))
+        ex, ey, ez = self.eye_pos()
+        fx, fy, fz = self.forward()
+        hx, hy = heading_vec(self.yaw)
+        rx, ry = hy, -hx
+        far = STONE["aim_at"]
+        tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
+        ox, oy, oz = ex + fx * 0.45 + rx * 0.18, ey + fy * 0.45 + ry * 0.18, ez - 0.05
+        dx, dy, dz = tx - ox, ty - oy, tz - oz
+        ln = math.sqrt(dx * dx + dy * dy + dz * dz)
+        dx, dy, dz = dx / ln, dy / ln, dz / ln
+        a = self.rng.uniform(0.0, math.tau)
+        r = spread * math.sqrt(self.rng.random())
+        dx += rx * math.cos(a) * r
+        dy += ry * math.cos(a) * r
+        dz += math.sin(a) * r
+        speed = STONE["speed"][0] + (STONE["speed"][1] - STONE["speed"][0]) * aim
+        dz += 0.5 * 9.81 * STONE["fall"] * far / (speed * speed)      # (what it falls on its way there, made up for)
+        game.projectiles.throw_stone((ox, oy, oz), (dx, dy, dz), speed, self)
+        self.view.stone_out = True
+        self.body_items["stone"].hide()
+        self.view.punch(0.3)
+        self.stamina_delay = max(self.stamina_delay, 0.4)
+        game.hud.weapon_changed()
+
+    def _stone_cracks(self, chance, pos):
+        """After a blow with the stone in the hand: it may break, and that stone is gone."""
+        game = self.game
+        if self.weapon != "stone" or game.rng.random() >= chance:
+            return
+        self.inventory.remove("stone", 1)
+        game.effects.burst("dust", pos, (0.0, 0.0, 0.6), 0.8)
+        game.effects.burst("spark", pos, (0.0, 0.0, 0.6), 0.4)
+        game.sound.play("hit_stone", 0.9, pos, 0.75)
+        game.message("The stone cracks and falls apart in your hand.")
+        if not self.has_weapon("stone"):
+            self.check_weapon()
+        game.hud.weapon_changed()
+
     def _throw_stick(self, aim):
         """The stick leaves the hand: one throw less in it (the last one breaks it where it lands)."""
         game = self.game
@@ -1711,6 +1804,9 @@ class Player:
                 game.on_player_hit(c, killed, note)
             self.shake = max(self.shake, 0.18 if self.weapon != "axe" else 0.35)
             self.view.punch(0.5)
+            if self.weapon == "stone":
+                c0, (t0, _z, d0) = order[0]
+                self._stone_cracks(STONE["break_smash"], (eye[0] + d0[0] * t0, eye[1] + d0[1] * t0, eye[2] + d0[2] * t0))
             return
         # nothing alive in the way: maybe iron ore on a rock, a tree or a wall
         fx, fy, fz = self.forward()
@@ -1733,6 +1829,8 @@ class Player:
             self.shake = max(self.shake, 0.2)
             self.view.punch(0.7)
             self.wear_edge("hard")              # wood, stone and earth are hard on an edge
+            if self.weapon == "stone":
+                self._stone_cracks(STONE["break_rock"] if w[1] in ("stone", "rock") else STONE["break_smash"], pos)
 
     def _bow(self, dt, inp, ready):
         game = self.game
@@ -2190,7 +2288,7 @@ class Player:
         """Half angle (degrees) a thrown spear or rabbit stick may stray: less the longer it was aimed,
         more on the run or in the air."""
         w = weapon or self.weapon
-        lo, hi = {"spear": SPEAR, "bomb": BOMB, "firebomb": BOMB}.get(w, STICK)["spread"]
+        lo, hi = {"spear": SPEAR, "bomb": BOMB, "firebomb": BOMB, "stone": STONE}.get(w, STICK)["spread"]
         a = self.aim if aim is None else aim
         return lo + (hi - lo) * a + min(self.speed, 7.0) * 0.25 + (2.0 if not self.on_ground else 0.0)
 
@@ -2335,7 +2433,7 @@ class Player:
             vstate = st
         elif st == "throw":
             vstate = "throw"
-            t = clamp(self.wt / {"spear": SPEAR, "bomb": BOMB, "firebomb": BOMB}.get(self.weapon, STICK)["throw_time"], 0.0, 1.0)
+            t = clamp(self.wt / {"spear": SPEAR, "bomb": BOMB, "firebomb": BOMB, "stone": STONE}.get(self.weapon, STICK)["throw_time"], 0.0, 1.0)
         elif st == "cast":
             vstate = "slash"
             t = clamp(self.wt / 0.75, 0.0, 1.0)
@@ -2456,7 +2554,7 @@ class Player:
             b.action_t = 0.36                   # the arm stays drawn back
         elif st == "throw":
             b.action = "slash"
-            b.action_t = 0.36 + 0.64 * clamp(self.wt / {"spear": SPEAR, "bomb": BOMB, "firebomb": BOMB}.get(self.weapon, STICK)["throw_time"], 0.0, 1.0)
+            b.action_t = 0.36 + 0.64 * clamp(self.wt / {"spear": SPEAR, "bomb": BOMB, "firebomb": BOMB, "stone": STONE}.get(self.weapon, STICK)["throw_time"], 0.0, 1.0)
         else:
             b.action = None
         b.block = approach(b.block, 1.0 if st == "block" else 0.0, dt * 8.0)
