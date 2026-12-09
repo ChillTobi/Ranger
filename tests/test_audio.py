@@ -45,9 +45,14 @@ wind = sound.loops.get("wind")
 check("behind the title the wind is already blowing", wind is not None and wind[0].status() == AudioSound.PLAYING
       and wind[0].getLoop() and 0.0 < wind[0].getVolume() < 0.5, "volume %.3f" % (wind[0].getVolume() if wind else -1.0))
 check("no cricket sings by day", "crickets" not in sound.loops)
+music = sound.music
+check("behind the title the music plays, round and round", music is not None and music.status() == AudioSound.PLAYING
+      and music.getLoop() and 0.0 < music.getVolume() <= 1.0, "volume %.3f" % (music.getVolume() if music else -1.0))
 
 game.new_game()
 step(game, 5)
+check("the lute leaves the beginning to the music, which dies away", music is not None
+      and music.status() == AudioSound.PLAYING and not any(e[1] == "lute_intro" for e in sound.later))
 p = game.player
 for c in game.creatures.all:
     if c.hostile:
@@ -112,6 +117,7 @@ step(game, 2)
 check("a new game silences what was still ringing", not playing("lute_intro") or len(playing("lute_intro")) <= 1)
 step(game, 60)
 check("and the lute greets it", len(playing("lute_intro")) == 1)
+check("the title's music is long gone", music is not None and music.status() != AudioSound.PLAYING)
 check("the output stayed silent to the end", mgr.getVolume() == 0.0)
 print("FAILS:", fails)
 sys.exit(1 if fails else 0)

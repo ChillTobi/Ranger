@@ -274,7 +274,7 @@ animals.MODELS["lion"] = lambda: build_beast(LION_BODY, LION_SKEL)
 
 
 # ====================================================================== the body in motion
-JAW_OPEN = 34.0                 # degrees the lower jaw drops, wide open
+JAW_OPEN = 40.0                 # degrees the lower jaw drops, wide open
 SIT_TIP = 30.0                  # sitting: degrees the body tips up,
 SIT_HIND = (44.0, 30.0)         # the hind legs' upper and lower joints,
 SIT_SHIFT = (0.02, 0.12)        # and how far it goes back and down (for a body 0.6 m high)
@@ -306,6 +306,9 @@ class Beast(Animal):
         self.strike = 0.0           # 0 .. 1 through a blow of the paw
         self.alert = 0.0
         self.death_side = 1.0
+        self._turn_rate = 0.0       # degrees a second it turns (smoothed): it leans and looks into a turn
+        self._last_yaw = yaw
+        self._tail = 0.0            # the tail's sway, lagging behind the body
         self.animate(0.0)
 
     def animate(self, dt):
@@ -316,15 +319,27 @@ class Beast(Animal):
         b = self.body
         sp = self.speed
         run = clamp((sp - self.run_from) / (self.run_full - self.run_from), 0.0, 1.0)
-        walk = clamp(sp / self.walk_ref, 0.0, 1.0) * (1.0 - run)
+        # how fast it turns: it looks into a turn and leans into it, and turning on the spot it steps round
+        # (its legs do not stand still while the body turns on them, as on a turntable)
+        last = getattr(self, "_last_yaw", self.yaw)
+        if dt > 0.0:
+            rate = angle_diff(self.yaw, last) / dt
+            self._turn_rate = damp(getattr(self, "_turn_rate", 0.0), clamp(rate, -500.0, 500.0), 7.0, dt)
+        self._last_yaw = self.yaw
+        spin = getattr(self, "_turn_rate", 0.0)
+        turn = spin * clamp(sp / 1.0, 0.0, 1.0)             # (the lean: only on the move)
+        pivot = clamp(abs(spin) / 90.0, 0.0, 1.0) * (1.0 - clamp(self.lie + self.sit, 0.0, 1.0)) * float(self.alive)
+        sp_g = max(sp, 0.9 * pivot)                         # the pace its legs keep
+        walk = clamp(sp_g / self.walk_ref, 0.0, 1.0) * (1.0 - run)
+        trot = clamp((sp - self.walk_ref) / max(self.run_from - self.walk_ref, 0.1), 0.0, 1.0) * (1.0 - run)
         # the pace follows from the stride: walking, the legs swing so far and a foot is on the ground
         # half the time; at a run a bound is so long
         leg = (b["front"]["top"] + b["hind"]["top"]) * 0.5
-        long_w, swing, duty = four_legs(sp, leg, self.swing_walk, self.walk_ref)
+        long_w, swing, duty = four_legs(sp_g, leg, self.swing_walk, self.walk_ref)
         long = long_w * (1.0 - run) + (self.bound[0] * leg + self.bound[1] * sp) * run
         # (going backwards, its face to the ranger: the legs step backwards)
         backward = sp > 0.05 and abs(angle_diff(self.move_h, self.yaw)) > 100.0
-        self.phase += (-1.0 if backward else 1.0) * dt * math.tau * sp / long
+        self.phase += (-1.0 if backward else 1.0) * dt * math.tau * sp_g / long
         ph = self.phase
         if dt > 0.0:
             self._low = damp(self._low, self.head_low, 3.0, dt)
@@ -337,7 +352,7 @@ class Beast(Animal):
         lie = ease_in_out(self._lie)
         rear = ease_in_out(self._rear)
         c = math.cos(ph)
-        aw = swing * (1.0 - run) * clamp(sp / 0.12, 0.0, 1.0)
+        aw = swing * (1.0 - run) * clamp(sp_g / 0.12, 0.0, 1.0) * (1.0 - 0.45 * pivot * (1.0 - clamp(sp, 0.0, 1.0)))
         ar = self.swing_run * run
         # walking: the legs of a diagonal go together; a foot on the ground moves back evenly
         da, ka = stride(ph, duty)
@@ -357,10 +372,15 @@ class Beast(Animal):
             fr += aw * sb
         else:
             fl, fr, hl, hr = aw * sa, aw * sb, aw * sb, aw * sa
-            fl2 = 30.0 * walk * la
-            fr2 = 30.0 * walk * lb
-            hl2 = 28.0 * walk * lb
-            hr2 = 28.0 * walk * la
+            # (the legs fold more in the swing the faster it goes: a trot lifts its paws high; on the
+            # ground a leg gives a little as the weight comes on it)
+            fold = 1.0 + 0.9 * trot
+            ga = 0.0 if not da else math.sin(math.pi * ka)
+            gb = 0.0 if not db else math.sin(math.pi * kb)
+            fl2 = (36.0 * fold * la + 6.0 * ga) * walk
+            fr2 = (36.0 * fold * lb + 6.0 * gb) * walk
+            hl2 = (34.0 * fold * lb + 7.0 * gb) * walk
+            hr2 = (34.0 * fold * la + 7.0 * ga) * walk
         # lying: the legs fold under the body; reared up: the fore legs come off the ground
         blow = math.sin(clamp(self.strike, 0.0, 1.0) * math.pi)
         fl = lerp(fl, 62.0, lie) + rear * (48.0 + 34.0 * blow)
@@ -395,27 +415,54 @@ class Beast(Animal):
         bounce = (0.07 * run * abs(math.sin(ph + 0.6)) + 0.010 * walk * math.cos(2.0 * ph)) * size
         belly = b["z"] - max(r[3] for r in b["trunk"])          # how far the belly is above the ground
         body_p = 4.5 * run * math.sin(ph + 1.1) + 40.0 * rear - 4.0 * low + SIT_TIP * sit
-        self.root_shift.set(0.0, -0.14 * rear * size - SIT_SHIFT[0] * sit * size,
+        lunge = 0.12 * math.sin(clamp(self.strike, 0.0, 1.0) * math.pi * 0.5) * size if getattr(self, "state", "") == "bite" else 0.0
+        self.root_shift.set(0.0, -0.14 * rear * size - SIT_SHIFT[0] * sit * size + lunge,
                             bounce - (belly - 0.03) * lie + 0.265 * rear * size - SIT_SHIFT[1] * sit * size)
         breath = math.sin(t * 1.3) * 0.6
-        _set(pose, J["body"], 0.0, body_p + breath * lie, 2.0 * walk * c)
+        state = getattr(self, "state", "")
+        moving = clamp(walk + trot, 0.0, 1.0)
+        # (the shoulders and hips rock: the body sways side to side with the stride, rolls with the legs on
+        # the ground and dips twice a stride; it leans into a turn)
+        body_p += (1.6 * walk + 1.4 * trot) * math.sin(2.0 * ph + 0.4)
+        sway = (3.5 * walk + 2.0 * trot) * math.sin(ph)
+        roll = (2.5 * walk + 2.0 * trot) * c - clamp(turn * 0.05, -9.0, 9.0) * (1.0 - lie)
+        _set(pose, J["body"], sway * (1.0 - lie), body_p + breath * lie, roll)
         a = self.alert
+        # a bite: the neck stretches out, the head comes up to open the jaws at him
+        bite = clamp(self.strike, 0.0, 1.0) if state == "bite" else 0.0
         neck_p = -58.0 * low + 8.0 * a * (1.0 - low) - 10.0 * run - 26.0 * rear + 2.5 * math.sin(t * 0.8) * (1.0 - run)
-        _set(pose, J["neck"], 0.0, neck_p - 14.0 * lie - 12.0 * sit, 0.0)
-        _set(pose, J["head"], 10.0 * math.sin(t * 0.5) * (1.0 - a) * (1.0 - run), -26.0 * low - body_p * 0.4 - 10.0 * lie, 0.0)
-        # the mouth: open in a bite and a blow, bared in a snarl, and as the mind asks (panting, barking)
-        gape = max(self.gape, blow, 0.45 + 0.08 * math.sin(t * 11.0) if getattr(self, "state", "") == "warn" else 0.0)
+        neck_p += (3.5 * walk + 4.5 * trot) * math.cos(2.0 * ph + 0.9) + 3.0 * run * math.sin(ph + 2.4) - 16.0 * bite
+        look = clamp(spin * 0.18, -30.0, 30.0) * (1.0 - lie)     # (its head goes ahead of it into a turn)
+        _set(pose, J["neck"], look * 0.55, neck_p - 14.0 * lie - 12.0 * sit, -sway * 0.6 - look * 0.15)
+        _set(pose, J["head"], 10.0 * math.sin(t * 0.5) * (1.0 - a) * (1.0 - run) + look * 0.45,
+             -26.0 * low - body_p * 0.4 - 10.0 * lie + 18.0 * bite, -roll * 0.5)
+        # the mouth: open in a bite and a blow, bared in a snarl, and as the mind asks (panting, barking).
+        # A bite opens wide as it springs and snaps shut on him (bitten), not half way through the spring
+        if state == "bite":
+            snap = 0.12 if getattr(self, "bitten", False) else ease_in_out(clamp(bite * 1.25, 0.0, 1.0))
+            bite_gape, rate = snap, 38.0
+        else:
+            bite_gape, rate = blow, 14.0
+        gape = max(self.gape, bite_gape, 0.45 + 0.08 * math.sin(t * 11.0) if state == "warn" else 0.0)
         if dt > 0.0:
-            self._gape = damp(self._gape, gape, 14.0, dt)
+            self._gape = damp(self._gape, gape, rate, dt)
         else:
             self._gape = gape
         _set(pose, J["jaw"], 0.0, -JAW_OPEN * self._gape, 0.0)
         twitch = max(0.0, math.sin(t * 2.1 + self.seed % 5) - 0.92) * 160.0
-        _set(pose, J["ear_l"], 0.0, -14.0 * a + twitch, 10.0 * (1.0 - a))
-        _set(pose, J["ear_r"], 0.0, -14.0 * a + twitch * 0.5, -10.0 * (1.0 - a))
+        fight = 1.0 if state in getattr(self, "FIGHT", ()) else 0.0     # (in a fight the ears lie back)
+        ear_p = -14.0 * a * (1.0 - fight) + 38.0 * fight + 6.0 * run
+        _set(pose, J["ear_l"], 0.0, ear_p + twitch, 10.0 * (1.0 - a) + 12.0 * fight)
+        _set(pose, J["ear_r"], 0.0, ear_p + twitch * 0.5, -10.0 * (1.0 - a) - 12.0 * fight)
         wag = self.wag
-        _set(pose, J["tail"], 12.0 * math.sin(t * 1.6) * walk + 34.0 * wag * math.sin(t * 15.0),
-             28.0 * run + 10.0 * a - 12.0 * lie + 18.0 * wag - SIT_TIP * sit * 0.8, 0.0)
+        swing_t = (14.0 * walk + 10.0 * trot) * math.sin(ph - 0.8) - clamp(spin * 0.10, -25.0, 25.0)
+        if dt > 0.0:
+            self._tail = damp(getattr(self, "_tail", 0.0), swing_t, 10.0, dt)
+        else:
+            self._tail = swing_t
+        _set(pose, J["tail"], self._tail + 34.0 * wag * math.sin(t * 15.0) + 4.0 * math.sin(t * 0.9) * (1.0 - moving),
+             28.0 * run + 10.0 * a - 12.0 * lie + 18.0 * wag - SIT_TIP * sit * 0.8 + 5.0 * run * math.sin(ph + 1.5)
+             - 14.0 * fight, 0.0)
         if not self.alive:
             k = ease_in_out(self.death_anim)
             side = self.death_side

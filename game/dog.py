@@ -293,7 +293,7 @@ class Dog(FileBody, Beast):
             spots = self.smells()
             far = [p for p in spots if math.hypot(p[0] - self.x, p[1] - self.y) > 2.0] or spots
             for _ in range(4):
-                x, y = far[int(self.rng.integers(len(far)))]
+                x, y = far[self.rng.randrange(len(far))]
                 a = self.rng.uniform(0.0, math.tau)
                 x, y = self._near_free(x + math.cos(a) * 0.7, y + math.sin(a) * 0.7)
                 if not self.blocked(x, y) and not self._solid(x, y):
@@ -384,10 +384,23 @@ class Dog(FileBody, Beast):
                 self.state = "idle"
                 self.timer = 2.0
                 return
-            hx, hy = heading_vec(p.yaw)
-            if self.go_to(dt, px + hx * 1.1, py + hy * 1.1, DOG["run"] * 0.75, 0.35) or d < 1.2:
-                fx, fy = heading_vec(self.yaw)
-                self.stick.drop(self.x + fx * 0.45, self.y + fy * 0.45, self.yaw + 90.0)
+            # right up to the ranger (the user's wish): from the side he comes from to just before his feet,
+            # then he turns his face up to him and lays the stick down at his feet
+            ux, uy = self.x - px, self.y - py
+            n = math.hypot(ux, uy) or 1.0
+            ux, uy = ux / n, uy / n
+            if getattr(self, "give_t", 0.0) <= 0.0 and d > DOG["give"] * 0.8:
+                if not self.go_to(dt, px + ux * DOG["give"], py + uy * DOG["give"], DOG["run"] * 0.75, 0.2):
+                    return
+            elif d > DOG["give"] + 0.6:                     # (the ranger stepped away: after him again)
+                self.give_t = 0.0
+                return
+            self.settle(dt)
+            self.face(px, py, dt, 400.0)
+            self.give_t = getattr(self, "give_t", 0.0) + dt
+            if self.give_t >= 0.35:
+                self.stick.drop(px + ux * 0.38, py + uy * 0.38, self.yaw + 90.0)
+                self.give_t = 0.0
                 self.state = "wait"
                 self.timer = self.rng.uniform(*DOG["wait"])
                 self.panting = self.timer
@@ -546,7 +559,7 @@ class Dog(FileBody, Beast):
         ny, nz = b["head"][-1][0], b["head"][-1][1]
         mouth = (0.0, ny - 0.035, nz - 0.03)
         if fm is not None and getattr(self, "_mats", None) is not None:
-            hj = fm.map["head"][0]
+            hj = fm.map["head"][1]              # the head joint itself ([0] is every joint below it)
             m = self._mats[hj]
             x = m[0, 0] * mouth[0] + m[0, 1] * mouth[1] + m[0, 2] * mouth[2] + m[0, 3]
             y = m[1, 0] * mouth[0] + m[1, 1] * mouth[1] + m[1, 2] * mouth[2] + m[1, 3]

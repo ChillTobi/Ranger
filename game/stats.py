@@ -782,12 +782,15 @@ BOW = dict(
                                 # nothing there (the sky) the arrow leaves along the crosshair and drops under it
 )
 # The crossbow (the user's wish, 2026-12-06): it shoots bolts from the quiver. After a shot it is spanned
-# again by itself (`span` seconds, the foot in the stirrup; it costs `stamina`), while there are bolts.
-# A bolt leaves at `speed` m/s, strikes for `damage`; it drops less than an arrow (`fall`, of gravity).
+# again by itself (`span` seconds, the foot in the stirrup; it costs `stamina`, drawn off all through the
+# spanning, and none comes back meanwhile), while there are bolts.
+# A bolt leaves at `speed` m/s, strikes for `damage`; it drops less than an arrow (`fall`, of gravity). Its
+# sight is set for `zero` m: nearer it strikes where it is aimed, further off it falls below the mark
+# (some 1.2 m at 50 m: the user's wish, it flew too straight).
 # Of what armour takes off it takes only `armor` (a bodkin: BODKIN["armor"]), and a shot at a helmeted
 # head goes through `pierce` of the time. The right button takes aim: the view closes in (`aim_fov`
 # degrees) and the bolt strays less (`spread`: half angles in degrees, aimed and from the hip).
-CROSSBOW = dict(span=2.3, stamina=9.0, speed=64.0, damage=70.0, fall=0.55, armor=0.15, pierce=0.55,
+CROSSBOW = dict(span=2.3, stamina=24.0, speed=64.0, damage=70.0, fall=0.70, zero=20.0, armor=0.15, pierce=0.55,
                 aim_fov=-18.0, spread=(0.20, 1.6))
 
 # What can be done to the bow, once each (see the recipes "bow_backing" and "bow_string"): a hide
@@ -845,7 +848,8 @@ ANIMALS = dict(
 # most so many degrees); after so many s away the ranger is met with a bark when he comes back to the camp
 DOG = dict(walk=1.2, run=6.5, camp=12.0, lie=(25.0, 60.0), lie_evening=(80.0, 180.0), evening=18.0, sit=(8.0, 20.0),
            sniff=(4.0, 10.0), wait=(8.0, 14.0), petted=4.0, react=0.35, pant_every=2.3, throw_speed=12.0,
-           throw_pitch=(12.0, 45.0), greet_after=60.0)
+           throw_pitch=(12.0, 45.0), greet_after=60.0,
+           give=0.75)                      # how near the ranger (m) he comes to lay the stick at his feet
 FOX = dict(walk=1.3, trot=2.5, run=7.8,
            sense=11.0, sense_speed=3.6,     # metres at which a ranger who stands is noticed, and more for each m/s he moves
            roam=26.0,                       # how far from its den a fox goes
@@ -1417,7 +1421,8 @@ CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1)
 # what lies in the ranger's own chest at the camp at the start
 CAMP_CHEST = (("bomb", 3), ("bodkin", 10), ("fire_arrow", 5), ("rocket", 5), ("firebomb", 5), ("shield_round", 1),
               ("crossbow", 1), ("bolt", 20), ("musket", 1), ("black_powder", 20), ("bullet", 20),
-              ("launcher", 1), ("pick", 1), ("hammer", 1))
+              ("launcher", 1), ("pick", 1), ("hammer", 1),
+              ("charcoal", 10), ("iron_bar", 5), ("iron_ore", 5))     # (for the forge: the user's wish)
 
 # ====================================================================== Mira's day
 # (hours of the day; the sun rises at 6 and sets at 20)

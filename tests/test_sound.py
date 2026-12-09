@@ -263,6 +263,78 @@ quiet = [n for n, (target, _reach, _group) in snd_mod.SHOTS.items() if min(index
 quiet += [n for n, target in snd_mod.LOOPS.items() if index[n]["db"][0] < target]
 check("every file is loud enough for the strength it is played at", not quiet, str(quiet))
 
+# ---- the music behind the title
+from panda3d.core import AudioSound, Filename, MovieAudio
+
+tune_file = snd_mod.title_music()
+credits = open(os.path.join(snd_mod.MUSIC_FOLDER, "CREDITS.txt"), encoding="utf-8").read()
+length = MovieAudio.get(Filename.fromOsSpecific(tune_file)).open().length() if tune_file else 0.0
+check("there is music for the title, the engine can read it, and the credits name it and its licence",
+      tune_file is not None and length > 60.0 and os.path.basename(tune_file) in credits and "Licence:" in credits,
+      "%s, %.0f s" % (os.path.basename(tune_file or "none"), length))
+
+
+class Tune:
+    """Stands in for the engine's sound: it only remembers what it was told."""
+    def __init__(self):
+        self.volume, self.on, self.loop = 0.0, False, False
+
+    def setLoop(self, flag):
+        self.loop = flag
+
+    def setVolume(self, v):
+        self.volume = v
+
+    def status(self):
+        return AudioSound.PLAYING if self.on else AudioSound.READY
+
+    def play(self):
+        self.on = True
+
+    def stop(self):
+        self.on = False
+
+
+class Title:
+    """Stands in for the game: at its title, no game begun."""
+    settings = {"music": 0.5}
+    state = "menu"
+    in_game = False
+
+
+tune = Tune()
+ms = snd_mod.Sound(Title())
+ms.active, ms.mgr = True, type("Mgr", (), {"getSound": lambda self, name, placed=False: tune})()
+for _ in range(60):
+    ms._music(1.0 / 60.0)
+half = tune.volume
+for _ in range(240):
+    ms._music(1.0 / 60.0)
+full = tune.volume
+check("behind the title the music comes up softly and then plays on, round and round, as loud as its setting says",
+      tune.on and tune.loop and 0.0 < half < full and abs(full - snd_mod.MUSIC_GAIN * 0.5) < 1e-6 and ms.music_heard()
+      and ms.levels["music"] == 1.0, "after 1 s %.3f, after 5 s %.3f" % (half, full))
+Title.settings["music"] = 1.0
+ms._music(1.0 / 60.0)
+check("its slider is heard at once", abs(tune.volume - snd_mod.MUSIC_GAIN) < 1e-6)
+Title.state, Title.in_game = "play", True
+for _ in range(120):
+    ms._music(1.0 / 60.0)
+fading = tune.volume
+check("when a game begins it dies away slowly", tune.on and 0.0 < fading < 0.7 * snd_mod.MUSIC_GAIN and ms.levels["music"] == 0.0,
+      "after 2 s %.3f" % fading)
+for _ in range(int(snd_mod.MUSIC_FALL * 60)):
+    ms._music(1.0 / 60.0)
+check("and is gone", not tune.on and not ms.music_heard())
+Title.state = "menu"                        # the game's own menu (Esc), not the title
+for _ in range(120):
+    ms._music(1.0 / 60.0)
+check("a game's own menu stays without it", not tune.on and ms.levels["music"] == 0.0)
+Title.settings["music"] = 0.0
+Title.in_game = False
+ms._music(1.0 / 60.0)
+check("with the music turned off nothing counts as sounding (the lute greets the game as before)", not ms.music_heard())
+
 # ====================================================================== the game
 game = start(size=(640, 360), shadows=1, grass=1)
 game.new_game()

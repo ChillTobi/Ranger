@@ -115,6 +115,18 @@ class Shore:
     def focus(self):
         p = self.game.player
         ter = self.game.world.terrain
+        # where the ranger's look meets the water (a pool of the swamp lies right at his feet, below the
+        # point found straight ahead, so that the look missed it unless he stared down at his boots)
+        ex, ey, ez = p.eye_pos()
+        vx, vy, vz = p.forward()
+        if vz < -0.05:
+            wl = ter.water_level(p.x, p.y)
+            for _ in range(2):
+                t = (wl - ez) / vz
+                x, y = ex + vx * t, ey + vy * t
+                wl = ter.water_level(x, y)
+            if t < self.reach and ter.height(x, y) < wl - 0.03:
+                return x, y, wl
         fx, fy = heading_vec(p.yaw)
         for d in (0.0, 0.7, 1.4, 2.1):
             x, y = p.x + fx * d, p.y + fy * d
@@ -922,9 +934,11 @@ class Game(ShowBase):
         self.recipes = set()
         for fire in self.world.fires:
             fire.set_lit(fire.kept)             # the camp's, the tower's and the stranger's burn, the piles do not
+        music = not self.in_game and self.sound.music_heard()       # the title's music is still sounding ...
         self._enter_play(fresh=True)
         self.hud.banner("Ranger", 4.0)
-        self.sound.play("lute_intro", delay=0.7)
+        if not music:                                               # ... and dies away now: no lute over it
+            self.sound.play("lute_intro", delay=0.7)
         keys = [self.key_label(a) for a in ("forward", "left", "back", "right")]
         self.message("%s move, mouse look. %s opens your pack, Esc the menu." % (
             "".join(keys) if all(len(k) == 1 for k in keys) else ", ".join(keys), self.key_label("pack")))
@@ -2220,7 +2234,7 @@ def main(argv=None):
     if bench or wintest:
         settings["vsync"] = False              # measure the real speed, do not keep the change
         settings["fullscreen"] = False
-        settings["volume"] = settings["ambience"] = settings["voices"] = 0.0     # these two runs are silent
+        settings["volume"] = settings["ambience"] = settings["voices"] = settings["music"] = 0.0     # these two runs are silent
         settings.save = lambda: None
         for a in argv:                         # e.g. shadows=0 grass=1
             if "=" in a and not a.startswith("-"):
