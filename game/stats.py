@@ -401,6 +401,10 @@ ITEMS = {
                   desc="A water-worn stone that fits the hand. The left button smashes with it, the right one "
                        "throws it (hold the button to aim better). It may crack and fall apart when it strikes, "
                        "on bone or on rock most often."),
+    "sling": dict(name="Sling", plural="Slings", kind="weapon", stack=1, value=9,
+                  desc="Two braided cords of hemp with a leather pouch between them. A stone from the pack goes "
+                       "in the pouch: hold the right button to whirl it round (the longer, the steadier the aim), "
+                       "let go and the stone flies far, flat and hard, much harder than from the hand."),
     "bomb": dict(name="Bomb", plural="Bombs", kind="weapon", stack=5, value=18,
                  desc="A clay pot full of black powder, sealed with resin, with a fuse of waxed cord. Hold the "
                       "right mouse button to light the fuse, let go to throw it: it bursts three seconds after "
@@ -509,6 +513,17 @@ STICK = dict(throws=4, bound=10, fire_reach=3.0, aim_time=0.7, speed=(17.0, 25.0
 STONE = dict(aim_time=0.6, speed=(13.0, 20.0), spread=(5.0, 1.0), stam=5.0, throw_time=0.45, release=0.28,
              fall=1.0, aim_at=12.0, dmg_animal=(6, 14), dmg_people=12.0,
              break_throw=0.25, break_smash=0.12, break_rock=0.45, world=60)
+
+# The sling: it throws the stones in the pack (stats.STONE: they break as thrown stones break, and those
+# that do not can be picked up again). The right button held whirls it round over the head; the aim grows
+# steadier over `aim_time`, and it whirls `whirl` times a second (a whir each time round);
+# let go, it is loosed after `release` of `throw_time` and the stone flies at `speed` (the faster the
+# steadier it was whirled), falling as stones fall but so fast that its arc is flat; it passes through the
+# point under the crosshair `aim_at` metres off. It does `dmg_animal` to a beast (a rabbit, a squirrel or a
+# duck it kills) and `dmg_people` to a person (it holds him up a moment). The left button only lashes out
+# with the cords (WEAPONS["sling"]).
+SLING = dict(aim_time=0.8, speed=(28.0, 40.0), spread=(4.0, 0.6), stam=6.0, throw_time=0.40, release=0.30,
+             whirl=2.4, aim_at=30.0, dmg_animal=(14, 26), dmg_people=22.0)
 
 
 # The bomb: the right button held lights the fuse and raises the arm (the aim grows steadier over
@@ -681,6 +696,10 @@ WEAPONS = {
     # the stone: a heavy smash with the fist that holds it (the right button throws it, see STONE)
     "stone": dict(reach=1.70, block=0.45,
                   slash=dict(dur=0.50, hit=0.52, dmg=16.0, stam=7.0, arc=30.0)),
+    # the sling: the left button lashes out with its cords, a sting and no more (the right button whirls
+    # it and lets a stone fly, see SLING)
+    "sling": dict(reach=1.40, block=0.25,
+                  slash=dict(dur=0.45, hit=0.50, dmg=3.0, stam=3.0, arc=36.0)),
     # the throwing spear in the hand: the left button thrusts with it (it reaches far); the right one
     # throws it (see SPEAR)
     "spear": dict(reach=2.45, block=0.45,
@@ -721,6 +740,7 @@ CRIT = dict(
     flare=dict(chance=0.05, factor=1.5),
     stick=dict(chance=0.06, factor=1.5),
     stone=dict(chance=0.08, factor=1.6),
+    sling=dict(chance=0.02, factor=1.3),
     spear=dict(chance=0.15, factor=1.8),
     bow=dict(near=0.40, far=0.05, near_dist=8.0, far_dist=45.0, factor=1.8),
 )
@@ -1043,6 +1063,7 @@ RECIPES = dict(
     meat_bait=dict(name="Meat bait", needs=dict(raw_meat=1), gives=("meat_bait", 2), where="craft", known=True),
     blunt_arrow=dict(name="Blunt arrows", needs=dict(wood=1, feather=1, resin=1, antlers=1), gives=("blunt_arrow", 2),
                      where="craft", known=True),
+    sling=dict(name="Sling", needs=dict(hemp=4, any_hide=1), gives=("sling", 1), where="craft", known=True),
     fur_hat=dict(name="Fox fur hat", needs=dict(fox_pelt=1, rope=1), gives=("fur_hat", 1), where="craft", known=True),
     # ("fire": a burning fire close by, to harden the wood)
     rabbit_stick=dict(name="Rabbit stick", needs=dict(wood=1, fire=1), gives=("rabbit_stick", 1), where="craft",

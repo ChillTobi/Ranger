@@ -9,7 +9,7 @@ from .collision import MAX_SLOPE, segment_capsule
 from .humanoid import HEAD as HEAD_JOINT, Humanoid
 from .inventory import Inventory
 from .items import BOW_DRAW_BODY, BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
-from .stats import (GRIND, LAUNCHER, MONOCULAR, MUSKET, ROCKET, SHIELDS, SHIELD_HANDS, BLUNT, BOMB, CROSSBOW, SPEAR, SPEARS, STICK, STICKS, STONE, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
+from .stats import (GRIND, LAUNCHER, MONOCULAR, MUSKET, ROCKET, SHIELDS, SHIELD_HANDS, BLUNT, BOMB, CROSSBOW, SLING, SPEAR, SPEARS, STICK, STICKS, STONE, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
                     START_PACK, START_WORN, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
@@ -64,7 +64,7 @@ class Player:
                            "crossbow": make_item(gfx, "crossbow"),
                            "stick": make_item(gfx, "rabbit_stick"), "spear": make_item(gfx, "javelin"),
                            "bomb": make_item(gfx, "bomb"), "firebomb": make_item(gfx, "firebomb"),
-                           "stone": make_item(gfx, "stone")}
+                           "stone": make_item(gfx, "stone"), "sling": make_item(gfx, "sling")}
         self.body_bow = BowModel(gfx, length=BOW_DRAW_BODY)
         for n in list(self.body_items.values()) + [self.body_bow.node]:
             n.hide(hide)
@@ -140,6 +140,7 @@ class Player:
         self.queued = None
         self.spread = 0.0
         self.draw_off = False           # a draw was called off with the other button
+        self.whirl_turn = 0.0           # how many times the sling has gone round since it was first whirled
         self.cur = None                 # the numbers of the blow under way
         self.back_hand = False          # the slash under way goes from left to right
         self.charge = 0.0               # how far the axe is drawn back for the heavy blow (0 .. 1)
@@ -1216,6 +1217,8 @@ class Player:
             return
         if w == "stone" and self._stone(dt, inp, ready):
             return
+        if w == "sling" and self._sling(dt, inp, ready):
+            return
         if w in ("bomb", "firebomb"):
             self._bomb(dt, inp, ready)
             return
@@ -1564,6 +1567,87 @@ class Player:
         self.stamina_delay = max(self.stamina_delay, 0.4)
         game.hud.weapon_changed()
 
+    def _sling(self, dt, inp, ready):
+        """The sling's right button: held, the sling is whirled round over the head (a whir each time it
+        comes round) and the aim grows steadier; let go, it is loosed and the stone in its pouch flies. It
+        needs a stone from the pack. (The left button lashes out with the cords, see WEAPONS["sling"].)
+        Returns True if this took care of the frame."""
+        st = self.wstate
+        game = self.game
+        if not inp.rmb_held:
+            self.draw_off = False
+        if st == "aim":
+            if inp.lmb or inp.mmb_held or self.swimming:
+                self.wstate = "idle"            # called off
+                self.draw_off = True
+                return True
+            turns = self.whirl_turn + dt * SLING["whirl"] * (0.65 + 0.35 * self.aim)     # (it gathers speed)
+            if int(turns) > int(self.whirl_turn):
+                game.sound.play("whirl", 0.6 + 0.5 * self.aim, pitch=0.9 + 0.25 * self.aim)
+            self.whirl_turn = turns
+            if inp.rmb_held:
+                self.aim = min(1.0, self.aim + dt / SLING["aim_time"])
+                return True
+            self.wstate = "throw"
+            self.wt = 0.0
+            self.thrown = False
+            return True
+        if st == "throw":
+            self.wt += dt
+            self.whirl_turn += dt * SLING["whirl"]
+            if not self.thrown and self.wt >= SLING["throw_time"] * SLING["release"]:
+                self.thrown = True
+                self._sling_loose(self.aim)
+            if self.wt >= SLING["throw_time"]:
+                self.wstate = "idle"
+                game.hud.weapon_changed()
+            return True
+        if st == "idle" and ready and inp.rmb_held and not self.draw_off and not inp.mmb_held:
+            if not self.inventory.has("stone"):
+                self.draw_off = True            # (said once for each press of the button)
+                game.message("You have no stone for the sling. Stones lie by the lake and beside the paths.")
+                return True
+            if self.spent():
+                return True
+            self.wstate = "aim"
+            self.aim = 0.0
+            self.whirl_turn = 0.0
+            game.sound.play("whirl", 0.5, pitch=0.85)
+            return True
+        return False
+
+    def _sling_loose(self, aim):
+        """The sling is loosed: the stone in its pouch flies, fast and flat, on to the point under the
+        crosshair (SLING)."""
+        game = self.game
+        if not self.inventory.has("stone"):
+            return
+        self.inventory.remove("stone", 1)
+        self.use_stamina(SLING["stam"])
+        spread = math.radians(self.throw_spread(aim, "sling"))
+        ex, ey, ez = self.eye_pos()
+        fx, fy, fz = self.forward()
+        hx, hy = heading_vec(self.yaw)
+        rx, ry = hy, -hx
+        far = SLING["aim_at"]
+        tx, ty, tz = ex + fx * far, ey + fy * far, ez + fz * far
+        ox, oy, oz = ex + fx * 0.5 + rx * 0.22, ey + fy * 0.5 + ry * 0.22, ez + 0.08    # (from over the head)
+        dx, dy, dz = tx - ox, ty - oy, tz - oz
+        ln = math.sqrt(dx * dx + dy * dy + dz * dz)
+        dx, dy, dz = dx / ln, dy / ln, dz / ln
+        a = self.rng.uniform(0.0, math.tau)
+        r = spread * math.sqrt(self.rng.random())
+        dx += rx * math.cos(a) * r
+        dy += ry * math.cos(a) * r
+        dz += math.sin(a) * r
+        speed = SLING["speed"][0] + (SLING["speed"][1] - SLING["speed"][0]) * aim
+        dz += 0.5 * 9.81 * STONE["fall"] * far / (speed * speed)      # (what it falls on its way there, made up for)
+        game.projectiles.throw_stone((ox, oy, oz), (dx, dy, dz), speed, self, sling=True)
+        game.sound.play("swing_light", 1.0, pitch=0.75)
+        self.view.punch(0.25)
+        self.stamina_delay = max(self.stamina_delay, 0.4)
+        game.hud.weapon_changed()
+
     def _stone_cracks(self, chance, pos):
         """After a blow with the stone in the hand: it may break, and that stone is gone."""
         game = self.game
@@ -1793,7 +1877,7 @@ class Player:
                     amount += FLARE["fire_damage"]
                     game.effects.burst("spark", pos, (-d[0], -d[1], 0.6))
                 killed = c.take_damage(amount, self, (self.x, self.y, self.z), "melee", zone)
-                if self.weapon != "fist":           # a blade draws blood; a fist does not
+                if self.weapon not in ("fist", "sling"):        # a blade draws blood; a fist (or a lash of cords) does not
                     game.effects.burst("blood", pos, (-d[0], -d[1], 0.4), 1.2 if self.weapon == "axe" else 1.0)
                     wide = BLOOD["wound"]
                     c.wound(pos, d, wide.get(self.weapon, wide["other"]) * (BLOOD["kill"] if killed else 1.0))
@@ -2288,7 +2372,7 @@ class Player:
         """Half angle (degrees) a thrown spear or rabbit stick may stray: less the longer it was aimed,
         more on the run or in the air."""
         w = weapon or self.weapon
-        lo, hi = {"spear": SPEAR, "bomb": BOMB, "firebomb": BOMB, "stone": STONE}.get(w, STICK)["spread"]
+        lo, hi = {"spear": SPEAR, "bomb": BOMB, "firebomb": BOMB, "stone": STONE, "sling": SLING}.get(w, STICK)["spread"]
         a = self.aim if aim is None else aim
         return lo + (hi - lo) * a + min(self.speed, 7.0) * 0.25 + (2.0 if not self.on_ground else 0.0)
 
@@ -2433,7 +2517,7 @@ class Player:
             vstate = st
         elif st == "throw":
             vstate = "throw"
-            t = clamp(self.wt / {"spear": SPEAR, "bomb": BOMB, "firebomb": BOMB, "stone": STONE}.get(self.weapon, STICK)["throw_time"], 0.0, 1.0)
+            t = clamp(self.wt / {"spear": SPEAR, "bomb": BOMB, "firebomb": BOMB, "stone": STONE, "sling": SLING}.get(self.weapon, STICK)["throw_time"], 0.0, 1.0)
         elif st == "cast":
             vstate = "slash"
             t = clamp(self.wt / 0.75, 0.0, 1.0)
@@ -2465,6 +2549,10 @@ class Player:
         if stick is not None and not self.view.stick_out:
             self.view.stick_key = "hide_stick" if stick_left(stick)[0] else "rabbit_stick"
         self.view.bomb_lit = self.weapon in ("bomb", "firebomb") and self.wstate == "aim"
+        # the sling: whirled (or still going round as it is loosed), and a stone in its pouch until then
+        self.view.sling_whirl = self.weapon == "sling" and (self.wstate == "aim" or (self.wstate == "throw" and not self.thrown))
+        self.view.sling_turn = self.whirl_turn
+        self.view.sling_loaded = self.inventory.has("stone") and not (self.wstate == "throw" and self.thrown)
         self.view.arrow_kind = self.nocked()
         self.view.shield = self.shield()
         self.view.musket_aim = self.musket_aim
@@ -2554,7 +2642,7 @@ class Player:
             b.action_t = 0.36                   # the arm stays drawn back
         elif st == "throw":
             b.action = "slash"
-            b.action_t = 0.36 + 0.64 * clamp(self.wt / {"spear": SPEAR, "bomb": BOMB, "firebomb": BOMB, "stone": STONE}.get(self.weapon, STICK)["throw_time"], 0.0, 1.0)
+            b.action_t = 0.36 + 0.64 * clamp(self.wt / {"spear": SPEAR, "bomb": BOMB, "firebomb": BOMB, "stone": STONE, "sling": SLING}.get(self.weapon, STICK)["throw_time"], 0.0, 1.0)
         else:
             b.action = None
         b.block = approach(b.block, 1.0 if st == "block" else 0.0, dt * 8.0)

@@ -48,7 +48,7 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Duck (hold); swimming: dive (hold) | `Ctrl` |
 | Sprint (hold) | `Shift` |
 | Slash; with the throwing spear: thrust (and while aiming it: lower it again) | left mouse button |
-| Stab (knife, fists, flare); with the axe: hold to draw it back, release to strike; with the rabbit stick, the throwing spear, a stone or a bomb: hold to aim (a bomb's fuse is lit), release to throw | right mouse button |
+| Stab (knife, fists, flare); with the axe: hold to draw it back, release to strike; with the rabbit stick, the throwing spear, a stone or a bomb: hold to aim (a bomb's fuse is lit), release to throw; with the sling: hold to whirl it, release to loose the stone | right mouse button |
 | Parry and block with a melee weapon or the fists (hold) | middle mouse button |
 | Bow: draw and shoot | hold the right mouse button (the *Stab* key), release to shoot |
 | Bow: fast, weak, less accurate shot | left mouse button (the *Slash* key) |
@@ -68,7 +68,7 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Quest book | `Q` |
 | Cook (next to a burning fire); craft (anywhere else) | `C` |
 | Use what is in the belt pouch (two places) | `9`, `0` |
-| Choose a weapon | `1` fists, `2` knife, `3` axe, `P` pick, `4` bow, `5` flare, `6` flint and steel, `7` fishing rod, `8` pipe, `G` rabbit stick, `H` throwing spear, `T` stone, `B` bomb |
+| Choose a weapon | `1` fists, `2` knife, `3` axe, `P` pick, `4` bow, `5` flare, `6` flint and steel, `7` fishing rod, `8` pipe, `G` rabbit stick, `H` throwing spear, `T` stone, `Y` sling, `B` bomb |
 | Fishing rod: cast the line; pull when the float goes under | left mouse button |
 | Fishing rod: reel the line in | right mouse button |
 | Pipe: draw at it | left mouse button |
@@ -199,6 +199,15 @@ number, and the two things in the belt pouch.
   break when it strikes: a thrown one one time in four, a blow that lands one time in eight, and on
   rock nearly every other time; then it is gone. One that does not break falls where it struck and
   can be picked up again (in deep water it sinks).
+- **The sling** (key `Y`) is two braided cords of hemp with a leather pouch between them (see
+  *Crafting*: 4 hemp and a hide). It throws the stones in your pack, much farther and harder than the
+  hand: hold the right button and it is whirled round over your head, whirring each time it comes
+  round, the aim steadier in 0.8 seconds; let go and the stone flies at 28 to 40 m/s (the longer it
+  was whirled, the faster), so flat that the crosshair holds out to some 30 m. A rabbit, a squirrel
+  or a duck it kills; other beasts it hurts for 14 to 26, a person for 22, and it holds him up a
+  moment. Its stones break as thrown ones do, and those that do not can be picked up again. Without a
+  stone it is not whirled; the row at the bottom shows how many stones you carry. The left button
+  only lashes out with the cords (3).
 - **The bomb** (key `B`) is a clay pot of black powder with a fuse (see *Crafting*). Hold the right
   button: the fuse is lit and sputters in your raised hand while you aim (it does not count down
   yet); let go and it is thrown as the rabbit stick is, 15 m at the most. It bursts three seconds
@@ -515,6 +524,7 @@ number, and the two things in the belt pouch.
   | Bodkin arrow | 1 iron tip (forged from a cast iron bar, or bought from Garrick), 1 firewood, 1 feather, 1 pine resin | 1 bodkin arrow: a narrow steel point that goes through armour (15 % harder, and armour takes only 30 % of what it takes from a plain arrow); a shot to a helmeted head pierces the helmet 3 times in 10, a headshot that kills. As sturdy as a plain arrow; blue and white rings under the feathers |
   | Rabbit stick | 1 firewood, and a burning fire close by to harden it | 1 rabbit stick (four throws) |
   | Rabbit stick bound with hide | 1 rabbit stick (a worn one is whole again), 1 hide | 1 bound rabbit stick (ten throws) |
+  | Sling | 4 hemp, 1 hide (deer or goat) | 1 sling |
   | Fox fur hat | 1 fox pelt, 1 rope | 1 fur hat |
   | Bomb | 1 charcoal, 1 sulfur, 2 potassium salt, 1 linen, 1 pine resin | 1 bomb |
   | Healing bandage (Mira) | 1 linen, 1 acorn, 2 yarrow, and a burning fire close by | stops bleeding, 40 health over 12 s |
@@ -983,6 +993,7 @@ rate* for what each brings).
 | `tools/models/witch_hut.py` | builds Selene's hut with all that is in it and its herb garden (`models/witch_hut.glb`) in Blender: `python tools/models/witch_hut.py` (add `--preview DIR` for pictures) |
 | `tools/models/swamp.py` | builds the swamp's frog, reed mace (a clump, a single plant and its root), sedge tussock, dead tree and fallen trunk (`models/frog.glb`, `cattails.glb`, `cattail_plant.glb`, `cattail_root.glb`, `tussock.glb`, `snag.glb`, `swamp_log.glb`) in Blender: `python tools/models/swamp.py` (add `--preview DIR` for pictures) |
 | `tools/models/stone.py` | builds the throwing stone (`models/stone.glb`) in Blender: `python tools/models/stone.py` (add `--preview DIR` for a picture) |
+| `tools/models/sling.py` | builds the sling (`models/sling.glb`): two cords of hemp, each braided of three strands, a finger loop and a knot, and a cupped leather pouch, in Blender: `python tools/models/sling.py` (add `--preview DIR` for pictures) |
 | `tools/models/people.py` | builds the people (the scouts Rayna and Nareen, the camp's Garrick, Mira, Lilly and Oswin, the farm's Amara, Bram and Tiko, Selene the witch, the ranger as a man and as a woman, and the bandits: `models/bandit.glb`, `bandit_archer.glb`, `bandit_brute.glb` and `models/<name>.glb`) in Blender on the game's people's joints, with a jaw, eyelids and brows: `python tools/models/people.py` (add `--preview DIR` for pictures) |
 | `settings.json` | your settings |
 | `tests/` | scripted test sessions (see below) |

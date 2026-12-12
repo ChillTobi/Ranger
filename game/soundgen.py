@@ -342,6 +342,16 @@ def swing_heavy(rng, i):
     return _rush(rng, 0.40 + 0.04 * rng.random(), 260.0, 1500.0, 600.0, 0.5)
 
 
+def whirl(rng, i):
+    """A sling going round once over the head: a low rush that swells as the pouch comes past and fades
+    as it goes, with the cords' quick flutter in it."""
+    n = secs(0.36)
+    out = _rush(rng, 0.36, 300.0 + 40.0 * rng.random(), 1250.0 + 150.0 * rng.random(), 420.0, 0.35, 0.5)
+    t = times(n)
+    out *= 0.82 + 0.18 * np.sin(TAU * (38.0 + 6.0 * rng.random()) * t)        # (the cords flutter)
+    return out
+
+
 def arrow_pass(rng, i):
     return _rush(rng, 0.28, 5200.0, 3800.0, 1600.0, 0.0, 0.35)
 
@@ -1945,7 +1955,7 @@ SOUNDS = (
     ("step_grass_soft", 5, step_grass_soft, False), ("step_stone_soft", 4, step_stone_soft, False),
     ("step_water_soft", 3, step_water_soft, False),
     ("land", 2, land, False), ("jump", 2, jump, False),
-    ("swing_light", 3, swing_light, False), ("swing_heavy", 2, swing_heavy, False),
+    ("swing_light", 3, swing_light, False), ("swing_heavy", 2, swing_heavy, False), ("whirl", 3, whirl, False),
     ("hit_flesh", 3, hit_flesh, False), ("hit_wood", 3, hit_wood, False), ("hit_stone", 2, hit_stone, False),
     ("hit_ground", 2, hit_ground, False), ("punch", 2, punch, False), ("clang", 3, clang, False),
     ("hurt", 2, hurt, False), ("body_fall", 2, body_fall, False),

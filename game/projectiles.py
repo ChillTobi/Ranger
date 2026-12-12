@@ -6,14 +6,14 @@ from panda3d.core import LPoint3f, LQuaternionf, LVector3f
 from . import config as cfg
 from .items import ARROW_LENGTH, BOMB_FUSE, FIREBOMB_RAG, make_item
 from .mathutil import heading_vec
-from .stats import ARROW_KEEP, BLOOD, BLUNT, BODKIN, BOMB, CRIT, CROSSBOW, FIRE_ARROW, MUSKET, KNOCK, NOISE, SNEAK_HIT, STICK, STONE, spear_after
+from .stats import ARROW_KEEP, BLOOD, BLUNT, BODKIN, BOMB, CRIT, CROSSBOW, FIRE_ARROW, MUSKET, KNOCK, NOISE, SLING, SNEAK_HIT, STICK, STONE, spear_after
 
 GRAVITY = 9.81
 
 
 class Arrow:
     __slots__ = ("x", "y", "z", "vx", "vy", "vz", "node", "owner", "damage", "age", "origin", "passed", "fire",
-                 "kind", "item", "spin", "grav")
+                 "kind", "item", "spin", "grav", "sling")
 
 
 class Bomb:
@@ -360,15 +360,17 @@ class Projectiles:
         self.flying.append(a)
         return a
 
-    def throw_stone(self, origin, direction, speed, owner):
-        """A stone, thrown: it tumbles as it flies and falls as a stone falls."""
+    def throw_stone(self, origin, direction, speed, owner, sling=False):
+        """A stone, thrown: it tumbles as it flies and falls as a stone falls. sling: loosed from a sling,
+        it strikes harder (SLING)."""
         dx, dy, dz = direction
         ln = math.sqrt(dx * dx + dy * dy + dz * dz) or 1.0
         a = Arrow()
         a.x, a.y, a.z = origin
         a.vx, a.vy, a.vz = dx / ln * speed, dy / ln * speed, dz / ln * speed
         a.owner = owner
-        a.damage = STONE["dmg_people"]
+        a.sling = sling
+        a.damage = (SLING if sling else STONE)["dmg_people"]
         a.age = 0.0
         a.origin = tuple(origin)
         a.passed = True
@@ -402,15 +404,15 @@ class Projectiles:
                 if k in ("rabbit", "squirrel", "duck"):
                     killed, note = c.take_damage(c.health + 1.0, a.owner, a.origin, "blunt", zone), "deadly"
                 elif k == "person":
-                    killed, note = c.take_damage(STONE["dmg_people"], a.owner, a.origin, "blunt", zone), None
+                    killed, note = c.take_damage(a.damage, a.owner, a.origin, "blunt", zone), None
                     if not killed and c.alive and hasattr(c, "stagger"):
                         c.stagger(KNOCK["slow"])            # it holds him up a moment
                 else:
-                    lo, hi = STONE["dmg_animal"]
+                    lo, hi = (SLING if getattr(a, "sling", False) else STONE)["dmg_animal"]
                     killed, note = c.take_damage(float(game.rng.randint(lo, hi)), a.owner, a.origin, "blunt", zone), None
                 if by_player:
                     game.on_player_hit(c, killed, note)
-            game.sound.play("punch", 1.0, pos, 0.75)
+            game.sound.play("punch", 1.25 if getattr(a, "sling", False) else 1.0, pos, 0.75)
             x, y = c.x - ux * (c.radius + 0.3), c.y - uy * (c.radius + 0.3)
         elif kind == "player":
             game.player.take_hit(a.damage, a.owner, kind="arrow", foe=getattr(a.owner, "foe", None))

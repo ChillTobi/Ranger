@@ -11,7 +11,7 @@ from panda3d.core import (BitMask32, ColorBlendAttrib, NodePath, TransparencyAtt
                           LMatrix3f, LMatrix4f, LPoint3f, LQuaternionf, LVecBase3f, LVector3f,
                           OmniBoundingVolume, composeMatrix)
 
-from .items import ARROW_LENGTH, BOMB_FUSE, LAUNCHER_AXIS_Z, LAUNCHER_MUZZLE, ROCKET_FUSE, FIREBOMB_RAG, BOW_NOCK_Z, BowModel, CrossbowModel, ROD_LENGTH, bow_nock_y, make_item
+from .items import ARROW_LENGTH, BOMB_FUSE, LAUNCHER_AXIS_Z, LAUNCHER_MUZZLE, ROCKET_FUSE, FIREBOMB_RAG, BOW_NOCK_Z, BowModel, CrossbowModel, ROD_LENGTH, SLING_POUCH, bow_nock_y, make_item
 from . import config as cfg
 from .mathutil import clamp, damp, ease_in, ease_in_out, ease_out, mat_chain, mat_rot_x, mat_rot_y, mat_rot_z, mat_translate, smoothstep
 from .meshgen import Mesh, card, ellipsoid, flame_cards, tube
@@ -511,6 +511,15 @@ POSES["bomb"]["aim"] = _p(hand(R, (0.235, 0.38, -0.085), (-0.15, 0.35, 0.92), (-
 POSES["firebomb"] = POSES["bomb"]          # (the incendiary bomb: the same)
 # the stone: held and thrown like the bomb; the left button smashes with it as the rabbit stick strikes
 POSES["stone"] = dict(POSES["bomb"])
+# the sling: it hangs from the right fist as the bomb is carried; whirled, the fist is raised over the
+# right shoulder (and goes round in a small circle, see SLING_WHIRL), then comes through for the loose as a
+# throw does; the left button lashes out with it as the rabbit stick strikes
+POSES["sling"] = dict(POSES["bomb"])
+POSES["sling"]["aim"] = _p(hand(R, (0.22, 0.36, -0.02), (-0.10, 0.25, 0.96), (-0.15, 0.95, -0.25)), REST_L)
+# the sling whirled: the plane it goes round in (its normal: up, tipped forward so that the pouch passes
+# low in front of the eyes and the cords flash through the view), how often it goes round is the player's
+# (stats.SLING), and the circle the fist itself makes
+SLING_WHIRL = dict(normal=(-0.22, 0.45, 0.87), fist=0.045)
 
 # the throwing spear: carried low at the right side, its point forward; the left button thrusts it straight
 # out; the guard holds it across. For a throw it is drawn back over the shoulder, the point forward and a
@@ -632,7 +641,11 @@ class ViewModel:
                        "rabbit_stick": make_item(gfx, "rabbit_stick", self.root),
                        "hide_stick": make_item(gfx, "hide_stick", self.root),
                        "javelin": make_item(gfx, "javelin", self.root), "bomb": make_item(gfx, "bomb", self.root),
-                       "firebomb": make_item(gfx, "firebomb", self.root), "stone": make_item(gfx, "stone", self.root)}
+                       "firebomb": make_item(gfx, "firebomb", self.root), "stone": make_item(gfx, "stone", self.root),
+                       "sling": make_item(gfx, "sling", self.root)}
+        self.sling_stone = make_item(gfx, "stone", self.models["sling"])        # (the stone in its pouch)
+        self.sling_stone.setPos(*SLING_POUCH)
+        self.sling_stone.setScale(0.8)
         self.shields = {k: make_item(gfx, k, self.root) for k in SHIELDS_SEEN}
         self.musket = make_item(gfx, "musket", self.root)
         self.mono = make_item(gfx, "monocular", self.root)
@@ -658,6 +671,11 @@ class ViewModel:
         self.spear_out = False              # (the same for the throwing spear)
         self.bomb_out = False               # (and for the bomb)
         self.stone_out = False              # (and for the stone)
+        self.sling_whirl = False            # the sling is whirled round (set by the player)
+        self.sling_turn = 0.0               # how many times it has gone round
+        self.sling_loaded = False           # a stone lies in its pouch
+        self.sling_w = 0.0                  # (eases from hanging into the whirl and back)
+        self.sling_at = LVector3f(0.0, 0.0, -1.0)      # which way it points from the fist now
         self.bomb_lit = False               # the fuse of the bomb in the hand burns
         # the fishing line: a thread from the tip of the rod to the float
         self.line = self.root.attachNewNode(tube([(0, 0, 0), (0, 1, 0)], [0.0011, 0.0011], segs=4,
@@ -1092,6 +1110,12 @@ class ViewModel:
                                 side * -1.0 + fwd * 0.3, 0.12, 0.1)
                     w = clamp(loose, 0.0, 1.0)
                 mix_hand(pr, grab, w, pr)
+        if wpn == "sling":
+            # whirled, the fist goes round in a small circle with the sling (a little ahead of the pouch)
+            self.sling_w = damp(self.sling_w, 1.0 if self.sling_whirl else 0.0, 7.0, dt)
+            e1, e2 = self._sling_plane()
+            a = math.tau * self.sling_turn
+            pr.pos += (e1 * math.cos(a + 0.6) + e2 * math.sin(a + 0.6)) * (SLING_WHIRL["fist"] * self.sling_w)
         self.right.solve(pr)
         if wpn == "flare":
             for k in ("flare", "burnt_stick"):          # a flare that burns out turns into its stump
@@ -1155,6 +1179,8 @@ class ViewModel:
             elif wpn == "firebomb":
                 # the bottle upright in the fist, its neck and the rag up, leaning a little away
                 node.setPosHprScale(node.getPos(), (-20.0, 8.0, -12.0), (0.8, 0.8, 0.8))
+            elif wpn == "sling":
+                self._place_sling(node, dt)
         if wpn == "pipe" and self.pipe_glow > 0.03:
             self.ember.show()
             flick = 0.92 + 0.08 * math.sin(self.time * 31.0)
@@ -1170,6 +1196,49 @@ class ViewModel:
             self.line.show()
         else:
             self.line.hide()
+
+    def _sling_plane(self):
+        """Two directions across the plane the sling is whirled in (in the arms' space)."""
+        n = LVector3f(*SLING_WHIRL["normal"])
+        n.normalize()
+        e1 = LVector3f(1.0, 0.0, 0.0) - n * n[0]
+        e1.normalize()
+        return e1, n.cross(e1)
+
+    def _place_sling(self, node, dt):
+        """The sling from the fist: its loop in the hand, hanging down (as things hang, whichever way the
+        eyes look, and swinging a little as he turns and walks), or whirled round; the stone in its pouch
+        until it is loosed."""
+        fist = self.right.hand_mat().xformPoint(LPoint3f(GRIP_R.getRow3(3)))
+        down = self.root.getRelativeVector(NodePath(), LVector3f(0.0, 0.0, -1.0))
+        down += LVector3f(self.sway_x * 3.0, 0.0, 0.0)                 # (it lags behind a turn)
+        down.normalize()
+        e1, e2 = self._sling_plane()
+        a = math.tau * self.sling_turn
+        out = e1 * math.cos(a) + e2 * math.sin(a)
+        w = smoothstep(0.0, 1.0, self.sling_w)
+        want = down * (1.0 - w) + out * w
+        if want.length() < 1e-4:
+            want = out
+        want.normalize()
+        if w > 0.5:
+            self.sling_at = want                # (whirled: it goes where the turn carries it)
+        else:
+            self.sling_at = self.sling_at + (want - self.sling_at) * min(1.0, dt * 9.0)
+            self.sling_at.normalize()
+        z = self.sling_at * -1.0               # (the sling's own -Z runs from the loop to the pouch)
+        x = (e2 * math.cos(a) - e1 * math.sin(a)) * w + LVector3f(1.0, 0.0, 0.0) * (1.0 - w)
+        x = x - z * x.dot(z)
+        if x.length() < 1e-4:
+            x = LVector3f(0.0, 1.0, 0.0) - z * z[1]
+        x.normalize()
+        y = z.cross(x)
+        node.setMat(LMatrix4f(x[0], x[1], x[2], 0.0, y[0], y[1], y[2], 0.0, z[0], z[1], z[2], 0.0,
+                              fist[0], fist[1], fist[2], 1.0))
+        if self.sling_loaded:
+            self.sling_stone.show()
+        else:
+            self.sling_stone.hide()
 
     def face_flame(self, node, dt, phase):
         """Turn a flame in the hand upright in the world (the view's root carries the camera's turn) and to

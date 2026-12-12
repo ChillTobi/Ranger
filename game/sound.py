@@ -40,7 +40,7 @@ SHOTS = {
     "step_grass": (-25.0, 40.0, FX), "step_stone": (-24.0, 44.0, FX), "step_water": (-23.0, 46.0, FX),
     "step_grass_soft": (-35.0, 16.0, FX), "step_stone_soft": (-35.0, 16.0, FX), "step_water_soft": (-32.0, 22.0, FX),
     "land": (-25.0, 28.0, FX), "jump": (-33.0, 16.0, FX),
-    "swing_light": (-28.0, 22.0, FX), "swing_heavy": (-25.0, 26.0, FX),
+    "swing_light": (-28.0, 22.0, FX), "swing_heavy": (-25.0, 26.0, FX), "whirl": (-30.0, 18.0, FX),
     "hit_flesh": (-19.0, 45.0, FX), "hit_wood": (-18.0, 55.0, FX), "hit_stone": (-17.0, 55.0, FX),
     "hit_ground": (-21.0, 35.0, FX), "punch": (-22.0, 30.0, FX), "clang": (-18.0, 70.0, FX),
     "hurt": (-19.0, 30.0, FX), "body_fall": (-21.0, 35.0, FX),
