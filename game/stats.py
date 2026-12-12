@@ -1030,9 +1030,10 @@ SWAMP_FOG = dict(
 # REGROW). The fen fire (swamp.Wisp) draws back from whoever comes near and goes out when he is too
 # close; a ranger who comes ducked or swimming (and slower than `slow` m/s) frightens it less: it draws back from so
 # many metres (`shy`, ducked `shy_ducked`), at up to `flee` m/s (`flee_ducked`), and goes out within `out`
-# (ducked `out_ducked`). With an empty bottle in
-# his pack he catches it from as near as `reach` metres (from his eyes). The fen fire draught's light
-# about him: its colour, how far it reaches (m), how bright, and how many seconds it fades at the end.
+# (ducked `out_ducked`); from one who has drunk the fen fire draught it neither draws back nor goes out.
+# With an empty bottle in his pack he catches it from as near as `reach` metres (from his eyes). The fen
+# fire draught's light about him: its colour, how far it reaches (m), how bright, and how many seconds
+# it fades at the end.
 SWAMP_HERBS = dict(myrtle=12, sundew=10, myrtle_spacing=5.0, sundew_spacing=4.0)
 FEN_FIRE = dict(shy=9.0, shy_ducked=4.5, out=3.5, out_ducked=1.1, flee=1.6, flee_ducked=0.5, slow=1.4, reach=2.4,
                 light=(0.40, 1.0, 0.82), light_radius=7.5, brightness=0.9, fade=30.0)
@@ -1052,6 +1053,7 @@ WEATHER = dict(
     mud_most=1.4,                   # (mud this deep at the most: MUD_SLOW of it, but never all the pace)
     streaks=900,                    # drops seen falling round the eye at the hardest rain
     reach=13.0,                     # how far round the eye they are drawn (m)
+    roofed=0.45,                    # under a roof (the houses, the tower's floor) none fall, and so much is heard
     sky_dim=0.62,                   # the sun's light is so much less in hard rain ...
     sky_grey=0.65,                  # ... the sky so much greyer ...
     fog=1.7,                        # ... the air so many times hazier again ...

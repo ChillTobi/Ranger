@@ -1555,10 +1555,17 @@ class Game(ShowBase):
             if burnt:
                 self.message("The fire you left has burnt down meanwhile.")
         self.world.update(dt)
+        self._update_air(dt)
         self.hud.update(dt)
         if self.travel_t > 2.6:
             self.state = "play"
             self.inp.release_all()
+
+    def _update_air(self, dt):
+        """While he sleeps or travels: the rain and the swamp's mist follow the hour (else he would wake
+        to the sky, the drops and the sound of the weather he lay down in)."""
+        self.swamp_life.fog.update(dt)
+        self.weather.update(dt)
 
     def _time_passes(self, hours, long):
         """While the ranger sleeps or travels: the fires burn down (no fire lasts a long night unless
@@ -1639,6 +1646,7 @@ class Game(ShowBase):
                 self.message("Your blanket lies on the ground: roll it up before you go.")
             self.sound.bird_t = 0.5                 # the first bird of the morning
         self.world.update(dt)
+        self._update_air(dt)
         self.hud.update(dt)
         if self.sleep_t > 2.6:
             self.state = "play"

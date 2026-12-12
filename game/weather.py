@@ -116,7 +116,7 @@ class Weather:
         self.game = game
         self.ter = game.world.terrain
         self.rain = 0.0                 # how hard it rains now (0 .. 1)
-        self.heard = 0.0                # ... and how much of it reaches the ears (none under water or rock)
+        self.heard = 0.0                # ... and how much of it reaches the ears (none under water or rock, less under a roof)
         self.wet = 0.0                  # how wet the ground is (0 .. 1)
         self.last = None                # the hour (since the game began) the ground was last reckoned at
         self.t = 0.0
@@ -188,6 +188,17 @@ class Weather:
                 self.wet = max(0.0, self.wet - w["dry"] * step)
         self.last = now
 
+    def _roofed(self, eye):
+        """Whether the eye is under a roof: in the farmhouse, the stable or Selene's hut, or in the tower
+        under what is left of its upper floor (or a turn of its stair)."""
+        world = self.game.world
+        x, y, z = eye
+        for b in world.farm.structures + [world.glade.hut]:
+            top = b.roof_top(x, y)
+            if top is not None and z < top:
+                return True
+        return any(z0 > z for z0, _z1 in world.tower.solids(x, y))
+
     def update(self, dt):
         game = self.game
         sky = game.world.sky
@@ -200,8 +211,9 @@ class Weather:
         eye = (cam[0], cam[1], cam[2])
         span = self.ter.roof_span(eye[0], eye[1])
         covered = sky.underwater or (span is not None and eye[2] < span[0])
-        self.heard = 0.0 if covered else self.rain
-        if covered or self.rain <= 0.0:
+        roofed = not covered and self._roofed(eye)
+        self.heard = 0.0 if covered else self.rain * (WEATHER["roofed"] if roofed else 1.0)
+        if covered or roofed or self.rain <= 0.0:
             self.drops.hide()
             return
         self.drops.update(self.t, self.rain, eye, self.ter)

@@ -344,7 +344,9 @@ number, and the two things in the belt pouch.
   to an hour of the clock; it comes on and passes over a few minutes and falls in gusts. While it
   rains the sky turns grey, the light dulls, the distance draws in, drops stream down round you
   and the rain is heard on the leaves (not under water, nor in the tunnels; muffled within the
-  tower's walls). The ground gets wet and dries slowly after, over some hours: the swamp's mud is
+  tower's walls). Under a roof (the farmhouse, the stable, Selene's hut, the tower's upper floor or a
+  turn of its stair) no drops fall and the rain is heard on the roof, quieter. While you sleep or
+  travel the weather goes on: you wake to the sky, the rain and the mist of the new hour. The ground gets wet and dries slowly after, over some hours: the swamp's mud is
   then deeper and spreads over ground that was firm (see *The swamp*). The showers of a day follow
   from the day alone, so a loaded game has the same weather; how wet the ground is is saved.
 - **The night is dark.** By day you see across the valley. At night the distance is lost in the

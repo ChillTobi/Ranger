@@ -500,7 +500,9 @@ class Heron:
             b.land(sx, sy, sh)
             self._stand(self.rng.uniform(15.0, 40.0))
             return
-        lo = max(ter.height(b.x, b.y), cfg.WATER_LEVEL - 0.2) + b.k["stand"]
+        # (kept above the water, but never higher than it will stand at its spot: else, over the deepest
+        # shallows, this floor would lie above where it comes down and it would hang there flapping)
+        lo = max(ter.height(b.x, b.y), min(cfg.WATER_LEVEL - 0.2, sh)) + b.k["stand"]
         if b.z < lo:
             b.z = lo
             b.vz = max(b.vz, 0.0)
@@ -588,7 +590,7 @@ class Wisp:
         self.span = self.rng.uniform(14.0, 40.0)
         self.hue = self.rng.random()
 
-    def update(self, dt, px, py, night, careful=False):
+    def update(self, dt, px, py, night, careful=False, calm=False):
         if self.span <= 0.0:
             self.out -= dt
             if self.out <= 0.0 and night > 0.5:
@@ -600,11 +602,12 @@ class Wisp:
         # drift: a slow wander, and away from the ranger when he comes near
         wx = math.sin(ph * 0.21 + self.hue * 9.0) * 0.35 + math.sin(ph * 0.63) * 0.15
         wy = math.cos(ph * 0.17 + self.hue * 5.0) * 0.35 + math.cos(ph * 0.51) * 0.15
-        # (a ranger who comes ducked and slowly, or who glows with the fen fire himself, it fears less)
+        # (a ranger who comes ducked and slowly it fears less; one who glows with the fen fire himself,
+        # calm, not at all: it neither draws back from him nor goes out)
         dx, dy = self.x - px, self.y - py
         d = math.hypot(dx, dy) or 1.0
         shy = FEN_FIRE["shy_ducked"] if careful else FEN_FIRE["shy"]
-        if d < shy:
+        if d < shy and not calm:
             k = (shy - d) / shy * (FEN_FIRE["flee_ducked"] if careful else FEN_FIRE["flee"])
             wx += dx / d * k
             wy += dy / d * k
@@ -930,9 +933,10 @@ class SwampLife:
         self.dusk = 18.0 < hour < 22.5 or 4.5 < hour < 7.0
         for f in self.frogs:
             f.update(dt, p.x, p.y, night > 0.5)
-        careful = ((p.crouch > 0.6 or p.swimming) and p.speed < FEN_FIRE["slow"]) or "glow" in p.buffs
+        careful = (p.crouch > 0.6 or p.swimming) and p.speed < FEN_FIRE["slow"]
+        calm = "glow" in p.buffs
         for w in self.wisps:
-            w.update(dt, p.x, p.y, night, careful)
+            w.update(dt, p.x, p.y, night, careful, calm)
         for h in self.herons:
             h.update(dt, p, night > 0.5)
         self._gnats(dt, p, night)
