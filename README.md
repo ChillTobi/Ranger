@@ -340,6 +340,13 @@ number, and the two things in the belt pouch.
   sets at 20:00 and rises at 6:00, and the moon lights the night. A whole day lasts 24 minutes
   unless you change that in the settings, and the night passes twice as fast as the day. In the
   dark the bandits see only about half as far.
+- **Rain.** Now and then a shower passes over the valley, about one a day, lasting twenty minutes
+  to an hour of the clock; it comes on and passes over a few minutes and falls in gusts. While it
+  rains the sky turns grey, the light dulls, the distance draws in, drops stream down round you
+  and the rain is heard on the leaves (not under water, nor in the tunnels; muffled within the
+  tower's walls). The ground gets wet and dries slowly after, over some hours: the swamp's mud is
+  then deeper and spreads over ground that was firm (see *The swamp*). The showers of a day follow
+  from the day alone, so a loaded game has the same weather; how wet the ground is is saved.
 - **The night is dark.** By day you see across the valley. At night the distance is lost in the
   dark: at about 30 m half of what is there can still be made out, with the moon high in the sky
   at about 45 m. Lights carry: a burning fire shows as a spot of light from far off, the
@@ -741,7 +748,11 @@ number, and the two things in the belt pouch.
   swamp on slow, deep wingbeats and comes down in the shallows far from you. They are no game, only
   company. Adders lie on the hummocks (they bite as those of the far meadow do). At night the fen
   fire burns: pale blue-green lights drift low over the bog, flicker, go out and kindle elsewhere, and
-  draw back from whoever walks towards them.
+  draw back from whoever walks towards them. Before sunrise and again after nightfall a low mist lies
+  over the swamp: wide pale banks that hug the ground and the pools and drift slowly to and fro,
+  thickest at dawn (about 6:00 to 6:45), thinning as the sun climbs and gone by half past eight;
+  by night thinner, grey-blue and dim. Deep in it the whole air is hazier. After rain the mud is
+  deeper (up to some 70 % of your pace taken) and squelches over a wider ground.
 - **The old mine.** Behind the tower, away from the lake, an old cart track leads to a tunnel in
   the cliff. It is low, narrow and dark, 27 m long, and its end stands under water. Somebody is
   still in there, and what he found. A flare stands in a holder before the gate and another in the
@@ -1010,6 +1021,7 @@ The modules in `game/`:
 | `app.py` | game loop, input, game states, benchmark |
 | `gfx.py`, `shaders.py`, `shadows.py`, `reflect.py` | rendering: cameras, GLSL shaders, shadow map, the lake's mirror image |
 | `sky.py` | time of day, sun and moon, sky and clouds, the dark of the night |
+| `weather.py` | the showers of rain, the drops round the eye, how wet the ground is and how deep the swamp's mud then is |
 | `meshgen.py`, `texgen.py`, `mathutil.py` | procedural meshes, textures and noise |
 | `soundgen.py`, `sound.py` | making the sounds, and playing them |
 | `voices.py` | the spoken lines: who says what, and how each voice sounds |
@@ -1017,7 +1029,7 @@ The modules in `game/`:
 | `farm.py`, `farmfolk.py` | the farm east of the fields: the house, the stable and its loft, the garden, the hemp; Amara, Bram and Tiko, and the horses |
 | `collision.py` | walking, obstacles and arrow hits without a physics engine |
 | `personfile.py` | a person from a model file (Rayna, Nareen), read into the game's own kind of mesh |
-| `skeleton.py`, `humanoid.py`, `animals.py`, `beasts.py`, `ducks.py`, `wildlife.py`, `swamp.py`, `viewmodel.py` | skinned characters, deer, goat and rabbit, wolf, bear and fox, ducks, eagles and fish, the swamp and its frogs, herons, mosquitoes and fen fire, the first person arms |
+| `skeleton.py`, `humanoid.py`, `animals.py`, `beasts.py`, `ducks.py`, `wildlife.py`, `swamp.py`, `viewmodel.py` | skinned characters, deer, goat and rabbit, wolf, bear and fox, ducks, eagles and fish, the swamp and its frogs, herons, mosquitoes, fen fire and morning mist, the first person arms |
 | `player.py` | movement, health and stamina, weapons |
 | `creature.py`, `creatures.py`, `npc.py`, `lilly.py` | animals and people: senses, behaviour, dialogue; Lilly |
 | `contest.py`, `tanning.py` | the shooting contest at the practice target, the tanning pit |

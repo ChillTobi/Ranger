@@ -1977,6 +1977,27 @@ def brook(rng, i):
     return out
 
 
+def rain(rng, i):
+    """A shower on leaves, grass and water: a broad soft hiss, a low murmur under it and countless small taps
+    of drops, near and far, all round."""
+    seconds = 8.0
+    n = secs(seconds)
+    out = np.zeros((2, n))
+    for ch in range(2):
+        out[ch] = (hiss(rng, n, 500.0, 9000.0, -2.5) * (0.85 + 0.15 * _slow(rng, n, (2, 5, 7))) * 0.42
+                   + hiss(rng, n, 90.0, 600.0, -2.0) * (0.8 + 0.2 * _slow(rng, n, (3, 4, 9))) * 0.16)
+    for _ in range(int(seconds * 200.0)):
+        tau = rng.uniform(0.0008, 0.003)
+        m = secs(tau * 6.0)
+        tap = np.sin(TAU * rng.uniform(1400.0, 6000.0) * times(m) + rng.uniform(0.0, TAU)) * np.exp(-times(m) / tau)
+        at = rng.uniform(0.0, seconds)
+        pan = rng.random()
+        g = rng.uniform(0.02, 0.10) if rng.random() < 0.9 else rng.uniform(0.12, 0.22)    # (a few drops close by)
+        put_round(out[0], tap, at, g * (1.0 - pan))
+        put_round(out[1], tap, at, g * pan)
+    return out
+
+
 # ====================================================================== the list
 # name, how many different takes, the maker, True for a loop
 SOUNDS = (
@@ -2012,6 +2033,7 @@ SOUNDS = (
     ("croak", 4, croak, False), ("buzz", 3, buzz, False), ("heron", 3, heron, False),
     ("wind", 1, wind, True), ("crickets", 1, crickets, True), ("lake", 1, lake, True), ("fire", 1, fire, True),
     ("underwater", 1, underwater, True), ("waterfall", 1, waterfall, True), ("brook", 1, brook, True),
+    ("rain", 1, rain, True),
 )
 
 

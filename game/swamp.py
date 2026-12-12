@@ -8,6 +8,9 @@ SwampLife    what lives there: frogs that sit at the water's edge and croak (and
              again elsewhere, and draw back from whoever walks towards them; and a pair of grey herons
              (Heron) that stand in the shallows, wade, spear a frog now and then, and fly off when the
              ranger comes near.
+SwampFog     the mist that lies low over the swamp before sunrise, thickest at dawn and gone by half past
+             eight, and again (thinner, and grey-blue in the dark) after nightfall: wide pale banks that hug
+             the ground and the pools and drift slowly to and fro; deep in it the air is hazier (Sky.mist).
 The adders of the swamp are creatures like those of the far meadow (animals.Snake; Creatures.spawn_all).
 Its soft mud slows the ranger (Player._move: MUD_SLOW) and squelches under his feet (Sound.surface)."""
 import math
@@ -21,6 +24,7 @@ from . import config as cfg
 from .mathutil import clamp, heading_to, heading_vec, smoothstep, turn_towards
 from .meshgen import Mesh, _format
 from .personfile import read_static
+from .stats import SWAMP_FOG
 from .skybirds import Flyer
 from .vegetation import Collider
 
@@ -632,6 +636,108 @@ class Gnats:
         self.vdata.modifyArrayHandle(0).copyDataFrom(self.data.tobytes())
 
 
+def mist_at(hour):
+    """How much mist lies over the swamp at this hour (0 .. 1): it gathers after nightfall, is thickest at
+    dawn and is gone when the sun has climbed."""
+    h = hour % 24.0
+    night = SWAMP_FOG["night"]
+    if h < 4.5:
+        return night
+    if h < 6.75:
+        return night + (1.0 - night) * smoothstep(4.5, 6.0, h)
+    if h < 12.0:
+        return 1.0 - smoothstep(6.75, 8.5, h)
+    return night * smoothstep(20.0, 21.5, h)
+
+
+class SwampFog:
+    """The banks of mist: wide soft sheets turned to the eye, flattened and laid low over the swamp's ground
+    and water, one mesh moved every frame (and none at all while there is no mist)."""
+    FAR = 260.0                 # seen from no further than this (m)
+
+    def __init__(self, game, ter):
+        from .effects import _Layer
+        self.game = game
+        self.ter = ter
+        f = SWAMP_FOG
+        self.n = f["banks"]
+        self.layer = _Layer(game.gfx, "sprite", False, self.n)
+        self.layer.np.hide()
+        self.shown = False
+        rng = random.Random(cfg.WORLD_SEED + 977)
+        x0, x1, y0, y1 = bbox(1.1)
+        banks = []
+        for _ in range(6000):
+            if len(banks) >= self.n:
+                break
+            x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+            if ter.swamp(x, y)[0] < 0.45:
+                continue
+            w = rng.uniform(*f["width"])
+            banks.append((x, y, max(ter.height(x, y), ter.water_level(x, y)), w, w * rng.uniform(0.24, 0.34),
+                          rng.uniform(0.0, math.tau), rng.uniform(0.04, 0.10), rng.uniform(0.6, 1.0)))
+        while len(banks) < self.n:              # (never: the swamp is wide enough)
+            banks.append(banks[-1] if banks else (cfg.SWAMP["centre"][0], cfg.SWAMP["centre"][1], 0.0, 6.0, 2.0, 0.0, 0.05, 0.0))
+        b = np.array(banks, dtype=np.float32)
+        self.x, self.y, self.z, self.w, self.h, self.ph, self.sp, self.thick = b.T
+        self.t = 0.0
+
+    def hide(self):
+        if self.shown:
+            self.shown = False
+            self.layer.np.hide()
+
+    def update(self, dt):
+        game = self.game
+        sky = game.world.sky
+        self.t += dt
+        amount = mist_at(sky.hour)
+        cam = game.camera.getPos(game.render)
+        cx, cy = cfg.SWAMP["centre"]
+        if amount < 0.01 or sky.underwater or math.hypot(cam[0] - cx, cam[1] - cy) > self.FAR:
+            sky.set_mist(0.0)
+            self.hide()
+            return
+        # deep in the swamp the whole air is misty
+        inside = self.ter.swamp(cam[0], cam[1])[0]
+        low = 1.0 - clamp((cam[2] - max(self.ter.height(cam[0], cam[1]), cfg.WATER_LEVEL) - 2.0) / 10.0, 0.0, 1.0)
+        sky.set_mist(amount * inside * low)
+        if not self.shown:
+            self.shown = True
+            self.layer.np.show()
+        f = SWAMP_FOG
+        t = self.t
+        q = game.camera.getQuat(game.render)
+        r, u = q.getRight(), q.getUp()
+        right = np.array([r[0], r[1], r[2]], dtype=np.float32)
+        up = np.array([u[0], u[1], u[2]], dtype=np.float32)
+        wander = f["drift"]
+        x = self.x + np.sin(self.ph + t * self.sp) * wander
+        y = self.y + np.cos(self.ph * 1.7 + t * self.sp * 0.8) * wander
+        z = self.z + self.h * 0.62 + 0.12 * np.sin(self.ph * 2.3 + t * 0.21)
+        p = np.stack([x, y, z], axis=1)
+        a = right[None, :] * self.w[:, None] * 0.5
+        b = up[None, :] * self.h[:, None] * 0.5
+        quad = np.stack([p - a - b, p + a - b, p + a + b, p - a + b], axis=1).reshape(-1, 3)
+        d = np.sqrt((x - cam[0]) ** 2 + (y - cam[1]) ** 2 + (z - cam[2]) ** 2)
+        lo, hi = f["near"]
+        near = np.clip((d - lo) / (hi - lo), 0.0, 1.0)
+        breathe = 0.75 + 0.25 * np.sin(self.ph * 3.1 + t * self.sp * 2.0)
+        day = sky.daylight
+        alpha = f["alpha"] * amount * (0.72 + 0.28 * day) * self.thick * breathe * near * near
+        # pale white by day, a dim grey-blue by night (the light the sprites are lit by darkens them further)
+        col = np.empty((self.n, 4), dtype=np.float32)
+        col[:, 0] = 0.70 + 0.24 * day
+        col[:, 1] = 0.75 + 0.19 * day
+        col[:, 2] = 0.86 + 0.06 * day
+        col[:, 3] = alpha
+        data = self.layer.data
+        data["pos"] = quad
+        c8 = np.clip(col * 255.0 + 0.5, 0, 255).astype(np.uint8)
+        data["col"] = np.repeat(c8, 4, axis=0)
+        self.layer.upload()
+
+
 class SwampLife:
     def __init__(self, game):
         self.game = game
@@ -679,6 +785,7 @@ class SwampLife:
         self.dusk = False
         self.shown = True
         self.t = 0.0
+        self.fog = SwampFog(game, self.ter)
 
     def edge_spot(self, rng):
         return self.edges[rng.randrange(len(self.edges))]
@@ -710,6 +817,7 @@ class SwampLife:
     def update(self, dt):
         if dt <= 0.0:
             return
+        self.fog.update(dt)             # (the mist is seen from afar)
         p = self.game.player
         cx, cy = cfg.SWAMP["centre"]
         rx, ry = cfg.SWAMP["size"]

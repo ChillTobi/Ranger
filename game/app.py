@@ -547,6 +547,8 @@ class Game(ShowBase):
         self.wildlife = Wildlife(self)
         from .swamp import SwampLife
         self.swamp_life = SwampLife(self)       # frogs, mosquitoes and the fen fire of the swamp
+        from .weather import Weather
+        self.weather = Weather(self)            # showers of rain, and how wet the ground is
         from .beyond import Birds
         self.birds = Birds(self)                # small birds on the meadows beyond the far meadow
         from .skybirds import SkyBirds
@@ -970,6 +972,7 @@ class Game(ShowBase):
         self.sound.reset()
         self.wildlife.reset()
         self.swamp_life.reset()
+        self.weather.reset()
         self.torches = []
         self.torch_light = None
         self.projectiles.clear()
@@ -1786,6 +1789,7 @@ class Game(ShowBase):
         self.world.update(dt)
         self.wildlife.update(dt)
         self.swamp_life.update(dt)
+        self.weather.update(dt)
         self.effects.update(dt, self.camera)
         self.hud.update(dt)
         if not self.in_game:
@@ -1864,6 +1868,7 @@ class Game(ShowBase):
         cam_z = self.camera.getZ()
         under = cam_z < cfg.WATER_LEVEL and self.world.terrain.height(self.camera.getX(), self.camera.getY()) < cfg.WATER_LEVEL
         self.world.sky.set_underwater(under)
+        self.weather.update(dt)
         self.hud.update(dt)
 
     def _far_fires(self, dt, eye):

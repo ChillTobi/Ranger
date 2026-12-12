@@ -72,7 +72,7 @@ SHOTS = {
 }
 # the loops lie well under the single sounds: a bed for them, not a rival
 LOOPS = {"wind": -33.0, "crickets": -34.0, "lake": -30.0, "fire": -22.0, "underwater": -25.0, "waterfall": -21.0,
-         "brook": -27.0}
+         "brook": -27.0, "rain": -27.0}
 BARK = (-15.0, 70.0)    # a shout in a fight: louder, and heard further
 SPEECH = (-17.0, 35.0)  # a spoken line: how loud (dB, as SHOTS) and how far it carries; ruled by "Voices"
 SIDE = 0.56             # a sound straight to one side is played 50 degrees to that side, see _place()
@@ -363,8 +363,8 @@ class Sound:
             return "stone"                          # standing on the tower's stairs or floors
         if ground < ter.water_level(x, y) - 0.08:
             return "water"
-        if ter.swamp(x, y)[1] > 0.4:
-            return "water"                          # the swamp's mud squelches like a shallow pool
+        if self.game.weather.mud(x, y) > 0.4:
+            return "water"                          # the swamp's mud squelches like a shallow pool (more of it after rain)
         if self.game.world.tower.inside(x, y):
             return "stone"
         return "grass"
@@ -492,6 +492,8 @@ class Sound:
             self.shore = self._near_water(ex, ey)
         self._loop("lake", "lake", self.shore * shelter * out, dt)
         self._loop("underwater", "underwater", 1.0 - out, dt)
+        weather = getattr(game, "weather", None)          # (a shower: muffled within the tower's walls)
+        self._loop("rain", "rain", (weather.heard if weather is not None else 0.0) * (0.6 + 0.4 * shelter) * out, dt)
         fires = world.fires
         for i, fire in enumerate(fires):
             fx, fy, fz = fire.pos

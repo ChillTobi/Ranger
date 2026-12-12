@@ -990,6 +990,40 @@ NIGHT = dict(
     glow_full=40.0,         # ... and in full from here
 )
 
+# ====================================================================== mist over the swamp
+# Before sunrise and after dark low banks of mist lie over the swamp (swamp.SwampFog): thickest at dawn,
+# gone by half past eight. Inside them the whole air is hazier (Sky.mist).
+SWAMP_FOG = dict(
+    banks=110,              # pale soft sheets of mist over the swamp
+    width=(5.0, 9.5),       # how wide one is (m); it is a third or so as high
+    alpha=0.24,             # how thick one is at the thickest
+    night=0.55,             # how much of the dawn's mist lies there by night
+    drift=2.6,              # how far a bank wanders to and fro (m)
+    near=(1.5, 6.0),        # banks this near to the eye fade away (m): one walks through them
+    scene=2.2,              # the air's fog is so many times thicker again deep in the swamp at dawn
+)
+
+# ====================================================================== rain
+# Now and then a shower passes over the valley (weather.py): which ones fall on a day follows from the
+# day alone, so they need no saving; only how wet the ground is does.
+WEATHER = dict(
+    showers=(0.30, 0.45, 0.25),     # how likely a day is to have none, one or two showers
+    minutes=(20.0, 60.0),           # how long a shower lasts (minutes of the day)
+    strength=(0.45, 1.0),           # how hard it rains in one
+    ramp=0.15,                      # hours in which a shower comes on and passes
+    soak=1.3,                       # an hour of hard rain makes the ground so much wetter (0 .. 1)
+    dry=0.22,                       # it dries by so much an hour after
+    mud_boost=0.45,                 # wet, the swamp's mud is so much deeper (Player._move, Sound.surface) ...
+    mud_spread=0.30,                # ... and so much of the swamp's ground turns to mud that was firm
+    mud_most=1.4,                   # (mud this deep at the most: MUD_SLOW of it, but never all the pace)
+    streaks=900,                    # drops seen falling round the eye at the hardest rain
+    reach=13.0,                     # how far round the eye they are drawn (m)
+    sky_dim=0.62,                   # the sun's light is so much less in hard rain ...
+    sky_grey=0.65,                  # ... the sky so much greyer ...
+    fog=1.7,                        # ... the air so many times hazier again ...
+    clouds=0.34,                    # ... and the clouds so much thicker
+)
+
 # ====================================================================== fires
 FIRE = dict(
     build_wood=3,               # pieces of firewood it takes to lay a fire
