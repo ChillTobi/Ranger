@@ -735,11 +735,23 @@ number, and the two things in the belt pouch.
   brews potions and sells them (healing draughts, anti-poison, wild rose tea, oak brew, a starlight
   ward and a moonlight draught); what you buy she brews again, one potion every 3 hours. Once you
   have met her, the glade is written on the map. Her words are spoken (see *Voices*).
+  Ask her whether she needs anything and she sends you into the swamp for herbs (quest *Herbs for the
+  witch*): three sprigs of bog myrtle, two sundews and a bottle of fen fire. Bring them and she pays 35
+  silver and gives you the first of the two potions she brews from them: a **bog myrtle salve** (rub it
+  on, and for 15 minutes the mosquitoes keep away from you: they neither gather about your head nor
+  whine) and a **fen fire draught** (for 10 minutes a pale blue-green light hangs about you, enough to
+  see by in the dark, and the fen fires do not flee from you). From then on she sells both (24 and 60
+  silver) and brews them again like her other potions, and she brews them for you from what you bring:
+  a salve from two sprigs of bog myrtle for 4 silver, a draught from a sundew and a bottle of fen fire
+  for 8. She buys the herbs too, as any trader does.
 - **The swamp.** South of Selene's glade, west of the camp, the wood opens into a swamp: brown, still
   pools with duckweed on them, reed mace at their rims, sedge tussocks on the hummocks between them,
   dead trees and fallen trunks. Here and there a single reed mace plant can be pulled up: its white
   root is food (eat it raw, or roast it at a fire: *Roasted cattail root*), and the plant grows again
-  after a while. Its soft mud holds your feet (up to half your pace where it is deepest)
+  after a while. Low bushes of **bog myrtle** grow on the drier hummocks (grey-green leaves that smell of
+  resin, orange catkins) and tiny red **sundews** on cushions of bog moss at the pools' rims, their
+  sticky leaves glistening with dew: pick them (*Pick bog myrtle*, *Pick sundew*); they grow again
+  after a while, and they go into the herb bag. Its soft mud holds your feet (up to half your pace where it is deepest)
   and squelches as you go. Frogs sit at the water's edge and croak, most at dusk and at night; come
   near and they leap into the water. Mosquitoes dance over the pools and gather about your head with
   their whine. Two grey herons stand still as posts in the shallows, wade a few slow steps now and
@@ -748,7 +760,11 @@ number, and the two things in the belt pouch.
   swamp on slow, deep wingbeats and comes down in the shallows far from you. They are no game, only
   company. Adders lie on the hummocks (they bite as those of the far meadow do). At night the fen
   fire burns: pale blue-green lights drift low over the bog, flicker, go out and kindle elsewhere, and
-  draw back from whoever walks towards them. Before sunrise and again after nightfall a low mist lies
+  draw back from whoever walks towards them, and go out when he comes within some 3.5 m. Come
+  ducked and slowly instead and they draw back less, and only go out within about a metre: with an
+  empty bottle in your pack you can then **catch one in the bottle** (*Catch the fen fire in a
+  bottle*, from some 2.4 m). The *Fen fire in a bottle* glows pale blue-green wherever it lies, and
+  never goes out; Selene wants it. Before sunrise and again after nightfall a low mist lies
   over the swamp: wide pale banks that hug the ground and the pools and drift slowly to and fro,
   thickest at dawn (about 6:00 to 6:45), thinning as the sun climbs and gone by half past eight;
   by night thinner, grey-blue and dim. Deep in it the whole air is hazier. After rain the mud is
@@ -1007,6 +1023,7 @@ rate* for what each brings).
 | `tools/models/arms.py` | builds the ranger's own arm as he sees it (`models/ranger_arm.glb`) in Blender on the joints of `viewmodel.py`: a smooth hand with knuckles, nails and a padded thumb, the bracer and the sleeve (the game mirrors it for the left arm): `python tools/models/arms.py` |
 | `tools/models/witch_hut.py` | builds Selene's hut with all that is in it and its herb garden (`models/witch_hut.glb`) in Blender: `python tools/models/witch_hut.py` (add `--preview DIR` for pictures) |
 | `tools/models/swamp.py` | builds the swamp's frog, reed mace (a clump, a single plant and its root), sedge tussock, dead tree and fallen trunk (`models/frog.glb`, `cattails.glb`, `cattail_plant.glb`, `cattail_root.glb`, `tussock.glb`, `snag.glb`, `swamp_log.glb`) in Blender: `python tools/models/swamp.py` (add `--preview DIR` for pictures) |
+| `tools/models/swamp_herbs.py` | builds the swamp's herbs that Selene asks for and what is made of them (`models/bog_myrtle_plant.glb`, `bog_myrtle.glb`, `sundew_plant.glb`, `sundew.glb`, `fen_fire.glb`, `bog_salve.glb`): a bush of bog myrtle on its hummock with grey-green leaves and orange catkins, and a sprig cut from it; three sundews on a cushion of bog moss, red leaves with sticky hairs and drops of dew, one in flower, and two pulled up; the green bottle with the fen fire caught in it, lit pale blue-green from within; Selene's clay pot of salve with a sprig laid on it: `python tools/models/swamp_herbs.py` (add `--preview DIR` for pictures) |
 | `tools/models/heron.py` | builds the grey heron of the swamp in parts (`models/heron_body.glb`, `heron_neck.glb`, `heron_leg.glb`, `heron_flying.glb`, `heron_wing.glb`): a grey back, folded wings with dark flight feathers and a black patch at the bend, the white neck with its black streaks, the black stripe and crest, the yellow dagger bill, long yellowish legs; in the air the neck drawn in and the legs trailing; the game bends the neck and swings the legs about their joints and beats the wings: `python tools/models/heron.py` (add `--preview DIR` for pictures) |
 | `tools/models/stone.py` | builds the throwing stone (`models/stone.glb`) in Blender: `python tools/models/stone.py` (add `--preview DIR` for a picture) |
 | `tools/models/sling.py` | builds the sling (`models/sling.glb`): two cords of hemp, each braided of three strands, a finger loop and a knot, and a cupped leather pouch, in Blender: `python tools/models/sling.py` (add `--preview DIR` for pictures) |
@@ -1029,7 +1046,7 @@ The modules in `game/`:
 | `farm.py`, `farmfolk.py` | the farm east of the fields: the house, the stable and its loft, the garden, the hemp; Amara, Bram and Tiko, and the horses |
 | `collision.py` | walking, obstacles and arrow hits without a physics engine |
 | `personfile.py` | a person from a model file (Rayna, Nareen), read into the game's own kind of mesh |
-| `skeleton.py`, `humanoid.py`, `animals.py`, `beasts.py`, `ducks.py`, `wildlife.py`, `swamp.py`, `viewmodel.py` | skinned characters, deer, goat and rabbit, wolf, bear and fox, ducks, eagles and fish, the swamp and its frogs, herons, mosquitoes, fen fire and morning mist, the first person arms |
+| `skeleton.py`, `humanoid.py`, `animals.py`, `beasts.py`, `ducks.py`, `wildlife.py`, `swamp.py`, `viewmodel.py` | skinned characters, deer, goat and rabbit, wolf, bear and fox, ducks, eagles and fish, the swamp and its frogs, herons, mosquitoes, fen fire (to be caught in a bottle), herbs and morning mist, the first person arms |
 | `player.py` | movement, health and stamina, weapons |
 | `creature.py`, `creatures.py`, `npc.py`, `lilly.py` | animals and people: senses, behaviour, dialogue; Lilly |
 | `contest.py`, `tanning.py` | the shooting contest at the practice target, the tanning pit |

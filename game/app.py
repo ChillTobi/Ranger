@@ -1393,7 +1393,7 @@ class Game(ShowBase):
         if self.state != "play":
             return
         t = TRADERS[who]
-        prices = {i: price for i, _c, price in t["stock"]}
+        prices = {i: price for i, _c, price in t["stock"] + t.get("later", ())}
 
         def done(theirs):
             self.stock[who] = theirs
@@ -2042,6 +2042,8 @@ class Game(ShowBase):
         if abs(self.wildlife.eagles[2].x - ex) < 5.0 and abs(self.wildlife.eagles[2].y - ey) < 5.0:
             consider(self.eagle)
         consider(self.shore)
+        if self.swamp_life.shown:
+            consider(self.swamp_life.catch)             # (a fen fire, to catch in a bottle)
         for b in self.bushes:
             if abs(b.xy[0] - ex) < 4.0 and abs(b.xy[1] - ey) < 4.0:
                 consider(b)

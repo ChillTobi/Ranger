@@ -379,6 +379,19 @@ LINES["selene"] = {
     "trade_1": "Look, but do not uncork them here.",
     "trade_2": "Everything on the stump is fresh. Well. Fresh enough.",
     "trade_3": "Silver for a bottle, and the bottle back when you are done with it.",
+    # the swamp's herbs (the user's wish, 2026-12-12)
+    "herbs_ask": "Need? My cauldron wants what does not grow in a glade. Go south, into the swamp. Bring me three "
+                 "sprigs of bog myrtle from the hummocks, two sundews from the wet moss by the pools, the little "
+                 "red ones that eat flies, and a bottle of fen fire. Go at night, with an empty bottle, and go "
+                 "low and slow, or the light goes out before you reach it.",
+    "herbs_short": "Not all of it yet. Three sprigs of bog myrtle, two sundews, and the fen fire in its bottle.",
+    "herbs_done": "You found it all, and the light still burning in the glass. Not many could. Here, silver, and "
+                  "the first of what I brew from them. The salve keeps the gnats off your skin. The draught lets "
+                  "you carry a little of the fen fire about with you.",
+    "brew": "Bring me two sprigs of bog myrtle for a salve, or a sundew and a bottle of fen fire for a draught, "
+            "and a little silver for the fire, and I brew it while you wait.",
+    "brewed": "There. Rub the one on, drink the other. Do not mix them up.",
+    "brew_short": "With what? Bring me the herbs first, ranger.",
 }
 # Bjorn, the barbarian on the pass trail (the user's wish, 2026-12-06)
 LINES["bjorn"] = {

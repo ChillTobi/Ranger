@@ -422,6 +422,27 @@ ITEMS = {
                                          "Starchy and a little sweet; eaten raw it is tough, roasted at a fire it is soft."),
     "roast_cattail": dict(name="Roasted cattail root", plural="Roasted cattail roots", kind="food", stack=20, value=3,
                           heal=12, time=8, stamina=10, desc="Roasted in the embers: soft and floury, like a potato."),
+    # ---- the swamp's herbs that Selene asks for, and what she brews of them (the user's wish, 2026-12-12)
+    "bog_myrtle": dict(name="Bog myrtle", plural="Bog myrtle", kind="loot", stack=20, value=4,
+                       desc="A sprig of the low bush that grows on the swamp's hummocks: grey-green leaves that "
+                            "smell sharp and resinous when crushed, and orange catkins. Gnats hate the smell of "
+                            "it. Selene the witch has a use for it."),
+    "sundew": dict(name="Sundew", plural="Sundews", kind="loot", stack=20, value=6,
+                   desc="A tiny red plant from the bog moss by the swamp's pools: its round leaves are set with "
+                        "sticky hairs that glisten like dew, and catch flies. Witches prize it."),
+    "fen_fire": dict(name="Fen fire in a bottle", plural="Fen fire in bottles", kind="loot", stack=5, value=30,
+                     desc="One of the pale lights that drift over the swamp at night, caught in a bottle and "
+                          "stopped with a cork. It glows blue-green and never goes out. Only a witch knows "
+                          "what it is good for."),
+    "bog_salve": dict(name="Bog myrtle salve", plural="Bog myrtle salves", kind="remedy", stack=10, value=16,
+                      buff=("repel", 1.0, 900.0),
+                      desc="Selene's salve of bog myrtle in goose fat, in a little clay pot. Rubbed on face and "
+                           "hands it smells of resin, and for a quarter of an hour the mosquitoes keep away."),
+    "fen_draught": dict(name="Fen fire draught", plural="Fen fire draughts", kind="remedy", stack=10, value=40,
+                        buff=("glow", 1.0, 600.0),
+                        desc="Selene's draught of sundew steeped with the fen fire: it glows in the bottle. For "
+                             "ten minutes a pale blue-green light hangs about you, enough to see by in the dark, "
+                             "and the fen fires do not flee from you."),
     "roast_acorn": dict(name="Roasted acorns", plural="Roasted acorns", kind="food", stack=40, value=1, heal=8,
                         time=8, stamina=6, desc="Brown and nutty. Not much, but they fill the belly."),
     "acorn_brew": dict(name="Oak brew", plural="Oak brew", kind="remedy", stack=10, value=8,
@@ -634,7 +655,8 @@ for _item in STICKS:
 
 # the herb bag: so many extra places, for these things only
 HERB_BAG = dict(places=6, holds=("herb", "yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "berries",
-                                 "rose_hip", "porcini", "chanterelle", "fly_amanita", "duckweed", "hemp", "moonshine", "cattail_root"))
+                                 "rose_hip", "porcini", "chanterelle", "fly_amanita", "duckweed", "hemp", "moonshine", "cattail_root",
+                                 "bog_myrtle", "sundew"))
 
 # Where a recipe says "a hide" or "a fur", any of these will do (the first is used up first, so that
 # deer hides are kept for what needs them; a bear's hide is too good for it and is never taken).
@@ -1002,6 +1024,18 @@ SWAMP_FOG = dict(
     near=(1.5, 6.0),        # banks this near to the eye fade away (m): one walks through them
     scene=2.2,              # the air's fog is so many times thicker again deep in the swamp at dawn
 )
+
+# ====================================================================== the swamp's herbs and its fen fire
+# Bog myrtle on the hummocks and sundew on the wet moss by the pools, to be picked (they grow again, see
+# REGROW). The fen fire (swamp.Wisp) draws back from whoever comes near and goes out when he is too
+# close; a ranger who comes ducked or swimming (and slower than `slow` m/s) frightens it less: it draws back from so
+# many metres (`shy`, ducked `shy_ducked`), at up to `flee` m/s (`flee_ducked`), and goes out within `out`
+# (ducked `out_ducked`). With an empty bottle in
+# his pack he catches it from as near as `reach` metres (from his eyes). The fen fire draught's light
+# about him: its colour, how far it reaches (m), how bright, and how many seconds it fades at the end.
+SWAMP_HERBS = dict(myrtle=12, sundew=10, myrtle_spacing=5.0, sundew_spacing=4.0)
+FEN_FIRE = dict(shy=9.0, shy_ducked=4.5, out=3.5, out_ducked=1.1, flee=1.6, flee_ducked=0.5, slow=1.4, reach=2.4,
+                light=(0.40, 1.0, 0.82), light_radius=7.5, brightness=0.9, fade=30.0)
 
 # ====================================================================== rain
 # Now and then a shower passes over the valley (weather.py): which ones fall on a day follows from the
@@ -1415,7 +1449,7 @@ FISHING = dict(
 REGROW = dict(seconds=480.0, far=35.0,
               items=("yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "herb", "wood", "worm", "carrot",
                      "acorn", "walnut", "feather", "honey", "porcini", "chanterelle", "fly_amanita", "hemp", "duckweed",
-                     "moonshine", "charcoal", "sulfur", "potassium", "cattail_root", "stone"),
+                     "moonshine", "charcoal", "sulfur", "potassium", "cattail_root", "stone", "bog_myrtle", "sundew"),
               apples=True)          # the apples of the apple trees grow again too (not the ones lying elsewhere)
 
 # ====================================================================== blue moonshine
@@ -1464,12 +1498,20 @@ TRADERS = dict(
                      ("antidote", 1, 14), ("herb_bag", 1, 30), ("honey", 3, 6))),
     selene=dict(title="Selene's potions",
                 stock=(("potion", 4, 14), ("antidote", 2, 16), ("rose_tea", 3, 9), ("acorn_brew", 2, 9),
-                       ("moon_ward", 1, 55), ("moon_draught", 1, 75))),
+                       ("moon_ward", 1, 55), ("moon_draught", 1, 75)),
+                # (what she has to sell, and brews again, once the ranger has brought her the swamp's herbs)
+                later=(("bog_salve", 2, 24), ("fen_draught", 1, 60))),
 )
 # Selene's spells and her cauldron: silver for her mending (all health, no poison, no bleeding) and for a hex
 # on the ranger's weapons (blows this much harder, for so many seconds); how long she casts; what is sold
 # she brews again, one potion every so many hours of the game's day
 SELENE = dict(heal_price=12, hex_price=18, hex=(1.4, 300.0), cast=2.2, brew_hours=3.0)
+# What she asks the ranger to bring her from the swamp (the user's wish, 2026-12-12), and what she gives for
+# it: silver, and one of each of the two potions she then brews of them (and sells, see TRADERS: later).
+# Afterwards she brews them for him from what he brings: (what goes in, silver for her work).
+SELENE_HERBS = dict(want=(("bog_myrtle", 3), ("sundew", 2), ("fen_fire", 1)), coins=35,
+                    gifts=(("bog_salve", 1), ("fen_draught", 1)),
+                    brew=(("bog_salve", (("bog_myrtle", 2),), 4), ("fen_draught", (("sundew", 1), ("fen_fire", 1)), 8)))
 # what lies in the tower's chest
 CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1), ("wire", 2), ("wine", 1),
          ("ale_bottle", 2), ("oil", 2))

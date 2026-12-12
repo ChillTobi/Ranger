@@ -7,10 +7,13 @@ SwampLife    what lives there: frogs that sit at the water's edge and croak (and
              at night the fen fire: pale lights that drift low over the water, flicker, go out and kindle
              again elsewhere, and draw back from whoever walks towards them; and a pair of grey herons
              (Heron) that stand in the shallows, wade, spear a frog now and then, and fly off when the
-             ranger comes near.
+             ranger comes near. With an empty bottle in his pack the ranger can catch a fen fire
+             (FenCatch), if he comes near enough: ducked and slowly, or it goes out.
 SwampFog     the mist that lies low over the swamp before sunrise, thickest at dawn and gone by half past
              eight, and again (thinner, and grey-blue in the dark) after nightfall: wide pale banks that hug
              the ground and the pools and drift slowly to and fro; deep in it the air is hazier (Sky.mist).
+Bog myrtle grows on the hummocks and sundew on the wet moss by the pools (myrtle_spots, sundew_spots):
+they are picked like the other plants (pickups.py) and Selene wants them (selene.py).
 The adders of the swamp are creatures like those of the far meadow (animals.Snake; Creatures.spawn_all).
 Its soft mud slows the ranger (Player._move: MUD_SLOW) and squelches under his feet (Sound.surface)."""
 import math
@@ -24,7 +27,7 @@ from . import config as cfg
 from .mathutil import clamp, heading_to, heading_vec, smoothstep, turn_towards
 from .meshgen import Mesh, _format
 from .personfile import read_static
-from .stats import SWAMP_FOG
+from .stats import FEN_FIRE, SWAMP_FOG, SWAMP_HERBS
 from .skybirds import Flyer
 from .vegetation import Collider
 
@@ -82,6 +85,43 @@ def cattail_spots(ter, count=22):
     return out
 
 
+def _herb_spots(ter, key, seed, count, spacing, ok):
+    """Single plants in the swamp where ok(height, swamp, mud) holds, `spacing` metres apart at least,
+    clear of the reed mace that can be pulled up. [(x, y)], kept on the terrain once found."""
+    if getattr(ter, key, None) is not None:
+        return getattr(ter, key)
+    rng = random.Random(cfg.WORLD_SEED + seed)
+    x0, x1, y0, y1 = bbox(1.2)
+    out = []
+    cattails = cattail_spots(ter)
+    for _ in range(30000):
+        if len(out) >= count:
+            break
+        x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+        s, mud = ter.swamp(x, y)
+        if not ok(ter.height(x, y), s, mud):
+            continue
+        if any((x - qx) ** 2 + (y - qy) ** 2 < spacing ** 2 for qx, qy in out):
+            continue
+        if any((x - qx) ** 2 + (y - qy) ** 2 < 2.0 ** 2 for qx, qy in cattails):
+            continue
+        out.append((x, y))
+    setattr(ter, key, out)
+    return out
+
+
+def myrtle_spots(ter):
+    """The bog myrtle that can be picked: low bushes on the drier hummocks of the swamp."""
+    return _herb_spots(ter, "_myrtle_spots", 823, SWAMP_HERBS["myrtle"], SWAMP_HERBS["myrtle_spacing"],
+                       lambda h, s, mud: s > 0.55 and 0.10 < h < 0.55)
+
+
+def sundew_spots(ter):
+    """The sundew: on the wet moss at the pools' rims, just out of the water, where the mud is soft."""
+    return _herb_spots(ter, "_sundew_spots", 829, SWAMP_HERBS["sundew"], SWAMP_HERBS["sundew_spacing"],
+                       lambda h, s, mud: s > 0.6 and 0.02 < h < 0.12)
+
+
 class Swamp:
     def __init__(self, gfx, ter, parent, veg):
         self.ter = ter
@@ -116,6 +156,7 @@ class Swamp:
         models = {n: read_static("models/%s.glb" % n) for n in ("cattails", "tussock", "snag", "swamp_log")}
         parts = []
         taken = [(x, y, 2.4) for x, y in cattail_spots(ter)]      # (room for the plants that can be pulled up)
+        taken += [(x, y, 0.8) for x, y in myrtle_spots(ter) + sundew_spots(ter)]       # (and those that are picked)
 
         def free(x, y, r):
             return all((x - qx) ** 2 + (y - qy) ** 2 > (r + qr) ** 2 for qx, qy, qr in taken)
@@ -547,7 +588,7 @@ class Wisp:
         self.span = self.rng.uniform(14.0, 40.0)
         self.hue = self.rng.random()
 
-    def update(self, dt, px, py, night):
+    def update(self, dt, px, py, night, careful=False):
         if self.span <= 0.0:
             self.out -= dt
             if self.out <= 0.0 and night > 0.5:
@@ -559,13 +600,15 @@ class Wisp:
         # drift: a slow wander, and away from the ranger when he comes near
         wx = math.sin(ph * 0.21 + self.hue * 9.0) * 0.35 + math.sin(ph * 0.63) * 0.15
         wy = math.cos(ph * 0.17 + self.hue * 5.0) * 0.35 + math.cos(ph * 0.51) * 0.15
+        # (a ranger who comes ducked and slowly, or who glows with the fen fire himself, it fears less)
         dx, dy = self.x - px, self.y - py
         d = math.hypot(dx, dy) or 1.0
-        if d < 9.0:
-            k = (9.0 - d) / 9.0 * 1.6
+        shy = FEN_FIRE["shy_ducked"] if careful else FEN_FIRE["shy"]
+        if d < shy:
+            k = (shy - d) / shy * (FEN_FIRE["flee_ducked"] if careful else FEN_FIRE["flee"])
             wx += dx / d * k
             wy += dy / d * k
-            if d < 3.5:
+            if d < (FEN_FIRE["out_ducked"] if careful else FEN_FIRE["out"]):
                 self.age = max(self.age, self.span - 1.2)          # too near: it goes out
         self.vx += (wx - self.vx) * min(1.0, dt * 1.5)
         self.vy += (wy - self.vy) * min(1.0, dt * 1.5)
@@ -593,6 +636,59 @@ class Wisp:
                        (0.30, g, 0.75 + 0.2 * self.hue, 0.45 * self.lit), life)
             glow.spawn((self.x, self.y, self.z), (0.0, 0.0, 0.0), 0.30 + 0.12 * self.lit,
                        (0.75, 1.0, 0.95, min(1.0, 1.3 * self.lit)), life)
+
+
+class FenCatch:
+    """The fen fire, for the ranger's E: with an empty bottle in his pack he can catch the nearest one
+    that burns (if he comes near enough without frightening it out)."""
+
+    def __init__(self, life):
+        self.life = life
+        self.reach = FEN_FIRE["reach"]
+
+    def nearest(self):
+        p = self.life.game.player
+        best, far = None, 1e9
+        for w in self.life.wisps:
+            if w.span <= 0.0 or w.lit < 0.15 or w.age >= w.span - 1.2:
+                continue
+            d = (w.x - p.x) ** 2 + (w.y - p.y) ** 2
+            if d < far:
+                best, far = w, d
+        return best
+
+    def focus(self):
+        w = self.nearest()
+        return (w.x, w.y, w.z) if w is not None else (0.0, 0.0, -1000.0)
+
+    def prompt(self, game):
+        if not self.life.shown or self.nearest() is None or not game.player.inventory.has("bottle_empty"):
+            return None
+        return "Catch the fen fire in a bottle"
+
+    def interact(self, game):
+        w = self.nearest()
+        p = game.player
+        if w is None or not p.inventory.has("bottle_empty"):
+            return
+        p.inventory.remove("bottle_empty", 1)
+        if p.inventory.add("fen_fire", 1):
+            game.pickups.drop("fen_fire", 1, p.feet())
+            game.message("You catch the fen fire in the bottle, but your pack is full: it lies at your feet.")
+        else:
+            game.message("You sweep the bottle through the light and stop it with the cork: the fen fire is caught. "
+                         "It glows pale in the glass.")
+        game.flags["fen_fire_caught"] = True
+        fx = game.effects
+        for k in range(14):                     # the light is drawn into the bottle in a swirl
+            a = k * math.tau / 14
+            fx.glow.spawn((w.x + math.cos(a) * 0.4, w.y + math.sin(a) * 0.4, w.z), (-math.cos(a) * 0.8, -math.sin(a) * 0.8, 0.0),
+                          0.05, (0.45, 1.0, 0.85, 0.8), 0.5)
+        game.sound.play("spell", 0.6, (w.x, w.y, w.z), pitch=1.5)
+        w.span = 0.0
+        w.lit = 0.0
+        w.out = w.rng.uniform(20.0, 40.0)
+        p.pack_changed()
 
 
 class Gnats:
@@ -775,6 +871,7 @@ class SwampLife:
             parts = [m.to_node("heron_%s" % n) for m, n in zip(parts, ("body", "neck", "leg", "flying", "wing"))]
             self.herons = [Heron(self, i, parts, model) for i in range(HERONS)]
         self.wisps = [Wisp(self, i) for i in range(WISPS)]
+        self.catch = FenCatch(self)
         self.swarms = []
         for i in range(SWARMS):
             x, y = self.pools[rng.randrange(len(self.pools))] if rng.random() < 0.7 else self.edges[rng.randrange(len(self.edges))]
@@ -833,8 +930,9 @@ class SwampLife:
         self.dusk = 18.0 < hour < 22.5 or 4.5 < hour < 7.0
         for f in self.frogs:
             f.update(dt, p.x, p.y, night > 0.5)
+        careful = ((p.crouch > 0.6 or p.swimming) and p.speed < FEN_FIRE["slow"]) or "glow" in p.buffs
         for w in self.wisps:
-            w.update(dt, p.x, p.y, night)
+            w.update(dt, p.x, p.y, night, careful)
         for h in self.herons:
             h.update(dt, p, night > 0.5)
         self._gnats(dt, p, night)
@@ -845,15 +943,20 @@ class SwampLife:
         head = (p.x, p.y, p.z + 1.6)
         closest = 99.0
         busy = 1.0 if self.dusk else (0.45 if night > 0.5 else 0.75)       # thickest at dusk
+        repel = "repel" in p.buffs              # (Selene's bog myrtle salve: they keep away from him)
         for sw in self.swarms:
             hx, hy = sw["home"]
             d = math.hypot(head[0] - sw["x"], head[1] - sw["y"])
-            if d < 7.0 and math.hypot(head[0] - hx, head[1] - hy) < 14.0:
+            if d < 7.0 and math.hypot(head[0] - hx, head[1] - hy) < 14.0 and not repel:
                 # (it hangs about him, a little before his face, never in his eyes)
                 fx, fy = heading_vec(p.yaw + 35.0 * math.sin(self.t * 0.4 + hx))
                 tx, ty, tz = head[0] + fx * 1.3, head[1] + fy * 1.3, head[2] + 0.15
             else:
                 tx, ty, tz = hx, hy, max(self.ter.height(hx, hy), cfg.WATER_LEVEL) + 1.0
+                h = math.hypot(tx - head[0], ty - head[1])
+                if repel and h < 3.5:               # (its place is where he stands: it dances off a little way)
+                    ux, uy = ((tx - head[0]) / h, (ty - head[1]) / h) if h > 0.01 else (1.0, 0.0)
+                    tx, ty = head[0] + ux * 3.5, head[1] + uy * 3.5
             k = min(1.0, dt * 0.9)
             sw["x"] += (tx - sw["x"]) * k
             sw["y"] += (ty - sw["y"]) * k
@@ -870,6 +973,6 @@ class SwampLife:
             out.append(pts)
         self.gnats.draw(np.concatenate(out))
         self.buzz_t -= dt
-        if closest < 1.6 and self.buzz_t <= 0.0:
+        if closest < 1.6 and self.buzz_t <= 0.0 and not repel:
             self.game.sound.play("buzz", 0.9 * (1.0 - closest / 2.0) + 0.2)
             self.buzz_t = 1.4 + (math.sin(self.t * 12.9898) * 0.5 + 0.5) * 1.6

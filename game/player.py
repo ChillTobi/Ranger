@@ -9,7 +9,7 @@ from .collision import MAX_SLOPE, segment_capsule
 from .humanoid import HEAD as HEAD_JOINT, Humanoid
 from .inventory import Inventory
 from .items import BOW_DRAW_BODY, BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
-from .stats import (GRIND, LAUNCHER, MONOCULAR, MUSKET, ROCKET, SHIELDS, SHIELD_HANDS, BLUNT, BOMB, CROSSBOW, SLING, SPEAR, SPEARS, STICK, STICKS, STONE, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
+from .stats import (GRIND, LAUNCHER, MONOCULAR, MUSKET, ROCKET, SHIELDS, SHIELD_HANDS, BLUNT, BOMB, CROSSBOW, SLING, SPEAR, SPEARS, STICK, STICKS, STONE, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FEN_FIRE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
                     START_PACK, START_WORN, STRIKER, WATER, WEAPONS)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
@@ -680,7 +680,8 @@ class Player:
             what, factor, lasts = buff
             self.buffs[what] = [factor, lasts]
             said.append({"attack": "harder blows", "stamina": "stamina comes back faster",
-                         "tough": "blows hurt less", "clot": "no new bleeding wounds"}.get(what, what) +
+                         "tough": "blows hurt less", "clot": "no new bleeding wounds",
+                         "repel": "the mosquitoes keep away", "glow": "a pale light hangs about you"}.get(what, what) +
                         " for %d minutes" % round(lasts / 60.0))
         if d.get("poisons"):
             game.message("%s: it tastes bitter, and your stomach turns." % d["name"])
@@ -689,7 +690,7 @@ class Player:
             return True
         game.message("%s: %s" % (d["name"], ", ".join(said) if said else "done"))
         game.sound.play("drink" if item in ("potion", "antidote", "acorn_brew", "rose_tea", "moon_draught", "moon_ward",
-                                            "wine", "ale_bottle", "ale_mug") else
+                                            "wine", "ale_bottle", "ale_mug", "fen_draught") else
                         ("pickup" if item == "bandage" else "eat"))
         return True
 
@@ -2591,6 +2592,19 @@ class Player:
                                                            FIRE_ARROW["light_radius"] * 0.8))
             game.gfx.set_input("u_plight3_color", LVecBase3f(col[0] * 1.5 * flick, col[1] * 1.5 * flick, col[2] * 1.5 * flick))
             self._flare_light = True
+        elif "glow" in self.buffs:
+            # Selene's fen fire draught: a pale blue-green light hangs about him (fading at the end), and now
+            # and then a mote of it drifts up
+            left = self.buffs["glow"][1]
+            k = FEN_FIRE["brightness"] * min(1.0, left / FEN_FIRE["fade"]) * (0.90 + 0.10 * math.sin(game.clock * 2.3))
+            col = FEN_FIRE["light"]
+            game.gfx.set_input("u_plight3_pos", LVecBase4f(self.x, self.y, self.cam_z + 0.35, FEN_FIRE["light_radius"]))
+            game.gfx.set_input("u_plight3_color", LVecBase3f(col[0] * k, col[1] * k, col[2] * k))
+            self._flare_light = True
+            if game.rng.random() < dt * 3.0:
+                a = game.rng.uniform(0.0, math.tau)
+                game.effects.glow.spawn((self.x + math.cos(a) * 0.5, self.y + math.sin(a) * 0.5, self.z + game.rng.uniform(0.3, 1.4)),
+                                        (0.0, 0.0, 0.18), 0.03, (col[0], col[1], col[2], 0.6 * k), 1.8)
         elif game.torch_light is not None:
             # no flare in the hand: the third light is the nearest fire arrow that burns on where it landed
             (tx, ty, tz), k = game.torch_light
@@ -2708,7 +2722,7 @@ class Player:
         ps = d.get("poison")
         self.poison = [float(ps[0]), float(ps[1])] if ps else None
         self.buffs = {k: [float(v[0]), float(v[1])] for k, v in d.get("buffs", {}).items()
-                      if k in ("attack", "stamina", "tough", "clot", "weary")}
+                      if k in ("attack", "stamina", "tough", "clot", "weary", "repel", "glow")}
         for k, v in d.get("edge", {}).items():
             if k in self.edge:
                 self.edge[k] = clamp(float(v), 0.0, GRIND["edge"])

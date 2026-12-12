@@ -3555,6 +3555,90 @@
    },
    "db": -9.56,
    "seconds": 3.09
+  },
+  "herbs_ask": {
+   "file": "selene_herbs_ask.wav",
+   "text": "Need? My cauldron wants what does not grow in a glade. Go south, into the swamp. Bring me three sprigs of bog myrtle from the hummocks, two sundews from the wet moss by the pools, the little red ones that eat flies, and a bottle of fen fire. Go at night, with an empty bottle, and go low and slow, or the light goes out before you reach it.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -8.99,
+   "seconds": 19.36
+  },
+  "herbs_short": {
+   "file": "selene_herbs_short.wav",
+   "text": "Not all of it yet. Three sprigs of bog myrtle, two sundews, and the fen fire in its bottle.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -10.09,
+   "seconds": 5.79
+  },
+  "herbs_done": {
+   "file": "selene_herbs_done.wav",
+   "text": "You found it all, and the light still burning in the glass. Not many could. Here, silver, and the first of what I brew from them. The salve keeps the gnats off your skin. The draught lets you carry a little of the fen fire about with you.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -10.21,
+   "seconds": 13.97
+  },
+  "brew": {
+   "file": "selene_brew.wav",
+   "text": "Bring me two sprigs of bog myrtle for a salve, or a sundew and a bottle of fen fire for a draught, and a little silver for the fire, and I brew it while you wait.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -12.05,
+   "seconds": 8.12
+  },
+  "brewed": {
+   "file": "selene_brewed.wav",
+   "text": "There. Rub the one on, drink the other. Do not mix them up.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -8.89,
+   "seconds": 4.29
+  },
+  "brew_short": {
+   "file": "selene_brew_short.wav",
+   "text": "With what? Bring me the herbs first, ranger.",
+   "how": {
+    "model": "en_GB-southern_english_female-low",
+    "length_scale": 1.1,
+    "noise_scale": 0.55,
+    "noise_w_scale": 0.7,
+    "pause": 0.3,
+    "pitch": 0.94
+   },
+   "db": -10.2,
+   "seconds": 3.02
   }
  },
  "bjorn": {
