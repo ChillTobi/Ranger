@@ -735,7 +735,11 @@ number, and the two things in the belt pouch.
   after a while. Its soft mud holds your feet (up to half your pace where it is deepest)
   and squelches as you go. Frogs sit at the water's edge and croak, most at dusk and at night; come
   near and they leap into the water. Mosquitoes dance over the pools and gather about your head with
-  their whine. Adders lie on the hummocks (they bite as those of the far meadow do). At night the fen
+  their whine. Two grey herons stand still as posts in the shallows, wade a few slow steps now and
+  then, stalk a frog that sits near, spear it and swallow it with a toss of the head; come within
+  some 12 m (half that if you go ducked) and one gets up with a harsh "fraank", flies off low over the
+  swamp on slow, deep wingbeats and comes down in the shallows far from you. They are no game, only
+  company. Adders lie on the hummocks (they bite as those of the far meadow do). At night the fen
   fire burns: pale blue-green lights drift low over the bog, flicker, go out and kindle elsewhere, and
   draw back from whoever walks towards them.
 - **The old mine.** Behind the tower, away from the lake, an old cart track leads to a tunnel in
@@ -992,6 +996,7 @@ rate* for what each brings).
 | `tools/models/arms.py` | builds the ranger's own arm as he sees it (`models/ranger_arm.glb`) in Blender on the joints of `viewmodel.py`: a smooth hand with knuckles, nails and a padded thumb, the bracer and the sleeve (the game mirrors it for the left arm): `python tools/models/arms.py` |
 | `tools/models/witch_hut.py` | builds Selene's hut with all that is in it and its herb garden (`models/witch_hut.glb`) in Blender: `python tools/models/witch_hut.py` (add `--preview DIR` for pictures) |
 | `tools/models/swamp.py` | builds the swamp's frog, reed mace (a clump, a single plant and its root), sedge tussock, dead tree and fallen trunk (`models/frog.glb`, `cattails.glb`, `cattail_plant.glb`, `cattail_root.glb`, `tussock.glb`, `snag.glb`, `swamp_log.glb`) in Blender: `python tools/models/swamp.py` (add `--preview DIR` for pictures) |
+| `tools/models/heron.py` | builds the grey heron of the swamp in parts (`models/heron_body.glb`, `heron_neck.glb`, `heron_leg.glb`, `heron_flying.glb`, `heron_wing.glb`): a grey back, folded wings with dark flight feathers and a black patch at the bend, the white neck with its black streaks, the black stripe and crest, the yellow dagger bill, long yellowish legs; in the air the neck drawn in and the legs trailing; the game bends the neck and swings the legs about their joints and beats the wings: `python tools/models/heron.py` (add `--preview DIR` for pictures) |
 | `tools/models/stone.py` | builds the throwing stone (`models/stone.glb`) in Blender: `python tools/models/stone.py` (add `--preview DIR` for a picture) |
 | `tools/models/sling.py` | builds the sling (`models/sling.glb`): two cords of hemp, each braided of three strands, a finger loop and a knot, and a cupped leather pouch, in Blender: `python tools/models/sling.py` (add `--preview DIR` for pictures) |
 | `tools/models/people.py` | builds the people (the scouts Rayna and Nareen, the camp's Garrick, Mira, Lilly and Oswin, the farm's Amara, Bram and Tiko, Selene the witch, the ranger as a man and as a woman, and the bandits: `models/bandit.glb`, `bandit_archer.glb`, `bandit_brute.glb` and `models/<name>.glb`) in Blender on the game's people's joints, with a jaw, eyelids and brows: `python tools/models/people.py` (add `--preview DIR` for pictures) |
@@ -1012,7 +1017,7 @@ The modules in `game/`:
 | `farm.py`, `farmfolk.py` | the farm east of the fields: the house, the stable and its loft, the garden, the hemp; Amara, Bram and Tiko, and the horses |
 | `collision.py` | walking, obstacles and arrow hits without a physics engine |
 | `personfile.py` | a person from a model file (Rayna, Nareen), read into the game's own kind of mesh |
-| `skeleton.py`, `humanoid.py`, `animals.py`, `beasts.py`, `ducks.py`, `wildlife.py`, `swamp.py`, `viewmodel.py` | skinned characters, deer, goat and rabbit, wolf, bear and fox, ducks, eagles and fish, the swamp and its frogs, mosquitoes and fen fire, the first person arms |
+| `skeleton.py`, `humanoid.py`, `animals.py`, `beasts.py`, `ducks.py`, `wildlife.py`, `swamp.py`, `viewmodel.py` | skinned characters, deer, goat and rabbit, wolf, bear and fox, ducks, eagles and fish, the swamp and its frogs, herons, mosquitoes and fen fire, the first person arms |
 | `player.py` | movement, health and stamina, weapons |
 | `creature.py`, `creatures.py`, `npc.py`, `lilly.py` | animals and people: senses, behaviour, dialogue; Lilly |
 | `contest.py`, `tanning.py` | the shooting contest at the practice target, the tanning pit |

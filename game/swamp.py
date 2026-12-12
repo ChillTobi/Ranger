@@ -5,7 +5,9 @@ Swamp        what stands there: the brown still water with duckweed on it, reed 
 SwampLife    what lives there: frogs that sit at the water's edge and croak (and leap into the water when
              somebody comes), clouds of mosquitoes over the pools that whine about the ranger's ears, and
              at night the fen fire: pale lights that drift low over the water, flicker, go out and kindle
-             again elsewhere, and draw back from whoever walks towards them.
+             again elsewhere, and draw back from whoever walks towards them; and a pair of grey herons
+             (Heron) that stand in the shallows, wade, spear a frog now and then, and fly off when the
+             ranger comes near.
 The adders of the swamp are creatures like those of the far meadow (animals.Snake; Creatures.spawn_all).
 Its soft mud slows the ranger (Player._move: MUD_SLOW) and squelches under his feet (Sound.surface)."""
 import math
@@ -13,12 +15,13 @@ import random
 
 import numpy as np
 from panda3d.core import (BitMask32, Geom, GeomNode, GeomTriangles, GeomVertexData, LVecBase4f, NodePath,
-                          OmniBoundingVolume, TransparencyAttrib)
+                          OmniBoundingVolume, PandaNode, TransparencyAttrib)
 
 from . import config as cfg
-from .mathutil import clamp, heading_to, heading_vec, smoothstep
+from .mathutil import clamp, heading_to, heading_vec, smoothstep, turn_towards
 from .meshgen import Mesh, _format
 from .personfile import read_static
+from .skybirds import Flyer
 from .vegetation import Collider
 
 FROGS = 16
@@ -26,6 +29,13 @@ SWARMS = 9
 GNATS = 16                  # mosquitoes in a swarm
 WISPS = 9
 NEAR = 70.0                 # the life of the swamp is lived only while the ranger is this near to it
+HERONS = 2
+# the grey heron: its build (as tools/models/heron.py: the feet `stand` below the middle of the body, the
+# foot of the neck and the right hip on the body); how near the ranger may come before it flies (ducked,
+# `ducked` of that); how fast it wades (m/s); how far it sees a frog it goes after; how high it flies
+# over the swamp (m); the shallows it stands in (the ground's height under the water, m)
+HERON = dict(stand=0.52, neck=(0.0, 0.15, 0.07), hip=(0.038, -0.01, -0.06), shy=12.0, ducked=0.55, wade=0.22,
+             reach=1.5, high=3.5, water=(-0.35, -0.05))
 
 
 def bbox(pad=1.45):
@@ -267,6 +277,246 @@ class Frog:
         self.place()
 
 
+class Heron:
+    """A grey heron (models/heron_*.glb, made by tools/models/heron.py). It stands still as a post in the
+    shallows, now and then wades a few slow steps, and when a frog sits near it stalks up to it, strikes
+    down and spears it, and swallows it with a toss of the head. When the ranger comes within
+    HERON["shy"] (less if he goes ducked) it gets up with a harsh croak, flies off low over the swamp with
+    slow beats of its wings and comes down in the shallows far from him. In the air it is a Flyer
+    (skybirds.py); standing, its body, neck and legs are parts of their own, bent about their joints."""
+
+    def __init__(self, life, i, parts, frog):
+        self.life = life
+        self.rng = random.Random(9500 + i)
+        body, neck, leg, flying, wing = parts
+        self.bird = b = Flyer(life.heron_root, "heron", (PandaNode("heron_standing"), flying, wing), self.rng)
+        self.body = b.perched.attachNewNode("heron_body")       # (turns about the middle of the body)
+        self.body.attachNewNode(body)
+        self.neck = self.body.attachNewNode("heron_neck")
+        self.neck.setPos(*HERON["neck"])
+        self.neck.attachNewNode(neck)
+        self.prey = self.neck.attachNewNode("prey")             # a frog crosswise in its bill
+        if frog is not None:
+            frog.instanceTo(self.prey)
+        self.prey.setPos(0.0, 0.215, 0.285)
+        self.prey.setHpr(90.0, 0.0, 15.0)
+        self.prey.setScale(1.9)
+        self.prey.hide()
+        hx, hy, hz = HERON["hip"]
+        self.legs = []
+        for side in (1.0, -1.0):
+            pivot = b.perched.attachNewNode("heron_leg")
+            pivot.setPos(side * hx, hy, hz)
+            pivot.attachNewNode(leg)
+            self.legs.append(pivot)
+        self.state = "stand"
+        self.timer = 0.0
+        self.t = 0.0                    # time in the present strike, or in the air
+        self.goal = None                # (x, y) it wades to; or the frog it stalks
+        self.frog = None
+        self.caught = False
+        self.stride = 0.0
+        self.look = self.look_to = 0.0  # the head turned to one side (degrees), and where it turns it to
+        self.look_t = self.rng.uniform(2.0, 6.0)
+        self.dest = None                # (x, y, ground) where it comes down
+        self.called = False             # (it croaks once more in the air, now and then)
+        self.settle()
+
+    def settle(self, px=None, py=None):
+        """Stand at once in some shallows (far from the ranger, if he is given)."""
+        x, y = self.life.shallow_spot(self.rng, px, py)
+        self.bird.yaw = self.rng.uniform(-180.0, 180.0)
+        self.bird.land(x, y, self.life.ter.height(x, y))
+        self._stand(self.rng.uniform(3.0, 15.0))
+
+    def _stand(self, secs):
+        self.state = "stand"
+        self.timer = secs
+        self.frog = None
+        self.prey.hide()
+        self.body.setP(0.0)
+        self.neck.setP(0.0)
+        for leg in self.legs:
+            leg.setP(0.0)
+
+    def _ok(self, x, y):
+        lo, hi = HERON["water"]
+        return lo < self.life.ter.height(x, y) < hi and self.life.ter.swamp(x, y)[0] > 0.6
+
+    # ------------------------------------------------------------------ standing and wading
+    def _walk(self, dt, tx, ty, speed):
+        """A few slow, high steps towards (tx, ty); True once it is there."""
+        b = self.bird
+        dx, dy = tx - b.x, ty - b.y
+        d = math.hypot(dx, dy)
+        b.yaw = turn_towards(b.yaw, heading_to(dx, dy), 90.0 * dt)
+        step = min(d, speed * dt * (0.4 + 0.6 * abs(math.sin(self.stride))))
+        if d > 1e-4:
+            b.x += dx / d * step
+            b.y += dy / d * step
+        self.stride += dt * 2.6
+        swing = 20.0 * math.sin(self.stride)
+        self.legs[0].setP(swing)
+        self.legs[1].setP(-swing)
+        b.base = self.life.ter.height(b.x, b.y)
+        b.z = b.base + b.k["stand"] + 0.012 * abs(math.sin(self.stride))
+        self.neck.setP(-12.0)
+        b._place()
+        return d < 0.05
+
+    def _sitting_frog(self, far):
+        b = self.bird
+        best, bd = None, far
+        for f in self.life.frogs:
+            if f.state != "sit":
+                continue
+            d = math.hypot(f.x - b.x, f.y - b.y)
+            if d < bd:
+                best, bd = f, d
+        return best
+
+    def _head(self, dt):
+        """Now and then it turns its head to look about, then holds still again."""
+        self.look_t -= dt
+        if self.look_t <= 0.0:
+            self.look_t = self.rng.uniform(2.0, 7.0)
+            self.look_to = self.rng.uniform(-40.0, 40.0) if self.rng.random() < 0.6 else 0.0
+        self.look += (self.look_to - self.look) * min(1.0, dt * 3.0)
+        self.neck.setH(self.look)
+
+    def _strike(self, dt):
+        """Down at the frog, spear it, up again, and two gulps with the head tossed up."""
+        self.t += dt
+        t = self.t
+        b = self.bird
+        if t < 0.22:
+            s = smoothstep(0.0, 0.22, t)
+        elif t < 0.40:
+            s = 1.0
+        else:
+            s = 1.0 - smoothstep(0.40, 0.80, t)
+        self.body.setP(-42.0 * s)
+        self.neck.setP(-80.0 * s)
+        self.neck.setH(0.0)
+        if t >= 0.22 and not self.caught and self.frog is not None:
+            self.caught = True
+            f = self.frog
+            fx, fy = heading_vec(b.yaw)
+            bx, by = b.x + fx * 0.30, b.y + fy * 0.30
+            self.life.splash(bx, by)
+            self.life.game.sound.play("splash", 0.15, (bx, by, b.base + 0.1), pitch=1.6)
+            if f.state == "sit" and math.hypot(f.x - bx, f.y - by) < 0.8:
+                f.state = "under"                   # (taken: it comes back as another frog after a long while)
+                f.timer = self.rng.uniform(150.0, 300.0)
+                f.node.hide()
+                self.prey.show()
+            else:
+                self.frog = None                    # missed
+        if t > 0.80 and self.frog is not None:
+            u = clamp((t - 0.80) / 0.8, 0.0, 1.0)
+            self.neck.setP(32.0 * abs(math.sin(u * math.tau)))      # the gulps
+            if u > 0.55:
+                self.prey.hide()
+        if t > 1.7:
+            self._stand(self.rng.uniform(6.0, 18.0))
+
+    # ------------------------------------------------------------------ in the air
+    def take_off(self, px, py):
+        b = self.bird
+        self.life.game.sound.play("heron", 1.0, (b.x, b.y, b.z + 0.4), pitch=self.rng.uniform(0.94, 1.05))
+        self.life.game.sound.play("flutter", 0.5, (b.x, b.y, b.z), pitch=0.7)
+        self._stand(0.0)
+        self.state = "fly"
+        self.t = 0.0
+        self.called = False
+        self._choose_dest(px, py)
+        b.take_off()
+        b.yaw = heading_to(b.x - px, b.y - py)          # (up and away from him)
+
+    def _choose_dest(self, px, py):
+        x, y = self.life.shallow_spot(self.rng, px, py)
+        self.dest = (x, y, self.life.ter.height(x, y))
+
+    def _fly(self, dt, p, shy):
+        b = self.bird
+        ter = self.life.ter
+        self.t += dt
+        sx, sy, sh = self.dest
+        d = math.hypot(sx - b.x, sy - b.y)
+        if d > 10.0 and math.hypot(sx - p.x, sy - p.y) < shy * 1.5:
+            self._choose_dest(p.x, p.y)                 # he is there now: somewhere else
+        if not self.called and self.t > 2.0:
+            self.called = True
+            if self.rng.random() < 0.4:
+                self.life.game.sound.play("heron", 0.8, (b.x, b.y, b.z), pitch=self.rng.uniform(0.95, 1.05))
+        if d > 9.0:
+            b.fly_to(dt, sx, sy, max(sh, cfg.WATER_LEVEL) + HERON["high"])
+        elif b.fly_to(dt, sx, sy, sh + b.k["stand"], land=True) or self.t > 45.0:
+            b.land(sx, sy, sh)
+            self._stand(self.rng.uniform(15.0, 40.0))
+            return
+        lo = max(ter.height(b.x, b.y), cfg.WATER_LEVEL - 0.2) + b.k["stand"]
+        if b.z < lo:
+            b.z = lo
+            b.vz = max(b.vz, 0.0)
+            b._place()
+
+    # ------------------------------------------------------------------ each frame
+    def update(self, dt, p, night):
+        b = self.bird
+        shy = HERON["shy"] * (HERON["ducked"] if p.ducked else 1.0)
+        if self.state == "fly":
+            self._fly(dt, p, shy)
+            return
+        if math.hypot(p.x - b.x, p.y - b.y) < shy and abs(p.z - b.base) < 8.0:
+            self.take_off(p.x, p.y)
+            return
+        if self.state == "strike":
+            self._strike(dt)
+            return
+        if self.state == "stalk":
+            f = self.frog
+            if f is None or f.state != "sit":
+                self._stand(self.rng.uniform(4.0, 10.0))
+                return
+            dx, dy = f.x - b.x, f.y - b.y
+            d = math.hypot(dx, dy) or 1.0
+            if self._walk(dt, f.x - dx / d * 0.32, f.y - dy / d * 0.32, HERON["wade"] * 0.7) or d < 0.4:
+                b.yaw = heading_to(dx, dy)
+                b._place()
+                for leg in self.legs:
+                    leg.setP(0.0)
+                self.state = "strike"
+                self.t = 0.0
+                self.caught = False
+            return
+        if self.state == "wade":
+            if self._walk(dt, self.goal[0], self.goal[1], HERON["wade"]):
+                self._stand(self.rng.uniform(8.0, 25.0) * (2.0 if night else 1.0))
+            return
+        # standing still as a post; the head turns now and then
+        self._head(dt)
+        self.timer -= dt
+        if self.timer > 0.0:
+            return
+        f = None if night else self._sitting_frog(HERON["reach"])
+        if f is not None and self.rng.random() < 0.7:
+            self.state = "stalk"
+            self.frog = f
+            self.neck.setH(0.0)
+            return
+        for _ in range(12):
+            a = self.rng.uniform(0.0, math.tau)
+            r = self.rng.uniform(1.2, 3.5)
+            x, y = b.x + math.cos(a) * r, b.y + math.sin(a) * r
+            if self._ok(x, y):
+                self.state = "wade"
+                self.goal = (x, y)
+                self.neck.setH(0.0)
+                return
+        self.timer = self.rng.uniform(5.0, 12.0)
+
+
 class Wisp:
     """A fen fire: a pale light that drifts low over the bog, flickers, and draws back from the ranger."""
 
@@ -391,22 +641,33 @@ class SwampLife:
         self.root.setTexture(game.gfx.tex.white)
         rng = random.Random(cfg.WORLD_SEED + 533)
         x0, x1, y0, y1 = bbox(1.2)
-        self.edges, self.pools = [], []
+        self.edges, self.pools, self.shallows = [], [], []
+        lo, hi = HERON["water"]
         for _ in range(9000):
             x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
             s, _m = self.ter.swamp(x, y)
             if s < 0.6:
                 continue
             h = self.ter.height(x, y)
+            if lo < h < hi:                 # (where the herons stand)
+                self.shallows.append((x, y))
             if -0.06 < h < 0.10:
                 self.edges.append((x, y))
             elif h < -0.25:
                 self.pools.append((x, y))
         self.edges = self.edges or [cfg.SWAMP["centre"]]
         self.pools = self.pools or self.edges
+        self.shallows = self.shallows or self.pools
         frog = read_static("models/frog.glb")
         model = NodePath(frog.to_node("frog")) if frog is not None else None
         self.frogs = [Frog(self, i, model) for i in range(FROGS)]
+        self.heron_root = self.root.attachNewNode("herons")
+        self.heron_root.setTwoSided(True)               # (the left wing is the right one mirrored)
+        parts = [read_static("models/heron_%s.glb" % n) for n in ("body", "neck", "leg", "flying", "wing")]
+        self.herons = []
+        if all(m is not None for m in parts):
+            parts = [m.to_node("heron_%s" % n) for m, n in zip(parts, ("body", "neck", "leg", "flying", "wing"))]
+            self.herons = [Heron(self, i, parts, model) for i in range(HERONS)]
         self.wisps = [Wisp(self, i) for i in range(WISPS)]
         self.swarms = []
         for i in range(SWARMS):
@@ -425,6 +686,13 @@ class SwampLife:
     def water_spot(self, rng):
         return self.pools[rng.randrange(len(self.pools))]
 
+    def shallow_spot(self, rng, px=None, py=None):
+        """Some shallows for a heron to stand in; with (px, py), the farthest of a few from there."""
+        if px is None:
+            return self.shallows[rng.randrange(len(self.shallows))]
+        spots = [self.shallows[rng.randrange(len(self.shallows))] for _ in range(10)]
+        return max(spots, key=lambda q: (q[0] - px) ** 2 + (q[1] - py) ** 2)
+
     def splash(self, x, y):
         fx = self.game.effects.soft
         for k in range(5):
@@ -436,6 +704,8 @@ class SwampLife:
         for w in self.wisps:
             w.span = 0.0
             w.out = w.rng.uniform(0.0, 10.0)
+        for h in self.herons:
+            h.settle()
 
     def update(self, dt):
         if dt <= 0.0:
@@ -457,6 +727,8 @@ class SwampLife:
             f.update(dt, p.x, p.y, night > 0.5)
         for w in self.wisps:
             w.update(dt, p.x, p.y, night)
+        for h in self.herons:
+            h.update(dt, p, night > 0.5)
         self._gnats(dt, p, night)
 
     def _gnats(self, dt, p, night):

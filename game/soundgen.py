@@ -1617,6 +1617,35 @@ def croak(rng, i):
     return out[:secs(min(at, 1.6))]
 
 
+def heron(rng, i):
+    """The grey heron, startled into the air: one loud, harsh "fraank". The voice is pressed and hoarse,
+    its pulses uneven, much breath rushing through it; it starts with a short rattle (the "fr"), opens
+    on a broad "aa" and falls away at the end. Now and then a second, shorter one after it."""
+    out = np.zeros(secs(1.6))
+    at = 0.02
+    calls = 2 if i % 3 == 2 else 1
+    for k in range(calls):
+        d = rng.uniform(0.38, 0.50) * (1.0 if k == 0 else 0.7)
+        n = secs(d)
+        u = np.arange(n) / n
+        f = rng.uniform(300.0, 350.0) * (1.0 - 0.06 * k)
+        contour = 0.86 + 0.20 * _edge(u / 0.18) - 0.30 * _edge((u - 0.55) / 0.45)
+        fr = f * contour * _wander(rng, n, 35.0, 0.06)
+        src = _folds(fr, 0.30)
+        cyc = np.floor(np.cumsum(fr) / SR) % 3.0                # every third pulse weak: the hoarseness
+        src = src * (1.0 - 0.55 * (cyc == 2.0))
+        src += hiss(rng, n, 450.0, 6000.0, -2.0) * rms(src) * 0.55
+        throat = [(820.0, 190.0), (1350.0, 230.0), (2450.0, 300.0), (3500.0, 420.0)]
+        voice = _tract(src, throat)
+        env = np.minimum(1.0, u / 0.04) * np.clip((1.0 - u) / 0.35, 0.0, 1.0) ** 0.8
+        rattle = 1.0 - 0.6 * (1.0 - _edge(u / 0.16)) * (0.5 + 0.5 * np.sin(TAU * 32.0 * times(n)))
+        voice = voice * env * rattle
+        put(out, voice / rms(voice), at, 1.0 if k == 0 else 0.75)
+        end = at + d
+        at = end + rng.uniform(0.25, 0.4)
+    return far(rng, out[:secs(end + 0.05)], 0.25, 0.8)
+
+
 def buzz(rng, i):
     """Mosquitoes about the ears: a thin whine near 600 Hz that wavers and swells as they come and go."""
     d = rng.uniform(1.6, 2.4)
@@ -1980,7 +2009,7 @@ SOUNDS = (
     ("wolf_growl", 3, wolf_growl, False), ("wolf_snarl", 2, wolf_snarl, False), ("lion_snarl", 3, lion_snarl, False),
     ("bear_grunt", 3, bear_grunt, False),
     ("quack", 3, quack, False), ("flutter", 2, flutter, False), ("song", 3, song, False), ("snore", 3, snore, False), ("bark", 3, bark, False), ("pant", 2, pant, False), ("sniff", 3, sniff, False),
-    ("croak", 4, croak, False), ("buzz", 3, buzz, False),
+    ("croak", 4, croak, False), ("buzz", 3, buzz, False), ("heron", 3, heron, False),
     ("wind", 1, wind, True), ("crickets", 1, crickets, True), ("lake", 1, lake, True), ("fire", 1, fire, True),
     ("underwater", 1, underwater, True), ("waterfall", 1, waterfall, True), ("brook", 1, brook, True),
 )
