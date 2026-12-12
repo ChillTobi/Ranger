@@ -1028,14 +1028,14 @@ SWAMP_FOG = dict(
 # ====================================================================== the swamp's herbs and its fen fire
 # Bog myrtle on the hummocks and sundew on the wet moss by the pools, to be picked (they grow again, see
 # REGROW). The fen fire (swamp.Wisp) draws back from whoever comes near and goes out when he is too
-# close; a ranger who comes ducked or swimming (and slower than `slow` m/s) frightens it less: it draws back from so
+# close; a ranger who comes ducked or swimming (and slower than `slow` m/s: any ducked pace) frightens it less: it draws back from so
 # many metres (`shy`, ducked `shy_ducked`), at up to `flee` m/s (`flee_ducked`), and goes out within `out`
 # (ducked `out_ducked`); from one who has drunk the fen fire draught it neither draws back nor goes out.
 # With an empty bottle in his pack he catches it from as near as `reach` metres (from his eyes). The fen
 # fire draught's light about him: its colour, how far it reaches (m), how bright, and how many seconds
 # it fades at the end.
 SWAMP_HERBS = dict(myrtle=12, sundew=10, myrtle_spacing=5.0, sundew_spacing=4.0)
-FEN_FIRE = dict(shy=9.0, shy_ducked=4.5, out=3.5, out_ducked=1.1, flee=1.6, flee_ducked=0.5, slow=1.4, reach=2.4,
+FEN_FIRE = dict(shy=9.0, shy_ducked=4.5, out=3.5, out_ducked=1.1, flee=1.6, flee_ducked=0.5, slow=2.1, reach=2.4,
                 light=(0.40, 1.0, 0.82), light_radius=7.5, brightness=0.9, fade=30.0)
 
 # ====================================================================== rain

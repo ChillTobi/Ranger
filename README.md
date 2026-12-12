@@ -763,7 +763,7 @@ number, and the two things in the belt pouch.
   company. Adders lie on the hummocks (they bite as those of the far meadow do). At night the fen
   fire burns: pale blue-green lights drift low over the bog, flicker, go out and kindle elsewhere, and
   draw back from whoever walks towards them, and go out when he comes within some 3.5 m. Come
-  ducked and slowly instead and they draw back less, and only go out within about a metre: with an
+  ducked instead (not running) and they draw back less, and only go out within about a metre: with an
   empty bottle in your pack you can then **catch one in the bottle** (*Catch the fen fire in a
   bottle*, from some 2.4 m). The *Fen fire in a bottle* glows pale blue-green wherever it lies, and
   never goes out; Selene wants it. Before sunrise and again after nightfall a low mist lies
