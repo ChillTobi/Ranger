@@ -58,6 +58,12 @@ ITEMS = {
                         poisons=(1.2, 20.0),
                         desc="A red cap with white flecks, under birches and pines. Pretty, and poisonous: "
                              "do not eat it. The herb woman pays for them all the same."),
+    # (comes up only in the flushes after rain, among the forest mushrooms it is taken for: see FLUSH)
+    "panther_cap": dict(name="Panther cap", plural="Panther caps", kind="food", stack=20, value=2,
+                        poisons=(1.5, 30.0),
+                        desc="A brown cap strewn with small white warts, a thin ring on its white stem and a round "
+                             "bulb with a rolled rim at its foot. It comes up with the forest mushrooms after rain "
+                             "and is easily taken for one: it is poisonous. The herb woman buys them."),
     "raw_meat": dict(name="Raw meat", plural="Raw meat", kind="food", stack=20, value=2, heal=5, time=8,
                      desc="Better roasted: use a camp fire."),
     "roast_meat": dict(name="Roast meat", plural="Roast meat", kind="food", stack=20, value=4, heal=38, time=24,
@@ -664,8 +670,8 @@ for _item in STICKS:
 
 # the herb bag: so many extra places, for these things only
 HERB_BAG = dict(places=6, holds=("herb", "yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "berries",
-                                 "rose_hip", "porcini", "chanterelle", "fly_amanita", "duckweed", "hemp", "moonshine", "cattail_root",
-                                 "bog_myrtle", "sundew"))
+                                 "rose_hip", "porcini", "chanterelle", "fly_amanita", "panther_cap", "duckweed", "hemp",
+                                 "moonshine", "cattail_root", "bog_myrtle", "sundew"))
 
 # Where a recipe says "a hide" or "a fur", any of these will do (the first is used up first, so that
 # deer hides are kept for what needs them; a bear's hide is too good for it and is never taken).
@@ -1067,6 +1073,31 @@ WEATHER = dict(
     sky_grey=0.65,                  # ... the sky so much greyer ...
     fog=1.7,                        # ... the air so many times hazier again ...
     clouds=0.34,                    # ... and the clouds so much thicker
+    soaked=0.5,                     # the ground is soaked through when it is this wet: mushrooms come up after (FLUSH)
+)
+
+# ====================================================================== mushrooms after rain
+# Some hours after a shower has soaked the ground (WEATHER: soaked), mushrooms come up in the wood: a flush (see
+# flush.py), in clusters a metre or two from the foot of the trees each kind keeps to, and now and then a fairy
+# ring of forest mushrooms; among those stand panther caps, which look like them and poison. They stand for a
+# day or two and wither if nobody picks them. Where they come up follows from the world's seed and the number
+# of the flush, so that each flush is somewhere else.
+FLUSH = dict(
+    chance=0.8,                     # how likely a soaking is to bring a flush
+    after=(6.0, 18.0),              # hours after the soaking that the first caps come up ...
+    spread=5.0,                     # ... and the others within so many hours after the first
+    life=(24.0, 40.0),              # hours one stands before it withers
+    rest=60.0,                      # hours after a flush came up before the next can come
+    caps=(24, 40),                  # how many caps come up in one
+    # the kinds of the clusters: (item, how likely, the trees it keeps to, caps in a cluster)
+    groups=(("mushroom", 0.30, ("oak", "pine", "birch"), (3, 6)), ("chanterelle", 0.22, ("pine", "birch", "oak"), (3, 5)),
+            ("porcini", 0.18, ("oak", "pine"), (2, 4)), ("panther_cap", 0.14, ("oak", "pine"), (2, 4)),
+            ("fly_amanita", 0.12, ("birch", "pine"), (2, 3))),
+    ring=0.3,                       # how likely a group of forest mushrooms is to stand in a ring (of 7 to 10)
+    lookalike=0.3,                  # the part of the forest mushrooms that are panther caps
+    spacing=12.0,                   # metres at the least between two groups
+    far=30.0,                       # caps come up and wither only this far from the ranger, out of his sight ...
+    overdue=8.0,                    # ... unless he stays by them so many hours past their time
 )
 
 # ====================================================================== fires

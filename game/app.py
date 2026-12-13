@@ -549,6 +549,8 @@ class Game(ShowBase):
         self.swamp_life = SwampLife(self)       # frogs, mosquitoes and the fen fire of the swamp
         from .weather import Weather
         self.weather = Weather(self)            # showers of rain, and how wet the ground is
+        from .flush import Flush
+        self.flush = Flush(self)                # mushrooms that come up in the wood after rain
         from .beyond import Birds
         self.birds = Birds(self)                # small birds on the meadows beyond the far meadow
         from .skybirds import SkyBirds
@@ -973,6 +975,7 @@ class Game(ShowBase):
         self.wildlife.reset()
         self.swamp_life.reset()
         self.weather.reset()
+        self.flush.reset()
         self.torches = []
         self.torch_light = None
         self.projectiles.clear()
@@ -1869,6 +1872,7 @@ class Game(ShowBase):
         eye = player.eye_pos()
         self._far_fires(dt, eye)
         self.pickups.update(dt, eye)
+        self.flush.update(dt, eye)
         if self.state == "play":
             self._interaction(inp, eye)
         self.effects.daylight = self.world.sky.daylight

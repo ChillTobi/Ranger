@@ -101,6 +101,7 @@ def save(game, slot):
         "wet": game.weather.to_save(),
         "player": p.to_save(),
         "pickups": game.pickups.to_save(),
+        "flush": game.flush.to_save(),
         "creatures": game.creatures.to_save(),
     }
     try:
@@ -221,4 +222,5 @@ def apply(game, data):
     game.weather.from_save(data.get("wet", 0.0))
     game.player.from_save(data["player"])
     game.pickups.from_save(data.get("pickups", {}))
+    game.flush.from_save(data.get("flush"))
     game.creatures.from_save(data.get("creatures", {}))

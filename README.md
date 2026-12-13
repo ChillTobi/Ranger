@@ -131,7 +131,7 @@ number, and the two things in the belt pouch.
   in the quiver on the string. Besides its arrows the quiver has a pouch for musket bullets: it
   always holds 20 bullets, however many arrows are in the quiver. More bullets go into the pack.
 - **The herb bag.** A herb bag (Mira sells one) adds 6 places for herbs, yarrow, dandelions,
-  thistles, wild garlic, hemp, duckweed, mushrooms (porcini, chanterelles and fly amanitas too),
+  thistles, wild garlic, hemp, duckweed, mushrooms (porcini, chanterelles, fly amanitas and panther caps too),
   berries, rose hips and blue moonshine; these go into the bag first. Resin and
   linen do not belong in it.
 - **Food** gives health back over time, each kind its own amount: an apple 10 over 8 seconds,
@@ -140,7 +140,7 @@ number, and the two things in the belt pouch.
   carrot 5 over 6, roasted acorns 8 over 8, honey 8 over 6, rose hips 2 over 3, porcini 16 over
   10, chanterelles 8 over 6 (and 12 stamina), duckweed 4 over 6 (and a little water), a dandelion
   3 over 4. A fly amanita poisons you instead (1.2 health a second for 20 seconds; anti-poison
-  cures it). The pale part of
+  cures it), and a panther cap worse (1.5 a second for 30 seconds). The pale part of
   the health bar is what is still to come. What you eat together is used up one after the other.
 - **Meals.** Four things are cooked in the pot (see *Cooking*). Hunter's stew gives 40
   health in 5 seconds and makes your blows and arrows 25 % harder for 2 minutes. Porridge gives 30
@@ -355,7 +355,8 @@ number, and the two things in the belt pouch.
   tower's walls). Under a roof (the farmhouse, the stable, Selene's hut, the tower's upper floor or a
   turn of its stair) no drops fall and the rain is heard on the roof, quieter. While you sleep or
   travel the weather goes on: you wake to the sky, the rain and the mist of the new hour. The ground gets wet and dries slowly after, over some hours: the swamp's mud is
-  then deeper and spreads over ground that was firm (see *The swamp*). The showers of a day follow
+  then deeper and spreads over ground that was firm (see *The swamp*), and once it has been soaked
+  through, mushrooms come up in the wood some hours after (see *Mushrooms after rain*). The showers of a day follow
   from the day alone, so a loaded game has the same weather; how wet the ground is is saved.
 - **The night is dark.** By day you see across the valley. At night the distance is lost in the
   dark: at about 30 m half of what is there can still be made out, with the moon high in the sky
@@ -589,6 +590,19 @@ number, and the two things in the belt pouch.
   the moss under pines, birches and oaks, and fly amanitas (red with white flecks) under birches
   and pines, each a metre or two from the foot of a tree. Do not eat the fly amanita: it poisons.
   Traders still pay 2 silver for one.
+- **Mushrooms after rain.** When a shower has soaked the ground through, more often than not a flush
+  of mushrooms comes up in the wood 6 to 18 hours later: 24 to 40 caps over a few hours, in clusters
+  a metre or two from the foot of the trees each kind keeps to (forest mushrooms, chanterelles, porcini
+  and fly amanitas), and now and then forest mushrooms in a fairy ring between the trees. Nothing tells
+  you it has come; you have to go and look (the first time you come close, the wood smells of them).
+  Each cap stands a day or a little more (24 to 40 hours) and withers if nobody picks it; they come up
+  and wither out of your sight, and a flush comes in a different part of the wood each time. Never on
+  the paths, in the swamp or by the camp, the tower or Selene's glade, and after one flush the next
+  waits at least two and a half days. Among the forest mushrooms, and in clusters of their own under
+  oaks and pines, stand **panther caps**, which grow nowhere else: brown caps like the forest
+  mushroom's, strewn with small white warts, a thin ring on the stem and a round bulb with a rolled
+  rim at its foot. They poison (1.5 health a second for 30 seconds; anti-poison cures it), but
+  traders and Selene buy them as they buy fly amanitas. The flush is saved with the game.
 - **Blue moonshine.** A rare blue flower like a star, that grows only high in the mountains: seven
   single flowers a few metres off the mountain trails (the climb to the lookout, the high trail to
   the pass and the trail along the glacier). When the moon is up it glows, seen from 45 m away, so
@@ -1034,6 +1048,7 @@ rate* for what each brings).
 | `tools/models/witch_hut.py` | builds Selene's hut with all that is in it and its herb garden (`models/witch_hut.glb`) in Blender: `python tools/models/witch_hut.py` (add `--preview DIR` for pictures) |
 | `tools/models/swamp.py` | builds the swamp's frog, reed mace (a clump, a single plant and its root), sedge tussock, dead tree and fallen trunk (`models/frog.glb`, `cattails.glb`, `cattail_plant.glb`, `cattail_root.glb`, `tussock.glb`, `snag.glb`, `swamp_log.glb`) in Blender: `python tools/models/swamp.py` (add `--preview DIR` for pictures) |
 | `tools/models/swamp_herbs.py` | builds the swamp's herbs that Selene asks for and what is made of them (`models/bog_myrtle_plant.glb`, `bog_myrtle.glb`, `sundew_plant.glb`, `sundew.glb`, `fen_fire.glb`, `bog_salve.glb`): a bush of bog myrtle on its hummock with grey-green leaves and orange catkins, and a sprig cut from it; three sundews on a cushion of bog moss, red leaves with sticky hairs and drops of dew, one in flower, and two pulled up; the green bottle with the fen fire caught in it, lit pale blue-green from within; Selene's clay pot of salve with a sprig laid on it: `python tools/models/swamp_herbs.py` (add `--preview DIR` for pictures) |
+| `tools/models/mushroom_flush.py` | builds the panther cap that comes up only in the flushes after rain (`models/panther_cap.glb`) in Blender: an open one with its flat brown cap strewn with white warts, white gills, a thin ring on the stem and a bulb with a rolled rim, and a younger one beside it still a warty dome: `python tools/models/mushroom_flush.py` (add `--preview DIR` for pictures) |
 | `tools/models/heron.py` | builds the grey heron of the swamp in parts (`models/heron_body.glb`, `heron_neck.glb`, `heron_leg.glb`, `heron_flying.glb`, `heron_wing.glb`): a grey back, folded wings with dark flight feathers and a black patch at the bend, the white neck with its black streaks, the black stripe and crest, the yellow dagger bill, long yellowish legs; in the air the neck drawn in and the legs trailing; the game bends the neck and swings the legs about their joints and beats the wings: `python tools/models/heron.py` (add `--preview DIR` for pictures) |
 | `tools/models/stone.py` | builds the throwing stone (`models/stone.glb`) in Blender: `python tools/models/stone.py` (add `--preview DIR` for a picture) |
 | `tools/models/sling.py` | builds the sling (`models/sling.glb`): two cords of hemp, each braided of three strands, a finger loop and a knot, and a cupped leather pouch, in Blender: `python tools/models/sling.py` (add `--preview DIR` for pictures) |
@@ -1049,6 +1064,7 @@ The modules in `game/`:
 | `gfx.py`, `shaders.py`, `shadows.py`, `reflect.py` | rendering: cameras, GLSL shaders, shadow map, the lake's mirror image |
 | `sky.py` | time of day, sun and moon, sky and clouds, the dark of the night |
 | `weather.py` | the showers of rain, the drops round the eye, how wet the ground is and how deep the swamp's mud then is |
+| `flush.py` | the mushrooms that come up in the wood after rain: where, when, and their withering |
 | `meshgen.py`, `texgen.py`, `mathutil.py` | procedural meshes, textures and noise |
 | `soundgen.py`, `sound.py` | making the sounds, and playing them |
 | `voices.py` | the spoken lines: who says what, and how each voice sounds |

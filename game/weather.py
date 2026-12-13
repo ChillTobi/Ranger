@@ -118,6 +118,7 @@ class Weather:
         self.rain = 0.0                 # how hard it rains now (0 .. 1)
         self.heard = 0.0                # ... and how much of it reaches the ears (none under water or rock, less under a roof)
         self.wet = 0.0                  # how wet the ground is (0 .. 1)
+        self.soaked = None              # the hour (since the game began) it was last soaked through (for Flush)
         self.last = None                # the hour (since the game began) the ground was last reckoned at
         self.t = 0.0
         self._days = {}
@@ -159,6 +160,7 @@ class Weather:
     def reset(self):
         self.wet = 0.0
         self.last = None
+        self.soaked = None
 
     def to_save(self):
         return round(self.wet, 3)
@@ -169,10 +171,12 @@ class Weather:
         except (TypeError, ValueError):
             self.wet = 0.0
         self.last = None
+        self.soaked = None
 
     # ------------------------------------------------------------------ every frame
     def _soak(self, now):
-        """The ground gets wet while it rains and dries after; a sleep is reckoned in steps."""
+        """The ground gets wet while it rains and dries after; a sleep is reckoned in steps. When it gets
+        soaked through, the hour is kept (soaked): mushrooms come up some hours after (flush.py)."""
         if self.last is None or now < self.last or now - self.last > 72.0:
             self.last = now
             return
@@ -183,7 +187,10 @@ class Weather:
         for i in range(steps):
             r = self.rain_at(self.last + (i + 0.5) * step) if steps > 1 else self.rain
             if r > 0.02:
+                before = self.wet
                 self.wet = min(1.0, self.wet + w["soak"] * r * step)
+                if before < w["soaked"] <= self.wet:
+                    self.soaked = self.last + (i + 1) * step
             else:
                 self.wet = max(0.0, self.wet - w["dry"] * step)
         self.last = now
