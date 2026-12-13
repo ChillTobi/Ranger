@@ -1266,9 +1266,25 @@ class Player:
         """How far his stamina fills: chilled in wet clothes at night, not all the way."""
         return cfg.MAX_STAMINA * (1.0 - WET["chill_cap"] * self.chill)
 
-    def dry_hours(self, hours, warm):
-        """Hours pass while he sleeps or travels: his clothes dry (by a fire at once), without a word."""
-        self.clothes = 0.0 if warm else max(0.0, self.clothes - WET["sleep_dry"] * hours)
+    def dry_hours(self, hours, warm, roofed=False):
+        """Hours have passed while he slept or travelled: his clothes dry (by a fire at once), without a word,
+        but out of doors they get wet again in the showers that fell meanwhile. The hours are reckoned in
+        steps, as the ground is (Weather._soak), so that he wakes wet from a shower that is still falling and
+        dry again from one that passed early on."""
+        w = WET
+        c = self.clothes
+        end = self.game.world.sky.total_hours()
+        steps = max(1, int(math.ceil(hours / 0.1)))
+        step = hours / steps
+        for i in range(steps):
+            rain = 0.0 if roofed else self.game.weather.rain_at(end - hours + (i + 0.5) * step)
+            if rain > 0.02:
+                c = min(1.0, c + w["sleep_rain"] * rain * step)
+            elif warm:
+                c = 0.0
+            else:
+                c = max(0.0, c - w["sleep_dry"] * step)
+        self.clothes = c
         self.chill = 0.0
         self._clothes_told(False)
 

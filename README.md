@@ -368,7 +368,7 @@ number, and the two things in the belt pouch.
   away). Clothes dry by themselves, slowly at night and faster under the sun; faster indoors, and
   fastest next to a burning fire. Sleeping by a fire dries them; a sleep in wet clothes without one
   is cold and wet and gives back less than a cold sleep in dry clothes (they dry part of the way
-  meanwhile, and on the road too). How wet they are is saved. The numbers are in `WET` in
+  meanwhile, and on the road too, unless a shower falls on them out of doors). How wet they are is saved. The numbers are in `WET` in
   `stats.py`.
 - **The night is dark.** By day you see across the valley. At night the distance is lost in the
   dark: at about 30 m half of what is there can still be made out, with the moon high in the sky

@@ -1555,7 +1555,7 @@ class Game(ShowBase):
             p.yaw = math.degrees(math.atan2(-(w.x - ax), w.y - ay)) % 360.0     # (looking at the stone)
             p.cam_z = p.z + p.eye
             self.world.sky.pass_hours(t["hours"])
-            p.dry_hours(t["hours"], False)
+            p.dry_hours(t["hours"], False)                  # (on the road out of doors: a shower wets him)
             burnt = self._time_passes(t["hours"], False)
             p.buffs["weary"] = [t["weary_factor"], t["weary"]]
             self.hud.set_fade(0.0)
@@ -1619,6 +1619,9 @@ class Game(ShowBase):
         self.sleep_hours = hours
         self.sleep_warm = self.near_fire(p.x, p.y, p.z)
         self.sleep_wet = not self.sleep_warm and p.clothes >= WET["wet"]
+        bed = self.bed.pos                      # (under a roof, under the rock or in the tent no rain reaches him)
+        self.sleep_roofed = (self.weather.covered or self.weather.roofed or
+                             (not blanket and math.hypot(p.x - bed[0], p.y - bed[1]) < self.bed.reach + 1.0))
         self.sleep_blanket = blanket
         if self.sleep_warm:
             full = SLEEP["fire"]
@@ -1641,7 +1644,7 @@ class Game(ShowBase):
             p = self.player
             hours = self.sleep_hours
             self.world.sky.pass_hours(hours)            # (it is the hour he chose, and the day goes on)
-            p.dry_hours(hours, self.sleep_warm)         # (and his clothes have dried meanwhile, or partly)
+            p.dry_hours(hours, self.sleep_warm, self.sleep_roofed)     # (his clothes have dried meanwhile, or partly)
             p.health = min(cfg.MAX_HEALTH, p.health + self.sleep_heal)
             p.stamina = cfg.MAX_STAMINA
             p.exhausted = False

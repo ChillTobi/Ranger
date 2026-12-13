@@ -1101,6 +1101,7 @@ WET = dict(
     chill_cap=0.45,                 # ... and wet through his stamina fills only to so much less than full ...
     warm_full=80.0,                 # ... unless he wears so much warmth (ITEMS wear: warm): the cloak takes a third of it
     sleep_dry=0.18,                 # sleeping or on the road, they dry by so much an hour (by a fire at once)
+    sleep_rain=3.0,                 # ... and out of doors an hour of the hardest rain wets them by so much meanwhile
     sleep=0.7,                      # a sleep in wet clothes without a fire gives so much of a cold one (and no warmth of clothes)
 )
 
