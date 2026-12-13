@@ -17,7 +17,7 @@ from . import voices
 from .gfx import Gfx
 from .items import item_name
 from .mathutil import clamp, damp, heading_vec
-from .stats import CAMP_CHEST, FIRE, FIRE_ARROW, NIGHT, RECIPES, SLEEP, TRADERS, WATER
+from .stats import CAMP_CHEST, FIRE, FIRE_ARROW, NIGHT, RECIPES, SLEEP, TRADERS, WATER, WET
 from .sky import START_HOUR, clock_text, time_name
 from .ui import GOLD, PARCH_DIM, Theme
 
@@ -294,9 +294,14 @@ class Rest:
     def dialogue(self, game):
         p = game.player
         warm = game.near_fire(p.x, p.y, p.z)
+        if warm:
+            how = "A fire burns beside you."
+        elif p.clothes >= WET["wet"]:
+            how = "No fire burns near and your clothes are wet: you will sleep cold and wet, and it will give you even less."
+        else:
+            how = "No fire burns near: you will sleep cold, and it will give you less."
         text = "It is %s (%s). %s Until when do you want to sleep?" % (
-            clock_text(game.world.sky.hour), time_name(game.world.sky.hour).lower(),
-            "A fire burns beside you." if warm else "No fire burns near: you will sleep cold, and it will give you less.")
+            clock_text(game.world.sky.hour), time_name(game.world.sky.hour).lower(), how)
         opts = []
         for name, hour in SLEEP["until"]:
             n = self.hours_until(hour)
@@ -1550,6 +1555,7 @@ class Game(ShowBase):
             p.yaw = math.degrees(math.atan2(-(w.x - ax), w.y - ay)) % 360.0     # (looking at the stone)
             p.cam_z = p.z + p.eye
             self.world.sky.pass_hours(t["hours"])
+            p.dry_hours(t["hours"], False)
             burnt = self._time_passes(t["hours"], False)
             p.buffs["weary"] = [t["weary_factor"], t["weary"]]
             self.hud.set_fade(0.0)
@@ -1612,8 +1618,14 @@ class Game(ShowBase):
         self.sleep_until = until
         self.sleep_hours = hours
         self.sleep_warm = self.near_fire(p.x, p.y, p.z)
+        self.sleep_wet = not self.sleep_warm and p.clothes >= WET["wet"]
         self.sleep_blanket = blanket
-        full = SLEEP["fire"] if self.sleep_warm else min(SLEEP["fire"], SLEEP["no_fire"] + p.inventory.amount("warm"))
+        if self.sleep_warm:
+            full = SLEEP["fire"]
+        elif self.sleep_wet:                    # (wet wool keeps nobody warm)
+            full = SLEEP["no_fire"] * WET["sleep"]
+        else:
+            full = min(SLEEP["fire"], SLEEP["no_fire"] + p.inventory.amount("warm"))
         self.sleep_heal = full * min(1.0, hours / SLEEP["hours"])
         self.state = "sleep"
         self.sleep_t = 0.0
@@ -1629,6 +1641,7 @@ class Game(ShowBase):
             p = self.player
             hours = self.sleep_hours
             self.world.sky.pass_hours(hours)            # (it is the hour he chose, and the day goes on)
+            p.dry_hours(hours, self.sleep_warm)         # (and his clothes have dried meanwhile, or partly)
             p.health = min(cfg.MAX_HEALTH, p.health + self.sleep_heal)
             p.stamina = cfg.MAX_STAMINA
             p.exhausted = False
@@ -1641,6 +1654,9 @@ class Game(ShowBase):
                     0.0: "in the middle of the night"}.get(self.sleep_until, "")
             if self.sleep_warm:
                 self.message("You wake %s, warm and rested." % when)
+            elif self.sleep_wet:
+                self.message("You slept cold and wet. You wake %s, stiff and shivering: in dry clothes, or by a "
+                             "fire, you would have slept better." % when)
             else:
                 self.message("You wake %s, stiff with cold. By a fire you would have slept better." % when)
             if burnt:

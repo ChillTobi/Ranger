@@ -10,7 +10,7 @@ from .humanoid import HEAD as HEAD_JOINT, Humanoid
 from .inventory import Inventory
 from .items import BOW_DRAW_BODY, BowModel, HELD_AS, ITEMS, WEAPON_NAMES, WEAPON_ORDER, item_node, make_item
 from .stats import (GRIND, LAUNCHER, MONOCULAR, MUSKET, ROCKET, SHIELDS, SHIELD_HANDS, BLUNT, BOMB, CROSSBOW, SLING, SPEAR, SPEARS, STICK, STICKS, STONE, stick_id, stick_left, BLEED, BLOOD, BOW, BOW_UPGRADES, AXE_UPGRADES, BREATH, CRIT, EDGE, FEN_FIRE, FIRE_ARROW, FISHING, FLARE, FOES, PIPE, POISON, SNEAK_HIT, STAMINA,
-                    START_PACK, START_WORN, STRIKER, WATER, WEAPONS)
+                    START_PACK, START_WORN, STRIKER, WATER, WEAPONS, WET)
 from .mathutil import angle_diff, approach, clamp, damp, heading_to, heading_vec, lerp, smoothstep
 from .viewmodel import PUFF_GLOW, ViewModel
 
@@ -156,6 +156,10 @@ class Player:
         self.bottle = WATER["bottle_drinks"]        # drinks left in the water bottle
         self.thirst_told = 0
         self.wet = 0.0                  # seconds until flint and steel are dry again
+        self.clothes = 0.0              # how wet his clothes are: 0 dry .. 1 wet through (WET)
+        self.chill = 0.0                # how cold he is in them at night: 0 .. 1
+        self.clothes_told = 0           # what he was last told of them: 0 dry, 1 wet, 2 soaked
+        self.chill_told = False         # ... and that he is chilled in them
         self.bleeding = []              # open wounds: [health lost per second, seconds left]
         self.poison = None              # poison in the blood: [health lost per second, seconds left]
         self.buffs = {}                 # what a good meal gives: "attack" / "stamina" -> [factor, seconds left]
@@ -451,6 +455,12 @@ class Player:
             out.append(("Poisoned", True))
         if self.exhausted:
             out.append(("Exhausted", True))
+        if self.clothes >= WET["soaked"]:
+            out.append(("Soaked", True))
+        elif self.clothes >= WET["wet"]:
+            out.append(("Wet", True))
+        if self.chill > 0.05:
+            out.append(("Chilled", True))
         if "dazed" in self.buffs:
             out.append(("Dazed", True))
         for what, label in (("attack", "Strong"), ("stamina", "Hearty"), ("tough", "Hardy"), ("clot", "Staunch"),
@@ -1057,12 +1067,16 @@ class Player:
     def _vitals(self, dt):
         if self.sprinting and self.speed > 4.5:
             self.use_stamina(11.0 * dt * self.inventory.factor("sprint"))
+        self._clothes(dt)
+        top = self.stamina_top()
         self.stamina_delay = max(0.0, self.stamina_delay - dt)
         self.smoke_t = max(0.0, self.smoke_t - dt)
         self._pipe_smoke(dt)
         if self.exhausted and self.stamina >= STAMINA["recover"]:
             self.exhausted = False
-        if self.stamina_delay <= 0.0 and self.stamina < cfg.MAX_STAMINA:
+        if self.stamina > top:                          # (chilled: it ebbs away to what is left him)
+            self.stamina = max(top, self.stamina - 4.0 * dt)
+        elif self.stamina_delay <= 0.0 and self.stamina < top:
             # only standing (fast) or at a walk (slowly), and with the hands at rest
             busy = self.wstate not in ("idle",) or self.draw > 0.05
             if self.swimming:
@@ -1085,7 +1099,8 @@ class Player:
                 rate *= WATER["parched_stamina"]
             elif self.water < WATER["thirsty_below"]:
                 rate *= WATER["thirsty_stamina"]
-            self.stamina = min(cfg.MAX_STAMINA, self.stamina + rate * dt)
+            rate *= 1.0 - WET["stamina"] * self.clothes
+            self.stamina = min(top, self.stamina + rate * dt)
         # ---- open wounds, poison, and how long the strength of a meal lasts
         game = self.game
         if self.bleeding:
@@ -1175,6 +1190,87 @@ class Player:
             self.health = min(cfg.MAX_HEALTH, self.health + amount)
             if e[0] <= 1e-6:
                 self.healing.remove(e)
+
+    # ------------------------------------------------------------------ wet clothes
+    def _clothes(self, dt):
+        """His clothes get wet in the rain, in the water and in the swamp's mud, and dry out of it: slowly by
+        night, faster in the sun, indoors and by a fire. Very wet at night, away from a fire and a roof, he is
+        chilled (stamina_top). See WET."""
+        game = self.game
+        w = WET
+        weather = game.weather
+        sky = game.world.sky
+        deep = game.world.terrain.water_level(self.x, self.y) - self.z
+        soak, most = 0.0, 0.0
+        if self.swimming:
+            soak, most = w["swim"], 1.0
+        elif deep > w["knee"]:
+            soak, most = w["wade"], w["wade_most"]
+        rain = 0.0 if (weather.covered or weather.roofed) else weather.rain
+        if rain > 0.02:
+            soak, most = soak + w["rain"] * rain, 1.0
+        if not soak and self.mud > 0.05 and self.on_ground and self.speed > 0.5:
+            soak, most = w["mud"] * self.mud, w["mud_most"]
+        warm = None                                         # (by a fire: asked only when it matters)
+        if soak > 0.0:
+            if self.clothes < most:
+                self.clothes = min(most, self.clothes + soak * dt)
+        elif self.clothes > 0.0:
+            warm = game.near_fire(self.x, self.y, self.z)
+            if warm:
+                rate = w["dry_fire"]
+            elif weather.roofed:
+                rate = w["dry_roof"]
+            else:
+                sun = 0.0 if weather.covered else clamp(sky.daylight, 0.0, 1.0) * (1.0 - weather.rain)
+                rate = w["dry_night"] + (w["dry_day"] - w["dry_night"]) * sun
+            self.clothes = max(0.0, self.clothes - rate * dt)
+        # at night, very wet and out of doors without a fire: chilled
+        night = clamp((0.5 - sky.daylight) / 0.3, 0.0, 1.0)
+        chill = 0.0
+        if night > 0.0 and self.clothes > w["chill_from"] and not weather.roofed:
+            if warm is None:
+                warm = game.near_fire(self.x, self.y, self.z)
+            if not warm:
+                chill = night * (self.clothes - w["chill_from"]) / (1.0 - w["chill_from"])
+                chill *= 1.0 - min(1.0, self.inventory.amount("warm") / w["warm_full"])
+        if chill > 0.05 and not self.chill_told:
+            self.chill_told = True
+            game.message("You are chilled to the bone in your wet clothes. A fire would warm you.")
+        elif chill <= 0.0:
+            self.chill_told = False
+        self.chill = chill
+        self._clothes_told()
+
+    def _clothes_told(self, say=True):
+        """Tell him when his clothes are soaked through, and when they are dry again (not more than once)."""
+        w = WET
+        c = self.clothes
+        told = self.clothes_told
+        if c >= w["soaked"]:
+            if told < 2 and say:
+                self.game.message("Your clothes are soaked.")
+            told = 2
+        elif c <= 0.0:
+            if told > 0 and say:
+                self.game.message("Your clothes are dry again.")
+            told = 0
+        elif c >= w["wet"]:
+            if told < 2 or c < w["soaked"] - 0.1:        # (soaked stays told until they are a good deal drier)
+                told = 1
+        elif told == 2:
+            told = 1
+        self.clothes_told = told
+
+    def stamina_top(self):
+        """How far his stamina fills: chilled in wet clothes at night, not all the way."""
+        return cfg.MAX_STAMINA * (1.0 - WET["chill_cap"] * self.chill)
+
+    def dry_hours(self, hours, warm):
+        """Hours pass while he sleeps or travels: his clothes dry (by a fire at once), without a word."""
+        self.clothes = 0.0 if warm else max(0.0, self.clothes - WET["sleep_dry"] * hours)
+        self.chill = 0.0
+        self._clothes_told(False)
 
     # ------------------------------------------------------------------ weapons: using
     def _weapons(self, dt, inp):
@@ -2701,7 +2797,7 @@ class Player:
                 "bleeding": [[round(w[0], 2), round(w[1], 1)] for w in self.bleeding],
                 "poison": [round(self.poison[0], 2), round(self.poison[1], 1)] if self.poison else None,
                 "buffs": {k: [v[0], round(v[1], 1)] for k, v in self.buffs.items()},
-                "breath": round(self.breath, 3),
+                "breath": round(self.breath, 3), "clothes": round(self.clothes, 3),
                 "edge": {k: round(v, 3) for k, v in self.edge.items()}, "arrow_kind": self.arrow_kind,
                 "bow_ups": sorted(self.bow_ups), "axe_ups": sorted(self.axe_ups), "inventory": self.inventory.to_save(),
                 "sex": self.sex, "musket_loaded": self.musket_loaded, "skip_best": self.skip_best}
@@ -2733,6 +2829,8 @@ class Player:
         self.axe_ups = set(k for k in d.get("axe_ups", []) if k in AXE_UPGRADES)
         self.axe_changed()
         self.breath = clamp(float(d.get("breath", 1.0)), 0.0, 1.0)
+        self.clothes = clamp(float(d.get("clothes", 0.0) or 0.0), 0.0, 1.0)      # (older saves: dry)
+        self._clothes_told(False)
         self.musket_loaded = bool(d.get("musket_loaded", False))
         self.skip_best = max(0, int(d.get("skip_best", 0)))
         w = d.get("weapon", "fist")

@@ -358,6 +358,18 @@ number, and the two things in the belt pouch.
   then deeper and spreads over ground that was firm (see *The swamp*), and once it has been soaked
   through, mushrooms come up in the wood some hours after (see *Mushrooms after rain*). The showers of a day follow
   from the day alone, so a loaded game has the same weather; how wet the ground is is saved.
+- **Wet clothes.** Out in the rain your clothes get wet, over a minute or so of hard rain (not
+  under a roof, nor under the rock); wading deeper than the knee wets them quickly (though only
+  so far: the coat stays dry), swimming soaks them at once, and the swamp's mud wets your legs a
+  little. The words *Wet* and *Soaked* stand among the ailments at the top of the screen, and you
+  are told when they are soaked and when they are dry again. Wet, your stamina comes back
+  slower. Very wet at night, away from a fire and out of doors, you are *Chilled*: your stamina
+  ebbs and fills only part of the way (warm clothes, the cloaks and hats, take some of the cold
+  away). Clothes dry by themselves, slowly at night and faster under the sun; faster indoors, and
+  fastest next to a burning fire. Sleeping by a fire dries them; a sleep in wet clothes without one
+  is cold and wet and gives back less than a cold sleep in dry clothes (they dry part of the way
+  meanwhile, and on the road too). How wet they are is saved. The numbers are in `WET` in
+  `stats.py`.
 - **The night is dark.** By day you see across the valley. At night the distance is lost in the
   dark: at about 30 m half of what is there can still be made out, with the moon high in the sky
   at about 45 m. Lights carry: a burning fire shows as a spot of light from far off, the

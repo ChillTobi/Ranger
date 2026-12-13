@@ -1076,6 +1076,34 @@ WEATHER = dict(
     soaked=0.5,                     # the ground is soaked through when it is this wet: mushrooms come up after (FLUSH)
 )
 
+# ====================================================================== wet clothes
+# The ranger's clothes get wet (Player.clothes, 0 dry .. 1 wet through): in the rain out of doors (not under a
+# roof, nor under the rock), quickly in water above the knee and at once when he swims, and a little in the
+# swamp's mud. Wading wets them only so far (`wade_most`: the coat stays dry), the mud only the legs (`mud_most`).
+# Out of the wet they dry by themselves, slowly by night and faster under the sun, faster again indoors and
+# fastest by a fire. Wet, his stamina comes back slower; very wet at night (away from a fire and from a roof)
+# he is chilled and his stamina will not fill up, less so in warm clothes. Rates are parts of 1 a second (of
+# the clock on the wall, not of the game's day); the sleep's are parts of 1 an hour of the game's day.
+WET = dict(
+    rain=0.012,                     # in the hardest rain (so much less in lighter rain)
+    wade=0.08, wade_most=0.6,       # in water deeper than `knee` metres ...
+    knee=0.45,
+    swim=0.5,                       # ... and swimming (up to 1)
+    mud=0.006, mud_most=0.3,        # walking in the swamp's mud, as deep as it is (Player.mud)
+    dry_night=1.0 / 1200.0,         # drying by itself at night ...
+    dry_day=1.0 / 400.0,            # ... under the sun by day (in rain or cloud less) ...
+    dry_roof=1.0 / 300.0,           # ... indoors ...
+    dry_fire=1.0 / 40.0,            # ... and next to a burning fire (FIRE: sleep_reach)
+    wet=0.15,                       # from here on the clothes are "Wet" ...
+    soaked=0.65,                    # ... and from here on "Soaked"
+    stamina=0.4,                    # wet through, stamina comes back at so much less of the usual pace
+    chill_from=0.5,                 # at night, wetter than this he is chilled ...
+    chill_cap=0.45,                 # ... and wet through his stamina fills only to so much less than full ...
+    warm_full=80.0,                 # ... unless he wears so much warmth (ITEMS wear: warm): the cloak takes a third of it
+    sleep_dry=0.18,                 # sleeping or on the road, they dry by so much an hour (by a fire at once)
+    sleep=0.7,                      # a sleep in wet clothes without a fire gives so much of a cold one (and no warmth of clothes)
+)
+
 # ====================================================================== mushrooms after rain
 # Some hours after a shower has soaked the ground (WEATHER: soaked), mushrooms come up in the wood: a flush (see
 # flush.py), in clusters a metre or two from the foot of the trees each kind keeps to, and now and then a fairy
