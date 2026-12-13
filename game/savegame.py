@@ -98,6 +98,7 @@ def save(game, slot):
         "clouds": list(game.world.sky.cloud_offset),
         "hour": game.world.sky.hour,
         "day": game.world.sky.day,
+        "wet": game.weather.to_save(),
         "player": p.to_save(),
         "pickups": game.pickups.to_save(),
         "creatures": game.creatures.to_save(),
@@ -217,6 +218,7 @@ def apply(game, data):
         game.world.sky.cloud_offset = [float(clouds[0]), float(clouds[1])]
     game.world.sky.set_hour(float(data.get("hour", 16.5)))
     game.world.sky.day = int(data.get("day", 0))
+    game.weather.from_save(data.get("wet", 0.0))
     game.player.from_save(data["player"])
     game.pickups.from_save(data.get("pickups", {}))
     game.creatures.from_save(data.get("creatures", {}))

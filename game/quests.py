@@ -3,7 +3,8 @@ done. The titles stand on the left; a click on one shows on the right what the b
 from direct.gui.DirectGui import DirectFrame
 from panda3d.core import TransparencyAttrib
 
-from .stats import FIRE, SNAKE_QUEST
+from .items import item_name
+from .stats import FIRE, SELENE_HERBS, SNAKE_QUEST
 from .ui import GOLD, GREY, PARCH, PARCH_DIM
 
 # Each quest: an id, a title, and three functions of the game:
@@ -119,6 +120,20 @@ def _ice_text(g):
             "There was no captain in the tower when you came to the valley." + pack)
 
 
+def _herbs_text(g):
+    if g.flags.get("selene_herbs"):
+        return ("You brought Selene the swamp's herbs. From them she brews a bog myrtle salve, which keeps the "
+                "mosquitoes off you for a quarter of an hour, and a fen fire draught, whose pale light hangs about "
+                "you for ten minutes and lets you come near the fen fire. She sells them, and brews them for you "
+                "from what you bring her.")
+    inv = g.player.inventory
+    have = ", ".join("%s %d of %d" % (item_name(i, n), min(inv.count(i), n), n) for i, n in SELENE_HERBS["want"])
+    return ("Selene wants herbs from the swamp south of her glade: three sprigs of bog myrtle, which grows on the "
+            "hummocks, two sundews from the wet moss by the pools, and a bottle of fen fire. The pale lights "
+            "drift over the pools at night and go out when somebody comes near: take an empty bottle, and go "
+            "ducked and slowly (%s). You have: %s." % (g.key_label("duck"), have))
+
+
 def _f(*names):
     return lambda g: any(g.flags.get(n) for n in names)
 
@@ -153,6 +168,8 @@ QUESTS = (
                         "eastward to the cliff, where a cairn marks the climb. See who keeps that fire."),
     dict(id="stranger", title="The third eagle",
          known=_f("stranger_met", "eagle_bound", "eagle_freed"), done=_f("stranger_gone"), text=_eagle_text),
+    dict(id="fen", title="Herbs for the witch",
+         known=_f("selene_herbs_asked"), done=_f("selene_herbs"), text=_herbs_text),
     dict(id="mine", title="The old mine",
          known=_f("seen_mine", "mine_told"), done=_f("mine_found"),
          text=lambda g: "Behind the watchtower an old cart track leads to a tunnel in the cliff: a silver mine, "

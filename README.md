@@ -48,7 +48,7 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Duck (hold); swimming: dive (hold) | `Ctrl` |
 | Sprint (hold) | `Shift` |
 | Slash; with the throwing spear: thrust (and while aiming it: lower it again) | left mouse button |
-| Stab (knife, fists, flare); with the axe: hold to draw it back, release to strike; with the rabbit stick, the throwing spear, a stone or a bomb: hold to aim (a bomb's fuse is lit), release to throw | right mouse button |
+| Stab (knife, fists, flare); with the axe: hold to draw it back, release to strike; with the rabbit stick, the throwing spear, a stone or a bomb: hold to aim (a bomb's fuse is lit), release to throw; with the sling: hold to whirl it, release to loose the stone | right mouse button |
 | Parry and block with a melee weapon or the fists (hold) | middle mouse button |
 | Bow: draw and shoot | hold the right mouse button (the *Stab* key), release to shoot |
 | Bow: fast, weak, less accurate shot | left mouse button (the *Slash* key) |
@@ -68,7 +68,7 @@ The keys in the first table are the ones the game starts with. They can be chang
 | Quest book | `Q` |
 | Cook (next to a burning fire); craft (anywhere else) | `C` |
 | Use what is in the belt pouch (two places) | `9`, `0` |
-| Choose a weapon | `1` fists, `2` knife, `3` axe, `P` pick, `4` bow, `5` flare, `6` flint and steel, `7` fishing rod, `8` pipe, `G` rabbit stick, `H` throwing spear, `T` stone, `B` bomb |
+| Choose a weapon | `1` fists, `2` knife, `3` axe, `P` pick, `4` bow, `5` flare, `6` flint and steel, `7` fishing rod, `8` pipe, `G` rabbit stick, `H` throwing spear, `T` stone, `Y` sling, `B` bomb |
 | Fishing rod: cast the line; pull when the float goes under | left mouse button |
 | Fishing rod: reel the line in | right mouse button |
 | Pipe: draw at it | left mouse button |
@@ -199,6 +199,15 @@ number, and the two things in the belt pouch.
   break when it strikes: a thrown one one time in four, a blow that lands one time in eight, and on
   rock nearly every other time; then it is gone. One that does not break falls where it struck and
   can be picked up again (in deep water it sinks).
+- **The sling** (key `Y`) is two braided cords of hemp with a leather pouch between them (see
+  *Crafting*: 4 hemp and a hide). It throws the stones in your pack, much farther and harder than the
+  hand: hold the right button and it is whirled round over your head, whirring each time it comes
+  round, the aim steadier in 0.8 seconds; let go and the stone flies at 28 to 40 m/s (the longer it
+  was whirled, the faster), so flat that the crosshair holds out to some 30 m. A rabbit, a squirrel
+  or a duck it kills; other beasts it hurts for 14 to 26, a person for 22, and it holds him up a
+  moment. Its stones break as thrown ones do, and those that do not can be picked up again. Without a
+  stone it is not whirled; the row at the bottom shows how many stones you carry. The left button
+  only lashes out with the cords (3).
 - **The bomb** (key `B`) is a clay pot of black powder with a fuse (see *Crafting*). Hold the right
   button: the fuse is lit and sputters in your raised hand while you aim (it does not count down
   yet); let go and it is thrown as the rabbit stick is, 15 m at the most. It bursts three seconds
@@ -331,6 +340,15 @@ number, and the two things in the belt pouch.
   sets at 20:00 and rises at 6:00, and the moon lights the night. A whole day lasts 24 minutes
   unless you change that in the settings, and the night passes twice as fast as the day. In the
   dark the bandits see only about half as far.
+- **Rain.** Now and then a shower passes over the valley, about one a day, lasting twenty minutes
+  to an hour of the clock; it comes on and passes over a few minutes and falls in gusts. While it
+  rains the sky turns grey, the light dulls, the distance draws in, drops stream down round you
+  and the rain is heard on the leaves (not under water, nor in the tunnels; muffled within the
+  tower's walls). Under a roof (the farmhouse, the stable, Selene's hut, the tower's upper floor or a
+  turn of its stair) no drops fall and the rain is heard on the roof, quieter. While you sleep or
+  travel the weather goes on: you wake to the sky, the rain and the mist of the new hour. The ground gets wet and dries slowly after, over some hours: the swamp's mud is
+  then deeper and spreads over ground that was firm (see *The swamp*). The showers of a day follow
+  from the day alone, so a loaded game has the same weather; how wet the ground is is saved.
 - **The night is dark.** By day you see across the valley. At night the distance is lost in the
   dark: at about 30 m half of what is there can still be made out, with the moon high in the sky
   at about 45 m. Lights carry: a burning fire shows as a spot of light from far off, the
@@ -515,6 +533,7 @@ number, and the two things in the belt pouch.
   | Bodkin arrow | 1 iron tip (forged from a cast iron bar, or bought from Garrick), 1 firewood, 1 feather, 1 pine resin | 1 bodkin arrow: a narrow steel point that goes through armour (15 % harder, and armour takes only 30 % of what it takes from a plain arrow); a shot to a helmeted head pierces the helmet 3 times in 10, a headshot that kills. As sturdy as a plain arrow; blue and white rings under the feathers |
   | Rabbit stick | 1 firewood, and a burning fire close by to harden it | 1 rabbit stick (four throws) |
   | Rabbit stick bound with hide | 1 rabbit stick (a worn one is whole again), 1 hide | 1 bound rabbit stick (ten throws) |
+  | Sling | 4 hemp, 1 hide (deer or goat) | 1 sling |
   | Fox fur hat | 1 fox pelt, 1 rope | 1 fur hat |
   | Bomb | 1 charcoal, 1 sulfur, 2 potassium salt, 1 linen, 1 pine resin | 1 bomb |
   | Healing bandage (Mira) | 1 linen, 1 acorn, 2 yarrow, and a burning fire close by | stops bleeding, 40 health over 12 s |
@@ -718,16 +737,40 @@ number, and the two things in the belt pouch.
   brews potions and sells them (healing draughts, anti-poison, wild rose tea, oak brew, a starlight
   ward and a moonlight draught); what you buy she brews again, one potion every 3 hours. Once you
   have met her, the glade is written on the map. Her words are spoken (see *Voices*).
+  Ask her whether she needs anything and she sends you into the swamp for herbs (quest *Herbs for the
+  witch*): three sprigs of bog myrtle, two sundews and a bottle of fen fire. Bring them and she pays 35
+  silver and gives you the first of the two potions she brews from them: a **bog myrtle salve** (rub it
+  on, and for 15 minutes the mosquitoes keep away from you: they neither gather about your head nor
+  whine) and a **fen fire draught** (for 10 minutes a pale blue-green light hangs about you, enough to
+  see by in the dark, and the fen fires do not flee from you). From then on she sells both (24 and 60
+  silver) and brews them again like her other potions, and she brews them for you from what you bring:
+  a salve from two sprigs of bog myrtle for 4 silver, a draught from a sundew and a bottle of fen fire
+  for 8. She buys the herbs too, as any trader does.
 - **The swamp.** South of Selene's glade, west of the camp, the wood opens into a swamp: brown, still
   pools with duckweed on them, reed mace at their rims, sedge tussocks on the hummocks between them,
   dead trees and fallen trunks. Here and there a single reed mace plant can be pulled up: its white
   root is food (eat it raw, or roast it at a fire: *Roasted cattail root*), and the plant grows again
-  after a while. Its soft mud holds your feet (up to half your pace where it is deepest)
+  after a while. Low bushes of **bog myrtle** grow on the drier hummocks (grey-green leaves that smell of
+  resin, orange catkins) and tiny red **sundews** on cushions of bog moss at the pools' rims, their
+  sticky leaves glistening with dew: pick them (*Pick bog myrtle*, *Pick sundew*); they grow again
+  after a while, and they go into the herb bag. Its soft mud holds your feet (up to half your pace where it is deepest)
   and squelches as you go. Frogs sit at the water's edge and croak, most at dusk and at night; come
   near and they leap into the water. Mosquitoes dance over the pools and gather about your head with
-  their whine. Adders lie on the hummocks (they bite as those of the far meadow do). At night the fen
+  their whine. Two grey herons stand still as posts in the shallows, wade a few slow steps now and
+  then, stalk a frog that sits near, spear it and swallow it with a toss of the head; come within
+  some 12 m (half that if you go ducked) and one gets up with a harsh "fraank", flies off low over the
+  swamp on slow, deep wingbeats and comes down in the shallows far from you. They are no game, only
+  company. Adders lie on the hummocks (they bite as those of the far meadow do). At night the fen
   fire burns: pale blue-green lights drift low over the bog, flicker, go out and kindle elsewhere, and
-  draw back from whoever walks towards them.
+  draw back from whoever walks towards them, and go out when he comes within some 3.5 m. Come
+  ducked instead (not running) and they draw back less, and only go out within about a metre: with an
+  empty bottle in your pack you can then **catch one in the bottle** (*Catch the fen fire in a
+  bottle*, from some 2.4 m). The *Fen fire in a bottle* glows pale blue-green wherever it lies, and
+  never goes out; Selene wants it. Before sunrise and again after nightfall a low mist lies
+  over the swamp: wide pale banks that hug the ground and the pools and drift slowly to and fro,
+  thickest at dawn (about 6:00 to 6:45), thinning as the sun climbs and gone by half past eight;
+  by night thinner, grey-blue and dim. Deep in it the whole air is hazier. After rain the mud is
+  deeper (up to some 70 % of your pace taken) and squelches over a wider ground.
 - **The old mine.** Behind the tower, away from the lake, an old cart track leads to a tunnel in
   the cliff. It is low, narrow and dark, 27 m long, and its end stands under water. Somebody is
   still in there, and what he found. A flare stands in a holder before the gate and another in the
@@ -982,7 +1025,10 @@ rate* for what each brings).
 | `tools/models/arms.py` | builds the ranger's own arm as he sees it (`models/ranger_arm.glb`) in Blender on the joints of `viewmodel.py`: a smooth hand with knuckles, nails and a padded thumb, the bracer and the sleeve (the game mirrors it for the left arm): `python tools/models/arms.py` |
 | `tools/models/witch_hut.py` | builds Selene's hut with all that is in it and its herb garden (`models/witch_hut.glb`) in Blender: `python tools/models/witch_hut.py` (add `--preview DIR` for pictures) |
 | `tools/models/swamp.py` | builds the swamp's frog, reed mace (a clump, a single plant and its root), sedge tussock, dead tree and fallen trunk (`models/frog.glb`, `cattails.glb`, `cattail_plant.glb`, `cattail_root.glb`, `tussock.glb`, `snag.glb`, `swamp_log.glb`) in Blender: `python tools/models/swamp.py` (add `--preview DIR` for pictures) |
+| `tools/models/swamp_herbs.py` | builds the swamp's herbs that Selene asks for and what is made of them (`models/bog_myrtle_plant.glb`, `bog_myrtle.glb`, `sundew_plant.glb`, `sundew.glb`, `fen_fire.glb`, `bog_salve.glb`): a bush of bog myrtle on its hummock with grey-green leaves and orange catkins, and a sprig cut from it; three sundews on a cushion of bog moss, red leaves with sticky hairs and drops of dew, one in flower, and two pulled up; the green bottle with the fen fire caught in it, lit pale blue-green from within; Selene's clay pot of salve with a sprig laid on it: `python tools/models/swamp_herbs.py` (add `--preview DIR` for pictures) |
+| `tools/models/heron.py` | builds the grey heron of the swamp in parts (`models/heron_body.glb`, `heron_neck.glb`, `heron_leg.glb`, `heron_flying.glb`, `heron_wing.glb`): a grey back, folded wings with dark flight feathers and a black patch at the bend, the white neck with its black streaks, the black stripe and crest, the yellow dagger bill, long yellowish legs; in the air the neck drawn in and the legs trailing; the game bends the neck and swings the legs about their joints and beats the wings: `python tools/models/heron.py` (add `--preview DIR` for pictures) |
 | `tools/models/stone.py` | builds the throwing stone (`models/stone.glb`) in Blender: `python tools/models/stone.py` (add `--preview DIR` for a picture) |
+| `tools/models/sling.py` | builds the sling (`models/sling.glb`): two cords of hemp, each braided of three strands, a finger loop and a knot, and a cupped leather pouch, in Blender: `python tools/models/sling.py` (add `--preview DIR` for pictures) |
 | `tools/models/people.py` | builds the people (the scouts Rayna and Nareen, the camp's Garrick, Mira, Lilly and Oswin, the farm's Amara, Bram and Tiko, Selene the witch, the ranger as a man and as a woman, and the bandits: `models/bandit.glb`, `bandit_archer.glb`, `bandit_brute.glb` and `models/<name>.glb`) in Blender on the game's people's joints, with a jaw, eyelids and brows: `python tools/models/people.py` (add `--preview DIR` for pictures) |
 | `settings.json` | your settings |
 | `tests/` | scripted test sessions (see below) |
@@ -994,6 +1040,7 @@ The modules in `game/`:
 | `app.py` | game loop, input, game states, benchmark |
 | `gfx.py`, `shaders.py`, `shadows.py`, `reflect.py` | rendering: cameras, GLSL shaders, shadow map, the lake's mirror image |
 | `sky.py` | time of day, sun and moon, sky and clouds, the dark of the night |
+| `weather.py` | the showers of rain, the drops round the eye, how wet the ground is and how deep the swamp's mud then is |
 | `meshgen.py`, `texgen.py`, `mathutil.py` | procedural meshes, textures and noise |
 | `soundgen.py`, `sound.py` | making the sounds, and playing them |
 | `voices.py` | the spoken lines: who says what, and how each voice sounds |
@@ -1001,7 +1048,7 @@ The modules in `game/`:
 | `farm.py`, `farmfolk.py` | the farm east of the fields: the house, the stable and its loft, the garden, the hemp; Amara, Bram and Tiko, and the horses |
 | `collision.py` | walking, obstacles and arrow hits without a physics engine |
 | `personfile.py` | a person from a model file (Rayna, Nareen), read into the game's own kind of mesh |
-| `skeleton.py`, `humanoid.py`, `animals.py`, `beasts.py`, `ducks.py`, `wildlife.py`, `swamp.py`, `viewmodel.py` | skinned characters, deer, goat and rabbit, wolf, bear and fox, ducks, eagles and fish, the swamp and its frogs, mosquitoes and fen fire, the first person arms |
+| `skeleton.py`, `humanoid.py`, `animals.py`, `beasts.py`, `ducks.py`, `wildlife.py`, `swamp.py`, `viewmodel.py` | skinned characters, deer, goat and rabbit, wolf, bear and fox, ducks, eagles and fish, the swamp and its frogs, herons, mosquitoes, fen fire (to be caught in a bottle), herbs and morning mist, the first person arms |
 | `player.py` | movement, health and stamina, weapons |
 | `creature.py`, `creatures.py`, `npc.py`, `lilly.py` | animals and people: senses, behaviour, dialogue; Lilly |
 | `contest.py`, `tanning.py` | the shooting contest at the practice target, the tanning pit |

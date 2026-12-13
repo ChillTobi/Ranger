@@ -26,6 +26,9 @@ KINDS = dict(
                 scale=1.0),
     falcon=dict(stand=0.120, shoulder=(0.046, 0.040, 0.028), cruise=13.0, turn=70.0, beat=6.0, lift=38.0, glide=0.8,
                 scale=1.0),
+    # (the grey heron of the swamp, swamp.Heron: slow, deep beats of its broad bowed wings, seldom a glide)
+    heron=dict(stand=0.52, shoulder=(0.06, 0.05, 0.04), cruise=6.5, turn=55.0, beat=2.3, lift=30.0, glide=0.2,
+               scale=1.0),
 )
 
 RAVEN_SITES = (

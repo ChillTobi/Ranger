@@ -401,6 +401,10 @@ ITEMS = {
                   desc="A water-worn stone that fits the hand. The left button smashes with it, the right one "
                        "throws it (hold the button to aim better). It may crack and fall apart when it strikes, "
                        "on bone or on rock most often."),
+    "sling": dict(name="Sling", plural="Slings", kind="weapon", stack=1, value=9,
+                  desc="Two braided cords of hemp with a leather pouch between them. A stone from the pack goes "
+                       "in the pouch: hold the right button to whirl it round (the longer, the steadier the aim), "
+                       "let go and the stone flies far, flat and hard, much harder than from the hand."),
     "bomb": dict(name="Bomb", plural="Bombs", kind="weapon", stack=5, value=18,
                  desc="A clay pot full of black powder, sealed with resin, with a fuse of waxed cord. Hold the "
                       "right mouse button to light the fuse, let go to throw it: it bursts three seconds after "
@@ -418,6 +422,27 @@ ITEMS = {
                                          "Starchy and a little sweet; eaten raw it is tough, roasted at a fire it is soft."),
     "roast_cattail": dict(name="Roasted cattail root", plural="Roasted cattail roots", kind="food", stack=20, value=3,
                           heal=12, time=8, stamina=10, desc="Roasted in the embers: soft and floury, like a potato."),
+    # ---- the swamp's herbs that Selene asks for, and what she brews of them (the user's wish, 2026-12-12)
+    "bog_myrtle": dict(name="Bog myrtle", plural="Bog myrtle", kind="loot", stack=20, value=4,
+                       desc="A sprig of the low bush that grows on the swamp's hummocks: grey-green leaves that "
+                            "smell sharp and resinous when crushed, and orange catkins. Gnats hate the smell of "
+                            "it. Selene the witch has a use for it."),
+    "sundew": dict(name="Sundew", plural="Sundews", kind="loot", stack=20, value=6,
+                   desc="A tiny red plant from the bog moss by the swamp's pools: its round leaves are set with "
+                        "sticky hairs that glisten like dew, and catch flies. Witches prize it."),
+    "fen_fire": dict(name="Fen fire in a bottle", plural="Fen fire in bottles", kind="loot", stack=5, value=30,
+                     desc="One of the pale lights that drift over the swamp at night, caught in a bottle and "
+                          "stopped with a cork. It glows blue-green and never goes out. Only a witch knows "
+                          "what it is good for."),
+    "bog_salve": dict(name="Bog myrtle salve", plural="Bog myrtle salves", kind="remedy", stack=10, value=16,
+                      buff=("repel", 1.0, 900.0),
+                      desc="Selene's salve of bog myrtle in goose fat, in a little clay pot. Rubbed on face and "
+                           "hands it smells of resin, and for a quarter of an hour the mosquitoes keep away."),
+    "fen_draught": dict(name="Fen fire draught", plural="Fen fire draughts", kind="remedy", stack=10, value=40,
+                        buff=("glow", 1.0, 600.0),
+                        desc="Selene's draught of sundew steeped with the fen fire: it glows in the bottle. For "
+                             "ten minutes a pale blue-green light hangs about you, enough to see by in the dark, "
+                             "and the fen fires do not flee from you."),
     "roast_acorn": dict(name="Roasted acorns", plural="Roasted acorns", kind="food", stack=40, value=1, heal=8,
                         time=8, stamina=6, desc="Brown and nutty. Not much, but they fill the belly."),
     "acorn_brew": dict(name="Oak brew", plural="Oak brew", kind="remedy", stack=10, value=8,
@@ -509,6 +534,17 @@ STICK = dict(throws=4, bound=10, fire_reach=3.0, aim_time=0.7, speed=(17.0, 25.0
 STONE = dict(aim_time=0.6, speed=(13.0, 20.0), spread=(5.0, 1.0), stam=5.0, throw_time=0.45, release=0.28,
              fall=1.0, aim_at=12.0, dmg_animal=(6, 14), dmg_people=12.0,
              break_throw=0.25, break_smash=0.12, break_rock=0.45, world=60)
+
+# The sling: it throws the stones in the pack (stats.STONE: they break as thrown stones break, and those
+# that do not can be picked up again). The right button held whirls it round over the head; the aim grows
+# steadier over `aim_time`, and it whirls `whirl` times a second (a whir each time round);
+# let go, it is loosed after `release` of `throw_time` and the stone flies at `speed` (the faster the
+# steadier it was whirled), falling as stones fall but so fast that its arc is flat; it passes through the
+# point under the crosshair `aim_at` metres off. It does `dmg_animal` to a beast (a rabbit, a squirrel or a
+# duck it kills) and `dmg_people` to a person (it holds him up a moment). The left button only lashes out
+# with the cords (WEAPONS["sling"]).
+SLING = dict(aim_time=0.8, speed=(28.0, 40.0), spread=(4.0, 0.6), stam=6.0, throw_time=0.40, release=0.30,
+             whirl=2.4, aim_at=30.0, dmg_animal=(14, 26), dmg_people=22.0)
 
 
 # The bomb: the right button held lights the fuse and raises the arm (the aim grows steadier over
@@ -619,7 +655,8 @@ for _item in STICKS:
 
 # the herb bag: so many extra places, for these things only
 HERB_BAG = dict(places=6, holds=("herb", "yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "berries",
-                                 "rose_hip", "porcini", "chanterelle", "fly_amanita", "duckweed", "hemp", "moonshine", "cattail_root"))
+                                 "rose_hip", "porcini", "chanterelle", "fly_amanita", "duckweed", "hemp", "moonshine", "cattail_root",
+                                 "bog_myrtle", "sundew"))
 
 # Where a recipe says "a hide" or "a fur", any of these will do (the first is used up first, so that
 # deer hides are kept for what needs them; a bear's hide is too good for it and is never taken).
@@ -681,6 +718,10 @@ WEAPONS = {
     # the stone: a heavy smash with the fist that holds it (the right button throws it, see STONE)
     "stone": dict(reach=1.70, block=0.45,
                   slash=dict(dur=0.50, hit=0.52, dmg=16.0, stam=7.0, arc=30.0)),
+    # the sling: the left button lashes out with its cords, a sting and no more (the right button whirls
+    # it and lets a stone fly, see SLING)
+    "sling": dict(reach=1.40, block=0.25,
+                  slash=dict(dur=0.45, hit=0.50, dmg=3.0, stam=3.0, arc=36.0)),
     # the throwing spear in the hand: the left button thrusts with it (it reaches far); the right one
     # throws it (see SPEAR)
     "spear": dict(reach=2.45, block=0.45,
@@ -721,6 +762,7 @@ CRIT = dict(
     flare=dict(chance=0.05, factor=1.5),
     stick=dict(chance=0.06, factor=1.5),
     stone=dict(chance=0.08, factor=1.6),
+    sling=dict(chance=0.02, factor=1.3),
     spear=dict(chance=0.15, factor=1.8),
     bow=dict(near=0.40, far=0.05, near_dist=8.0, far_dist=45.0, factor=1.8),
 )
@@ -970,6 +1012,54 @@ NIGHT = dict(
     glow_full=40.0,         # ... and in full from here
 )
 
+# ====================================================================== mist over the swamp
+# Before sunrise and after dark low banks of mist lie over the swamp (swamp.SwampFog): thickest at dawn,
+# gone by half past eight. Inside them the whole air is hazier (Sky.mist).
+SWAMP_FOG = dict(
+    banks=110,              # pale soft sheets of mist over the swamp
+    width=(5.0, 9.5),       # how wide one is (m); it is a third or so as high
+    alpha=0.24,             # how thick one is at the thickest
+    night=0.55,             # how much of the dawn's mist lies there by night
+    drift=2.6,              # how far a bank wanders to and fro (m)
+    near=(1.5, 6.0),        # banks this near to the eye fade away (m): one walks through them
+    scene=2.2,              # the air's fog is so many times thicker again deep in the swamp at dawn
+)
+
+# ====================================================================== the swamp's herbs and its fen fire
+# Bog myrtle on the hummocks and sundew on the wet moss by the pools, to be picked (they grow again, see
+# REGROW). The fen fire (swamp.Wisp) draws back from whoever comes near and goes out when he is too
+# close; a ranger who comes ducked or swimming (and slower than `slow` m/s: any ducked pace) frightens it less: it draws back from so
+# many metres (`shy`, ducked `shy_ducked`), at up to `flee` m/s (`flee_ducked`), and goes out within `out`
+# (ducked `out_ducked`); from one who has drunk the fen fire draught it neither draws back nor goes out.
+# With an empty bottle in his pack he catches it from as near as `reach` metres (from his eyes). The fen
+# fire draught's light about him: its colour, how far it reaches (m), how bright, and how many seconds
+# it fades at the end.
+SWAMP_HERBS = dict(myrtle=12, sundew=10, myrtle_spacing=5.0, sundew_spacing=4.0)
+FEN_FIRE = dict(shy=9.0, shy_ducked=4.5, out=3.5, out_ducked=1.1, flee=1.6, flee_ducked=0.5, slow=2.1, reach=2.4,
+                light=(0.40, 1.0, 0.82), light_radius=7.5, brightness=0.9, fade=30.0)
+
+# ====================================================================== rain
+# Now and then a shower passes over the valley (weather.py): which ones fall on a day follows from the
+# day alone, so they need no saving; only how wet the ground is does.
+WEATHER = dict(
+    showers=(0.30, 0.45, 0.25),     # how likely a day is to have none, one or two showers
+    minutes=(20.0, 60.0),           # how long a shower lasts (minutes of the day)
+    strength=(0.45, 1.0),           # how hard it rains in one
+    ramp=0.15,                      # hours in which a shower comes on and passes
+    soak=1.3,                       # an hour of hard rain makes the ground so much wetter (0 .. 1)
+    dry=0.22,                       # it dries by so much an hour after
+    mud_boost=0.45,                 # wet, the swamp's mud is so much deeper (Player._move, Sound.surface) ...
+    mud_spread=0.30,                # ... and so much of the swamp's ground turns to mud that was firm
+    mud_most=1.4,                   # (mud this deep at the most: MUD_SLOW of it, but never all the pace)
+    streaks=2400,                   # drops seen falling round the eye at the hardest rain
+    reach=10.0,                     # how far round the eye they are drawn (m)
+    roofed=0.45,                    # under a roof (the houses, the tower's floor) none fall, and so much is heard
+    sky_dim=0.62,                   # the sun's light is so much less in hard rain ...
+    sky_grey=0.65,                  # ... the sky so much greyer ...
+    fog=1.7,                        # ... the air so many times hazier again ...
+    clouds=0.34,                    # ... and the clouds so much thicker
+)
+
 # ====================================================================== fires
 FIRE = dict(
     build_wood=3,               # pieces of firewood it takes to lay a fire
@@ -1043,6 +1133,7 @@ RECIPES = dict(
     meat_bait=dict(name="Meat bait", needs=dict(raw_meat=1), gives=("meat_bait", 2), where="craft", known=True),
     blunt_arrow=dict(name="Blunt arrows", needs=dict(wood=1, feather=1, resin=1, antlers=1), gives=("blunt_arrow", 2),
                      where="craft", known=True),
+    sling=dict(name="Sling", needs=dict(hemp=4, any_hide=1), gives=("sling", 1), where="craft", known=True),
     fur_hat=dict(name="Fox fur hat", needs=dict(fox_pelt=1, rope=1), gives=("fur_hat", 1), where="craft", known=True),
     # ("fire": a burning fire close by, to harden the wood)
     rabbit_stick=dict(name="Rabbit stick", needs=dict(wood=1, fire=1), gives=("rabbit_stick", 1), where="craft",
@@ -1360,7 +1451,7 @@ FISHING = dict(
 REGROW = dict(seconds=480.0, far=35.0,
               items=("yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "herb", "wood", "worm", "carrot",
                      "acorn", "walnut", "feather", "honey", "porcini", "chanterelle", "fly_amanita", "hemp", "duckweed",
-                     "moonshine", "charcoal", "sulfur", "potassium", "cattail_root", "stone"),
+                     "moonshine", "charcoal", "sulfur", "potassium", "cattail_root", "stone", "bog_myrtle", "sundew"),
               apples=True)          # the apples of the apple trees grow again too (not the ones lying elsewhere)
 
 # ====================================================================== blue moonshine
@@ -1409,12 +1500,20 @@ TRADERS = dict(
                      ("antidote", 1, 14), ("herb_bag", 1, 30), ("honey", 3, 6))),
     selene=dict(title="Selene's potions",
                 stock=(("potion", 4, 14), ("antidote", 2, 16), ("rose_tea", 3, 9), ("acorn_brew", 2, 9),
-                       ("moon_ward", 1, 55), ("moon_draught", 1, 75))),
+                       ("moon_ward", 1, 55), ("moon_draught", 1, 75)),
+                # (what she has to sell, and brews again, once the ranger has brought her the swamp's herbs)
+                later=(("bog_salve", 2, 24), ("fen_draught", 1, 60))),
 )
 # Selene's spells and her cauldron: silver for her mending (all health, no poison, no bleeding) and for a hex
 # on the ranger's weapons (blows this much harder, for so many seconds); how long she casts; what is sold
 # she brews again, one potion every so many hours of the game's day
 SELENE = dict(heal_price=12, hex_price=18, hex=(1.4, 300.0), cast=2.2, brew_hours=3.0)
+# What she asks the ranger to bring her from the swamp (the user's wish, 2026-12-12), and what she gives for
+# it: silver, and one of each of the two potions she then brews of them (and sells, see TRADERS: later).
+# Afterwards she brews them for him from what he brings: (what goes in, silver for her work).
+SELENE_HERBS = dict(want=(("bog_myrtle", 3), ("sundew", 2), ("fen_fire", 1)), coins=35,
+                    gifts=(("bog_salve", 1), ("fen_draught", 1)),
+                    brew=(("bog_salve", (("bog_myrtle", 2),), 4), ("fen_draught", (("sundew", 1), ("fen_fire", 1)), 8)))
 # what lies in the tower's chest
 CHEST = (("arrow", 16), ("coin", 34), ("bread", 2), ("potion", 1), ("amulet", 1), ("wire", 2), ("wine", 1),
          ("ale_bottle", 2), ("oil", 2))

@@ -342,6 +342,16 @@ def swing_heavy(rng, i):
     return _rush(rng, 0.40 + 0.04 * rng.random(), 260.0, 1500.0, 600.0, 0.5)
 
 
+def whirl(rng, i):
+    """A sling going round once over the head: a low rush that swells as the pouch comes past and fades
+    as it goes, with the cords' quick flutter in it."""
+    n = secs(0.36)
+    out = _rush(rng, 0.36, 300.0 + 40.0 * rng.random(), 1250.0 + 150.0 * rng.random(), 420.0, 0.35, 0.5)
+    t = times(n)
+    out *= 0.82 + 0.18 * np.sin(TAU * (38.0 + 6.0 * rng.random()) * t)        # (the cords flutter)
+    return out
+
+
 def arrow_pass(rng, i):
     return _rush(rng, 0.28, 5200.0, 3800.0, 1600.0, 0.0, 0.35)
 
@@ -1607,6 +1617,35 @@ def croak(rng, i):
     return out[:secs(min(at, 1.6))]
 
 
+def heron(rng, i):
+    """The grey heron, startled into the air: one loud, harsh "fraank". The voice is pressed and hoarse,
+    its pulses uneven, much breath rushing through it; it starts with a short rattle (the "fr"), opens
+    on a broad "aa" and falls away at the end. Now and then a second, shorter one after it."""
+    out = np.zeros(secs(1.6))
+    at = 0.02
+    calls = 2 if i % 3 == 2 else 1
+    for k in range(calls):
+        d = rng.uniform(0.38, 0.50) * (1.0 if k == 0 else 0.7)
+        n = secs(d)
+        u = np.arange(n) / n
+        f = rng.uniform(300.0, 350.0) * (1.0 - 0.06 * k)
+        contour = 0.86 + 0.20 * _edge(u / 0.18) - 0.30 * _edge((u - 0.55) / 0.45)
+        fr = f * contour * _wander(rng, n, 35.0, 0.06)
+        src = _folds(fr, 0.30)
+        cyc = np.floor(np.cumsum(fr) / SR) % 3.0                # every third pulse weak: the hoarseness
+        src = src * (1.0 - 0.55 * (cyc == 2.0))
+        src += hiss(rng, n, 450.0, 6000.0, -2.0) * rms(src) * 0.55
+        throat = [(820.0, 190.0), (1350.0, 230.0), (2450.0, 300.0), (3500.0, 420.0)]
+        voice = _tract(src, throat)
+        env = np.minimum(1.0, u / 0.04) * np.clip((1.0 - u) / 0.35, 0.0, 1.0) ** 0.8
+        rattle = 1.0 - 0.6 * (1.0 - _edge(u / 0.16)) * (0.5 + 0.5 * np.sin(TAU * 32.0 * times(n)))
+        voice = voice * env * rattle
+        put(out, voice / rms(voice), at, 1.0 if k == 0 else 0.75)
+        end = at + d
+        at = end + rng.uniform(0.25, 0.4)
+    return far(rng, out[:secs(end + 0.05)], 0.25, 0.8)
+
+
 def buzz(rng, i):
     """Mosquitoes about the ears: a thin whine near 600 Hz that wavers and swells as they come and go."""
     d = rng.uniform(1.6, 2.4)
@@ -1938,6 +1977,27 @@ def brook(rng, i):
     return out
 
 
+def rain(rng, i):
+    """A shower on leaves, grass and water: a broad soft hiss, a low murmur under it and countless small taps
+    of drops, near and far, all round."""
+    seconds = 8.0
+    n = secs(seconds)
+    out = np.zeros((2, n))
+    for ch in range(2):
+        out[ch] = (hiss(rng, n, 500.0, 9000.0, -2.5) * (0.85 + 0.15 * _slow(rng, n, (2, 5, 7))) * 0.42
+                   + hiss(rng, n, 90.0, 600.0, -2.0) * (0.8 + 0.2 * _slow(rng, n, (3, 4, 9))) * 0.16)
+    for _ in range(int(seconds * 200.0)):
+        tau = rng.uniform(0.0008, 0.003)
+        m = secs(tau * 6.0)
+        tap = np.sin(TAU * rng.uniform(1400.0, 6000.0) * times(m) + rng.uniform(0.0, TAU)) * np.exp(-times(m) / tau)
+        at = rng.uniform(0.0, seconds)
+        pan = rng.random()
+        g = rng.uniform(0.02, 0.10) if rng.random() < 0.9 else rng.uniform(0.12, 0.22)    # (a few drops close by)
+        put_round(out[0], tap, at, g * (1.0 - pan))
+        put_round(out[1], tap, at, g * pan)
+    return out
+
+
 # ====================================================================== the list
 # name, how many different takes, the maker, True for a loop
 SOUNDS = (
@@ -1945,7 +2005,7 @@ SOUNDS = (
     ("step_grass_soft", 5, step_grass_soft, False), ("step_stone_soft", 4, step_stone_soft, False),
     ("step_water_soft", 3, step_water_soft, False),
     ("land", 2, land, False), ("jump", 2, jump, False),
-    ("swing_light", 3, swing_light, False), ("swing_heavy", 2, swing_heavy, False),
+    ("swing_light", 3, swing_light, False), ("swing_heavy", 2, swing_heavy, False), ("whirl", 3, whirl, False),
     ("hit_flesh", 3, hit_flesh, False), ("hit_wood", 3, hit_wood, False), ("hit_stone", 2, hit_stone, False),
     ("hit_ground", 2, hit_ground, False), ("punch", 2, punch, False), ("clang", 3, clang, False),
     ("hurt", 2, hurt, False), ("body_fall", 2, body_fall, False),
@@ -1970,9 +2030,10 @@ SOUNDS = (
     ("wolf_growl", 3, wolf_growl, False), ("wolf_snarl", 2, wolf_snarl, False), ("lion_snarl", 3, lion_snarl, False),
     ("bear_grunt", 3, bear_grunt, False),
     ("quack", 3, quack, False), ("flutter", 2, flutter, False), ("song", 3, song, False), ("snore", 3, snore, False), ("bark", 3, bark, False), ("pant", 2, pant, False), ("sniff", 3, sniff, False),
-    ("croak", 4, croak, False), ("buzz", 3, buzz, False),
+    ("croak", 4, croak, False), ("buzz", 3, buzz, False), ("heron", 3, heron, False),
     ("wind", 1, wind, True), ("crickets", 1, crickets, True), ("lake", 1, lake, True), ("fire", 1, fire, True),
     ("underwater", 1, underwater, True), ("waterfall", 1, waterfall, True), ("brook", 1, brook, True),
+    ("rain", 1, rain, True),
 )
 
 

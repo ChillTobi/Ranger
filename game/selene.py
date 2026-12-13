@@ -11,20 +11,25 @@ carries a handful back and it goes into the pot); at night she sleeps in her bed
 
 She knows spells: for silver she heals the ranger (all his health, the poison out of his blood, his
 wounds closed), or lays a hex on his weapons (harder blows for a while). And she brews potions, which she
-sells; what is sold she brews again, one a few hours (SELENE in stats.py)."""
+sells; what is sold she brews again, one a few hours (SELENE in stats.py).
+
+She asks the ranger for herbs from the swamp: bog myrtle, sundew and a bottle of fen fire (SELENE_HERBS).
+When he has brought them she pays, gives him the first of the two potions she brews from them (a bog
+myrtle salve that keeps the mosquitoes off, a fen fire draught whose pale light hangs about him), sells
+those too from then on, and brews them for him from what he brings."""
 import math
 
 from panda3d.core import BitMask32
 
 from . import config as cfg
 from . import voices
-from .items import make_item
+from .items import item_name, make_item
 from .mathutil import damp, heading_to, heading_vec, turn_towards
 from .meshgen import Mesh, ellipsoid, tube
 from .farm import Building
 from .npc import Friend
 from .personfile import read_static
-from .stats import SELENE, TRADERS
+from .stats import ITEMS, SELENE, SELENE_HERBS, TRADERS
 from .vegetation import Collider
 
 VIOLET = (0.62, 0.30, 0.95)
@@ -452,7 +457,8 @@ class Selene(Friend):
         game = self.game
         now = game.world.sky.total_hours()
         stock = game.stock.setdefault("selene", [])
-        want = {i: c for i, c, _p in TRADERS["selene"]["stock"]}
+        rows = TRADERS["selene"]["stock"] + (TRADERS["selene"]["later"] if game.flags.get("selene_herbs") else ())
+        want = {i: c for i, c, _p in rows}
         have = {}
         for i, c in stock:
             have[i] = have.get(i, 0) + c
@@ -544,12 +550,83 @@ class Selene(Friend):
             game.pending_trade = "selene"
             return None
         opts.append(("Show me your potions.", trade))
+        self._herb_options(game, opts)
 
         def who():
             return self.menu(game, "She laughs, low. " + _q("who"))
         opts.append(("Who are you?", who))
         opts.append(("Farewell.", None))
         return opts
+
+
+    # ------------------------------------------------------------------ the swamp's herbs
+    def _herb_options(self, game, opts):
+        """What she asks for from the swamp, what is said when it is brought, and her brewing from it."""
+        f = game.flags
+        inv = game.player.inventory
+        if not f.get("selene_herbs_asked"):
+            def ask():
+                f["selene_herbs_asked"] = True
+                return self.menu(game, "She stops stirring and looks at you, considering. " + _q("herbs_ask"))
+            opts.append(("Is there anything you need?", ask))
+        elif not f.get("selene_herbs"):
+            def bring():
+                short = [(i, n - inv.count(i)) for i, n in SELENE_HERBS["want"] if inv.count(i) < n]
+                if short:
+                    return self.menu(game, _q("herbs_short") + " You still lack %s."
+                                     % _listed([(n, item_name(i, n).lower()) for i, n in short]))
+                for i, n in SELENE_HERBS["want"]:
+                    inv.remove(i, n)
+                f["selene_herbs"] = True
+                game.give("coin", SELENE_HERBS["coins"])
+                for i, n in SELENE_HERBS["gifts"]:
+                    game.give(i, n)
+                stock = game.stock.setdefault("selene", [])            # (and from now on she sells them too)
+                for i, n, _p in TRADERS["selene"]["later"]:
+                    if not any(row[0] == i for row in stock):
+                        stock.append([i, n])
+                self._cast("heal")
+                game.hud.banner("Herbs for Selene", 4.0)
+                return self.menu(game, "She holds the bottle up to the candlelight; the pale fire turns in it, "
+                                       "and she smiles. She crushes a leaf of the myrtle under her nose. "
+                                       + _q("herbs_done"))
+            opts.append(("I have brought the herbs from the swamp.", bring))
+        else:
+            opts.append(("Brew me something from the swamp's herbs.", lambda: self._brew_menu(game)))
+
+    def _brew_menu(self, game, text=None):
+        opts = []
+        for item, needs, price in SELENE_HERBS["brew"]:
+            what = ", ".join("%d %s" % (n, item_name(i, n).lower()) for i, n in needs)
+            opts.append(("%s  (%s; %d silver)" % (ITEMS[item]["name"], what, price),
+                         lambda item=item, needs=needs, price=price: self._brew_for(game, item, needs, price)))
+        opts.append(("Not now.", lambda: self.menu(game, self._greeting())))
+        return (text or _q("brew")), opts
+
+    def _brew_for(self, game, item, needs, price):
+        """She brews one of the swamp's potions from what the ranger brought, for a little silver."""
+        inv = game.player.inventory
+        if any(inv.count(i) < n for i, n in needs):
+            return self._brew_menu(game, _q("brew_short"))
+        if not self._pay(price):
+            return self._brew_menu(game, "She holds out her hand, palm up, and waits. You have not the silver.")
+        for i, n in needs:
+            inv.remove(i, n)
+        game.give(item, 1)
+        f = game.world.witch_fire
+        if f.lit:
+            x, y, z = f.pos
+            spell_motes(game, (x, y, z + 0.55), (0.45, 1.0, 0.80) if item == "fen_draught" else VIOLET, n=18,
+                        spread=0.2, rise=0.9)
+        game.sound.play("spell", 0.8, (self.x, self.y, self.z + 1.4), pitch=1.2)
+        return self._brew_menu(game, "She drops the herbs into a little pot at the edge of the fire, speaks over "
+                                     "it, and gives you what comes of it, stoppered. " + _q("brewed"))
+
+
+def _listed(parts):
+    """'3 sundews, 1 bog myrtle and 1 fen fire in a bottle' from [(count, name)]."""
+    words = ["%d %s" % (n, name) for n, name in parts]
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
 
 
 def _q(key):

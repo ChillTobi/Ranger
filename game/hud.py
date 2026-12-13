@@ -27,7 +27,7 @@ HOT_SIZE = 0.098
 HOT_Y = 0.078
 HOT_GAP = 0.035             # between the three groups
 HOT_ITEM = {"knife": "knife", "axe": "axe", "pick": "pick", "bow": "bow", "crossbow": "crossbow", "flare": "flare", "striker": "firestriker", "rod": "rod",
-            "pipe": "pipe", "spear": "javelin", "stone": "stone", "bomb": "bomb",
+            "pipe": "pipe", "spear": "javelin", "stone": "stone", "sling": "sling", "bomb": "bomb",
             "firebomb": "firebomb", "musket": "musket", "monocular": "monocular",
             "launcher": "launcher"}
 
@@ -428,6 +428,11 @@ class Hud:
             n = p.inventory.count("stone")
             self.weapon_note.setText("%d stone%s    right button: throw" % (n, "" if n == 1 else "s"))
             self.weapon_note["fg"] = PARCH_DIM
+        elif p.weapon == "sling":
+            n = p.inventory.count("stone")
+            self.weapon_note.setText("%d stone%s    right button: whirl, let go to loose" % (n, "" if n == 1 else "s")
+                                     if n else "no stones")
+            self.weapon_note["fg"] = PARCH_DIM if n else RED
         elif p.weapon in ("bomb", "firebomb"):
             self.weapon_note.setText("right button: light the %s and throw" % ("fuse" if p.weapon == "bomb" else "rag"))
             self.weapon_note["fg"] = PARCH_DIM
@@ -469,6 +474,8 @@ class Hud:
                 count = str(n) if n > 1 else ""
             elif w in ("bomb", "firebomb", "stone") and have and inv.count(w) > 1:
                 count = str(inv.count(w))
+            elif w == "sling" and have:         # the sling: how many stones there are for it
+                count = str(inv.count("stone"))
             elif w == "flare" and have and item == "flare" and inv.count("flare") > 1:
                 count = str(inv.count("flare"))     # (flares stack: how many)
             if w == "stick":                    # the rabbit stick in the hand: the throws left in it, and the others
@@ -601,7 +608,7 @@ class Hud:
 
         # crosshair: opens with the arrow's spread; and while a spear or a rabbit stick is drawn back to be
         # thrown, with how far that may stray (it closes as the aim grows steadier)
-        throwing = p.weapon in ("spear", "stick", "stone", "bomb", "firebomb") and p.wstate == "aim"
+        throwing = p.weapon in ("spear", "stick", "stone", "sling", "bomb", "firebomb") and p.wstate == "aim"
         if p.weapon == "bow":
             spread = p.aim_spread(max(p.draw, 0.45 if p.wstate != "draw" else p.draw))
             gap = 0.012 + spread * 0.012

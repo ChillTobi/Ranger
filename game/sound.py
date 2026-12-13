@@ -40,7 +40,7 @@ SHOTS = {
     "step_grass": (-25.0, 40.0, FX), "step_stone": (-24.0, 44.0, FX), "step_water": (-23.0, 46.0, FX),
     "step_grass_soft": (-35.0, 16.0, FX), "step_stone_soft": (-35.0, 16.0, FX), "step_water_soft": (-32.0, 22.0, FX),
     "land": (-25.0, 28.0, FX), "jump": (-33.0, 16.0, FX),
-    "swing_light": (-28.0, 22.0, FX), "swing_heavy": (-25.0, 26.0, FX),
+    "swing_light": (-28.0, 22.0, FX), "swing_heavy": (-25.0, 26.0, FX), "whirl": (-30.0, 18.0, FX),
     "hit_flesh": (-19.0, 45.0, FX), "hit_wood": (-18.0, 55.0, FX), "hit_stone": (-17.0, 55.0, FX),
     "hit_ground": (-21.0, 35.0, FX), "punch": (-22.0, 30.0, FX), "clang": (-18.0, 70.0, FX),
     "hurt": (-19.0, 30.0, FX), "body_fall": (-21.0, 35.0, FX),
@@ -66,13 +66,13 @@ SHOTS = {
     "bear_grunt": (-17.0, 80.0, FX),
     "quack": (-22.0, 110.0, AIR), "flutter": (-22.0, 70.0, FX), "song": (-24.0, 60.0, FX),
     "snore": (-27.0, 16.0, FX), "bark": (-15.0, 90.0, FX), "pant": (-30.0, 10.0, FX), "sniff": (-31.0, 8.0, FX),
-    "croak": (-26.0, 40.0, AIR), "buzz": (-33.0, 5.0, FX),
+    "croak": (-26.0, 40.0, AIR), "buzz": (-33.0, 5.0, FX), "heron": (-17.0, 260.0, AIR),
     "hoof": (-24.0, 26.0, FX), "paw": (-26.0, 18.0, FX),
     "grunt": (-24.0, 28.0, FX), "snort": (-21.0, 40.0, FX), "pig_snore": (-26.0, 20.0, FX),     # (the wild pigs)       # (a deer in flight; the bear walking)
 }
 # the loops lie well under the single sounds: a bed for them, not a rival
 LOOPS = {"wind": -33.0, "crickets": -34.0, "lake": -30.0, "fire": -22.0, "underwater": -25.0, "waterfall": -21.0,
-         "brook": -27.0}
+         "brook": -27.0, "rain": -27.0}
 BARK = (-15.0, 70.0)    # a shout in a fight: louder, and heard further
 SPEECH = (-17.0, 35.0)  # a spoken line: how loud (dB, as SHOTS) and how far it carries; ruled by "Voices"
 SIDE = 0.56             # a sound straight to one side is played 50 degrees to that side, see _place()
@@ -363,8 +363,8 @@ class Sound:
             return "stone"                          # standing on the tower's stairs or floors
         if ground < ter.water_level(x, y) - 0.08:
             return "water"
-        if ter.swamp(x, y)[1] > 0.4:
-            return "water"                          # the swamp's mud squelches like a shallow pool
+        if self.game.weather.mud(x, y) > 0.4:
+            return "water"                          # the swamp's mud squelches like a shallow pool (more of it after rain)
         if self.game.world.tower.inside(x, y):
             return "stone"
         return "grass"
@@ -492,6 +492,8 @@ class Sound:
             self.shore = self._near_water(ex, ey)
         self._loop("lake", "lake", self.shore * shelter * out, dt)
         self._loop("underwater", "underwater", 1.0 - out, dt)
+        weather = getattr(game, "weather", None)          # (a shower: muffled within the tower's walls)
+        self._loop("rain", "rain", (weather.heard if weather is not None else 0.0) * (0.6 + 0.4 * shelter) * out, dt)
         fires = world.fires
         for i, fire in enumerate(fires):
             fx, fy, fz = fire.pos

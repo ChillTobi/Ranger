@@ -547,6 +547,8 @@ class Game(ShowBase):
         self.wildlife = Wildlife(self)
         from .swamp import SwampLife
         self.swamp_life = SwampLife(self)       # frogs, mosquitoes and the fen fire of the swamp
+        from .weather import Weather
+        self.weather = Weather(self)            # showers of rain, and how wet the ground is
         from .beyond import Birds
         self.birds = Birds(self)                # small birds on the meadows beyond the far meadow
         from .skybirds import SkyBirds
@@ -702,7 +704,7 @@ class Game(ShowBase):
             elif st in ("inventory", "work", "craft", "quests"):
                 self.open_tab("map")
         elif action in ("fist", "knife", "axe", "pick", "bow", "crossbow", "flare", "striker", "rod", "pipe", "stick", "spear",
-                        "stone", "bomb", "firebomb", "musket", "monocular", "launcher"):
+                        "stone", "sling", "bomb", "firebomb", "musket", "monocular", "launcher"):
             if st == "play":
                 self.player.select(action)
         elif action == "reload":
@@ -970,6 +972,7 @@ class Game(ShowBase):
         self.sound.reset()
         self.wildlife.reset()
         self.swamp_life.reset()
+        self.weather.reset()
         self.torches = []
         self.torch_light = None
         self.projectiles.clear()
@@ -1390,7 +1393,7 @@ class Game(ShowBase):
         if self.state != "play":
             return
         t = TRADERS[who]
-        prices = {i: price for i, _c, price in t["stock"]}
+        prices = {i: price for i, _c, price in t["stock"] + t.get("later", ())}
 
         def done(theirs):
             self.stock[who] = theirs
@@ -1552,10 +1555,17 @@ class Game(ShowBase):
             if burnt:
                 self.message("The fire you left has burnt down meanwhile.")
         self.world.update(dt)
+        self._update_air(dt)
         self.hud.update(dt)
         if self.travel_t > 2.6:
             self.state = "play"
             self.inp.release_all()
+
+    def _update_air(self, dt):
+        """While he sleeps or travels: the rain and the swamp's mist follow the hour (else he would wake
+        to the sky, the drops and the sound of the weather he lay down in)."""
+        self.swamp_life.fog.update(dt)
+        self.weather.update(dt)
 
     def _time_passes(self, hours, long):
         """While the ranger sleeps or travels: the fires burn down (no fire lasts a long night unless
@@ -1636,6 +1646,7 @@ class Game(ShowBase):
                 self.message("Your blanket lies on the ground: roll it up before you go.")
             self.sound.bird_t = 0.5                 # the first bird of the morning
         self.world.update(dt)
+        self._update_air(dt)
         self.hud.update(dt)
         if self.sleep_t > 2.6:
             self.state = "play"
@@ -1786,6 +1797,7 @@ class Game(ShowBase):
         self.world.update(dt)
         self.wildlife.update(dt)
         self.swamp_life.update(dt)
+        self.weather.update(dt)
         self.effects.update(dt, self.camera)
         self.hud.update(dt)
         if not self.in_game:
@@ -1864,6 +1876,7 @@ class Game(ShowBase):
         cam_z = self.camera.getZ()
         under = cam_z < cfg.WATER_LEVEL and self.world.terrain.height(self.camera.getX(), self.camera.getY()) < cfg.WATER_LEVEL
         self.world.sky.set_underwater(under)
+        self.weather.update(dt)
         self.hud.update(dt)
 
     def _far_fires(self, dt, eye):
@@ -2037,6 +2050,8 @@ class Game(ShowBase):
         if abs(self.wildlife.eagles[2].x - ex) < 5.0 and abs(self.wildlife.eagles[2].y - ey) < 5.0:
             consider(self.eagle)
         consider(self.shore)
+        if self.swamp_life.shown:
+            consider(self.swamp_life.catch)             # (a fen fire, to catch in a bottle)
         for b in self.bushes:
             if abs(b.xy[0] - ex) < 4.0 and abs(b.xy[1] - ey) < 4.0:
                 consider(b)

@@ -21,7 +21,7 @@ CELL = 40.0             # metres: the things of the world hang in cells of the m
 # plants are grown larger than their models, so that they stand clear of the grass
 PLANT_SIZE = {"yarrow": 1.75, "dandelion": 1.7, "thistle": 1.55, "wild_garlic": 1.9, "herb": 1.25, "carrot": 1.6,
               "porcini": 1.35, "chanterelle": 1.4, "fly_amanita": 1.3, "hemp": 1.0, "duckweed": 1.0, "moonshine": 1.7,
-              "walnut": 1.5, "cattail_root": 1.15}
+              "walnut": 1.5, "cattail_root": 1.15, "bog_myrtle": 1.0, "sundew": 1.0}
 PLANTS = ("yarrow", "dandelion", "thistle", "wild_garlic")
 FOREST_WOOD = 60          # more dry branches in the forest (see Pickups._forest_wood)
 
@@ -1181,6 +1181,14 @@ class Pickups:
         for k, (x, y) in enumerate(cattail_spots(ter)):
             at("cattail_root", 1, x, y, ter.height(x, y), fid="ct%d" % k)
             self._extra["ct%d" % k] = dict(model="cattail_plant", verb="Pull up the cattail root")
+        # ---- and the herbs Selene asks for: bog myrtle on the hummocks, sundew on the moss by the pools
+        from .swamp import myrtle_spots, sundew_spots
+        for k, (x, y) in enumerate(myrtle_spots(ter)):
+            at("bog_myrtle", 2, x, y, ter.height(x, y), fid="myr%d" % k)
+            self._extra["myr%d" % k] = dict(model="bog_myrtle_plant", verb="Pick bog myrtle")
+        for k, (x, y) in enumerate(sundew_spots(ter)):
+            at("sundew", 1, x, y, ter.height(x, y), fid="sdw%d" % k)
+            self._extra["sdw%d" % k] = dict(model="sundew_plant", verb="Pick sundew")
         # ---- blue moonshine, by the mountain trails
         for k, (x, y) in enumerate(moonshine_spots(ter)):
             at("moonshine", 1, x, y, fid="z%d" % k)
@@ -1527,6 +1535,15 @@ class Pickups:
                 if rng.random() < dt * 1.5:             # now and then a mote of light rises from it
                     mote = (head[0] + rng.uniform(-0.06, 0.06), head[1] + rng.uniform(-0.06, 0.06), head[2])
                     fx.glow.spawn(mote, (0, 0, 0.12), 0.018, (0.6, 0.8, 1.0, 0.8 * moon), 1.6)
+        # the fen fire glows in its bottle, wherever it lies (brightest in the dark)
+        dark = 1.0 - 0.6 * self.game.world.sky.daylight
+        life = max(dt, 0.001) * 0.9
+        for p in self.near(eye):
+            if p.item == "fen_fire":
+                k = 0.85 + 0.15 * math.sin(self.game.clock * 2.1 + (hash_of(str(id(p))) % 100) * 0.06)
+                mid = (p.pos[0], p.pos[1], p.pos[2] - 0.03)
+                fx.glow.spawn(mid, (0, 0, 0), 0.32, (0.30, 0.95, 0.75, 0.40 * dark * k), life)
+                fx.glow.spawn(mid, (0, 0, 0), 0.07, (0.75, 1.0, 0.92, 0.85 * dark * k), life)
         # bees about their nests (while there is honey in them and somebody is near enough to see them)
         near = self.near(eye)
         for p in near:

@@ -370,7 +370,8 @@ class InventoryScreen:
                 "food": "Eat" if item not in ("potion", "rose_tea", "moon_ward", "wine", "ale_bottle", "ale_mug") else "Drink",
                 "tool": "Take in hand" if held != g.player.weapon else "Put away",
                 "bottle": "Drink", "blanket": "Sleep", "wood": "Lay a fire", "trap": "Set it up", "rocket": "Set it in the ground",
-                "remedy": "Drink" if item in ("antidote", "acorn_brew") else "Use"}.get(kind, "Use")
+                "remedy": "Drink" if item in ("antidote", "acorn_brew", "fen_draught") else
+                ("Rub it on" if item == "bog_salve" else "Use")}.get(kind, "Use")
         if kind in WEARABLE:
             text = "Take off" if worn else "Put on"
         elif item == "whetstone":

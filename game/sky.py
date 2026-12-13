@@ -6,7 +6,7 @@ from panda3d.core import BitMask32, LVecBase3f, LVecBase4f, OmniBoundingVolume
 from . import config as cfg
 from .mathutil import lerp, smoothstep
 from .meshgen import Mesh, icosphere
-from .stats import NIGHT
+from .stats import NIGHT, SWAMP_FOG, WEATHER
 
 SUNRISE = 6.0
 SUNSET = 20.0
@@ -24,6 +24,12 @@ def _dir(azimuth, elevation):
 
 def _mix3(a, b, t):
     return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
+
+
+def _grey(c, t, k=1.0):
+    """A colour turned greyer by t (0 .. 1), its brightness scaled by k."""
+    g = (c[0] + c[1] + c[2]) / 3.0
+    return ((c[0] + (g - c[0]) * t) * k, (c[1] + (g - c[1]) * t) * k, (c[2] + (g - c[2]) * t) * k)
 
 
 def sun_position(hour):
@@ -92,6 +98,8 @@ class Sky:
         self.underwater = False
         self.fog = (0.52, 0.66, 0.84, 0.0025)
         self.sight = 276.0
+        self.rain = 0.0                         # how hard it rains (0 .. 1, weather.py): a duller, greyer sky
+        self.mist = 0.0                         # the swamp's mist about the eye (0 .. 1, swamp.SwampFog)
 
         v, f = icosphere(3)
         mesh = Mesh()
@@ -165,15 +173,20 @@ class Sky:
             k = smoothstep(-1.0, -9.0, sun_el) * smoothstep(0.0, 12.0, moon_el)
             col = self.MOON
             self.sun_dir = _dir(moon_az, max(moon_el, 10.0))
+        rain = self.rain
+        k *= 1.0 - WEATHER["sky_dim"] * rain                  # the rain clouds take the sun's light away
+        grey = WEATHER["sky_grey"] * rain
         g.set_input("u_sun_dir", self.sun_dir)
         g.set_input("u_sun_color", LVecBase3f(col[0] * k, col[1] * k, col[2] * k))
 
         amb = _mix3(self.AMB_SKY_NIGHT, self.AMB_SKY_DAY, day)
-        g.set_input("u_amb_sky", LVecBase3f(amb[0] + 0.09 * dusk, amb[1] + 0.045 * dusk, amb[2] + 0.04 * dusk))
+        amb = _grey((amb[0] + 0.09 * dusk, amb[1] + 0.045 * dusk, amb[2] + 0.04 * dusk), grey * 0.6, 1.0 - 0.22 * rain)
+        g.set_input("u_amb_sky", LVecBase3f(*amb))
         g.set_input("u_amb_ground", LVecBase3f(*_mix3(self.AMB_GROUND_NIGHT, self.AMB_GROUND_DAY, day)))
-        g.set_input("u_sky_zenith", LVecBase3f(*_mix3(self.ZENITH_NIGHT, self.ZENITH_DAY, day)))
+        g.set_input("u_sky_zenith", LVecBase3f(*_grey(_mix3(self.ZENITH_NIGHT, self.ZENITH_DAY, day), grey, 1.0 - 0.35 * rain)))
         hor = _mix3(self.HORIZON_NIGHT, self.HORIZON_DAY, day)
-        hor = _mix3(hor, self.HORIZON_DUSK, dusk * 0.45 * smoothstep(-12.0, -2.0, sun_el))
+        hor = _mix3(hor, self.HORIZON_DUSK, dusk * 0.45 * smoothstep(-12.0, -2.0, sun_el) * (1.0 - rain))
+        hor = _grey(hor, grey, 1.0 - 0.25 * rain)
         g.set_input("u_sky_horizon", LVecBase3f(*hor))
         # the night swallows the distance: the darker it is (no moon), the nearer
         night = (1.0 - day) ** 2
@@ -181,7 +194,7 @@ class Sky:
         dark = lerp(NIGHT["fog"], NIGHT["fog_moon"], moon)
         tone = lerp(1.0, NIGHT["fog_tone"], night)
         self.fog = (hor[0] * 0.93 * tone, hor[1] * 0.94 * tone, hor[2] * 0.955 * tone,
-                    lerp(0.0025 + 0.0008 * dusk, dark, night))
+                    lerp(0.0025 + 0.0008 * dusk, dark, night) * (1.0 + WEATHER["fog"] * rain))
         self.sight = 0.69 / self.fog[3]         # metres at which half of what is there is still seen
         g.set_input("u_exposure", lerp(NIGHT["exposure"], self.EXPOSURE_DAY, day))
 
@@ -199,13 +212,30 @@ class Sky:
             c = self.WATER_FOG_COLOR
             k = 0.25 + 0.75 * self.daylight
             g.set_input("u_fog", LVecBase4f(c[0] * k, c[1] * k, c[2] * k, self.WATER_FOG_DENSITY))
+        elif self.mist > 0.0:
+            # in the swamp's mist the distance is paler, greyer and nearer
+            r, gr, b, density = self.fog
+            c = _grey((r, gr, b), 0.5 * self.mist, 1.0 + 0.12 * self.mist)
+            g.set_input("u_fog", LVecBase4f(c[0], c[1], c[2], density * (1.0 + SWAMP_FOG["scene"] * self.mist)))
         else:
             g.set_input("u_fog", LVecBase4f(*self.fog))
         g.set_input("u_water", LVecBase4f(cfg.WATER_LEVEL, 1.0 if self.underwater else 0.0, 0.0, 0.0))
 
     def _apply_clouds(self):
-        self.gfx.set_input("u_cloud", LVecBase4f(self.cloud_offset[0], self.cloud_offset[1],
-                                                 1.0 / self.CLOUD_TILE, self.CLOUD_COVERAGE))
+        self.gfx.set_input("u_cloud", LVecBase4f(self.cloud_offset[0], self.cloud_offset[1], 1.0 / self.CLOUD_TILE,
+                                                 self.CLOUD_COVERAGE - WEATHER["clouds"] * self.rain))
+
+    def set_rain(self, rain):
+        """How hard it rains (weather.py): the light and the sky follow when it changes."""
+        if abs(rain - self.rain) > 0.002 or (rain == 0.0) != (self.rain == 0.0):
+            self.rain = rain
+            self.apply()
+
+    def set_mist(self, mist):
+        """How thick the swamp's mist is about the eye (swamp.SwampFog)."""
+        if abs(mist - self.mist) > 0.004 or (mist == 0.0) != (self.mist == 0.0):
+            self.mist = mist
+            self._apply_fog()
 
     def set_underwater(self, flag):
         if flag != self.underwater:
