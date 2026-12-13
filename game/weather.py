@@ -16,10 +16,10 @@ from .mathutil import clamp, smoothstep
 from .stats import WEATHER
 
 FALL = (7.0, 9.5)               # how fast the drops fall (m/s)
-TRAIL = 0.065                   # a drop is seen as a streak as long as it falls in this many seconds
+TRAIL = 0.09                    # a drop is seen as a streak as long as it falls in this many seconds
 COLUMN = 15.0                   # the height of the air round the eye in which drops are drawn (m)
 DRIFT = 1.4                     # how fast the wind blows them aslant (m/s)
-DROP_ALPHA = 0.32               # how plainly one drop is seen
+DROP_ALPHA = 0.60               # how plainly one drop is seen
 
 
 def showers(day):
@@ -90,7 +90,7 @@ class Rain:
         dist = np.linalg.norm(view, axis=1)
         side = np.cross(d, view)
         side /= np.maximum(np.linalg.norm(side, axis=1), 1e-5)[:, None]
-        side *= (0.004 + 0.0022 * dist)[:, None]          # (far ones a little wider, or they would flicker away)
+        side *= (0.008 + 0.0040 * dist)[:, None]          # (far ones a little wider, or they would flicker away)
         quad = np.stack([p - side - u, p + side - u, p + side + u, p - side + u], axis=1).reshape(-1, 3)
         data = self.layer.data
         data["pos"][:k * 4] = quad
@@ -100,9 +100,9 @@ class Rain:
         a = DROP_ALPHA * self.shade[idx] * (z - half[:, 0] > floor) * np.clip((dist - 0.5) / 1.5, 0.0, 1.0)
         a *= np.clip(1.0 - dist / (reach * 1.1), 0.0, 1.0) ** 0.5
         col = np.empty((k, 4), dtype=np.float32)
-        col[:, 0] = 0.78 * self.shade[idx]
-        col[:, 1] = 0.82 * self.shade[idx]
-        col[:, 2] = 0.88 * self.shade[idx]
+        col[:, 0] = 0.86 * self.shade[idx]
+        col[:, 1] = 0.89 * self.shade[idx]
+        col[:, 2] = 0.94 * self.shade[idx]
         col[:, 3] = a
         c8 = np.clip(col * 255.0 + 0.5, 0, 255).astype(np.uint8)
         data["col"][:k * 4] = np.repeat(c8, 4, axis=0)
