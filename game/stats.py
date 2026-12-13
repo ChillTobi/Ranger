@@ -58,6 +58,12 @@ ITEMS = {
                         poisons=(1.2, 20.0),
                         desc="A red cap with white flecks, under birches and pines. Pretty, and poisonous: "
                              "do not eat it. The herb woman pays for them all the same."),
+    # (comes up only in the flushes after rain, among the forest mushrooms it is taken for: see FLUSH)
+    "panther_cap": dict(name="Panther cap", plural="Panther caps", kind="food", stack=20, value=2,
+                        poisons=(1.5, 30.0),
+                        desc="A brown cap strewn with small white warts, a thin ring on its white stem and a round "
+                             "bulb with a rolled rim at its foot. It comes up with the forest mushrooms after rain "
+                             "and is easily taken for one: it is poisonous. The herb woman buys them."),
     "raw_meat": dict(name="Raw meat", plural="Raw meat", kind="food", stack=20, value=2, heal=5, time=8,
                      desc="Better roasted: use a camp fire."),
     "roast_meat": dict(name="Roast meat", plural="Roast meat", kind="food", stack=20, value=4, heal=38, time=24,
@@ -535,6 +541,15 @@ STONE = dict(aim_time=0.6, speed=(13.0, 20.0), spread=(5.0, 1.0), stam=5.0, thro
              fall=1.0, aim_at=12.0, dmg_animal=(6, 14), dmg_people=12.0,
              break_throw=0.25, break_smash=0.12, break_rock=0.45, world=60)
 
+# Skipping stones: a stone, thrown or slung, that meets open water (the lake, the swamp's pools, the river
+# and its pond) coming down no steeper than `angle` degrees and still `speed` m/s across skips off it
+# instead of going in. Each time it keeps `keep` of its pace across (between the two, by chance) and
+# leaves the water again with `lift` of the pace it came down at, but at least `hop` m/s upwards; its
+# way turns aside a little, up to `wobble` degrees. It skips on until it comes down too steeply or too
+# slowly and sinks, or reaches the shore and lies there (on water it never breaks). A level throw from
+# the bank with the arm well drawn back skips four or five times; one thrown weakly falls too steeply.
+SKIP = dict(angle=26.0, speed=7.0, keep=(0.72, 0.84), lift=0.6, hop=1.0, wobble=5.0)
+
 # The sling: it throws the stones in the pack (stats.STONE: they break as thrown stones break, and those
 # that do not can be picked up again). The right button held whirls it round over the head; the aim grows
 # steadier over `aim_time`, and it whirls `whirl` times a second (a whir each time round);
@@ -655,8 +670,8 @@ for _item in STICKS:
 
 # the herb bag: so many extra places, for these things only
 HERB_BAG = dict(places=6, holds=("herb", "yarrow", "dandelion", "thistle", "wild_garlic", "mushroom", "berries",
-                                 "rose_hip", "porcini", "chanterelle", "fly_amanita", "duckweed", "hemp", "moonshine", "cattail_root",
-                                 "bog_myrtle", "sundew"))
+                                 "rose_hip", "porcini", "chanterelle", "fly_amanita", "panther_cap", "duckweed", "hemp",
+                                 "moonshine", "cattail_root", "bog_myrtle", "sundew"))
 
 # Where a recipe says "a hide" or "a fur", any of these will do (the first is used up first, so that
 # deer hides are kept for what needs them; a bear's hide is too good for it and is never taken).
@@ -1058,6 +1073,60 @@ WEATHER = dict(
     sky_grey=0.65,                  # ... the sky so much greyer ...
     fog=1.7,                        # ... the air so many times hazier again ...
     clouds=0.34,                    # ... and the clouds so much thicker
+    soaked=0.5,                     # the ground is soaked through when it is this wet: mushrooms come up after (FLUSH)
+)
+
+# ====================================================================== wet clothes
+# The ranger's clothes get wet (Player.clothes, 0 dry .. 1 wet through): in the rain out of doors (not under a
+# roof, nor under the rock), quickly in water above the knee and at once when he swims, and a little in the
+# swamp's mud. Wading wets them only so far (`wade_most`: the coat stays dry), the mud only the legs (`mud_most`).
+# Out of the wet they dry by themselves, slowly by night and faster under the sun, faster again indoors and
+# fastest by a fire. Wet, his stamina comes back slower; very wet at night (away from a fire and from a roof)
+# he is chilled and his stamina will not fill up, less so in warm clothes. Rates are parts of 1 a second (of
+# the clock on the wall, not of the game's day); the sleep's are parts of 1 an hour of the game's day.
+WET = dict(
+    rain=0.012,                     # in the hardest rain (so much less in lighter rain)
+    wade=0.08, wade_most=0.6,       # in water deeper than `knee` metres ...
+    knee=0.45,
+    swim=0.5,                       # ... and swimming (up to 1)
+    mud=0.006, mud_most=0.3,        # walking in the swamp's mud, as deep as it is (Player.mud)
+    dry_night=1.0 / 1200.0,         # drying by itself at night ...
+    dry_day=1.0 / 400.0,            # ... under the sun by day (in rain or cloud less) ...
+    dry_roof=1.0 / 300.0,           # ... indoors ...
+    dry_fire=1.0 / 40.0,            # ... and next to a burning fire (FIRE: sleep_reach)
+    wet=0.15,                       # from here on the clothes are "Wet" ...
+    soaked=0.65,                    # ... and from here on "Soaked"
+    stamina=0.4,                    # wet through, stamina comes back at so much less of the usual pace
+    chill_from=0.5,                 # at night, wetter than this he is chilled ...
+    chill_cap=0.45,                 # ... and wet through his stamina fills only to so much less than full ...
+    warm_full=80.0,                 # ... unless he wears so much warmth (ITEMS wear: warm): the cloak takes a third of it
+    sleep_dry=0.18,                 # sleeping or on the road, they dry by so much an hour (by a fire at once)
+    sleep_rain=3.0,                 # ... and out of doors an hour of the hardest rain wets them by so much meanwhile
+    sleep=0.7,                      # a sleep in wet clothes without a fire gives so much of a cold one (and no warmth of clothes)
+)
+
+# ====================================================================== mushrooms after rain
+# Some hours after a shower has soaked the ground (WEATHER: soaked), mushrooms come up in the wood: a flush (see
+# flush.py), in clusters a metre or two from the foot of the trees each kind keeps to, and now and then a fairy
+# ring of forest mushrooms; among those stand panther caps, which look like them and poison. They stand for a
+# day or two and wither if nobody picks them. Where they come up follows from the world's seed and the number
+# of the flush, so that each flush is somewhere else.
+FLUSH = dict(
+    chance=0.8,                     # how likely a soaking is to bring a flush
+    after=(6.0, 18.0),              # hours after the soaking that the first caps come up ...
+    spread=5.0,                     # ... and the others within so many hours after the first
+    life=(24.0, 40.0),              # hours one stands before it withers
+    rest=60.0,                      # hours after a flush came up before the next can come
+    caps=(24, 40),                  # how many caps come up in one
+    # the kinds of the clusters: (item, how likely, the trees it keeps to, caps in a cluster)
+    groups=(("mushroom", 0.30, ("oak", "pine", "birch"), (3, 6)), ("chanterelle", 0.22, ("pine", "birch", "oak"), (3, 5)),
+            ("porcini", 0.18, ("oak", "pine"), (2, 4)), ("panther_cap", 0.14, ("oak", "pine"), (2, 4)),
+            ("fly_amanita", 0.12, ("birch", "pine"), (2, 3))),
+    ring=0.3,                       # how likely a group of forest mushrooms is to stand in a ring (of 7 to 10)
+    lookalike=0.3,                  # the part of the forest mushrooms that are panther caps
+    spacing=12.0,                   # metres at the least between two groups
+    far=30.0,                       # caps come up and wither only this far from the ranger, out of his sight ...
+    overdue=8.0,                    # ... unless he stays by them so many hours past their time
 )
 
 # ====================================================================== fires

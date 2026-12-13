@@ -532,6 +532,21 @@ def splash(rng, i):
     return out
 
 
+def skip(rng, i):
+    """A flat stone skipping off still water: a short wet slap, and the little rising plip of the
+    bubble it leaves behind."""
+    n = secs(0.28)
+    t = times(n)
+    out = hiss(rng, n, 700.0, 6000.0, -2.0) * strike(n, 0.012, 0.001) * 0.55
+    out += glide(260.0, 140.0, n, 0.4) * np.exp(-t / 0.018) * 0.45
+    m = secs(rng.uniform(0.045, 0.07))
+    f = rng.uniform(650.0, 950.0)
+    put(out, glide(f, f * rng.uniform(1.8, 2.3), m, 0.7) * swell(m, 0.3), rng.uniform(0.015, 0.03), 0.6)
+    m = secs(0.035)
+    put(out, glide(f * 1.3, f * 2.4, m) * swell(m, 0.4), rng.uniform(0.07, 0.11), 0.2)
+    return out
+
+
 def pickup(rng, i):
     n = secs(0.20)
     out = hiss(rng, n, 1000.0, 5500.0, -2.0) * grains(rng, n, 8, 0.0, 0.11, 0.005, 0.012) * 0.6
@@ -2012,7 +2027,7 @@ SOUNDS = (
     ("bow_draw", 2, bow_draw, False), ("bow_shot", 3, bow_shot, False), ("arrow_pass", 2, arrow_pass, False),
     ("arrow_wood", 2, arrow_wood, False), ("arrow_ground", 2, arrow_ground, False),
     ("arrow_stone", 2, arrow_stone, False), ("arrow_flesh", 2, arrow_flesh, False),
-    ("splash", 2, splash, False), ("pickup", 3, pickup, False), ("coins", 2, coins, False), ("eat", 2, eat, False),
+    ("splash", 2, splash, False), ("skip", 3, skip, False), ("pickup", 3, pickup, False), ("coins", 2, coins, False), ("eat", 2, eat, False),
     ("drink", 1, drink, False), ("chest", 1, chest, False), ("sizzle", 1, sizzle, False),
     ("blast", 2, blast, False),
     ("glass_break", 3, glass_break, False), ("ignite", 2, ignite, False), ("scream", 4, scream, False),

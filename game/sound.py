@@ -47,7 +47,7 @@ SHOTS = {
     "bow_draw": (-33.0, 12.0, FX), "bow_shot": (-19.0, 80.0, FX), "arrow_pass": (-22.0, 20.0, FX),
     "arrow_wood": (-20.0, 45.0, FX), "arrow_ground": (-23.0, 35.0, FX), "arrow_stone": (-20.0, 45.0, FX),
     "arrow_flesh": (-20.0, 35.0, FX),
-    "splash": (-19.0, 50.0, FX), "pickup": (-28.0, 15.0, FX), "coins": (-26.0, 18.0, FX),
+    "splash": (-19.0, 50.0, FX), "skip": (-24.0, 40.0, FX), "pickup": (-28.0, 15.0, FX), "coins": (-26.0, 18.0, FX),
     "eat": (-27.0, 12.0, FX), "drink": (-27.0, 12.0, FX), "chest": (-23.0, 25.0, FX), "sizzle": (-27.0, 18.0, FX),
     "blast": (-12.0, 320.0, FX),
     "glass_break": (-17.0, 60.0, FX), "ignite": (-17.0, 70.0, FX), "scream": (-14.0, 110.0, FX),

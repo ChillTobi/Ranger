@@ -6,14 +6,14 @@ from panda3d.core import LPoint3f, LQuaternionf, LVector3f
 from . import config as cfg
 from .items import ARROW_LENGTH, BOMB_FUSE, FIREBOMB_RAG, make_item
 from .mathutil import heading_vec
-from .stats import ARROW_KEEP, BLOOD, BLUNT, BODKIN, BOMB, CRIT, CROSSBOW, FIRE_ARROW, MUSKET, KNOCK, NOISE, SLING, SNEAK_HIT, STICK, STONE, spear_after
+from .stats import ARROW_KEEP, BLOOD, BLUNT, BODKIN, BOMB, CRIT, CROSSBOW, FIRE_ARROW, MUSKET, KNOCK, NOISE, SKIP, SLING, SNEAK_HIT, STICK, STONE, spear_after
 
 GRAVITY = 9.81
 
 
 class Arrow:
     __slots__ = ("x", "y", "z", "vx", "vy", "vz", "node", "owner", "damage", "age", "origin", "passed", "fire",
-                 "kind", "item", "spin", "grav", "sling")
+                 "kind", "item", "spin", "grav", "sling", "skips")
 
 
 class Bomb:
@@ -379,6 +379,7 @@ class Projectiles:
         a.item = "stone"
         a.spin = 0.0
         a.grav = STONE["fall"]
+        a.skips = 0                     # how many times it has skipped off the water (SKIP)
         a.node = self.root.attachNewNode("thrown_stone")
         make_item(self.game.gfx, "stone", a.node)
         a.node.setPos(a.x, a.y, a.z)
@@ -386,11 +387,15 @@ class Projectiles:
         return a
 
     def _stone_hit(self, a, what, pos, d):
-        """A thrown stone has struck. It hurts whom it strikes; then it falls there, or breaks (STONE)."""
+        """A thrown stone has struck. It hurts whom it strikes; then it falls there, or breaks (STONE).
+        On open water it may skip off and fly on (SKIP)."""
         game = self.game
         fx = game.effects
         kind, target, zone = what
+        if kind == "world" and target == "water" and self._skip(a, pos):
+            return
         by_player = a.owner is game.player
+        skipped = getattr(a, "skips", 0)
         back = (-d[0], -d[1], -d[2])
         a.node.removeNode()
         hl = math.hypot(d[0], d[1]) or 1.0
@@ -421,12 +426,16 @@ class Projectiles:
             game.sound.play("splash", 0.45, pos, 1.5)
             x, y = pos[0], pos[1]
             chance = 0.0
-            if game.world.terrain.height(x, y) < cfg.WATER_LEVEL - 1.2:
+            if game.world.terrain.height(x, y) < pos[2] - 1.2:
+                if by_player:
+                    self._skips_told(a, True)
                 return                                  # sunk in deep water: gone
         else:
             hard = target in ("stone", "rock")
             if hard:
                 chance = STONE["break_rock"]
+            elif skipped:
+                chance = 0.0                            # (it comes skimming up the bank, spent)
             game.sound.play({"stone": "hit_stone", "rock": "hit_stone", "tree": "hit_wood"}.get(target, "hit_ground"),
                             0.9, pos, 1.0)
             fx.burst({"stone": "spark", "rock": "spark", "tree": "wood"}.get(target, "dust"), pos, back, 0.6)
@@ -439,9 +448,63 @@ class Projectiles:
             game.sound.play("hit_stone", 0.8, pos, 0.7)
             if by_player:
                 game.message("The stone breaks apart.")
+                if skipped:
+                    self._skips_told(a)
             return
         z = game.world.physics.ground(x, y, pos[2] + 0.4)
         game.pickups.add("stone", 1, (x, y, z), hpr=(game.rng.uniform(0.0, 360.0), 0.0, 0.0))
+        if by_player and skipped:
+            self._skips_told(a)
+
+    def _skip(self, a, pos):
+        """A stone has come down on open water: flat and fast enough it skips off it, a little slower and a
+        little aside each time, and flies on (SKIP). Returns True if it skipped, False if it goes in."""
+        across = math.hypot(a.vx, a.vy)
+        if a.vz >= 0.0 or across < SKIP["speed"] or math.degrees(math.atan2(-a.vz, across)) > SKIP["angle"]:
+            return False
+        game = self.game
+        rng = game.rng
+        keep = rng.uniform(*SKIP["keep"])
+        turn = math.radians(rng.uniform(-SKIP["wobble"], SKIP["wobble"]))
+        c, s = math.cos(turn), math.sin(turn)
+        a.vx, a.vy = (a.vx * c - a.vy * s) * keep, (a.vx * s + a.vy * c) * keep
+        a.vz = max(-a.vz * SKIP["lift"], SKIP["hop"])
+        a.x, a.y, a.z = pos[0], pos[1], pos[2] + 0.02
+        a.skips = getattr(a, "skips", 0) + 1
+        game.effects.burst("splash", pos, (0.0, 0.0, 1.0), 0.22)
+        game.sound.play("skip", 0.8, pos, rng.uniform(0.92, 1.1) * (1.0 + 0.05 * min(a.skips, 6)))
+        self.flying.append(a)
+        return True
+
+    def _skips_told(self, a, sunk=False):
+        """The ranger's stone has come to rest, or gone down: how many times it skipped, and whether that
+        beats his best (player.skip_best)."""
+        game = self.game
+        n = getattr(a, "skips", 0)
+        if not n:
+            if sunk:
+                game.message("The stone sinks.")
+            return
+        p = game.player
+        text = "%d skip%s!" % (n, "" if n == 1 else "s")
+        if n > p.skip_best:
+            if p.skip_best:
+                text = "A new best: " + text
+            p.skip_best = n
+        game.message(text)
+
+    def _river_water(self, p0, p1):
+        """Where a stone's way goes down through the water of the river, its pond or the flooded mine
+        (segment_hit only knows the lake's level): the part of the way there (0 .. 1), or None."""
+        ter = self.game.world.terrain
+        x1, y1, z1 = p1
+        if not ter.in_river(x1, y1):
+            return None
+        wl = ter.water_level(x1, y1)
+        z0 = p0[2]
+        if z0 > wl >= z1:
+            return (z0 - wl) / (z0 - z1)
+        return None
 
     def _spin(self, a, dt):
         a.spin = (a.spin - dt * 1500.0) % 360.0
@@ -509,6 +572,11 @@ class Projectiles:
                 if tg is not None and (best_t is None or tg[0] < best_t):
                     best_t = tg[0]
                     best = ("target", tg[1], None)
+                if a.kind == "stone":                   # (a stone may skip off the river, see _skip)
+                    rw = self._river_water(p0, (x1, y1, z1))
+                    if rw is not None and (best_t is None or rw * length < best_t):
+                        best_t = rw * length
+                        best = ("world", "water", None)
                 if best is None:
                     a.x, a.y, a.z = x1, y1, z1
                     continue
