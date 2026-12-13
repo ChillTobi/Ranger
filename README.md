@@ -199,6 +199,14 @@ number, and the two things in the belt pouch.
   break when it strikes: a thrown one one time in four, a blow that lands one time in eight, and on
   rock nearly every other time; then it is gone. One that does not break falls where it struck and
   can be picked up again (in deep water it sinks).
+  *Skipping stones*: a stone that comes down on open water (the lake, the swamp's pools, the river and
+  its pond) no steeper than about 26 degrees and still going 7 m/s or more skips off it with a little
+  splash and a plip, keeping three quarters of its pace and turning aside a little each time, until it
+  comes down too steeply or too slowly and sinks, or reaches the bank and lies there to be picked up
+  (on water it never breaks). Thrown level or a little down from the bank with the arm drawn well
+  back it skips three to five times; a weak throw falls too steeply and goes straight in. Slung stones
+  skip too, more often. When it is done you are told how many times it skipped, and when that beats
+  your best (kept with the saved game), that it is a new best.
 - **The sling** (key `Y`) is two braided cords of hemp with a leather pouch between them (see
   *Crafting*: 4 hemp and a hide). It throws the stones in your pack, much farther and harder than the
   hand: hold the right button and it is whirled round over your head, whirring each time it comes

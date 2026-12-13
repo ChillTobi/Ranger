@@ -535,6 +535,15 @@ STONE = dict(aim_time=0.6, speed=(13.0, 20.0), spread=(5.0, 1.0), stam=5.0, thro
              fall=1.0, aim_at=12.0, dmg_animal=(6, 14), dmg_people=12.0,
              break_throw=0.25, break_smash=0.12, break_rock=0.45, world=60)
 
+# Skipping stones: a stone, thrown or slung, that meets open water (the lake, the swamp's pools, the river
+# and its pond) coming down no steeper than `angle` degrees and still `speed` m/s across skips off it
+# instead of going in. Each time it keeps `keep` of its pace across (between the two, by chance) and
+# leaves the water again with `lift` of the pace it came down at, but at least `hop` m/s upwards; its
+# way turns aside a little, up to `wobble` degrees. It skips on until it comes down too steeply or too
+# slowly and sinks, or reaches the shore and lies there (on water it never breaks). A level throw from
+# the bank with the arm well drawn back skips four or five times; one thrown weakly falls too steeply.
+SKIP = dict(angle=26.0, speed=7.0, keep=(0.72, 0.84), lift=0.6, hop=1.0, wobble=5.0)
+
 # The sling: it throws the stones in the pack (stats.STONE: they break as thrown stones break, and those
 # that do not can be picked up again). The right button held whirls it round over the head; the aim grows
 # steadier over `aim_time`, and it whirls `whirl` times a second (a whir each time round);

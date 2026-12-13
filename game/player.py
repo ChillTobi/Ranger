@@ -162,6 +162,7 @@ class Player:
         self.edge = {"knife": 1.0, "axe": 1.0}      # how keen the blades are: 1 = fresh from the stone, 0 = blunt
         self.arrow_kind = "arrow"       # what goes on the string: "arrow" or "fire_arrow"
         self.musket_loaded = False      # the musket has powder and a ball in it
+        self.skip_best = 0              # the most times a stone of his has skipped off the water (SKIP)
         self.musket_aim = 0.0           # 0 at the hip .. 1 at the shoulder, the eye on the sights
         self.launch_fuse = -1.0         # the rocket tube: how long its fuse has burnt (-1: not lit)
         self.launch_aim = 0.0           # 0 carried .. 1 at the shoulder
@@ -2703,7 +2704,7 @@ class Player:
                 "breath": round(self.breath, 3),
                 "edge": {k: round(v, 3) for k, v in self.edge.items()}, "arrow_kind": self.arrow_kind,
                 "bow_ups": sorted(self.bow_ups), "axe_ups": sorted(self.axe_ups), "inventory": self.inventory.to_save(),
-                "sex": self.sex, "musket_loaded": self.musket_loaded}
+                "sex": self.sex, "musket_loaded": self.musket_loaded, "skip_best": self.skip_best}
 
     def from_save(self, d):
         self.set_sex("man")                             # (always a man now: also a game saved as a woman)
@@ -2733,6 +2734,7 @@ class Player:
         self.axe_changed()
         self.breath = clamp(float(d.get("breath", 1.0)), 0.0, 1.0)
         self.musket_loaded = bool(d.get("musket_loaded", False))
+        self.skip_best = max(0, int(d.get("skip_best", 0)))
         w = d.get("weapon", "fist")
         self.weapon = w if (w in WEAPON_ORDER and self.has_weapon(w)) else "fist"
         self.cam_z = self.z + self.eye
